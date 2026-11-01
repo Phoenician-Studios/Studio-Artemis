@@ -104,6 +104,16 @@ describe("DELETE /api/auth/session", () => {
     );
   });
 
+  it("still clears the cookie when revoking fails", async () => {
+    authService.endSession.mockRejectedValue(new Error("network down"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const response = await DELETE(deleteRequest({ cookie: "session-cookie" }));
+
+    expect(response.status).toBe(204);
+    expect(response.headers.get("set-cookie")).toMatch(/^session=;/);
+  });
+
   it("clears nothing server-side when there is no cookie", async () => {
     const response = await DELETE(deleteRequest());
 

@@ -24,4 +24,18 @@ describe("SignOutButton", () => {
     expect(router.replace).toHaveBeenCalledWith("/sign-in");
     expect(router.refresh).toHaveBeenCalled();
   });
+
+  it("explains a failed sign-out and stays put", async () => {
+    endSession.mockRejectedValueOnce(new Error("offline"));
+    const user = userEvent.setup();
+    render(<SignOutButton />);
+
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn't sign you out. Please try again.",
+    );
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
+  });
 });

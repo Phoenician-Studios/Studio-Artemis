@@ -9,7 +9,7 @@ const silentCodes = new Set([
   "auth/cancelled-popup-request",
 ]);
 
-const messagesByCode: Record<string, string> = {
+const messagesByCode: Partial<Record<string, string>> = {
   "auth/invalid-credential": mismatchedCredentials,
   "auth/wrong-password": mismatchedCredentials,
   "auth/user-not-found": mismatchedCredentials,
@@ -36,5 +36,5 @@ export const authErrorMessage = (error: unknown): string | undefined => {
   if (code && silentCodes.has(code)) {
     return undefined;
   }
-  return (code && messagesByCode[code]) || genericMessage;
+  return (code ? messagesByCode[code] : undefined) ?? genericMessage;
 };

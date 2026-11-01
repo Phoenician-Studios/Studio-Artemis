@@ -22,6 +22,16 @@ const readJsonBody = async (request: NextRequest): Promise<unknown> => {
   }
 };
 
+// Revocation is best effort: an outage must not leave the visitor unable to
+// sign out of this browser, so the cookie is cleared regardless.
+const revokeSession = async (sessionCookie: string) => {
+  try {
+    await getAuthService().endSession(sessionCookie);
+  } catch (error) {
+    console.error("Failed to revoke the session on sign-out.", error);
+  }
+};
+
 // Login CSRF: without the Origin check another site could post its own ID
 // token here and sign a visitor into the attacker's account.
 export const POST = async (request: NextRequest) => {
@@ -34,25 +44,23 @@ export const POST = async (request: NextRequest) => {
     return errorResponse(400, "An ID token is required.");
   }
 
+  let sessionCookie: string;
   try {
-    const sessionCookie = await getAuthService().createSession(
-      body.data.idToken,
-    );
-    const response = new NextResponse(null, { status: 204 });
-    response.cookies.set(
-      sessionCookieName,
-      sessionCookie,
-      sessionCookieOptions({
-        secure: getServerEnv().NODE_ENV === "production",
-      }),
-    );
-    return response;
+    sessionCookie = await getAuthService().createSession(body.data.idToken);
   } catch (error) {
     if (error instanceof AuthenticationError) {
       return errorResponse(401, error.message);
     }
     throw error;
   }
+
+  const response = new NextResponse(null, { status: 204 });
+  response.cookies.set(
+    sessionCookieName,
+    sessionCookie,
+    sessionCookieOptions({ secure: getServerEnv().NODE_ENV === "production" }),
+  );
+  return response;
 };
 
 export const DELETE = async (request: NextRequest) => {
@@ -62,7 +70,7 @@ export const DELETE = async (request: NextRequest) => {
 
   const sessionCookie = request.cookies.get(sessionCookieName)?.value;
   if (sessionCookie) {
-    await getAuthService().endSession(sessionCookie);
+    await revokeSession(sessionCookie);
   }
 
   const response = new NextResponse(null, { status: 204 });
