@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getServerEnv, parseClientEnv } from "@/lib/env";
+import { getServerEnv, parseClientEnv, parseServerEnv } from "@/lib/env";
 
 describe("parseClientEnv", () => {
   it("defaults the site URL to localhost", () => {
@@ -37,5 +37,62 @@ describe("getServerEnv", () => {
     vi.stubGlobal("window", {});
 
     expect(() => getServerEnv()).toThrow(/server/);
+  });
+});
+
+describe("parseClientEnv Firebase config", () => {
+  it("defaults to the emulator demo project when nothing is configured", () => {
+    const env = parseClientEnv({});
+
+    expect(env.NEXT_PUBLIC_FIREBASE_PROJECT_ID).toBe("demo-studio-artemis");
+    expect(env.NEXT_PUBLIC_FIREBASE_API_KEY).toBe("demo-api-key");
+  });
+
+  it("treats empty strings as unset", () => {
+    const env = parseClientEnv({ NEXT_PUBLIC_FIREBASE_PROJECT_ID: "" });
+
+    expect(env.NEXT_PUBLIC_FIREBASE_PROJECT_ID).toBe("demo-studio-artemis");
+  });
+
+  it("accepts the real project config", () => {
+    const env = parseClientEnv({
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: "studio-artemis-app",
+      NEXT_PUBLIC_FIREBASE_APP_ID: "1:123:web:abc",
+    });
+
+    expect(env.NEXT_PUBLIC_FIREBASE_PROJECT_ID).toBe("studio-artemis-app");
+    expect(env.NEXT_PUBLIC_FIREBASE_APP_ID).toBe("1:123:web:abc");
+  });
+});
+
+describe("parseServerEnv", () => {
+  it("defaults the Firebase project to the emulator demo project", () => {
+    const env = parseServerEnv({});
+
+    expect(env.FIREBASE_PROJECT_ID).toBe("demo-studio-artemis");
+    expect(env.FIREBASE_CLIENT_EMAIL).toBeUndefined();
+    expect(env.FIREBASE_PRIVATE_KEY).toBeUndefined();
+  });
+
+  it("reads service account credentials and emulator hosts", () => {
+    const env = parseServerEnv({
+      FIREBASE_PROJECT_ID: "studio-artemis-app",
+      FIREBASE_CLIENT_EMAIL: "sa@studio-artemis-app.iam.gserviceaccount.com",
+      FIREBASE_PRIVATE_KEY: "key",
+      FIRESTORE_EMULATOR_HOST: "127.0.0.1:8380",
+      FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9399",
+    });
+
+    expect(env.FIREBASE_CLIENT_EMAIL).toBe(
+      "sa@studio-artemis-app.iam.gserviceaccount.com",
+    );
+    expect(env.FIRESTORE_EMULATOR_HOST).toBe("127.0.0.1:8380");
+    expect(env.FIREBASE_AUTH_EMULATOR_HOST).toBe("127.0.0.1:9399");
+  });
+
+  it("rejects a client email that is not an email", () => {
+    expect(() =>
+      parseServerEnv({ FIREBASE_CLIENT_EMAIL: "not an email" }),
+    ).toThrow();
   });
 });

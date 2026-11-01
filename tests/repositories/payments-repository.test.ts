@@ -1,0 +1,66 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { getAdminFirestore } from "@/lib/firebase/admin";
+import { createPaymentsRepository } from "@/lib/repositories/payments-repository";
+import type { Payment } from "@/lib/types/models";
+import { clearFirestore } from "@/tests/support/emulator";
+
+const payments = createPaymentsRepository(getAdminFirestore());
+
+const buildPayment = (overrides: Partial<Payment> = {}): Payment => ({
+  id: "cs_test_1",
+  uid: "client-uid",
+  checkoutSessionId: "cs_test_1",
+  paymentIntentId: "pi_1",
+  amount: 150000,
+  currency: "usd",
+  description: "Project deposit",
+  status: "paid",
+  createdAt: new Date("2026-04-01T00:00:00.000Z"),
+  ...overrides,
+});
+
+beforeEach(clearFirestore);
+
+describe("payments repository", () => {
+  it("saves a payment under its id and reads it back", async () => {
+    const payment = buildPayment();
+
+    await payments.save(payment);
+
+    expect(await payments.findById(payment.id)).toEqual(payment);
+  });
+
+  it("is idempotent when the same payment is saved twice", async () => {
+    await payments.save(buildPayment({ status: "pending" }));
+    await payments.save(buildPayment({ status: "paid" }));
+
+    const listed = await payments.listAll();
+
+    expect(listed).toHaveLength(1);
+    expect(listed[0]?.status).toBe("paid");
+  });
+
+  it("returns undefined for an unknown id", async () => {
+    expect(await payments.findById("missing")).toBeUndefined();
+  });
+
+  it("lists one client's payments newest first", async () => {
+    await payments.save(
+      buildPayment({ id: "old", createdAt: new Date("2026-01-01T00:00:00Z") }),
+    );
+    await payments.save(
+      buildPayment({ id: "new", createdAt: new Date("2026-02-01T00:00:00Z") }),
+    );
+    await payments.save(buildPayment({ id: "theirs", uid: "someone-else" }));
+
+    const listed = await payments.listByUid("client-uid");
+
+    expect(listed.map(({ id }) => id)).toEqual(["new", "old"]);
+  });
+
+  it("rejects a fractional amount", async () => {
+    await expect(
+      payments.save(buildPayment({ amount: 10.5 })),
+    ).rejects.toThrow();
+  });
+});
