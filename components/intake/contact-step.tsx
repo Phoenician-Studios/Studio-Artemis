@@ -25,7 +25,7 @@ export const ContactStep = ({
 }: ContactStepProps) => (
   <div className="flex flex-col gap-6">
     <StepHeading ref={headingRef}>Tell us about you</StepHeading>
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-4">
       <FormField label="Name" error={errors.name}>
         {(control) => (
           <Input
@@ -75,7 +75,7 @@ export const ContactStep = ({
       <FormField
         label="What problem should this solve?"
         error={errors.problem}
-        className="sm:col-span-2"
+        className="col-span-full"
       >
         {(control) => (
           <Textarea

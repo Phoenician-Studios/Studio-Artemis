@@ -21,7 +21,7 @@ export const ServicesStep = ({
   <div className="flex flex-col gap-6">
     <StepHeading ref={headingRef}>What are we building?</StepHeading>
     <p className="text-muted-foreground">Pick everything that applies.</p>
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-4">
       {serviceOptions.map((service) => (
         <SelectableCard
           key={service.id}
