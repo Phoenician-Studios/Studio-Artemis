@@ -26,13 +26,13 @@ describe("WorkSection", () => {
     }
   });
 
-  it("gives each screenshot placeholder an accessible label", () => {
+  it("shows a described screenshot of each product", () => {
     render(<WorkSection />);
 
     for (const caseStudy of caseStudies) {
       expect(
         within(getCaseStudyArticle(caseStudy.title)).getByRole("img", {
-          name: `${caseStudy.title} screenshot placeholder`,
+          name: caseStudy.screenshot.alt,
         }),
       ).toBeInTheDocument();
     }
