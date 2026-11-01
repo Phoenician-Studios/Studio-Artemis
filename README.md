@@ -18,16 +18,17 @@ Open http://localhost:3000.
 
 ## Scripts
 
-| Script                        | What it does                                                           |
-| ----------------------------- | ---------------------------------------------------------------------- |
-| `npm run dev`                 | Next.js dev server                                                     |
-| `npm run build` / `npm start` | Production build and server                                            |
-| `npm run lint`                | ESLint, then Prettier check (`npm run format` to fix)                  |
-| `npm run typecheck`           | Generates route types, then `tsc --noEmit`                             |
-| `npm test`                    | Vitest unit and component tests                                        |
-| `npm run test:e2e`            | Playwright smoke tests (run `npx playwright install chromium` once)    |
-| `npm run emulators`           | Firebase Auth and Firestore emulators (UI at http://127.0.0.1:4310)    |
-| `npm run test:rules`          | Firestore rules and repository tests on the emulators (needs Java 21+) |
+| Script                         | What it does                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------------ |
+| `npm run dev`                  | Next.js dev server                                                                   |
+| `npm run build` / `npm start`  | Production build and server                                                          |
+| `npm run lint`                 | ESLint, then Prettier check (`npm run format` to fix)                                |
+| `npm run typecheck`            | Generates route types, then `tsc --noEmit`                                           |
+| `npm test`                     | Vitest unit and component tests                                                      |
+| `npm run test:e2e`             | Playwright on the Firebase emulators (run `npx playwright install chromium` once)    |
+| `npm run emulators`            | Firebase Auth and Firestore emulators (UI at http://127.0.0.1:4310)                  |
+| `npm run test:rules`           | Firestore rules and repository tests on the emulators (needs Java 21+)               |
+| `npm run set-admin -- <email>` | Grants the `admin` claim (emulators or the real project, see `scripts/set-admin.ts`) |
 
 CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests, build, and the emulator tests on every PR and on `main`.
 
