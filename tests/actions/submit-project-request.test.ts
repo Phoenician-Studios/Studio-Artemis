@@ -8,6 +8,8 @@ let clientIp = "203.0.113.1";
 
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-forwarded-for": clientIp }),
+  // A guest: no session cookie.
+  cookies: async () => ({ get: () => undefined, has: () => false }),
 }));
 
 const projectRequests = createProjectRequestsRepository(getAdminFirestore());
