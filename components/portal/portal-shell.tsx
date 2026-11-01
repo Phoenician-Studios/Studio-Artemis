@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { BrandLink } from "@/components/brand/brand-link";
 import { Container } from "@/components/layout/container";
-import { PortalNav } from "@/components/portal/portal-nav";
+import { PortalNav, PortalNavLinks } from "@/components/portal/portal-nav";
 
 type PortalShellProps = {
   /** The signed-in account and sign-out control. */
@@ -17,7 +17,11 @@ export const PortalShell = ({ account, children }: PortalShellProps) => (
         {account}
       </Container>
       <Container>
-        <PortalNav />
+        {/* The pathname is unknown while prerendering a dynamic route such as
+            a request's detail page, so the nav streams in. */}
+        <Suspense fallback={<PortalNavLinks />}>
+          <PortalNav />
+        </Suspense>
       </Container>
     </header>
     <main className="flex-1 py-12">

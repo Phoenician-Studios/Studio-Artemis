@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkoutReturnHref,
+  portalRequestHref,
   homeSectionHref,
   signInHref,
   withReturnTo,
@@ -42,5 +43,11 @@ describe("checkoutReturnHref", () => {
     expect(checkoutReturnHref("canceled")).toBe(
       "/portal/billing?checkout=canceled",
     );
+  });
+});
+
+describe("portalRequestHref", () => {
+  it("points at one request's detail page", () => {
+    expect(portalRequestHref("req 1")).toBe("/portal/requests/req%201");
   });
 });

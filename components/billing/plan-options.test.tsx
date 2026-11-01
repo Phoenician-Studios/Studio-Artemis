@@ -36,4 +36,26 @@ describe("PlanOptions", () => {
       screen.getByRole("button", { name: "Subscribe to AI Assistant" }),
     ).toBeInTheDocument();
   });
+
+  it("marks the client's current plan instead of offering it again", () => {
+    render(
+      <PlanOptions
+        currentPlanId="care_pro"
+        plans={[
+          {
+            id: "care_pro",
+            name: "Care Pro",
+            description: "Monthly dev hours and reports.",
+            price: "$449/mo",
+            checkout,
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("Current plan")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Subscribe to Care Pro" }),
+    ).not.toBeInTheDocument();
+  });
 });

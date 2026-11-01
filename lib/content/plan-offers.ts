@@ -30,3 +30,9 @@ export const planOffers: readonly PlanOffer[] = subscriptionPlans.map(
     };
   },
 );
+
+export const planOfferFor = (plan: SubscriptionPlan): PlanOffer => {
+  const offer = planOffers.find(({ id }) => id === plan);
+  if (!offer) throw new Error(`No offer for plan ${plan}.`);
+  return offer;
+};

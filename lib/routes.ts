@@ -35,3 +35,8 @@ export const signInHref = (returnTo?: string) =>
 // notice, never as payment state: that comes only from webhooks.
 export const checkoutReturnHref = (outcome: "success" | "canceled") =>
   `${routes.portalBilling}?${new URLSearchParams({ checkout: outcome })}`;
+
+export const portalRequestHref = (requestId: string) =>
+  `${routes.portalRequests}/${encodeURIComponent(requestId)}`;
+
+export type CheckoutOutcome = Parameters<typeof checkoutReturnHref>[0];
