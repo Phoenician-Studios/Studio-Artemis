@@ -15,7 +15,11 @@ export default defineConfig({
   test: {
     environment: "node",
     globals: false,
-    include: ["tests/rules/**/*.test.ts", "tests/repositories/**/*.test.ts"],
+    include: [
+      "tests/rules/**/*.test.ts",
+      "tests/repositories/**/*.test.ts",
+      "tests/actions/**/*.test.ts",
+    ],
     // Every file shares one emulator project and clears it between tests.
     fileParallelism: false,
   },

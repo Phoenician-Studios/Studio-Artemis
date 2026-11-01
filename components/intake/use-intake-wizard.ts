@@ -1,0 +1,161 @@
+"use client";
+
+import { useCallback, useState, useTransition } from "react";
+import { z } from "zod";
+import type { ActionResult } from "@/lib/types/action-result";
+import type { BudgetId, ServiceId, TimelineId } from "@/lib/types/models";
+import {
+  budgetTimelineStepSchema,
+  contactStepSchema,
+  servicesStepSchema,
+} from "@/lib/validation/project-request";
+
+export const intakeSteps = ["services", "plan", "contact"] as const;
+
+export type IntakeStep = (typeof intakeSteps)[number];
+
+export type IntakeValues = {
+  services: ServiceId[];
+  budget?: BudgetId;
+  timeline?: TimelineId;
+  name: string;
+  email: string;
+  company: string;
+  website: string;
+  problem: string;
+  honeypot: string;
+};
+
+export type IntakeTextField = keyof Pick<
+  IntakeValues,
+  "name" | "email" | "company" | "website" | "problem" | "honeypot"
+>;
+
+export type IntakeErrors = Partial<Record<keyof IntakeValues, string>>;
+
+type UseIntakeWizardOptions = {
+  submit: (values: IntakeValues) => Promise<ActionResult>;
+};
+
+const stepSchemas = {
+  services: servicesStepSchema,
+  plan: budgetTimelineStepSchema,
+  contact: contactStepSchema,
+} satisfies Record<IntakeStep, z.ZodObject>;
+
+const initialValues: IntakeValues = {
+  services: [],
+  name: "",
+  email: "",
+  company: "",
+  website: "",
+  problem: "",
+  honeypot: "",
+};
+
+// Keeps the first message per field, which is the one worth showing.
+const firstMessagePerField = (issues: readonly z.core.$ZodIssue[]) => {
+  const errors: Record<string, string> = {};
+  for (const { path, message } of issues) {
+    errors[String(path[0])] ??= message;
+  }
+  return errors;
+};
+
+const validateStep = (step: IntakeStep, values: IntakeValues): IntakeErrors => {
+  const result = stepSchemas[step].safeParse(values);
+  return result.success ? {} : firstMessagePerField(result.error.issues);
+};
+
+const withoutField = (errors: IntakeErrors, field: keyof IntakeValues) =>
+  Object.fromEntries(Object.entries(errors).filter(([key]) => key !== field));
+
+const hasErrors = (errors: IntakeErrors) => Object.keys(errors).length > 0;
+
+const toggled = <Item>(items: readonly Item[], item: Item) =>
+  items.includes(item)
+    ? items.filter((existing) => existing !== item)
+    : [...items, item];
+
+export const useIntakeWizard = ({ submit }: UseIntakeWizardOptions) => {
+  const [stepIndex, setStepIndex] = useState(0);
+  const [values, setValues] = useState(initialValues);
+  const [errors, setErrors] = useState<IntakeErrors>({});
+  const [submitError, setSubmitError] = useState<string>();
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isSubmitting, startSubmitting] = useTransition();
+
+  const step = intakeSteps[stepIndex];
+  const isLastStep = stepIndex === intakeSteps.length - 1;
+
+  const updateValue = useCallback(
+    <Field extends keyof IntakeValues>(
+      field: Field,
+      update: (current: IntakeValues[Field]) => IntakeValues[Field],
+    ) => {
+      setValues((current) => ({ ...current, [field]: update(current[field]) }));
+      setErrors((current) => withoutField(current, field));
+    },
+    [],
+  );
+
+  const toggleService = useCallback(
+    (service: ServiceId) =>
+      updateValue("services", (services) => toggled(services, service)),
+    [updateValue],
+  );
+
+  const selectBudget = useCallback(
+    (budget: BudgetId) => updateValue("budget", () => budget),
+    [updateValue],
+  );
+
+  const selectTimeline = useCallback(
+    (timeline: TimelineId) => updateValue("timeline", () => timeline),
+    [updateValue],
+  );
+
+  const setField = useCallback(
+    (field: IntakeTextField, value: string) => updateValue(field, () => value),
+    [updateValue],
+  );
+
+  const goBack = () => setStepIndex((index) => Math.max(0, index - 1));
+
+  const sendRequest = () =>
+    startSubmitting(async () => {
+      setSubmitError(undefined);
+      const result = await submit(values);
+      if (result.status === "success") setIsSubmitted(true);
+      else setSubmitError(result.message);
+    });
+
+  const goNext = () => {
+    const stepErrors = validateStep(step, values);
+    setErrors(stepErrors);
+    if (hasErrors(stepErrors)) return;
+
+    if (isLastStep) sendRequest();
+    else setStepIndex((index) => index + 1);
+  };
+
+  return {
+    step,
+    stepNumber: stepIndex + 1,
+    totalSteps: intakeSteps.length,
+    isLastStep,
+    values,
+    errors,
+    submitError,
+    isSubmitting,
+    isSubmitted,
+    toggleService,
+    selectBudget,
+    selectTimeline,
+    setField,
+    goBack,
+    goNext,
+  };
+};
+
+export type IntakeWizard = ReturnType<typeof useIntakeWizard>;

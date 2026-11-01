@@ -1,0 +1,159 @@
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import {
+  useIntakeWizard,
+  type IntakeValues,
+} from "@/components/intake/use-intake-wizard";
+import type { ActionResult } from "@/lib/types/action-result";
+
+const success: ActionResult = { status: "success" };
+
+const setup = (
+  submit = vi.fn<(values: IntakeValues) => Promise<ActionResult>>(
+    async () => success,
+  ),
+) => ({ submit, ...renderHook(() => useIntakeWizard({ submit })) });
+
+const fillContactStep = (wizard: ReturnType<typeof useIntakeWizard>) => {
+  act(() => wizard.setField("name", "Grace Hopper"));
+  act(() => wizard.setField("email", "grace@example.com"));
+  act(() => wizard.setField("company", "Navy"));
+  act(() => wizard.setField("problem", "We need a booking site."));
+};
+
+const reachContactStep = (result: {
+  current: ReturnType<typeof useIntakeWizard>;
+}) => {
+  act(() => result.current.toggleService("website"));
+  act(() => result.current.goNext());
+  act(() => result.current.selectBudget("5k-10k"));
+  act(() => result.current.selectTimeline("asap"));
+  act(() => result.current.goNext());
+};
+
+describe("useIntakeWizard", () => {
+  it("starts on the services step with nothing picked", () => {
+    const { result } = setup();
+
+    expect(result.current.step).toBe("services");
+    expect(result.current.stepNumber).toBe(1);
+    expect(result.current.values.services).toEqual([]);
+    expect(result.current.isSubmitted).toBe(false);
+  });
+
+  it("toggles services on and off", () => {
+    const { result } = setup();
+
+    act(() => result.current.toggleService("website"));
+    act(() => result.current.toggleService("mobile-app"));
+    act(() => result.current.toggleService("website"));
+
+    expect(result.current.values.services).toEqual(["mobile-app"]);
+  });
+
+  it("stays on a step until it is valid", () => {
+    const { result } = setup();
+
+    act(() => result.current.goNext());
+
+    expect(result.current.step).toBe("services");
+    expect(result.current.errors.services).toBe("Pick at least one service.");
+  });
+
+  it("clears a field's error once it changes", () => {
+    const { result } = setup();
+    act(() => result.current.goNext());
+
+    act(() => result.current.toggleService("website"));
+
+    expect(result.current.errors.services).toBeUndefined();
+  });
+
+  it("moves forward and back while keeping answers", () => {
+    const { result } = setup();
+
+    act(() => result.current.toggleService("web-app"));
+    act(() => result.current.goNext());
+    expect(result.current.step).toBe("plan");
+    expect(result.current.stepNumber).toBe(2);
+
+    act(() => result.current.goBack());
+
+    expect(result.current.step).toBe("services");
+    expect(result.current.values.services).toEqual(["web-app"]);
+  });
+
+  it("asks for both a budget and a timeline", () => {
+    const { result } = setup();
+    act(() => result.current.toggleService("website"));
+    act(() => result.current.goNext());
+
+    act(() => result.current.selectBudget("not-sure"));
+    act(() => result.current.goNext());
+
+    expect(result.current.step).toBe("plan");
+    expect(result.current.errors).toEqual({
+      timeline: "Pick a launch window.",
+    });
+  });
+
+  it("validates contact details before submitting", () => {
+    const { result, submit } = setup();
+    reachContactStep(result);
+
+    act(() => result.current.goNext());
+
+    expect(result.current.step).toBe("contact");
+    expect(result.current.errors.email).toBe("Enter a valid email address.");
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("submits every answer from the last step", async () => {
+    const { result, submit } = setup();
+    reachContactStep(result);
+    fillContactStep(result.current);
+
+    await act(async () => result.current.goNext());
+
+    expect(submit).toHaveBeenCalledWith({
+      services: ["website"],
+      budget: "5k-10k",
+      timeline: "asap",
+      name: "Grace Hopper",
+      email: "grace@example.com",
+      company: "Navy",
+      website: "",
+      problem: "We need a booking site.",
+      honeypot: "",
+    });
+    expect(result.current.isSubmitted).toBe(true);
+  });
+
+  it("shows the server's message when submitting fails", async () => {
+    const { result } = setup(
+      vi.fn(async () => ({ status: "error" as const, message: "Slow down." })),
+    );
+    reachContactStep(result);
+    fillContactStep(result.current);
+
+    await act(async () => result.current.goNext());
+
+    expect(result.current.isSubmitted).toBe(false);
+    expect(result.current.submitError).toBe("Slow down.");
+  });
+
+  it("reports while the request is in flight", async () => {
+    let finish: (result: ActionResult) => void = () => {};
+    const { result } = setup(
+      vi.fn(() => new Promise<ActionResult>((resolve) => (finish = resolve))),
+    );
+    reachContactStep(result);
+    fillContactStep(result.current);
+
+    act(() => result.current.goNext());
+    expect(result.current.isSubmitting).toBe(true);
+
+    await act(async () => finish(success));
+    expect(result.current.isSubmitting).toBe(false);
+  });
+});

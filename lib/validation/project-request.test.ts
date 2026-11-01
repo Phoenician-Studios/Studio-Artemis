@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import {
+  budgetTimelineStepSchema,
+  contactStepSchema,
+  projectRequestInputSchema,
+  projectRequestSubmissionSchema,
+  servicesStepSchema,
+} from "@/lib/validation/project-request";
+
+const validInput = {
+  services: ["website", "ai-assistant"],
+  budget: "10k-25k",
+  timeline: "1-3-months",
+  name: "Grace Hopper",
+  email: "grace@example.com",
+  company: "Navy",
+  website: "https://navy.example.com",
+  problem: "We need a new booking site.",
+};
+
+const firstError = (result: { error?: { issues: { message: string }[] } }) =>
+  result.error?.issues[0]?.message;
+
+describe("servicesStepSchema", () => {
+  it("requires at least one service", () => {
+    const result = servicesStepSchema.safeParse({ services: [] });
+
+    expect(firstError(result)).toBe("Pick at least one service.");
+  });
+
+  it("rejects unknown and repeated services", () => {
+    expect(servicesStepSchema.safeParse({ services: ["crypto"] }).success).toBe(
+      false,
+    );
+    expect(
+      servicesStepSchema.safeParse({ services: ["website", "website"] })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe("budgetTimelineStepSchema", () => {
+  it("asks for a budget and a timeline", () => {
+    const result = budgetTimelineStepSchema.safeParse({});
+
+    expect(result.error?.issues.map(({ message }) => message)).toEqual([
+      "Pick a budget range.",
+      "Pick a launch window.",
+    ]);
+  });
+});
+
+describe("contactStepSchema", () => {
+  it("trims text and leaves an empty website out", () => {
+    const result = contactStepSchema.parse({
+      name: "  Grace  ",
+      email: " grace@example.com ",
+      company: " Navy ",
+      website: "  ",
+      problem: " A booking site. ",
+    });
+
+    expect(result).toEqual({
+      name: "Grace",
+      email: "grace@example.com",
+      company: "Navy",
+      website: undefined,
+      problem: "A booking site.",
+    });
+  });
+
+  it("adds https:// to a bare domain", () => {
+    const result = contactStepSchema.parse({
+      ...validInput,
+      website: "navy.example.com",
+    });
+
+    expect(result.website).toBe("https://navy.example.com");
+  });
+
+  it("explains each missing or malformed field", () => {
+    const result = contactStepSchema.safeParse({
+      name: "",
+      email: "not-an-email",
+      company: "",
+      website: "javascript:alert(1)",
+      problem: "",
+    });
+
+    expect(result.error?.issues.map(({ message }) => message)).toEqual([
+      "Enter your name.",
+      "Enter a valid email address.",
+      "Enter your company name.",
+      "Enter a valid website address, like acme.com.",
+      "Tell us what this should solve.",
+    ]);
+  });
+
+  it("caps the problem description length", () => {
+    const result = contactStepSchema.safeParse({
+      ...validInput,
+      problem: "a".repeat(5001),
+    });
+
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("projectRequestInputSchema", () => {
+  it("accepts a complete request", () => {
+    expect(projectRequestInputSchema.parse(validInput)).toEqual(validInput);
+  });
+});
+
+describe("projectRequestSubmissionSchema", () => {
+  it("defaults the honeypot to empty", () => {
+    expect(projectRequestSubmissionSchema.parse(validInput).honeypot).toBe("");
+  });
+
+  it("keeps a filled honeypot so the service can discard the request", () => {
+    const result = projectRequestSubmissionSchema.parse({
+      ...validInput,
+      honeypot: "555-0100",
+    });
+
+    expect(result.honeypot).toBe("555-0100");
+  });
+});
