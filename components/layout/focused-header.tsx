@@ -10,7 +10,7 @@ export const FocusedHeader = () => (
       <BrandLink />
       <Link
         href={routes.home}
-        className="text-[15px] text-muted-foreground hover:text-foreground"
+        className="text-[15px] text-muted-foreground transition-colors hover:text-foreground"
       >
         Back to site
       </Link>

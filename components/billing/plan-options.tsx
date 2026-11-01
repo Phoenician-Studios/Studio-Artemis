@@ -34,7 +34,7 @@ export const PlanOptions = ({
             <p className="text-muted-foreground">{description}</p>
           </div>
           {subscribedPlanIds.includes(id) ? (
-            <Badge variant="outline" className="h-9 w-full text-sm">
+            <Badge variant="outline" className="h-12 w-full text-sm">
               Current plan
             </Badge>
           ) : (

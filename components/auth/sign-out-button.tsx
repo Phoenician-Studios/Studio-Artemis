@@ -26,15 +26,15 @@ export const SignOutButton = () => {
   };
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex flex-col gap-2">
       <Button
         variant="outline"
         size="sm"
         disabled={isPending}
         onClick={signOut}
       >
-        <ArrowRightStartOnRectangleIcon />
-        Sign out
+        <ArrowRightStartOnRectangleIcon aria-hidden className="size-4" />
+        {isPending ? "Signing out…" : "Sign out"}
       </Button>
       {error && (
         <p role="alert" className="text-sm text-destructive">

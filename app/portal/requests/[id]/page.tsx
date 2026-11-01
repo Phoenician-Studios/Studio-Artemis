@@ -1,6 +1,5 @@
-import { ArrowLeftIcon } from "@heroicons/react/24/outline";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/layout/back-link";
 import { PortalPage } from "@/components/portal/portal-page";
 import { RequestDetails } from "@/components/portal/request-details";
 import { requireUser } from "@/lib/auth/current-user";
@@ -24,13 +23,7 @@ const PortalRequestPage = async ({
       title="Project request"
       description={`${request.company}, sent by ${request.name}.`}
     >
-      <Link
-        href={routes.portalRequests}
-        className="inline-flex w-fit items-center gap-2 text-[15px] text-primary hover:text-primary-hover"
-      >
-        <ArrowLeftIcon aria-hidden className="size-4" />
-        All requests
-      </Link>
+      <BackLink href={routes.portalRequests} label="All requests" />
       <RequestDetails request={request} />
     </PortalPage>
   );
