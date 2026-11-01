@@ -28,6 +28,9 @@ describe("resolveRedirectPath", () => {
     "/\t/evil.example",
     "/\n/evil.example",
     "/\r\n/evil.example",
+    "/portal/..//evil.example",
+    "/portal/../\\evil.example",
+    "/./..//evil.example",
   ])("rejects %s so sign-in can't redirect off-site", (next) => {
     expect(resolveRedirectPath(next)).toBe("/portal");
   });
