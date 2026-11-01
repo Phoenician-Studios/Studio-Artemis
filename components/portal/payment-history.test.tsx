@@ -38,4 +38,14 @@ describe("PaymentHistory", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
+
+  it("shows each payment in its own currency", () => {
+    render(
+      <PaymentHistory
+        payments={[aPayment({ amount: 12050, currency: "eur" })]}
+      />,
+    );
+
+    expect(screen.getByText("€120.50")).toBeInTheDocument();
+  });
 });

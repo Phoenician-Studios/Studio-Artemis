@@ -9,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatUsd } from "@/lib/format/currency";
+import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
 import type { Payment } from "@/lib/types/models";
 
@@ -57,7 +57,7 @@ export const PaymentHistory = ({ payments }: PaymentHistoryProps) => {
                 </span>
               </TableCell>
               <TableCell className="py-3 text-right tabular-nums">
-                {formatUsd(payment.amount)}
+                {formatMoney(payment.amount, payment.currency)}
               </TableCell>
               <TableCell className="py-3 text-right">
                 <PaymentStatusBadge status={payment.status} />
