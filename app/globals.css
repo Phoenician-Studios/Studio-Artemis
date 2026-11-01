@@ -18,6 +18,7 @@
   --border-strong: #2a3245;
   --moon-silver: #e8e6e1;
   --muted-silver: #b7bcc8;
+  --prose-silver: #c9cdd6;
   --dim-silver: #8a92a6;
   --arrow-mint: #7ce0c3;
   --arrow-mint-hover: #b5f2df;
@@ -35,6 +36,7 @@
   --secondary-foreground: var(--moon-silver);
   --muted: var(--surface-raised);
   --muted-foreground: var(--muted-silver);
+  --prose-foreground: var(--prose-silver);
   --subtle-foreground: var(--dim-silver);
   --accent: var(--surface-raised);
   --accent-foreground: var(--moon-silver);
@@ -59,6 +61,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-prose-foreground: var(--prose-foreground);
   --color-subtle-foreground: var(--subtle-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
