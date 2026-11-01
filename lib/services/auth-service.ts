@@ -37,7 +37,7 @@ const toSessionUser = ({
 
 type AuthServiceDependencies = {
   sessionAuth: SessionAuth;
-  users: UsersRepository;
+  users: Pick<UsersRepository, "findById" | "save">;
   now: () => Date;
 };
 

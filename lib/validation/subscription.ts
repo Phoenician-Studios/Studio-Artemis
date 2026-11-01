@@ -18,6 +18,8 @@ export const subscriptionStatuses = [
   "paused",
 ] as const;
 
+type SubscriptionStatus = (typeof subscriptionStatuses)[number];
+
 export const subscriptionSchema = z.object({
   uid: z.string().min(1),
   stripeSubscriptionId: z.string().min(1),
@@ -25,3 +27,12 @@ export const subscriptionSchema = z.object({
   status: z.enum(subscriptionStatuses),
   currentPeriodEnd: z.date(),
 });
+
+// Terminal in Stripe: the plan is free to buy again and no event revives it.
+const endedSubscriptionStatuses: readonly SubscriptionStatus[] = [
+  "canceled",
+  "incomplete_expired",
+];
+
+export const isSubscriptionEnded = (status: SubscriptionStatus) =>
+  endedSubscriptionStatuses.includes(status);

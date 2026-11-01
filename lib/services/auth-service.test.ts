@@ -48,7 +48,7 @@ const setup = ({
     grantAdminClaim: vi.fn(async () => "uid-1"),
     ...sessionAuth,
   };
-  const users: UsersRepository = {
+  const users: Pick<UsersRepository, "findById" | "save"> = {
     findById: vi.fn(async () => storedUser),
     save: vi.fn(async () => undefined),
   };

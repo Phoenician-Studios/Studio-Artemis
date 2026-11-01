@@ -121,3 +121,39 @@ describe("parseServerEnv", () => {
     ).toThrow();
   });
 });
+
+describe("Stripe env", () => {
+  it("is optional so builds and CI need no Stripe keys", () => {
+    const serverEnv = parseServerEnv({});
+
+    expect(serverEnv.STRIPE_SECRET_KEY).toBeUndefined();
+    expect(serverEnv.STRIPE_WEBHOOK_SECRET).toBeUndefined();
+    expect(
+      parseClientEnv({}).NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
+    ).toBeUndefined();
+  });
+
+  it("treats blank keys as unset", () => {
+    const serverEnv = parseServerEnv({
+      STRIPE_SECRET_KEY: "",
+      STRIPE_WEBHOOK_SECRET: "",
+    });
+
+    expect(serverEnv.STRIPE_SECRET_KEY).toBeUndefined();
+    expect(serverEnv.STRIPE_WEBHOOK_SECRET).toBeUndefined();
+  });
+
+  it("reads configured keys", () => {
+    const serverEnv = parseServerEnv({
+      STRIPE_SECRET_KEY: "sk_test_123",
+      STRIPE_WEBHOOK_SECRET: "whsec_123",
+    });
+    const clientEnv = parseClientEnv({
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_123",
+    });
+
+    expect(serverEnv.STRIPE_SECRET_KEY).toBe("sk_test_123");
+    expect(serverEnv.STRIPE_WEBHOOK_SECRET).toBe("whsec_123");
+    expect(clientEnv.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY).toBe("pk_test_123");
+  });
+});

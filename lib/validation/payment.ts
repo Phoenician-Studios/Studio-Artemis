@@ -9,7 +9,10 @@ export const paymentStatuses = [
 
 export const paymentSchema = z.object({
   uid: z.string().min(1),
-  checkoutSessionId: z.string().min(1),
+  // One of these is set: Checkout covers deposits and one-off payments,
+  // invoices cover subscription charges.
+  checkoutSessionId: z.string().min(1).nullable(),
+  invoiceId: z.string().min(1).nullable(),
   paymentIntentId: z.string().min(1).nullable(),
   // Smallest currency unit (cents), as Stripe reports it.
   amount: z.number().int().nonnegative(),

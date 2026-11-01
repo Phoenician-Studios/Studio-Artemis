@@ -10,6 +10,7 @@ const buildPayment = (overrides: Partial<Payment> = {}): Payment => ({
   id: "cs_test_1",
   uid: "client-uid",
   checkoutSessionId: "cs_test_1",
+  invoiceId: null,
   paymentIntentId: "pi_1",
   amount: 150000,
   currency: "usd",

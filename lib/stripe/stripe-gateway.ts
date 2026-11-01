@@ -1,0 +1,213 @@
+import "server-only";
+import Stripe from "stripe";
+import { billingCurrency, checkoutLookupKeysFor } from "@/lib/stripe/catalog";
+import { getStripe, getStripeWebhookSecret } from "@/lib/stripe/client";
+import {
+  CatalogPriceMissingError,
+  WebhookSignatureError,
+} from "@/lib/stripe/errors";
+import {
+  billingEventFromStripeEvent,
+  type BillingEvent,
+} from "@/lib/stripe/webhook-events";
+import type { SubscriptionPlan } from "@/lib/types/models";
+
+// The slice of the SDK this app uses, so tests can fake it.
+export type StripeApi = {
+  customers: Pick<Stripe["customers"], "create">;
+  prices: Pick<Stripe["prices"], "list">;
+  checkout: { sessions: Pick<Stripe["checkout"]["sessions"], "create"> };
+  billingPortal: {
+    sessions: Pick<Stripe["billingPortal"]["sessions"], "create">;
+  };
+  webhooks: Pick<Stripe["webhooks"], "constructEvent">;
+};
+
+export type CheckoutLink = { id: string; url: string };
+
+type ReturnUrls = { successUrl: string; cancelUrl: string };
+
+type NewCustomer = { uid: string; email: string; name: string | null };
+
+type SubscriptionCheckout = ReturnUrls & {
+  customerId: string;
+  uid: string;
+  plan: SubscriptionPlan;
+};
+
+type PaymentCheckout = ReturnUrls & {
+  customerId: string;
+  uid: string;
+  description: string;
+  // Smallest currency unit (cents).
+  amount: number;
+};
+
+type PortalSession = { customerId: string; returnUrl: string };
+
+export type ParsedWebhookEvent = {
+  id: string;
+  type: string;
+  billingEvent: BillingEvent;
+};
+
+type StripeGatewayDependencies = {
+  stripe: StripeApi;
+  // Read on use, so a missing secret only breaks the webhook.
+  webhookSecret: () => string;
+};
+
+const toCheckoutLink = ({ id, url }: Stripe.Checkout.Session): CheckoutLink => {
+  if (!url) {
+    throw new Error(`Checkout Session ${id} has no hosted URL.`);
+  }
+  return { id, url };
+};
+
+export const createStripeGateway = ({
+  stripe,
+  webhookSecret,
+}: StripeGatewayDependencies) => {
+  const findPriceIds = async (lookupKeys: string[]): Promise<string[]> => {
+    const { data: prices } = await stripe.prices.list({
+      lookup_keys: lookupKeys,
+      active: true,
+    });
+    const priceIdByLookupKey = new Map(
+      prices.map((price) => [price.lookup_key, price.id]),
+    );
+
+    const priceIds = lookupKeys.flatMap((key) => {
+      const priceId = priceIdByLookupKey.get(key);
+      return priceId ? [priceId] : [];
+    });
+    if (priceIds.length < lookupKeys.length) {
+      throw new CatalogPriceMissingError(
+        lookupKeys.filter((key) => !priceIdByLookupKey.has(key)),
+      );
+    }
+    return priceIds;
+  };
+
+  // The idempotency key makes a retried or doubled request return the same
+  // customer instead of creating a second one.
+  const createCustomer = async ({
+    uid,
+    email,
+    name,
+  }: NewCustomer): Promise<string> => {
+    const customer = await stripe.customers.create(
+      { email, ...(name && { name }), metadata: { uid } },
+      { idempotencyKey: `customer-${uid}` },
+    );
+    return customer.id;
+  };
+
+  // The uid rides on the subscription so its webhooks can find the owner.
+  const createSubscriptionCheckout = async ({
+    customerId,
+    uid,
+    plan,
+    successUrl,
+    cancelUrl,
+  }: SubscriptionCheckout): Promise<CheckoutLink> => {
+    const priceIds = await findPriceIds(checkoutLookupKeysFor(plan));
+    const metadata = { uid, plan };
+
+    const session = await stripe.checkout.sessions.create({
+      mode: "subscription",
+      customer: customerId,
+      client_reference_id: uid,
+      line_items: priceIds.map((price) => ({ price, quantity: 1 })),
+      metadata,
+      subscription_data: { metadata },
+      success_url: successUrl,
+      cancel_url: cancelUrl,
+    });
+    return toCheckoutLink(session);
+  };
+
+  const createPaymentCheckout = async ({
+    customerId,
+    uid,
+    description,
+    amount,
+    successUrl,
+    cancelUrl,
+  }: PaymentCheckout): Promise<CheckoutLink> => {
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      customer: customerId,
+      client_reference_id: uid,
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: billingCurrency,
+            unit_amount: amount,
+            product_data: { name: description },
+          },
+        },
+      ],
+      metadata: { uid, description },
+      payment_intent_data: { description, metadata: { uid } },
+      success_url: successUrl,
+      cancel_url: cancelUrl,
+    });
+    return toCheckoutLink(session);
+  };
+
+  const createPortalSession = async ({
+    customerId,
+    returnUrl,
+  }: PortalSession): Promise<string> => {
+    const session = await stripe.billingPortal.sessions.create({
+      customer: customerId,
+      return_url: returnUrl,
+    });
+    return session.url;
+  };
+
+  const verifyEvent = (payload: string, signature: string): Stripe.Event => {
+    try {
+      return stripe.webhooks.constructEvent(
+        payload,
+        signature,
+        webhookSecret(),
+      );
+    } catch (error) {
+      if (error instanceof Stripe.errors.StripeSignatureVerificationError) {
+        throw new WebhookSignatureError();
+      }
+      throw error;
+    }
+  };
+
+  const parseWebhookEvent = (
+    payload: string,
+    signature: string,
+  ): ParsedWebhookEvent => {
+    const event = verifyEvent(payload, signature);
+    return {
+      id: event.id,
+      type: event.type,
+      billingEvent: billingEventFromStripeEvent(event),
+    };
+  };
+
+  return {
+    createCustomer,
+    createSubscriptionCheckout,
+    createPaymentCheckout,
+    createPortalSession,
+    parseWebhookEvent,
+  };
+};
+
+export type StripeGateway = ReturnType<typeof createStripeGateway>;
+
+export const getStripeGateway = (): StripeGateway =>
+  createStripeGateway({
+    stripe: getStripe(),
+    webhookSecret: getStripeWebhookSecret,
+  });

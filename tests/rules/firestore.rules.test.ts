@@ -143,6 +143,16 @@ describe("unknown collections", () => {
   });
 });
 
+describe("stripeEvents", () => {
+  it("stays server-only, even for admins", async () => {
+    await seed("stripeEvents/evt_1", { type: "invoice.paid" });
+
+    await assertFails(asAdmin().doc("stripeEvents/evt_1").get());
+    await assertFails(asAdmin().collection("stripeEvents").get());
+    await assertFails(asOwner().doc("stripeEvents/evt_2").set({}));
+  });
+});
+
 describe("unclaimed project requests", () => {
   it("are readable only by admins", async () => {
     await seed("projectRequests/guest", { uid: null });

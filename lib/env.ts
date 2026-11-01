@@ -35,6 +35,8 @@ const clientEnvSchema = z.object({
   NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: optionalString(),
   NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: optionalString(),
   NEXT_PUBLIC_FIREBASE_APP_ID: optionalString(),
+  // Unused until a page embeds Stripe.js; Checkout runs on Stripe's domain.
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: optionalString(),
 });
 
 const serverEnvSchema = z.object({
@@ -50,6 +52,9 @@ const serverEnvSchema = z.object({
   // Set automatically by `firebase emulators:exec`; set by hand for `npm run dev`.
   FIRESTORE_EMULATOR_HOST: optionalString(),
   FIREBASE_AUTH_EMULATOR_HOST: optionalString(),
+  // Optional so builds and CI run without Stripe; billing throws when unset.
+  STRIPE_SECRET_KEY: optionalString(),
+  STRIPE_WEBHOOK_SECRET: optionalString(),
 });
 
 export type ClientEnv = z.infer<typeof clientEnvSchema>;
@@ -77,6 +82,8 @@ export const clientEnv = parseClientEnv({
   NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID:
     process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:
+    process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
 });
 
 export const getServerEnv = (): ServerEnv => {

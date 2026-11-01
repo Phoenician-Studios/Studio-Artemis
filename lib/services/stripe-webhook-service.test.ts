@@ -1,0 +1,208 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createStripeWebhookService } from "@/lib/services/stripe-webhook-service";
+import type { ParsedWebhookEvent } from "@/lib/stripe/stripe-gateway";
+import type { BillingEvent } from "@/lib/stripe/webhook-events";
+import type { Payment, Subscription } from "@/lib/types/models";
+
+const processedAt = new Date("2026-11-01T12:00:00.000Z");
+const owner = { uid: "client-uid", customerId: "cus_1" };
+
+const payment: Omit<Payment, "uid"> = {
+  id: "cs_1",
+  checkoutSessionId: "cs_1",
+  invoiceId: null,
+  paymentIntentId: "pi_1",
+  amount: 475000,
+  currency: "usd",
+  description: "Project deposit (50%)",
+  status: "paid",
+  createdAt: new Date("2026-10-31T00:00:00.000Z"),
+};
+
+const subscription: Omit<Subscription, "uid"> = {
+  id: "sub_1",
+  stripeSubscriptionId: "sub_1",
+  plan: "care_pro",
+  status: "active",
+  currentPeriodEnd: new Date("2026-12-01T00:00:00.000Z"),
+};
+
+const inMemory = <Entity extends { id: string }>(seed: Entity[] = []) => {
+  const store = new Map(seed.map((entity) => [entity.id, entity]));
+  return {
+    store,
+    findById: vi.fn(async (id: string) => store.get(id)),
+    save: vi.fn(async (entity: Entity) => {
+      store.set(entity.id, entity);
+    }),
+  };
+};
+
+const setup = ({
+  payments = [] as Payment[],
+  subscriptions = [] as Subscription[],
+} = {}) => {
+  let nextEvent: ParsedWebhookEvent;
+  const processed = new Set<string>();
+  const deps = {
+    stripe: { parseWebhookEvent: vi.fn(() => nextEvent) },
+    payments: inMemory(payments),
+    subscriptions: inMemory(subscriptions),
+    users: {
+      findByStripeCustomerId: vi.fn(async (customerId: string) =>
+        customerId === "cus_known"
+          ? {
+              id: "uid-from-customer",
+              email: "known@example.com",
+              displayName: null,
+              role: "client" as const,
+              stripeCustomerId: "cus_known",
+              createdAt: processedAt,
+            }
+          : undefined,
+      ),
+    },
+    stripeEvents: {
+      hasProcessed: vi.fn(async (id: string) => processed.has(id)),
+      markProcessed: vi.fn(async ({ id }: { id: string }) => {
+        processed.add(id);
+      }),
+    },
+    now: () => processedAt,
+  };
+  const service = createStripeWebhookService(deps);
+  const deliver = (billingEvent: BillingEvent, id = "evt_1") => {
+    nextEvent = { id, type: "test.event", billingEvent };
+    return service.handleEvent("{}", "t=1,v1=signature");
+  };
+  return { deps, deliver };
+};
+
+let context: ReturnType<typeof setup>;
+
+beforeEach(() => {
+  context = setup();
+});
+
+describe("handleEvent", () => {
+  it("passes the raw payload and signature to verification", async () => {
+    await context.deliver({ kind: "ignored", reason: "test" });
+
+    expect(context.deps.stripe.parseWebhookEvent).toHaveBeenCalledWith(
+      "{}",
+      "t=1,v1=signature",
+    );
+  });
+
+  it("records a payment for its owner and marks the event processed", async () => {
+    const outcome = await context.deliver({ kind: "payment", payment, owner });
+
+    expect(outcome).toEqual({ status: "processed" });
+    expect(context.deps.payments.store.get("cs_1")).toEqual({
+      ...payment,
+      uid: "client-uid",
+    });
+    expect(context.deps.stripeEvents.markProcessed).toHaveBeenCalledWith({
+      id: "evt_1",
+      type: "test.event",
+      processedAt,
+    });
+  });
+
+  it("records a subscription for its owner", async () => {
+    await context.deliver({ kind: "subscription", subscription, owner });
+
+    expect(context.deps.subscriptions.store.get("sub_1")).toEqual({
+      ...subscription,
+      uid: "client-uid",
+    });
+  });
+
+  it("skips an event it has already processed", async () => {
+    await context.deliver({ kind: "payment", payment, owner });
+    context.deps.payments.save.mockClear();
+
+    const outcome = await context.deliver({ kind: "payment", payment, owner });
+
+    expect(outcome).toEqual({ status: "duplicate" });
+    expect(context.deps.payments.save).not.toHaveBeenCalled();
+  });
+
+  it("finds the owner from the Stripe customer when metadata has no uid", async () => {
+    await context.deliver({
+      kind: "payment",
+      payment,
+      owner: { uid: null, customerId: "cus_known" },
+    });
+
+    expect(context.deps.payments.store.get("cs_1")?.uid).toBe(
+      "uid-from-customer",
+    );
+  });
+
+  it("ignores, but still marks, an event with no app user behind it", async () => {
+    const outcome = await context.deliver({
+      kind: "payment",
+      payment,
+      owner: { uid: null, customerId: "cus_stranger" },
+    });
+
+    expect(outcome).toEqual({ status: "ignored", reason: expect.any(String) });
+    expect(context.deps.payments.save).not.toHaveBeenCalled();
+    expect(context.deps.stripeEvents.markProcessed).toHaveBeenCalled();
+  });
+
+  it("does not mark an event whose write failed, so Stripe retries it", async () => {
+    context.deps.payments.save.mockRejectedValueOnce(
+      new Error("Firestore down"),
+    );
+
+    await expect(
+      context.deliver({ kind: "payment", payment, owner }),
+    ).rejects.toThrow("Firestore down");
+    expect(context.deps.stripeEvents.markProcessed).not.toHaveBeenCalled();
+  });
+
+  it("never downgrades a paid payment when a late failure arrives", async () => {
+    context = setup({ payments: [{ ...payment, uid: "client-uid" }] });
+
+    const outcome = await context.deliver({
+      kind: "payment",
+      payment: { ...payment, status: "failed" },
+      owner,
+    });
+
+    expect(outcome.status).toBe("ignored");
+    expect(context.deps.payments.store.get("cs_1")?.status).toBe("paid");
+  });
+
+  it("lets a failed invoice payment become paid on a later retry", async () => {
+    context = setup({
+      payments: [{ ...payment, status: "failed", uid: "client-uid" }],
+    });
+
+    await context.deliver({ kind: "payment", payment, owner });
+
+    expect(context.deps.payments.store.get("cs_1")?.status).toBe("paid");
+  });
+
+  it("never revives a canceled subscription from a late update", async () => {
+    context = setup({
+      subscriptions: [
+        { ...subscription, status: "canceled", uid: "client-uid" },
+      ],
+    });
+
+    const outcome = await context.deliver({
+      kind: "subscription",
+      subscription,
+      owner,
+    });
+
+    expect(outcome.status).toBe("ignored");
+    expect(context.deps.subscriptions.store.get("sub_1")?.status).toBe(
+      "canceled",
+    );
+  });
+});
