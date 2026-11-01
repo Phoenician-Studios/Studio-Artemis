@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  budgetLabel,
   budgetOptions,
   describeProjectPicks,
+  describeServices,
   serviceOptions,
+  timelineLabel,
   timelineOptions,
 } from "@/lib/content/project-request-options";
 import {
@@ -32,5 +35,18 @@ describe("describeProjectPicks", () => {
 
   it("says when nothing is picked yet", () => {
     expect(describeProjectPicks({ services: [] })).toBe("Nothing selected");
+  });
+});
+
+describe("single-pick labels", () => {
+  it("join service labels in catalog order", () => {
+    expect(describeServices(["ai-assistant", "website"])).toBe(
+      "Website, AI phone or chat assistant",
+    );
+  });
+
+  it("label a budget and a timeline", () => {
+    expect(budgetLabel("25k-plus")).toBe("$25k+");
+    expect(timelineLabel("flexible")).toBe("Flexible");
   });
 });

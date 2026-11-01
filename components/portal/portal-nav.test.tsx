@@ -1,8 +1,16 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import { PortalNav } from "@/components/portal/portal-nav";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PortalNav, PortalNavLinks } from "@/components/portal/portal-nav";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/portal/billing" }));
+const navigation = vi.hoisted(() => ({ pathname: "/portal/billing" }));
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => navigation.pathname,
+}));
+
+beforeEach(() => {
+  navigation.pathname = "/portal/billing";
+});
 
 describe("PortalNav", () => {
   it("links to each portal section and marks the current one", () => {
@@ -24,5 +32,29 @@ describe("PortalNav", () => {
     expect(screen.getByRole("link", { name: "Overview" })).not.toHaveAttribute(
       "aria-current",
     );
+  });
+
+  it("keeps a section current on its detail pages", () => {
+    navigation.pathname = "/portal/requests/req_1";
+    render(<PortalNav />);
+
+    expect(screen.getByRole("link", { name: "Requests" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Overview" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+});
+
+describe("PortalNavLinks", () => {
+  it("renders the links with none current while the path is unknown", () => {
+    render(<PortalNavLinks />);
+
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(
+      screen.queryByRole("link", { current: "page" }),
+    ).not.toBeInTheDocument();
   });
 });

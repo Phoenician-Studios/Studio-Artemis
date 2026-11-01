@@ -1,9 +1,10 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AlreadySubscribedError,
   BillingProfileNotFoundError,
   createBillingService,
+  isBillingTestMode,
   NoBillingAccountError,
 } from "@/lib/services/billing-service";
 import type { Subscription, User } from "@/lib/types/models";
@@ -200,5 +201,25 @@ describe("createPortalSession", () => {
       context.service.createPortalSession("client-uid"),
     ).rejects.toThrow(NoBillingAccountError);
     expect(context.stripe.createCustomer).not.toHaveBeenCalled();
+  });
+});
+
+describe("isBillingTestMode", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("is true while Stripe runs on a test key", () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_portal");
+
+    expect(isBillingTestMode()).toBe(true);
+  });
+
+  it("is false on a live key or with no key", () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_portal");
+    expect(isBillingTestMode()).toBe(false);
+
+    vi.stubEnv("STRIPE_SECRET_KEY", "");
+    expect(isBillingTestMode()).toBe(false);
   });
 });

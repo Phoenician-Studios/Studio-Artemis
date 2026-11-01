@@ -1,5 +1,5 @@
 import "server-only";
-import { clientEnv } from "@/lib/env";
+import { clientEnv, getServerEnv } from "@/lib/env";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
   createSubscriptionsRepository,
@@ -10,6 +10,7 @@ import {
   type UsersRepository,
 } from "@/lib/repositories/users-repository";
 import { checkoutReturnHref, routes } from "@/lib/routes";
+import { isTestModeSecretKey } from "@/lib/stripe/client";
 import {
   getStripeGateway,
   type CheckoutLink,
@@ -171,3 +172,8 @@ export const getBillingService = (): BillingService => {
     },
   });
 };
+
+// Reads only the key's prefix and needs no Stripe client, so pages can call
+// it during render even while billing is unconfigured.
+export const isBillingTestMode = (): boolean =>
+  isTestModeSecretKey(getServerEnv().STRIPE_SECRET_KEY);
