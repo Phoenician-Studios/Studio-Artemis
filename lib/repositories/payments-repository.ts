@@ -1,0 +1,27 @@
+import "server-only";
+import type { Firestore } from "firebase-admin/firestore";
+import { createEntityCollection } from "@/lib/repositories/entity-collection";
+import { paymentSchema } from "@/lib/validation/payment";
+
+// The caller picks the id (the Checkout Session id) so webhook retries
+// overwrite one document instead of creating duplicates.
+export const createPaymentsRepository = (db: Firestore) => {
+  const payments = createEntityCollection(db, "payments", paymentSchema);
+  const { collection } = payments;
+
+  const listAll = () => payments.list(collection.orderBy("createdAt", "desc"));
+
+  const listByUid = (uid: string) =>
+    payments.list(
+      collection.where("uid", "==", uid).orderBy("createdAt", "desc"),
+    );
+
+  return {
+    findById: payments.findById,
+    save: payments.save,
+    listAll,
+    listByUid,
+  };
+};
+
+export type PaymentsRepository = ReturnType<typeof createPaymentsRepository>;

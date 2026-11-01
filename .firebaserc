@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "demo-studio-artemis",
+    "prod": "studio-artemis-app"
+  }
+}
