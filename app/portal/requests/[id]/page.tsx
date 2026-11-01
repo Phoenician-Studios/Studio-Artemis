@@ -1,14 +1,14 @@
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PortalPage } from "@/components/portal/portal-page";
 import { RequestDetails } from "@/components/portal/request-details";
 import { requireUser } from "@/lib/auth/current-user";
 import { portalRequestHref, routes } from "@/lib/routes";
+import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import { getClientPortalService } from "@/lib/services/client-portal-service";
 
-export const metadata: Metadata = { title: "Request" };
+export const metadata = privatePageMetadata("Request");
 
 const PortalRequestPage = async ({
   params,

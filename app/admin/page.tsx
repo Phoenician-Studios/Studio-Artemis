@@ -1,18 +1,15 @@
-import type { Metadata } from "next";
 import { AdminPage } from "@/components/admin/admin-page";
 import { RequestStatusFilter } from "@/components/admin/request-status-filter";
 import { RequestsTable } from "@/components/admin/requests-table";
 import { requireAdmin } from "@/lib/auth/current-user";
 import { requestStatusLabel } from "@/lib/content/request-statuses";
 import { routes } from "@/lib/routes";
+import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import { getAdminRequestService } from "@/lib/services/admin-request-service";
 import type { ProjectRequestStatus } from "@/lib/types/models";
 import { requestStatusFilterSchema } from "@/lib/validation/admin";
 
-export const metadata: Metadata = {
-  title: "Admin",
-  robots: { index: false, follow: false },
-};
+export const metadata = privatePageMetadata("Admin");
 
 const emptyMessage = (status?: ProjectRequestStatus) =>
   status

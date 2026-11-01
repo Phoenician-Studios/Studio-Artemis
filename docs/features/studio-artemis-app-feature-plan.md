@@ -6,10 +6,10 @@ Marketing site, project intake, client accounts, and Stripe billing for Studio A
 
 | Field | Value |
 |-------|-------|
-| Status | planned |
+| Status | shipped (v1 complete, awaiting go-live) |
 | Owner session | Overnight orchestrator session, one session per GitHub issue |
 | Last updated | 2026-11-01 |
-| Related PR / branch | none |
+| Related PR / branch | #11 to #19, plus the SEO, accessibility and e2e PR for #10 |
 
 ## Goals (v1)
 
@@ -39,7 +39,9 @@ Each todo is one GitHub issue and one PR. Waves run in order; issues inside a wa
 
 ## Current state
 
-Empty repo. Designs exported from the design canvas into [`docs/design/`](../design/) (`*.dc.html` artboards; open in a browser to read the markup, styles are inline). Brand tokens in [`docs/design/Brand.dc.html`](../design/Brand.dc.html).
+All ten issues are built. The marketing site, intake wizard, auth and portal, Stripe billing and admin view run on Vercel at studioartemis.io against the `studio-artemis-app` Firebase project and the Stripe sandbox (a Test mode banner shows on billing). Every public page has metadata, a canonical URL and a branded share image; `sitemap.xml` and `robots.txt` are generated. CI runs lint, typecheck, unit, emulator and Playwright e2e (with axe) on every PR. What's left is the owner's go-live checklist in the [README](../../README.md#go-live-checklist).
+
+Designs live in [`docs/design/`](../design/) (`*.dc.html` artboards; open in a browser to read the markup, styles are inline). Brand tokens in [`docs/design/Brand.dc.html`](../design/Brand.dc.html).
 
 ## Design
 
@@ -96,13 +98,13 @@ Created per issue; see each issue's "Files" section.
 
 ## Acceptance criteria
 
-- [ ] CI (lint, typecheck, unit, rules tests, build) green on `main`.
-- [ ] Homepage, Privacy, Terms, Start a project match the designs at 1440px and 375px.
-- [ ] Wizard submission creates a `projectRequests` doc (emulator).
-- [ ] Sign-up and sign-in reach `/portal`; signed-out users are redirected.
-- [ ] Checkout session created for a deposit and for each plan; webhook fixtures write `payments`/`subscriptions`.
-- [ ] Admin can list requests and generate a payment link.
-- [ ] Playwright smoke suite passes.
+- [x] CI (lint, typecheck, unit, rules tests, build) green on `main`.
+- [x] Homepage, Privacy, Terms, Start a project match the designs at 1440px and 375px.
+- [x] Wizard submission creates a `projectRequests` doc (emulator).
+- [x] Sign-up and sign-in reach `/portal`; signed-out users are redirected.
+- [x] Checkout session created for a deposit and for each plan; webhook fixtures write `payments`/`subscriptions`.
+- [x] Admin can list requests and generate a payment link.
+- [x] Playwright smoke suite passes.
 
 ## Handoff
 
@@ -110,19 +112,22 @@ Created per issue; see each issue's "Files" section.
 
 ### Done so far
 
-- Designs exported to `docs/design/`, plan written, GitHub issues created.
+- Waves A to E shipped as PRs #11 to #19 and the #10 PR: scaffold, homepage, Privacy and Terms, Firebase foundation, auth and portal shell, intake wizard, Stripe billing, client portal, admin view, then SEO, accessibility and the e2e smoke suite.
+- `npm run stripe:seed` has seeded the Stripe sandbox; Firestore rules are deployed to `studio-artemis-app`.
+- Axe reports zero serious or critical WCAG A/AA violations on public, auth, portal and admin pages.
 
 ### Remaining work
 
-- All waves, starting with the Scaffold issue.
+- The owner's [go-live checklist](../../README.md#go-live-checklist): Firestore rules and indexes deploy, Auth providers and domains, admin claim, Customer Portal config, webhook endpoint and `STRIPE_WEBHOOK_SECRET`, live Stripe keys and `stripe:seed -- --live`, booking URL.
+- Nice to have: a "Pay" button in the portal for outstanding admin payment links (payments don't store the Checkout URL today), and query limits on the portal overview (it loads all records, then slices).
 
 ### Blockers / risks
 
-- Real Firebase project and Stripe keys not provisioned yet (by design).
-- Greptile must be installed on the repo for the review loop.
+- Payments and plans only update once the Stripe webhook endpoint and `STRIPE_WEBHOOK_SECRET` are configured on Vercel.
+- Admin payment links are Checkout Sessions, which expire after 24 hours.
 
 ### Pointers for the next agent
 
-- Start at: the GitHub issue you were assigned, then `CLAUDE.md`.
+- Start at: the [README](../../README.md), then `CLAUDE.md`.
 - Do not: read SDKs from components, hardcode Stripe price IDs, trust Checkout redirect params, or commit secrets.
-- Verify with: `npm run lint && npm run typecheck && npm test && npm run build`, plus browser screenshots against `docs/design/`.
+- Verify with: `npm run lint && npm run typecheck && npm test && npm run test:rules && npm run test:e2e && npm run build`, plus browser screenshots against `docs/design/`.

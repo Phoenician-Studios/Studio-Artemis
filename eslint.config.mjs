@@ -37,6 +37,8 @@ const eslintConfig = defineConfig([
     // Next.js route files and tool configs must use default exports.
     files: [
       "app/**/{page,layout,loading,error,not-found,template,default,global-error}.tsx",
+      "app/**/{icon,apple-icon,opengraph-image,twitter-image}.tsx",
+      "app/{sitemap,robots,manifest}.ts",
       "*.config.{ts,mts,mjs}",
     ],
     rules: { "import/no-default-export": "off" },

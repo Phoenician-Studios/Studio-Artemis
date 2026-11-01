@@ -1,0 +1,46 @@
+import type { Page } from "@playwright/test";
+import { routes, signInHref } from "@/lib/routes";
+
+export type Account = { name: string; email: string; password: string };
+
+export const testPassword = "correct horse battery";
+
+// Unique per call, so tests can run in parallel against one emulator.
+export const uniqueSuffix = () =>
+  `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+
+export const newAccount = (name = "Ada Lovelace"): Account => ({
+  name,
+  email: `e2e-${uniqueSuffix()}@example.com`,
+  password: testPassword,
+});
+
+export const submitSignUpForm = async (page: Page, account: Account) => {
+  await page.getByLabel("Name").fill(account.name);
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Password").fill(account.password);
+  await page.getByRole("button", { name: "Create account" }).click();
+};
+
+export const submitSignInForm = async (
+  page: Page,
+  { email, password }: Pick<Account, "email" | "password">,
+) => {
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+};
+
+export const signUp = async (page: Page, account: Account) => {
+  await page.goto(routes.signUp);
+  await submitSignUpForm(page, account);
+};
+
+export const signIn = async (
+  page: Page,
+  account: Pick<Account, "email" | "password">,
+  returnTo?: string,
+) => {
+  await page.goto(signInHref(returnTo));
+  await submitSignInForm(page, account);
+};

@@ -3,17 +3,18 @@ import { Container } from "@/components/layout/container";
 import { Eyebrow } from "@/components/marketing/eyebrow";
 import { headingIdFor } from "@/components/marketing/section";
 import { Button } from "@/components/ui/button";
+import { heroContent } from "@/lib/content/hero";
 import { homeSectionHref, routes } from "@/lib/routes";
 
 export const HeroSection = () => (
   <section id="top" aria-labelledby={headingIdFor("top")}>
     <Container className="flex flex-col gap-7 pt-24 pb-28">
-      <Eyebrow>Web · Software · Mobile · AI</Eyebrow>
+      <Eyebrow>{heroContent.eyebrow}</Eyebrow>
       <h1
         id={headingIdFor("top")}
         className="max-w-[960px] font-heading text-[clamp(44px,7vw,88px)] leading-[1.02] font-bold tracking-[-0.02em]"
       >
-        We build software that hits the mark.
+        {heroContent.headline}
       </h1>
       <p className="max-w-[640px] text-xl text-muted-foreground">
         Studio Artemis designs and develops custom websites, web apps and mobile

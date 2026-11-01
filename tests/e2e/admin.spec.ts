@@ -1,23 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { newAccount, signIn, signUp, uniqueSuffix } from "./support/accounts";
 import {
   createAdminAccount,
-  newAccount,
   seedGuestProjectRequest,
-  type Account,
 } from "./support/emulators";
 
 // Runs against the emulators; Stripe calls go to the stand-in started by
 // playwright.config.ts, which hands out fake Checkout links.
-const signIn = async (page: Page, account: Account, next: string) => {
-  await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
-  await page.getByLabel("Email").fill(account.email);
-  await page.getByLabel("Password").fill(account.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(next);
-};
-
-const uniqueSuffix = () => `${Date.now()}${Math.floor(Math.random() * 1e6)}`;
-
 test("signed-out visitors are sent to sign in", async ({ page }) => {
   await page.goto("/admin");
 
@@ -25,12 +14,7 @@ test("signed-out visitors are sent to sign in", async ({ page }) => {
 });
 
 test("clients without the admin claim get a 404", async ({ page }) => {
-  const client = newAccount("Ada Lovelace");
-  await page.goto("/sign-up");
-  await page.getByLabel("Name").fill(client.name);
-  await page.getByLabel("Email").fill(client.email);
-  await page.getByLabel("Password").fill(client.password);
-  await page.getByRole("button", { name: "Create account" }).click();
+  await signUp(page, newAccount());
   await expect(page).toHaveURL("/portal");
 
   await page.goto("/admin");
@@ -55,6 +39,7 @@ test.describe("an admin", () => {
     await seedGuestProjectRequest(client);
 
     await signIn(page, admin, "/admin");
+    await expect(page).toHaveURL("/admin");
     await page.getByRole("link", { name: "New", exact: true }).click();
     await expect(page).toHaveURL("/admin?status=new");
     await page.getByRole("link", { name: client.name }).click();

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { catalogPrices } from "@/lib/stripe/catalog";
-import { assertTestModeKey, seedCatalog } from "@/lib/stripe/seed-catalog";
+import { assertSeedKey, seedCatalog } from "@/lib/stripe/seed-catalog";
 
 type StoredPrice = {
   id: string;
@@ -49,15 +49,26 @@ const everyProductId = [
   "studio_artemis_ai_assistant",
 ];
 
-describe("assertTestModeKey", () => {
-  it("accepts a test-mode secret key", () => {
-    expect(() => assertTestModeKey("sk_test_abc")).not.toThrow();
+describe("assertSeedKey", () => {
+  it("accepts a test-mode secret key in test mode", () => {
+    expect(() => assertSeedKey("sk_test_abc", "test")).not.toThrow();
   });
 
   it.each([undefined, "", "sk_live_abc", "rk_live_abc", "pk_test_abc"])(
-    "refuses %s",
+    "refuses %s in test mode",
     (key) => {
-      expect(() => assertTestModeKey(key)).toThrow(/sk_test_/);
+      expect(() => assertSeedKey(key, "test")).toThrow(/sk_test_/);
+    },
+  );
+
+  it("accepts a live secret key only when live mode is asked for", () => {
+    expect(() => assertSeedKey("sk_live_abc", "live")).not.toThrow();
+  });
+
+  it.each([undefined, "sk_test_abc", "rk_live_abc", "pk_live_abc"])(
+    "refuses %s in live mode",
+    (key) => {
+      expect(() => assertSeedKey(key, "live")).toThrow(/sk_live_/);
     },
   );
 });

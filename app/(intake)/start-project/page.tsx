@@ -1,14 +1,16 @@
-import type { Metadata } from "next";
 import { IntakeWizard } from "@/components/intake/intake-wizard";
 import { Container } from "@/components/layout/container";
 import { clientEnv } from "@/lib/env";
+import { routes } from "@/lib/routes";
+import { publicPageMetadata } from "@/lib/seo/page-metadata";
 import { submitProjectRequest } from "./actions";
 
-export const metadata = {
+export const metadata = publicPageMetadata({
   title: "Start a project",
   description:
     "Tell Studio Artemis what you want to build. Three quick steps, and we reply within one business day.",
-} satisfies Metadata;
+  path: routes.startProject,
+});
 
 const StartProjectPage = () => (
   <Container className="max-w-[808px] pt-12 pb-24">

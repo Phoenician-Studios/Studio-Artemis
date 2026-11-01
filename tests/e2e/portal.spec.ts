@@ -1,25 +1,14 @@
-import { expect, test, type Page } from "@playwright/test";
-import {
-  seedClient,
-  seedPassword,
-  uniqueSuffix,
-  type SeededClient,
-} from "./support/portal-seed";
-
-const signIn = async (page: Page, client: SeededClient) => {
-  await page.goto("/sign-in");
-  await page.getByLabel("Email").fill(client.email);
-  await page.getByLabel("Password").fill(seedPassword);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL("/portal");
-};
+import { expect, test } from "@playwright/test";
+import { newAccount, signIn, signUp, testPassword } from "./support/accounts";
+import { seedClient } from "./support/emulators";
 
 test("a client sees their own request and payment, never another client's", async ({
   page,
 }) => {
   const ada = await seedClient("Ada");
   const grace = await seedClient("Grace");
-  await signIn(page, ada);
+  await signIn(page, { email: ada.email, password: testPassword });
+  await expect(page).toHaveURL("/portal");
 
   await expect(page.getByText("Quote sent").first()).toBeVisible();
   await expect(page.getByText(ada.paymentDescription)).toBeVisible();
@@ -45,11 +34,7 @@ test("a client sees their own request and payment, never another client's", asyn
 });
 
 test("a new client sees empty states and the plans", async ({ page }) => {
-  await page.goto("/sign-up");
-  await page.getByLabel("Name").fill("Lin Wei");
-  await page.getByLabel("Email").fill(`lin-${uniqueSuffix()}@example.com`);
-  await page.getByLabel("Password").fill(seedPassword);
-  await page.getByRole("button", { name: "Create account" }).click();
+  await signUp(page, newAccount("Lin Wei"));
   await expect(page).toHaveURL("/portal");
 
   await expect(

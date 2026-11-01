@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
 import { AuthCard } from "@/components/auth/auth-card";
 import { AuthPageLink } from "@/components/auth/auth-page-link";
 import { SignUpForm } from "@/components/auth/sign-up-form";
 import { Container } from "@/components/layout/container";
 import { routes } from "@/lib/routes";
+import { privatePageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = { title: "Create an account" };
+export const metadata = privatePageMetadata("Create an account");
 
 const SignUpPage = () => (
   <Container className="flex justify-center py-12 sm:py-20">

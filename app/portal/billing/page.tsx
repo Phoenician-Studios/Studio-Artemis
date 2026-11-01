@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { BillingActionButton } from "@/components/billing/billing-action-button";
 import {
   PlanOptions,
@@ -15,12 +14,13 @@ import { PortalSection } from "@/components/portal/portal-section";
 import { requireUser } from "@/lib/auth/current-user";
 import { planOffers } from "@/lib/content/plan-offers";
 import { routes } from "@/lib/routes";
+import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import { isBillingTestMode } from "@/lib/services/billing-service";
 import { getClientPortalService } from "@/lib/services/client-portal-service";
 import { parseCheckoutOutcome } from "@/lib/validation/checkout-outcome";
 import { openCustomerPortal, startPlanCheckout } from "./actions";
 
-export const metadata: Metadata = { title: "Billing" };
+export const metadata = privatePageMetadata("Billing");
 
 const planOptions: PlanOption[] = planOffers.map((offer) => ({
   ...offer,

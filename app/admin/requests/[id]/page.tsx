@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { changeRequestStatus, createPaymentLink } from "@/app/admin/actions";
 import { AdminPage } from "@/components/admin/admin-page";
@@ -9,6 +8,7 @@ import { RequestStatusSelect } from "@/components/admin/request-status-select";
 import { RequestSummary } from "@/components/admin/request-summary";
 import { requireAdmin } from "@/lib/auth/current-user";
 import { adminRequestHref, routes } from "@/lib/routes";
+import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import {
   getAdminRequestService,
   type RequestDetail,
@@ -16,10 +16,7 @@ import {
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import { requestIdSchema } from "@/lib/validation/admin";
 
-export const metadata: Metadata = {
-  title: "Project request",
-  robots: { index: false, follow: false },
-};
+export const metadata = privatePageMetadata("Project request");
 
 const findRequestDetail = async (id: string): Promise<RequestDetail> => {
   const requestId = requestIdSchema.safeParse(id);

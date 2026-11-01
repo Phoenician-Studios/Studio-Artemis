@@ -1,5 +1,6 @@
 import "server-only";
-import { clientEnv, getServerEnv } from "@/lib/env";
+import { absoluteUrl } from "@/lib/absolute-url";
+import { getServerEnv } from "@/lib/env";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
   createPaymentsRepository,
@@ -240,9 +241,6 @@ export const createBillingService = ({
 };
 
 export type BillingService = ReturnType<typeof createBillingService>;
-
-const absoluteUrl = (path: string) =>
-  new URL(path, clientEnv.NEXT_PUBLIC_SITE_URL).toString();
 
 export const getBillingService = (): BillingService => {
   const db = getAdminFirestore();
