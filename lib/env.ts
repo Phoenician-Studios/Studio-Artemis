@@ -10,6 +10,12 @@ const optionalString = () =>
     z.string().optional(),
   );
 
+const optionalUrl = () =>
+  z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.url({ protocol: /^https?$/ }).optional(),
+  );
+
 const stringWithDefault = (fallback: string) =>
   z.preprocess(
     (value) => (value === "" ? undefined : value),
@@ -18,6 +24,8 @@ const stringWithDefault = (fallback: string) =>
 
 const clientEnvSchema = z.object({
   NEXT_PUBLIC_SITE_URL: z.url().default("http://localhost:3000"),
+  // Discovery call scheduler; the "Book a call" button hides until it is set.
+  NEXT_PUBLIC_BOOKING_URL: optionalUrl(),
   // The defaults let the client SDK boot against the emulators with no setup.
   NEXT_PUBLIC_FIREBASE_API_KEY: stringWithDefault("demo-api-key"),
   NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: stringWithDefault(
@@ -59,6 +67,7 @@ export const parseServerEnv = (source: EnvSource): ServerEnv =>
 // `process.env.NAME` reads, so each one is listed explicitly here.
 export const clientEnv = parseClientEnv({
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+  NEXT_PUBLIC_BOOKING_URL: process.env.NEXT_PUBLIC_BOOKING_URL,
   NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:
     process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,

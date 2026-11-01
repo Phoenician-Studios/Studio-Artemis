@@ -1,0 +1,129 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { IntakeWizard } from "@/components/intake/intake-wizard";
+import type { ActionResult } from "@/lib/types/action-result";
+
+const succeed = async (): Promise<ActionResult> => ({ status: "success" });
+
+const continueButton = () => screen.getByRole("button", { name: "Continue" });
+
+const completeFirstTwoSteps = async () => {
+  await userEvent.click(screen.getByRole("button", { name: /Mobile app/ }));
+  await userEvent.click(continueButton());
+  await userEvent.click(screen.getByRole("button", { name: "$25k+" }));
+  await userEvent.click(screen.getByRole("button", { name: "Flexible" }));
+  await userEvent.click(continueButton());
+};
+
+const fillContactDetails = async () => {
+  await userEvent.type(screen.getByLabelText("Name"), "Grace Hopper");
+  await userEvent.type(screen.getByLabelText("Email"), "grace@example.com");
+  await userEvent.type(screen.getByLabelText("Company"), "Navy");
+  await userEvent.type(
+    screen.getByLabelText("What problem should this solve?"),
+    "Crew scheduling.",
+  );
+};
+
+describe("IntakeWizard", () => {
+  it("opens on step one with Back hidden", () => {
+    render(<IntakeWizard submit={succeed} />);
+
+    expect(screen.getByText("Step 1 of 3")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "What are we building?" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  });
+
+  it("explains why it cannot continue", async () => {
+    render(<IntakeWizard submit={succeed} />);
+
+    await userEvent.click(continueButton());
+
+    expect(screen.getByText("Pick at least one service.")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 3")).toBeInTheDocument();
+  });
+
+  it("walks to the contact step and summarises the picks", async () => {
+    render(<IntakeWizard submit={succeed} />);
+
+    await completeFirstTwoSteps();
+
+    expect(screen.getByText("Step 3 of 3")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Tell us about you" }),
+    ).toHaveFocus();
+    expect(
+      screen.getByText(/Mobile app · \$25k\+ · Flexible/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Send request" }),
+    ).toBeInTheDocument();
+  });
+
+  it("marks invalid contact fields", async () => {
+    render(<IntakeWizard submit={succeed} />);
+    await completeFirstTwoSteps();
+
+    await userEvent.click(screen.getByRole("button", { name: "Send request" }));
+
+    expect(screen.getByLabelText("Email")).toHaveAccessibleDescription(
+      "Enter a valid email address.",
+    );
+    expect(screen.getByLabelText("Email")).toBeInvalid();
+  });
+
+  it("sends the request and shows the booking link", async () => {
+    const submit = vi.fn(succeed);
+    render(
+      <IntakeWizard submit={submit} bookingUrl="https://cal.com/artemis" />,
+    );
+    await completeFirstTwoSteps();
+    await fillContactDetails();
+
+    await userEvent.click(screen.getByRole("button", { name: "Send request" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Request received." }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Book a call" })).toHaveAttribute(
+      "href",
+      "https://cal.com/artemis",
+    );
+    expect(screen.queryByText(/Step \d of 3/)).toBeNull();
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({ services: ["mobile-app"], honeypot: "" }),
+    );
+  });
+
+  it("hides Book a call when no booking link is configured", async () => {
+    render(<IntakeWizard submit={succeed} />);
+    await completeFirstTwoSteps();
+    await fillContactDetails();
+
+    await userEvent.click(screen.getByRole("button", { name: "Send request" }));
+
+    await screen.findByRole("heading", { name: "Request received." });
+    expect(screen.queryByRole("link", { name: "Book a call" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Back to site" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+  });
+
+  it("shows a failed submission as an alert", async () => {
+    render(
+      <IntakeWizard
+        submit={async () => ({ status: "error", message: "Slow down." })}
+      />,
+    );
+    await completeFirstTwoSteps();
+    await fillContactDetails();
+
+    await userEvent.click(screen.getByRole("button", { name: "Send request" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Slow down.");
+  });
+});

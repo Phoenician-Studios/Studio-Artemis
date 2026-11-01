@@ -1,6 +1,10 @@
 import type { z } from "zod";
 import type { paymentSchema } from "@/lib/validation/payment";
-import type { projectRequestSchema } from "@/lib/validation/project-request";
+import type {
+  projectRequestInputSchema,
+  projectRequestSchema,
+  projectRequestSubmissionSchema,
+} from "@/lib/validation/project-request";
 import type { subscriptionSchema } from "@/lib/validation/subscription";
 import type { userSchema } from "@/lib/validation/user";
 
@@ -13,6 +17,13 @@ export type UserRole = UserData["role"];
 export type ProjectRequestData = z.infer<typeof projectRequestSchema>;
 export type ProjectRequest = WithId<ProjectRequestData>;
 export type ProjectRequestStatus = ProjectRequestData["status"];
+export type ProjectRequestInput = z.output<typeof projectRequestInputSchema>;
+export type ProjectRequestSubmission = z.output<
+  typeof projectRequestSubmissionSchema
+>;
+export type ServiceId = ProjectRequestData["services"][number];
+export type BudgetId = ProjectRequestData["budget"];
+export type TimelineId = ProjectRequestData["timeline"];
 
 export type PaymentData = z.infer<typeof paymentSchema>;
 export type Payment = WithId<PaymentData>;

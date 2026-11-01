@@ -24,6 +24,31 @@ describe("parseClientEnv", () => {
   });
 });
 
+describe("NEXT_PUBLIC_BOOKING_URL", () => {
+  it("is optional, and blank counts as unset", () => {
+    expect(parseClientEnv({}).NEXT_PUBLIC_BOOKING_URL).toBeUndefined();
+    expect(
+      parseClientEnv({ NEXT_PUBLIC_BOOKING_URL: "" }).NEXT_PUBLIC_BOOKING_URL,
+    ).toBeUndefined();
+  });
+
+  it("accepts a booking link", () => {
+    const env = parseClientEnv({
+      NEXT_PUBLIC_BOOKING_URL: "https://cal.com/studio-artemis/discovery",
+    });
+
+    expect(env.NEXT_PUBLIC_BOOKING_URL).toBe(
+      "https://cal.com/studio-artemis/discovery",
+    );
+  });
+
+  it("rejects a booking link that is not a URL", () => {
+    expect(() =>
+      parseClientEnv({ NEXT_PUBLIC_BOOKING_URL: "cal.com" }),
+    ).toThrow();
+  });
+});
+
 describe("getServerEnv", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
