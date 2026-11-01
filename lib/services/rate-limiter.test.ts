@@ -67,4 +67,23 @@ describe("createInMemoryRateLimiter", () => {
 
     expect(await limiter.tryConsume("a")).toBe(true);
   });
+
+  it("forgets clients whose hits have all expired", async () => {
+    const clock = createClock();
+    const limiter = createInMemoryRateLimiter({
+      limit: 5,
+      windowMs: 1000,
+      now: clock.now,
+    });
+
+    for (let client = 0; client < 100; client += 1) {
+      await limiter.tryConsume(`client-${client}`);
+    }
+    expect(limiter.trackedClientCount()).toBe(100);
+
+    clock.advance(1000);
+    await limiter.tryConsume("newcomer");
+
+    expect(limiter.trackedClientCount()).toBe(1);
+  });
 });
