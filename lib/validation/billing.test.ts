@@ -10,17 +10,25 @@ describe("paymentLinkSchema", () => {
     ["2,375.50", 237550],
     ["$4,750", 475000],
     [" 0.50 ", 50],
+    ["100,000", 10000000],
     ["19.9", 1990],
   ])("reads %s dollars as %i cents", (amount, cents) => {
     expect(parse(amount).data?.amount).toBe(cents);
   });
 
-  it.each(["", "abc", "12.345", "-5", "1e3"])(
-    "rejects the amount %j",
-    (amount) => {
-      expect(parse(amount).success).toBe(false);
-    },
-  );
+  it.each([
+    "",
+    "abc",
+    "12.345",
+    "-5",
+    "1e3",
+    "100,50",
+    "1,0000",
+    ",100",
+    "1,,000",
+  ])("rejects the amount %j", (amount) => {
+    expect(parse(amount).success).toBe(false);
+  });
 
   it("rejects amounts below Stripe's 50 cent minimum", () => {
     expect(parse("0.49").error?.issues[0]?.message).toMatch(/\$0\.50/);

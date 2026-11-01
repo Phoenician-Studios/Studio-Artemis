@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { PaymentLinkDialog } from "@/components/admin/payment-link-dialog";
@@ -96,6 +96,25 @@ describe("PaymentLinkDialog", () => {
     await user.click(screen.getByRole("button", { name: "Done" }));
     await user.click(screen.getByRole("button", { name: "Request payment" }));
 
+    expect(screen.getByLabelText("Amount (USD)")).toHaveValue("");
+  });
+
+  it("ignores a link that finishes after the dialog was closed", async () => {
+    let finish: (result: ActionResult<{ url: string }>) => void = () => {};
+    const user = renderDialog(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await openAndFill(user, "100");
+    await user.click(screen.getByRole("button", { name: "Create link" }));
+
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Request payment" }));
+    await act(async () => finish({ status: "success", url: checkoutUrl }));
+
+    expect(screen.queryByLabelText("Payment link")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Amount (USD)")).toHaveValue("");
   });
 });

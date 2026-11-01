@@ -1,7 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState, useTransition, type ComponentProps } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ComponentProps,
+} from "react";
 import {
   Controller,
   useForm,
@@ -82,6 +88,15 @@ export const PaymentLinkForm = ({
 }: PaymentLinkFormProps) => {
   const [isPending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string>();
+  // The dialog unmounts the form when it closes; a link that finishes after
+  // that belongs to a dismissed request and must not reappear on reopening.
+  const isMounted = useRef(false);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
   const form = useForm<PaymentLinkInput, unknown, PaymentLink>({
     resolver: zodResolver(paymentLinkSchema),
     defaultValues,
@@ -93,6 +108,7 @@ export const PaymentLinkForm = ({
     setFormError(undefined);
     startTransition(async () => {
       const result = await onCreate(form.getValues());
+      if (!isMounted.current) return;
       if (result.status === "error") {
         setFormError(result.message);
         return;
