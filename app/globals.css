@@ -90,4 +90,22 @@
   body {
     @apply bg-background text-[17px] leading-[1.6] text-foreground antialiased;
   }
+  /* Tailwind v4's preflight gives buttons the default arrow cursor. Anything
+     clickable gets the pointer back, and disabled controls say so. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="option"]:not([data-disabled]),
+  [role="tab"]:not([aria-disabled="true"]),
+  label[for],
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled {
+    cursor: not-allowed;
+  }
+  ::selection {
+    @apply bg-primary/30 text-foreground;
+  }
 }

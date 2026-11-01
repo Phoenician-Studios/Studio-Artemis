@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SignOutButton } from "@/components/portal/sign-out-button";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
 const endSession = vi.hoisted(() => vi.fn(async () => undefined));

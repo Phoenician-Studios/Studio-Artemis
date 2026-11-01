@@ -19,10 +19,8 @@ export const WizardNav = ({
     <Button
       type="button"
       variant="outline"
-      className={cn(
-        "h-auto px-7 py-3.5 text-[17px] font-normal",
-        !canGoBack && "invisible",
-      )}
+      size="lg"
+      className={cn("font-medium", !canGoBack && "invisible")}
       aria-hidden={!canGoBack}
       tabIndex={canGoBack ? undefined : -1}
       disabled={isBusy}
@@ -31,11 +29,7 @@ export const WizardNav = ({
       Back
     </Button>
     {/* Submits the surrounding form, so Enter in a field also continues. */}
-    <Button
-      type="submit"
-      className="h-auto px-8 py-3.5 text-[17px]"
-      disabled={isBusy}
-    >
+    <Button type="submit" size="lg" disabled={isBusy}>
       {nextLabel}
     </Button>
   </div>

@@ -44,3 +44,10 @@ export const signIn = async (
   await page.goto(signInHref(returnTo));
   await submitSignInForm(page, account);
 };
+
+// On phones the account controls live in the sidebar drawer.
+export const signOut = async (page: Page) => {
+  const menuButton = page.getByRole("button", { name: "Menu" });
+  if (await menuButton.isVisible()) await menuButton.click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+};

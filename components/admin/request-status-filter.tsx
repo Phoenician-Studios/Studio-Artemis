@@ -25,10 +25,10 @@ export const RequestStatusFilter = ({ current }: RequestStatusFilterProps) => (
           href={adminRequestsHref(id)}
           aria-current={isCurrent ? "page" : undefined}
           className={cn(
-            "rounded-full border px-4 py-1.5 text-sm transition-colors",
+            "inline-flex h-9 items-center rounded-full border px-4 text-sm font-medium transition-colors",
             isCurrent
               ? "border-primary bg-primary text-primary-foreground"
-              : "border-input text-muted-foreground hover:text-foreground",
+              : "border-input text-muted-foreground hover:bg-secondary hover:text-foreground",
           )}
         >
           {label}

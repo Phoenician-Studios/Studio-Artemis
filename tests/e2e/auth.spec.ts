@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   newAccount,
+  signOut,
   signUp,
   submitSignInForm,
   submitSignUpForm,
@@ -26,7 +27,7 @@ test("sign up, land on the portal, sign out and get redirected", async ({
     page.getByRole("heading", { name: "Welcome, Ada Lovelace" }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page).toHaveURL("/sign-in");
 
   await page.goto("/portal");
@@ -37,7 +38,7 @@ test("sign in returns to the page that asked for it", async ({ page }) => {
   const account = newAccount();
   await signUp(page, account);
   await expect(page).toHaveURL("/portal");
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page).toHaveURL("/sign-in");
 
   await page.goto("/portal/billing");
@@ -61,7 +62,7 @@ test("a wrong password is explained", async ({ page }) => {
   const account = newAccount();
   await signUp(page, account);
   await expect(page).toHaveURL("/portal");
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page).toHaveURL("/sign-in");
 
   await submitSignInForm(page, { ...account, password: "not the password" });
