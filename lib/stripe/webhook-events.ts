@@ -88,6 +88,7 @@ export const billingEventFromCheckoutSession = (
     );
   }
 
+  const projectRequestId = session.metadata?.projectRequestId;
   return {
     kind: "payment",
     owner: {
@@ -96,6 +97,7 @@ export const billingEventFromCheckoutSession = (
     },
     payment: {
       id: session.id,
+      ...(projectRequestId && { projectRequestId }),
       checkoutSessionId: session.id,
       invoiceId: null,
       paymentIntentId: idOf(session.payment_intent),

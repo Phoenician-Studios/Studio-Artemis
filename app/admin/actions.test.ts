@@ -1,0 +1,158 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
+import { changeRequestStatus, createPaymentLink } from "./actions";
+
+const adminRequests = vi.hoisted(() => ({ changeStatus: vi.fn() }));
+const billing = vi.hoisted(() => ({ createRequestPaymentLink: vi.fn() }));
+const refresh = vi.hoisted(() => vi.fn());
+const requireAdmin = vi.hoisted(() => vi.fn());
+
+vi.mock("next/cache", () => ({ refresh }));
+vi.mock("@/lib/auth/current-user", () => ({ requireAdmin }));
+vi.mock("@/lib/services/admin-request-service", () => ({
+  getAdminRequestService: () => adminRequests,
+}));
+vi.mock("@/lib/services/billing-service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/services/billing-service")>()),
+  getBillingService: () => billing,
+}));
+
+const { BillingProfileNotFoundError } =
+  await import("@/lib/services/billing-service");
+
+const admin = {
+  uid: "admin-uid",
+  email: "owner@example.com",
+  name: "Owner",
+  isAdmin: true,
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  requireAdmin.mockResolvedValue(admin);
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+
+describe("changeRequestStatus", () => {
+  it("moves the request to the new status and refreshes the page", async () => {
+    expect(await changeRequestStatus("request-1", "contacted")).toEqual({
+      status: "success",
+    });
+    expect(adminRequests.changeStatus).toHaveBeenCalledWith(
+      "request-1",
+      "contacted",
+    );
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("stops at the admin check for everyone else", async () => {
+    requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
+
+    await expect(changeRequestStatus("request-1", "won")).rejects.toThrow(
+      "404",
+    );
+    expect(adminRequests.changeStatus).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["request-1", "archived"],
+    ["a/b", "won"],
+    [42, "won"],
+  ])("rejects the request %j with status %j", async (requestId, status) => {
+    expect((await changeRequestStatus(requestId, status)).status).toBe("error");
+    expect(adminRequests.changeStatus).not.toHaveBeenCalled();
+  });
+
+  it("explains that the request no longer exists", async () => {
+    adminRequests.changeStatus.mockRejectedValue(
+      new ProjectRequestNotFoundError("request-1"),
+    );
+
+    expect(await changeRequestStatus("request-1", "won")).toEqual({
+      status: "error",
+      message: expect.stringMatching(/no longer exists/),
+    });
+  });
+
+  it("shows a generic message when saving fails", async () => {
+    adminRequests.changeStatus.mockRejectedValue(new Error("UNAVAILABLE"));
+
+    expect(await changeRequestStatus("request-1", "won")).toEqual({
+      status: "error",
+      message: expect.stringMatching(/try again/),
+    });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("createPaymentLink", () => {
+  const form = { amount: "2,375", description: "Project deposit (50%)" };
+
+  it("creates a Checkout link for the request and returns its URL", async () => {
+    billing.createRequestPaymentLink.mockResolvedValue({
+      id: "cs_1",
+      url: "https://checkout.stripe.com/c/pay/cs_1",
+    });
+
+    expect(await createPaymentLink("request-1", form)).toEqual({
+      status: "success",
+      url: "https://checkout.stripe.com/c/pay/cs_1",
+    });
+    expect(billing.createRequestPaymentLink).toHaveBeenCalledWith({
+      projectRequestId: "request-1",
+      amount: 237500,
+      description: "Project deposit (50%)",
+    });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("stops at the admin check for everyone else", async () => {
+    requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
+
+    await expect(createPaymentLink("request-1", form)).rejects.toThrow("404");
+    expect(billing.createRequestPaymentLink).not.toHaveBeenCalled();
+  });
+
+  it("returns the first validation problem", async () => {
+    expect(
+      await createPaymentLink("request-1", { ...form, amount: "0.10" }),
+    ).toEqual({ status: "error", message: expect.stringMatching(/\$0\.50/) });
+    expect(billing.createRequestPaymentLink).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid request id", async () => {
+    expect((await createPaymentLink("", form)).status).toBe("error");
+  });
+
+  it("explains that the request no longer exists", async () => {
+    billing.createRequestPaymentLink.mockRejectedValue(
+      new ProjectRequestNotFoundError("request-1"),
+    );
+
+    expect(await createPaymentLink("request-1", form)).toEqual({
+      status: "error",
+      message: expect.stringMatching(/no longer exists/),
+    });
+  });
+
+  it("explains that a signed-in client's account is gone", async () => {
+    billing.createRequestPaymentLink.mockRejectedValue(
+      new BillingProfileNotFoundError("client-uid"),
+    );
+
+    expect(await createPaymentLink("request-1", form)).toEqual({
+      status: "error",
+      message: expect.stringMatching(/account no longer exists/),
+    });
+  });
+
+  it("shows a generic message when the link can't be created", async () => {
+    billing.createRequestPaymentLink.mockRejectedValue(new Error("ECONNRESET"));
+
+    expect(await createPaymentLink("request-1", form)).toEqual({
+      status: "error",
+      message: expect.stringMatching(/couldn't create the link/),
+    });
+  });
+});

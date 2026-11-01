@@ -161,3 +161,23 @@ describe("unclaimed project requests", () => {
     await assertSucceeds(asAdmin().doc("projectRequests/guest").get());
   });
 });
+
+describe("payments requested for a guest's project request", () => {
+  it("are readable only by admins", async () => {
+    await seed("payments/cs_guest", {
+      uid: null,
+      projectRequestId: "guest",
+      status: "pending",
+    });
+
+    await assertFails(asOwner().doc("payments/cs_guest").get());
+    await assertFails(
+      asOwner()
+        .collection("payments")
+        .where("projectRequestId", "==", "guest")
+        .get(),
+    );
+    await assertFails(asAnonymous().doc("payments/cs_guest").get());
+    await assertSucceeds(asAdmin().doc("payments/cs_guest").get());
+  });
+});

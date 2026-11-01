@@ -5,6 +5,7 @@ import {
   getStripe,
   getStripeWebhookSecret,
   isTestModeSecretKey,
+  stripeHostOptions,
 } from "@/lib/stripe/client";
 import { StripeNotConfiguredError } from "@/lib/stripe/errors";
 
@@ -27,6 +28,30 @@ describe("getStripe", () => {
 
     expect(stripe).toBeInstanceOf(Stripe);
     expect(getStripe()).toBe(stripe);
+  });
+});
+
+describe("stripeHostOptions", () => {
+  it("talks to Stripe itself by default", () => {
+    expect(stripeHostOptions({ NODE_ENV: "development" })).toEqual({});
+  });
+
+  it("points the SDK at a stand-in API for end-to-end tests", () => {
+    expect(
+      stripeHostOptions({
+        NODE_ENV: "development",
+        STRIPE_API_URL: "http://127.0.0.1:12111",
+      }),
+    ).toEqual({ host: "127.0.0.1", port: 12111, protocol: "http" });
+  });
+
+  it("never sends production keys anywhere but Stripe", () => {
+    expect(
+      stripeHostOptions({
+        NODE_ENV: "production",
+        STRIPE_API_URL: "http://127.0.0.1:12111",
+      }),
+    ).toEqual({});
   });
 });
 

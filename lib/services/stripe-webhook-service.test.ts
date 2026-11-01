@@ -165,6 +165,43 @@ describe("handleEvent", () => {
     expect(context.deps.stripeEvents.markProcessed).toHaveBeenCalled();
   });
 
+  it("records a project request's payment even when the client has no account", async () => {
+    const outcome = await context.deliver({
+      kind: "payment",
+      payment: { ...payment, projectRequestId: "request-1" },
+      owner: { uid: null, customerId: "cus_guest" },
+    });
+
+    expect(outcome).toEqual({ status: "processed" });
+    expect(context.deps.payments.store.get("cs_1")).toEqual({
+      ...payment,
+      projectRequestId: "request-1",
+      uid: null,
+    });
+  });
+
+  it("settles the pending payment an admin's link created", async () => {
+    context = setup({
+      payments: [
+        {
+          ...payment,
+          uid: null,
+          projectRequestId: "request-1",
+          paymentIntentId: null,
+          status: "pending",
+        },
+      ],
+    });
+
+    await context.deliver({
+      kind: "payment",
+      payment: { ...payment, projectRequestId: "request-1" },
+      owner: { uid: null, customerId: "cus_guest" },
+    });
+
+    expect(context.deps.payments.store.get("cs_1")?.status).toBe("paid");
+  });
+
   it("does not mark an event whose write failed, so Stripe retries it", async () => {
     context.deps.payments.replaceIf.mockRejectedValueOnce(
       new Error("Firestore down"),

@@ -75,6 +75,37 @@ describe("project requests repository", () => {
     expect(listed.map(({ id }) => id)).toEqual([second.id, first.id]);
   });
 
+  it("lists the requests in one status, newest first", async () => {
+    const older = await projectRequests.create(
+      buildRequest({
+        status: "quoted",
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      }),
+    );
+    const newer = await projectRequests.create(
+      buildRequest({
+        status: "quoted",
+        createdAt: new Date("2026-02-01T00:00:00.000Z"),
+      }),
+    );
+    await projectRequests.create(buildRequest({ status: "won" }));
+
+    const listed = await projectRequests.listByStatus("quoted");
+
+    expect(listed.map(({ id }) => id)).toEqual([newer.id, older.id]);
+  });
+
+  it("saves the Stripe customer billed for a guest request", async () => {
+    const created = await projectRequests.create(buildRequest({ uid: null }));
+
+    await projectRequests.setStripeCustomerId(created.id, "cus_guest");
+
+    expect(await projectRequests.findById(created.id)).toEqual({
+      ...created,
+      stripeCustomerId: "cus_guest",
+    });
+  });
+
   it("updates the status", async () => {
     const created = await projectRequests.create(buildRequest());
 

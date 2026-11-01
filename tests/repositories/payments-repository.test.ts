@@ -59,6 +59,30 @@ describe("payments repository", () => {
     expect(listed.map(({ id }) => id)).toEqual(["new", "old"]);
   });
 
+  it("lists the payments requested from one project request, newest first", async () => {
+    await payments.save(
+      buildPayment({
+        id: "old",
+        uid: null,
+        projectRequestId: "request-1",
+        createdAt: new Date("2026-01-01T00:00:00Z"),
+      }),
+    );
+    await payments.save(
+      buildPayment({
+        id: "new",
+        projectRequestId: "request-1",
+        createdAt: new Date("2026-02-01T00:00:00Z"),
+      }),
+    );
+    await payments.save(buildPayment({ id: "other" }));
+
+    const listed = await payments.listByProjectRequestId("request-1");
+
+    expect(listed.map(({ id }) => id)).toEqual(["new", "old"]);
+    expect(listed[1]?.uid).toBeNull();
+  });
+
   it("rejects a fractional amount", async () => {
     await expect(
       payments.save(buildPayment({ amount: 10.5 })),

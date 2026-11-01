@@ -1,0 +1,13 @@
+import { z } from "zod";
+import { isDocumentId } from "@/lib/validation/document-id";
+import { projectRequestStatuses } from "@/lib/validation/project-request";
+
+export const requestStatusSchema = z.enum(projectRequestStatuses);
+
+// An unknown or missing filter in the URL shows every request.
+export const requestStatusFilterSchema = requestStatusSchema
+  .optional()
+  .catch(undefined);
+
+// An id from the URL becomes a document path, so it must be a valid one.
+export const requestIdSchema = z.string().refine(isDocumentId);

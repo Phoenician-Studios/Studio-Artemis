@@ -73,8 +73,12 @@ export const createStripeWebhookService = ({
     payment,
     owner,
   }: PaymentEvent): Promise<WebhookOutcome> => {
-    const uid = await resolveUid(owner);
-    if (!uid) return ignored(`No user owns payment ${payment.id}.`);
+    // A payment requested from a project request is kept even when its
+    // client has no account, so the admin still sees it settle.
+    const uid = (await resolveUid(owner)) ?? null;
+    if (!uid && !payment.projectRequestId) {
+      return ignored(`No user owns payment ${payment.id}.`);
+    }
 
     const written = await payments.replaceIf(
       { ...payment, uid },

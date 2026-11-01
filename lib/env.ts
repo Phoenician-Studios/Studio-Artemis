@@ -55,6 +55,8 @@ const serverEnvSchema = z.object({
   // Optional so builds and CI run without Stripe; billing throws when unset.
   STRIPE_SECRET_KEY: optionalString(),
   STRIPE_WEBHOOK_SECRET: optionalString(),
+  // Test-only stand-in for api.stripe.com (Playwright); ignored in production.
+  STRIPE_API_URL: optionalUrl(),
 });
 
 export type ClientEnv = z.infer<typeof clientEnvSchema>;

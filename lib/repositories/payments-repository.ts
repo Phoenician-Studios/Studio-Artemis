@@ -16,12 +16,20 @@ export const createPaymentsRepository = (db: Firestore) => {
       collection.where("uid", "==", uid).orderBy("createdAt", "desc"),
     );
 
+  const listByProjectRequestId = (projectRequestId: string) =>
+    payments.list(
+      collection
+        .where("projectRequestId", "==", projectRequestId)
+        .orderBy("createdAt", "desc"),
+    );
+
   return {
     findById: payments.findById,
     save: payments.save,
     replaceIf: payments.replaceIf,
     listAll,
     listByUid,
+    listByProjectRequestId,
   };
 };
 

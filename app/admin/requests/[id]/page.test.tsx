@@ -1,0 +1,85 @@
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import AdminRequestPage from "@/app/admin/requests/[id]/page";
+import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
+import {
+  buildProjectRequest,
+  buildRequestPayment,
+} from "@/tests/support/billing-fixtures";
+
+const adminRequests = vi.hoisted(() => ({ getRequestDetail: vi.fn() }));
+const requireAdmin = vi.hoisted(() => vi.fn());
+const notFound = vi.hoisted(() =>
+  vi.fn(() => {
+    throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+  }),
+);
+
+vi.mock("next/navigation", () => ({ notFound }));
+vi.mock("@/lib/auth/current-user", () => ({ requireAdmin }));
+vi.mock("@/app/admin/actions", () => ({
+  changeRequestStatus: vi.fn(),
+  createPaymentLink: vi.fn(),
+}));
+vi.mock("@/lib/services/admin-request-service", () => ({
+  getAdminRequestService: () => adminRequests,
+}));
+
+const renderPage = async (id = "request-1") =>
+  render(
+    await AdminRequestPage({
+      params: Promise.resolve({ id }),
+      searchParams: Promise.resolve({}),
+    }),
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  requireAdmin.mockResolvedValue({ uid: "admin-uid", isAdmin: true });
+  adminRequests.getRequestDetail.mockResolvedValue({
+    request: buildProjectRequest({ status: "quoted" }),
+    payments: [buildRequestPayment()],
+  });
+});
+
+describe("AdminRequestPage", () => {
+  it("lets only admins in, before reading the request", async () => {
+    requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
+
+    await expect(renderPage()).rejects.toThrow("404");
+    expect(requireAdmin).toHaveBeenCalledWith("/admin/requests/request-1");
+    expect(adminRequests.getRequestDetail).not.toHaveBeenCalled();
+  });
+
+  it("shows the request, its status and its payments", async () => {
+    await renderPage();
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Grace Hopper" }),
+    ).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent(
+      "Quoted",
+    );
+    expect(screen.getByText("Project deposit (50%)")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Request payment" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "All requests" })).toHaveAttribute(
+      "href",
+      "/admin",
+    );
+  });
+
+  it("is a 404 for an unknown request", async () => {
+    adminRequests.getRequestDetail.mockRejectedValue(
+      new ProjectRequestNotFoundError("missing"),
+    );
+
+    await expect(renderPage("missing")).rejects.toThrow("404");
+  });
+
+  it("is a 404 for an id that can't be a document", async () => {
+    await expect(renderPage("..")).rejects.toThrow("404");
+    expect(adminRequests.getRequestDetail).not.toHaveBeenCalled();
+  });
+});

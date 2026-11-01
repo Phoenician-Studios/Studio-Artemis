@@ -1,6 +1,6 @@
 import "server-only";
 import Stripe from "stripe";
-import { getServerEnv } from "@/lib/env";
+import { getServerEnv, type ServerEnv } from "@/lib/env";
 import { StripeNotConfiguredError } from "@/lib/stripe/errors";
 
 // Pinned so webhook payloads and responses keep the shape the mappers expect.
@@ -9,16 +9,35 @@ export const stripeApiVersion = "2026-10-28.endive";
 
 let stripe: Stripe | undefined;
 
+type HostOptions = Pick<Stripe.StripeConfig, "host" | "port" | "protocol">;
+
+// End-to-end tests point the SDK at a local stand-in so no request reaches
+// Stripe. Ignored in production, where keys must only ever go to Stripe.
+export const stripeHostOptions = ({
+  NODE_ENV,
+  STRIPE_API_URL,
+}: Pick<ServerEnv, "NODE_ENV" | "STRIPE_API_URL">): HostOptions => {
+  if (!STRIPE_API_URL || NODE_ENV === "production") return {};
+
+  const url = new URL(STRIPE_API_URL);
+  return {
+    host: url.hostname,
+    ...(url.port && { port: Number(url.port) }),
+    protocol: url.protocol === "http:" ? "http" : "https",
+  };
+};
+
 // Created lazily so `next build` and CI never need a key.
 export const getStripe = (): Stripe => {
-  const { STRIPE_SECRET_KEY } = getServerEnv();
-  if (!STRIPE_SECRET_KEY) {
+  const env = getServerEnv();
+  if (!env.STRIPE_SECRET_KEY) {
     throw new StripeNotConfiguredError("STRIPE_SECRET_KEY");
   }
 
-  stripe ??= new Stripe(STRIPE_SECRET_KEY, {
+  stripe ??= new Stripe(env.STRIPE_SECRET_KEY, {
     apiVersion: stripeApiVersion,
     appInfo: { name: "Studio Artemis" },
+    ...stripeHostOptions(env),
   });
   return stripe;
 };

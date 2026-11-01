@@ -3,6 +3,14 @@ import { defineConfig, devices } from "@playwright/test";
 // E2E_PORT lets parallel worktrees run their own dev server side by side.
 const port = Number(process.env.E2E_PORT ?? 3000);
 const baseURL = `http://localhost:${port}`;
+const fakeStripePort = Number(process.env.FAKE_STRIPE_PORT ?? 12111);
+const fakeStripeUrl = `http://127.0.0.1:${fakeStripePort}`;
+
+const inheritedEnv = Object.fromEntries(
+  Object.entries(process.env).filter(
+    (entry): entry is [string, string] => entry[1] !== undefined,
+  ),
+);
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -15,9 +23,24 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],
-  webServer: {
-    command: `npm run dev -- --port ${port}`,
-    url: baseURL,
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      command: "node tests/support/fake-stripe-server.mjs",
+      url: `${fakeStripeUrl}/health`,
+      env: { ...inheritedEnv, FAKE_STRIPE_PORT: String(fakeStripePort) },
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: `npm run dev -- --port ${port}`,
+      url: baseURL,
+      // Stripe calls go to the stand-in above, never to a real account. A
+      // reused dev server must have been started with the same variables.
+      env: {
+        ...inheritedEnv,
+        STRIPE_SECRET_KEY: "sk_test_e2e",
+        STRIPE_API_URL: fakeStripeUrl,
+      },
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
 });

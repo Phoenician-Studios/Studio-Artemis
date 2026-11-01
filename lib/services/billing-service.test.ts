@@ -7,7 +7,13 @@ import {
   isBillingTestMode,
   NoBillingAccountError,
 } from "@/lib/services/billing-service";
-import type { Subscription, User } from "@/lib/types/models";
+import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
+import type {
+  Payment,
+  ProjectRequest,
+  Subscription,
+  User,
+} from "@/lib/types/models";
 
 const profile: User = {
   id: "client-uid",
@@ -29,20 +35,45 @@ const subscription = (overrides: Partial<Subscription> = {}): Subscription => ({
   ...overrides,
 });
 
+const guestRequest: ProjectRequest = {
+  id: "request-1",
+  uid: null,
+  name: "Grace Hopper",
+  email: "grace@example.com",
+  company: "Navy",
+  problem: "We need a new booking site.",
+  services: ["web-app"],
+  budget: "10k-25k",
+  timeline: "1-3-months",
+  status: "quoted",
+  createdAt: new Date("2026-10-01T00:00:00.000Z"),
+};
+
 const checkoutLink = { id: "cs_1", url: "https://checkout.stripe.com/c/cs_1" };
+
+const now = new Date("2026-11-01T12:00:00.000Z");
 
 const urls = {
   checkoutSuccess: "https://studio.test/portal/billing?checkout=success",
   checkoutCancel: "https://studio.test/portal/billing?checkout=canceled",
   portalReturn: "https://studio.test/portal/billing",
+  guestCheckoutReturn: "https://studio.test/",
 };
 
 const setup = ({
   user = profile,
   subscriptions = [],
-}: { user?: User | null; subscriptions?: Subscription[] } = {}) => {
+  projectRequest = guestRequest,
+  payments = [],
+}: {
+  user?: User | null;
+  subscriptions?: Subscription[];
+  projectRequest?: ProjectRequest | null;
+  payments?: Payment[];
+} = {}) => {
   const stripe = {
     createCustomer: vi.fn().mockResolvedValue("cus_new"),
+    createRequestCustomer: vi.fn().mockResolvedValue("cus_guest"),
     createSubscriptionCheckout: vi.fn().mockResolvedValue(checkoutLink),
     createPaymentCheckout: vi.fn().mockResolvedValue(checkoutLink),
     createPortalSession: vi
@@ -56,13 +87,33 @@ const setup = ({
   const subscriptionsRepository = {
     listByUid: vi.fn().mockResolvedValue(subscriptions),
   };
+  const projectRequests = {
+    findById: vi.fn().mockResolvedValue(projectRequest ?? undefined),
+    setStripeCustomerId: vi.fn().mockResolvedValue(undefined),
+  };
+  const storedPayments = new Map(payments.map((p) => [p.id, p]));
+  const paymentsRepository = {
+    replaceIf: vi.fn(
+      async (
+        payment: Payment,
+        shouldReplace: (stored: Payment | undefined) => boolean,
+      ) => {
+        if (!shouldReplace(storedPayments.get(payment.id))) return false;
+        storedPayments.set(payment.id, payment);
+        return true;
+      },
+    ),
+  };
   const service = createBillingService({
     stripe,
     users,
     subscriptions: subscriptionsRepository,
+    projectRequests,
+    payments: paymentsRepository,
     urls,
+    now: () => now,
   });
-  return { service, stripe, users };
+  return { service, stripe, users, projectRequests, storedPayments };
 };
 
 let context: ReturnType<typeof setup>;
@@ -163,23 +214,120 @@ describe("startPlanCheckout", () => {
   });
 });
 
-describe("createPaymentCheckout", () => {
-  it("charges a client a one-time amount on their customer", async () => {
-    const link = await context.service.createPaymentCheckout({
-      uid: "client-uid",
-      description: "Project deposit (50%)",
-      amount: 475000,
-    });
+describe("createRequestPaymentLink", () => {
+  const paymentLink = {
+    projectRequestId: "request-1",
+    description: "Project deposit (50%)",
+    amount: 237500,
+  };
+
+  it("bills a guest's request on a Stripe customer for the request email", async () => {
+    const link = await context.service.createRequestPaymentLink(paymentLink);
 
     expect(link).toEqual(checkoutLink);
-    expect(context.stripe.createPaymentCheckout).toHaveBeenCalledWith({
-      customerId: "cus_new",
-      uid: "client-uid",
-      description: "Project deposit (50%)",
-      amount: 475000,
-      successUrl: urls.checkoutSuccess,
-      cancelUrl: urls.checkoutCancel,
+    expect(context.stripe.createRequestCustomer).toHaveBeenCalledWith({
+      projectRequestId: "request-1",
+      email: "grace@example.com",
+      name: "Grace Hopper",
     });
+    expect(context.projectRequests.setStripeCustomerId).toHaveBeenCalledWith(
+      "request-1",
+      "cus_guest",
+    );
+    expect(context.stripe.createPaymentCheckout).toHaveBeenCalledWith({
+      customerId: "cus_guest",
+      uid: null,
+      projectRequestId: "request-1",
+      description: "Project deposit (50%)",
+      amount: 237500,
+      // A guest has no portal to return to.
+      successUrl: urls.guestCheckoutReturn,
+      cancelUrl: urls.guestCheckoutReturn,
+    });
+  });
+
+  it("records the link as a pending payment on the request", async () => {
+    await context.service.createRequestPaymentLink(paymentLink);
+
+    expect(context.storedPayments.get("cs_1")).toEqual({
+      id: "cs_1",
+      uid: null,
+      projectRequestId: "request-1",
+      checkoutSessionId: "cs_1",
+      invoiceId: null,
+      paymentIntentId: null,
+      amount: 237500,
+      currency: "usd",
+      description: "Project deposit (50%)",
+      status: "pending",
+      createdAt: now,
+    });
+  });
+
+  it("never overwrites a payment the webhook already settled", async () => {
+    const settled: Payment = {
+      id: "cs_1",
+      uid: null,
+      projectRequestId: "request-1",
+      checkoutSessionId: "cs_1",
+      invoiceId: null,
+      paymentIntentId: "pi_1",
+      amount: 237500,
+      currency: "usd",
+      description: "Project deposit (50%)",
+      status: "paid",
+      createdAt: now,
+    };
+    context = setup({ payments: [settled] });
+
+    await context.service.createRequestPaymentLink(paymentLink);
+
+    expect(context.storedPayments.get("cs_1")).toEqual(settled);
+  });
+
+  it("reuses the customer saved on the request for later links", async () => {
+    context = setup({
+      projectRequest: { ...guestRequest, stripeCustomerId: "cus_saved" },
+    });
+
+    await context.service.createRequestPaymentLink(paymentLink);
+
+    expect(context.stripe.createRequestCustomer).not.toHaveBeenCalled();
+    expect(context.stripe.createPaymentCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({ customerId: "cus_saved" }),
+    );
+  });
+
+  it("bills a signed-in client's request on their own customer", async () => {
+    context = setup({
+      projectRequest: { ...guestRequest, uid: "client-uid" },
+    });
+
+    await context.service.createRequestPaymentLink(paymentLink);
+
+    expect(context.stripe.createRequestCustomer).not.toHaveBeenCalled();
+    expect(context.users.setStripeCustomerId).toHaveBeenCalledWith(
+      "client-uid",
+      "cus_new",
+    );
+    expect(context.stripe.createPaymentCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customerId: "cus_new",
+        uid: "client-uid",
+        successUrl: urls.checkoutSuccess,
+        cancelUrl: urls.checkoutCancel,
+      }),
+    );
+    expect(context.storedPayments.get("cs_1")?.uid).toBe("client-uid");
+  });
+
+  it("refuses an unknown request before touching Stripe", async () => {
+    context = setup({ projectRequest: null });
+
+    await expect(
+      context.service.createRequestPaymentLink(paymentLink),
+    ).rejects.toThrow(ProjectRequestNotFoundError);
+    expect(context.stripe.createPaymentCheckout).not.toHaveBeenCalled();
   });
 });
 
