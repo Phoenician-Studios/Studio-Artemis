@@ -1,0 +1,127 @@
+import "server-only";
+import { sessionDurationMs } from "@/lib/auth/session-cookie";
+import { getAdminFirestore } from "@/lib/firebase/admin";
+import {
+  getSessionAuth,
+  type SessionAuth,
+  type VerifiedIdentity,
+} from "@/lib/firebase/session-auth";
+import {
+  createUsersRepository,
+  type UsersRepository,
+} from "@/lib/repositories/users-repository";
+import type { User, UserRole } from "@/lib/types/models";
+
+export type SessionUser = Pick<
+  VerifiedIdentity,
+  "uid" | "email" | "name" | "isAdmin"
+>;
+
+export class AuthenticationError extends Error {
+  override name = "AuthenticationError";
+}
+
+// Firebase recommends only minting a session cookie right after sign-in, so a
+// leaked ID token can't be turned into a long-lived session later.
+const recentSignInWindowMs = 5 * 60 * 1000;
+
+const roleFor = (identity: VerifiedIdentity): UserRole =>
+  identity.isAdmin ? "admin" : "client";
+
+const toSessionUser = ({
+  uid,
+  email,
+  name,
+  isAdmin,
+}: VerifiedIdentity): SessionUser => ({ uid, email, name, isAdmin });
+
+type AuthServiceDependencies = {
+  sessionAuth: SessionAuth;
+  users: UsersRepository;
+  now: () => Date;
+};
+
+export const createAuthService = ({
+  sessionAuth,
+  users,
+  now,
+}: AuthServiceDependencies) => {
+  const assertRecentSignIn = (identity: VerifiedIdentity) => {
+    const signInAgeMs = now().getTime() - identity.authTime.getTime();
+    if (signInAgeMs > recentSignInWindowMs) {
+      throw new AuthenticationError("Sign in again to start a session.");
+    }
+  };
+
+  const newProfile = (identity: VerifiedIdentity, email: string): User => ({
+    id: identity.uid,
+    email,
+    displayName: identity.name,
+    role: roleFor(identity),
+    stripeCustomerId: null,
+    createdAt: now(),
+  });
+
+  // The custom claim is the source of truth; the profile role only mirrors it.
+  const syncProfile = async (identity: VerifiedIdentity) => {
+    if (!identity.email) {
+      throw new AuthenticationError("An email address is required.");
+    }
+
+    const profile = await users.findById(identity.uid);
+    if (!profile) {
+      await users.save(newProfile(identity, identity.email));
+      return;
+    }
+    if (profile.role !== roleFor(identity)) {
+      await users.save({ ...profile, role: roleFor(identity) });
+    }
+  };
+
+  const createSession = async (idToken: string): Promise<string> => {
+    const identity = await sessionAuth.verifyIdToken(idToken);
+    if (!identity) {
+      throw new AuthenticationError("The ID token is invalid.");
+    }
+
+    assertRecentSignIn(identity);
+    await syncProfile(identity);
+    return sessionAuth.createSessionCookie(idToken, sessionDurationMs);
+  };
+
+  const findSessionUser = async (
+    sessionCookie: string,
+  ): Promise<SessionUser | undefined> => {
+    const identity = await sessionAuth.verifySessionCookie(sessionCookie);
+    return identity && toSessionUser(identity);
+  };
+
+  const endSession = async (sessionCookie: string): Promise<void> => {
+    const identity = await sessionAuth.verifySessionCookie(sessionCookie);
+    if (identity) {
+      await sessionAuth.revokeSessions(identity.uid);
+    }
+  };
+
+  // Revoking ends existing sessions so the next sign-in carries the claim.
+  const grantAdmin = async (email: string): Promise<string> => {
+    const uid = await sessionAuth.grantAdminClaim(email);
+    const profile = await users.findById(uid);
+    if (profile && profile.role !== "admin") {
+      await users.save({ ...profile, role: "admin" });
+    }
+    await sessionAuth.revokeSessions(uid);
+    return uid;
+  };
+
+  return { createSession, findSessionUser, endSession, grantAdmin };
+};
+
+export type AuthService = ReturnType<typeof createAuthService>;
+
+export const getAuthService = (): AuthService =>
+  createAuthService({
+    sessionAuth: getSessionAuth(),
+    users: createUsersRepository(getAdminFirestore()),
+    now: () => new Date(),
+  });

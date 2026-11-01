@@ -1,13 +1,20 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { AccountNavLink } from "@/components/layout/account-nav-link";
 import { SiteHeader } from "@/components/layout/site-header";
+
+// The real link reads cookies, which only exist in a server request.
+vi.mock("@/components/layout/session-account-link", () => ({
+  SessionAccountLink: () => <AccountNavLink isSignedIn={false} />,
+}));
 
 const expectedLinks = [
   ["Services", "/#services"],
   ["Work", "/#work"],
   ["AI assistants", "/#ai"],
   ["Pricing", "/#pricing"],
+  ["Sign in", "/sign-in"],
   ["Start a project", "/start-project"],
 ] as const;
 

@@ -32,3 +32,9 @@ export const legalNavLinks: readonly NavLink[] = [
   { label: "Privacy Policy", href: routes.privacy },
   { label: "Terms of Service", href: routes.terms },
 ];
+
+export const portalNavLinks: readonly NavLink[] = [
+  { label: "Overview", href: routes.portal },
+  { label: "Requests", href: routes.portalRequests },
+  { label: "Billing", href: routes.portalBilling },
+];

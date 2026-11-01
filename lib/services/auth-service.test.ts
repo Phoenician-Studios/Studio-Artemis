@@ -1,0 +1,212 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from "vitest";
+import type {
+  SessionAuth,
+  VerifiedIdentity,
+} from "@/lib/firebase/session-auth";
+import type { UsersRepository } from "@/lib/repositories/users-repository";
+import {
+  AuthenticationError,
+  createAuthService,
+} from "@/lib/services/auth-service";
+import type { User } from "@/lib/types/models";
+
+const now = new Date("2026-11-01T12:00:00Z");
+
+const identity = (
+  overrides: Partial<VerifiedIdentity> = {},
+): VerifiedIdentity => ({
+  uid: "uid-1",
+  email: "ada@example.com",
+  name: "Ada Lovelace",
+  isAdmin: false,
+  authTime: new Date(now.getTime() - 60_000),
+  ...overrides,
+});
+
+const existingUser: User = {
+  id: "uid-1",
+  email: "ada@example.com",
+  displayName: "Ada Lovelace",
+  role: "client",
+  stripeCustomerId: "cus_123",
+  createdAt: new Date("2026-01-01T00:00:00Z"),
+};
+
+const setup = ({
+  sessionAuth = {},
+  storedUser,
+}: {
+  sessionAuth?: Partial<SessionAuth>;
+  storedUser?: User;
+} = {}) => {
+  const fakeSessionAuth: SessionAuth = {
+    verifyIdToken: vi.fn(async () => identity()),
+    verifySessionCookie: vi.fn(async () => identity()),
+    createSessionCookie: vi.fn(async () => "session-cookie"),
+    revokeSessions: vi.fn(async () => undefined),
+    grantAdminClaim: vi.fn(async () => "uid-1"),
+    ...sessionAuth,
+  };
+  const users: UsersRepository = {
+    findById: vi.fn(async () => storedUser),
+    save: vi.fn(async () => undefined),
+  };
+  const service = createAuthService({
+    sessionAuth: fakeSessionAuth,
+    users,
+    now: () => now,
+  });
+
+  return { service, sessionAuth: fakeSessionAuth, users };
+};
+
+describe("createSession", () => {
+  it("exchanges a fresh ID token for a five day session cookie", async () => {
+    const { service, sessionAuth } = setup({ storedUser: existingUser });
+
+    await expect(service.createSession("id-token")).resolves.toBe(
+      "session-cookie",
+    );
+    expect(sessionAuth.createSessionCookie).toHaveBeenCalledWith(
+      "id-token",
+      5 * 24 * 60 * 60 * 1000,
+    );
+  });
+
+  it("creates the user profile on first sign-in", async () => {
+    const { service, users } = setup();
+
+    await service.createSession("id-token");
+
+    expect(users.save).toHaveBeenCalledWith({
+      id: "uid-1",
+      email: "ada@example.com",
+      displayName: "Ada Lovelace",
+      role: "client",
+      stripeCustomerId: null,
+      createdAt: now,
+    });
+  });
+
+  it("leaves an up to date profile alone", async () => {
+    const { service, users } = setup({ storedUser: existingUser });
+
+    await service.createSession("id-token");
+
+    expect(users.save).not.toHaveBeenCalled();
+  });
+
+  it("mirrors a changed admin claim onto the profile", async () => {
+    const { service, users } = setup({
+      storedUser: existingUser,
+      sessionAuth: {
+        verifyIdToken: vi.fn(async () => identity({ isAdmin: true })),
+      },
+    });
+
+    await service.createSession("id-token");
+
+    expect(users.save).toHaveBeenCalledWith({ ...existingUser, role: "admin" });
+  });
+
+  it("rejects an invalid ID token", async () => {
+    const { service, sessionAuth } = setup({
+      sessionAuth: { verifyIdToken: vi.fn(async () => undefined) },
+    });
+
+    await expect(service.createSession("bad")).rejects.toBeInstanceOf(
+      AuthenticationError,
+    );
+    expect(sessionAuth.createSessionCookie).not.toHaveBeenCalled();
+  });
+
+  // A stolen ID token is only good for a short window, as Firebase advises.
+  it("rejects a sign-in older than five minutes", async () => {
+    const { service } = setup({
+      sessionAuth: {
+        verifyIdToken: vi.fn(async () =>
+          identity({ authTime: new Date(now.getTime() - 5 * 60_000 - 1) }),
+        ),
+      },
+    });
+
+    await expect(service.createSession("old")).rejects.toBeInstanceOf(
+      AuthenticationError,
+    );
+  });
+
+  it("rejects an account without an email address", async () => {
+    const { service, users } = setup({
+      sessionAuth: {
+        verifyIdToken: vi.fn(async () => identity({ email: null })),
+      },
+    });
+
+    await expect(service.createSession("id-token")).rejects.toBeInstanceOf(
+      AuthenticationError,
+    );
+    expect(users.save).not.toHaveBeenCalled();
+  });
+});
+
+describe("findSessionUser", () => {
+  it("returns the signed-in user for a valid cookie", async () => {
+    const { service } = setup();
+
+    await expect(service.findSessionUser("cookie")).resolves.toEqual({
+      uid: "uid-1",
+      email: "ada@example.com",
+      name: "Ada Lovelace",
+      isAdmin: false,
+    });
+  });
+
+  it("returns undefined for an invalid cookie", async () => {
+    const { service } = setup({
+      sessionAuth: { verifySessionCookie: vi.fn(async () => undefined) },
+    });
+
+    await expect(service.findSessionUser("cookie")).resolves.toBeUndefined();
+  });
+});
+
+describe("endSession", () => {
+  it("revokes the user's sessions", async () => {
+    const { service, sessionAuth } = setup();
+
+    await service.endSession("cookie");
+
+    expect(sessionAuth.revokeSessions).toHaveBeenCalledWith("uid-1");
+  });
+
+  it("does nothing for a cookie that is already invalid", async () => {
+    const { service, sessionAuth } = setup({
+      sessionAuth: { verifySessionCookie: vi.fn(async () => undefined) },
+    });
+
+    await service.endSession("cookie");
+
+    expect(sessionAuth.revokeSessions).not.toHaveBeenCalled();
+  });
+});
+
+describe("grantAdmin", () => {
+  it("sets the claim, mirrors the role and ends existing sessions", async () => {
+    const { service, sessionAuth, users } = setup({ storedUser: existingUser });
+
+    await expect(service.grantAdmin("ada@example.com")).resolves.toBe("uid-1");
+
+    expect(sessionAuth.grantAdminClaim).toHaveBeenCalledWith("ada@example.com");
+    expect(users.save).toHaveBeenCalledWith({ ...existingUser, role: "admin" });
+    expect(sessionAuth.revokeSessions).toHaveBeenCalledWith("uid-1");
+  });
+
+  it("skips the profile when the user has never signed in", async () => {
+    const { service, users } = setup();
+
+    await service.grantAdmin("ada@example.com");
+
+    expect(users.save).not.toHaveBeenCalled();
+  });
+});
