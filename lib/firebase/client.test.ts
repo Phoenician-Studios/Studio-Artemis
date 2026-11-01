@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const authStub = { emulatorConfig: null as unknown };
+type AuthStub = { emulatorConfig: object | null };
+
+const authStub: AuthStub = { emulatorConfig: null };
 
 vi.mock("firebase/app", () => ({
   getApps: vi.fn(() => []),

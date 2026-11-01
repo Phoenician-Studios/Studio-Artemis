@@ -13,6 +13,7 @@ import type { WithId } from "@/lib/types/models";
 type EntitySchema = z.ZodObject;
 
 // Firestore returns Timestamps where we wrote Dates; the schemas expect Dates.
+// Top-level fields only: no schema nests dates.
 const timestampsToDates = (data: DocumentData): DocumentData =>
   Object.fromEntries(
     Object.entries(data).map(([field, value]) => [

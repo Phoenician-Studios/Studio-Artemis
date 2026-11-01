@@ -62,6 +62,26 @@ describe("subscriptions repository", () => {
     expect(listed.map(({ id }) => id)).toEqual(["sub_late", "sub_early"]);
   });
 
+  it("lists every subscription, latest period end first", async () => {
+    await subscriptions.save(
+      buildSubscription({
+        id: "sub_early",
+        currentPeriodEnd: new Date("2026-01-01T00:00:00Z"),
+      }),
+    );
+    await subscriptions.save(
+      buildSubscription({
+        id: "sub_late",
+        uid: "someone-else",
+        currentPeriodEnd: new Date("2026-09-01T00:00:00Z"),
+      }),
+    );
+
+    const listed = await subscriptions.listAll();
+
+    expect(listed.map(({ id }) => id)).toEqual(["sub_late", "sub_early"]);
+  });
+
   it("rejects an unknown plan", async () => {
     await expect(
       // @ts-expect-error: guards against untyped callers.
