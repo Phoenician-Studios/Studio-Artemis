@@ -23,7 +23,9 @@ export type HomeSectionId = (typeof homeSectionIds)[number];
 export const homeSectionHref = (sectionId: HomeSectionId) =>
   `${routes.home}#${sectionId}`;
 
+// `next` is validated where it is used (resolveRedirectPath), not here.
+export const withReturnTo = (path: string, returnTo?: string | null) =>
+  returnTo ? `${path}?${new URLSearchParams({ next: returnTo })}` : path;
+
 export const signInHref = (returnTo?: string) =>
-  returnTo
-    ? `${routes.signIn}?${new URLSearchParams({ next: returnTo })}`
-    : routes.signIn;
+  withReturnTo(routes.signIn, returnTo);

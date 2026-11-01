@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AuthCard } from "@/components/auth/auth-card";
+import { AuthPageLink } from "@/components/auth/auth-page-link";
 import { SignUpForm } from "@/components/auth/sign-up-form";
 import { Container } from "@/components/layout/container";
 import { routes } from "@/lib/routes";
@@ -15,9 +15,7 @@ const SignUpPage = () => (
       footer={
         <>
           Already have an account?{" "}
-          <Link href={routes.signIn} className="text-primary hover:underline">
-            Sign in
-          </Link>
+          <AuthPageLink href={routes.signIn}>Sign in</AuthPageLink>
         </>
       }
     >
