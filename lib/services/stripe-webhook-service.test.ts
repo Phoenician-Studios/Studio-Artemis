@@ -34,10 +34,16 @@ const inMemory = <Entity extends { id: string }>(seed: Entity[] = []) => {
   const store = new Map(seed.map((entity) => [entity.id, entity]));
   return {
     store,
-    findById: vi.fn(async (id: string) => store.get(id)),
-    save: vi.fn(async (entity: Entity) => {
-      store.set(entity.id, entity);
-    }),
+    replaceIf: vi.fn(
+      async (
+        entity: Entity,
+        shouldReplace: (stored: Entity | undefined) => boolean,
+      ) => {
+        if (!shouldReplace(store.get(entity.id))) return false;
+        store.set(entity.id, entity);
+        return true;
+      },
+    ),
   };
 };
 
@@ -127,12 +133,12 @@ describe("handleEvent", () => {
 
   it("skips an event it has already processed", async () => {
     await context.deliver({ kind: "payment", payment, owner });
-    context.deps.payments.save.mockClear();
+    context.deps.payments.replaceIf.mockClear();
 
     const outcome = await context.deliver({ kind: "payment", payment, owner });
 
     expect(outcome).toEqual({ status: "duplicate" });
-    expect(context.deps.payments.save).not.toHaveBeenCalled();
+    expect(context.deps.payments.replaceIf).not.toHaveBeenCalled();
   });
 
   it("finds the owner from the Stripe customer when metadata has no uid", async () => {
@@ -155,12 +161,12 @@ describe("handleEvent", () => {
     });
 
     expect(outcome).toEqual({ status: "ignored", reason: expect.any(String) });
-    expect(context.deps.payments.save).not.toHaveBeenCalled();
+    expect(context.deps.payments.replaceIf).not.toHaveBeenCalled();
     expect(context.deps.stripeEvents.markProcessed).toHaveBeenCalled();
   });
 
   it("does not mark an event whose write failed, so Stripe retries it", async () => {
-    context.deps.payments.save.mockRejectedValueOnce(
+    context.deps.payments.replaceIf.mockRejectedValueOnce(
       new Error("Firestore down"),
     );
 

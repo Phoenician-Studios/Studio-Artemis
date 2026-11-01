@@ -24,6 +24,7 @@ const fakeStripe = () => ({
   },
   checkout: {
     sessions: {
+      list: vi.fn().mockResolvedValue({ data: [] }),
       create: vi.fn().mockResolvedValue({
         id: "cs_test_1",
         url: "https://checkout.stripe.com/c/pay/cs_test_1",
@@ -40,6 +41,11 @@ const fakeStripe = () => ({
   webhooks: realStripe.webhooks,
 });
 
+const now = new Date("2026-11-01T12:10:00.000Z");
+// Checkouts started in the same half hour share a key and an expiry
+// (13:00 UTC), so an idempotent replay sends identical parameters.
+const planCheckoutExpiresAt = Date.parse("2026-11-01T13:00:00.000Z") / 1000;
+
 let stripe: ReturnType<typeof fakeStripe>;
 let gateway: ReturnType<typeof createStripeGateway>;
 
@@ -50,7 +56,11 @@ const urls = {
 
 beforeEach(() => {
   stripe = fakeStripe();
-  gateway = createStripeGateway({ stripe, webhookSecret: () => webhookSecret });
+  gateway = createStripeGateway({
+    stripe,
+    webhookSecret: () => webhookSecret,
+    now: () => now,
+  });
 });
 
 describe("createCustomer", () => {
@@ -102,21 +112,56 @@ describe("createSubscriptionCheckout", () => {
       lookup_keys: ["ai_assistant", "ai_assistant_setup"],
       active: true,
     });
-    expect(stripe.checkout.sessions.create).toHaveBeenCalledWith({
-      mode: "subscription",
-      customer: "cus_1",
-      client_reference_id: "client-uid",
-      line_items: [
-        { price: "price_ai", quantity: 1 },
-        { price: "price_ai_setup", quantity: 1 },
-      ],
-      metadata: { uid: "client-uid", plan: "ai_assistant" },
-      subscription_data: {
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
+      {
+        mode: "subscription",
+        customer: "cus_1",
+        client_reference_id: "client-uid",
+        line_items: [
+          { price: "price_ai", quantity: 1 },
+          { price: "price_ai_setup", quantity: 1 },
+        ],
         metadata: { uid: "client-uid", plan: "ai_assistant" },
+        subscription_data: {
+          metadata: { uid: "client-uid", plan: "ai_assistant" },
+        },
+        success_url: urls.successUrl,
+        cancel_url: urls.cancelUrl,
+        expires_at: planCheckoutExpiresAt,
       },
-      success_url: urls.successUrl,
-      cancel_url: urls.cancelUrl,
+      { idempotencyKey: "plan-checkout-client-uid-ai_assistant-996408" },
+    );
+  });
+
+  it("reuses the client's open Checkout for the same plan", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [
+        {
+          id: "cs_other",
+          url: "https://x/other",
+          metadata: { plan: "care_pro" },
+        },
+        {
+          id: "cs_open",
+          url: "https://x/open",
+          metadata: { plan: "ai_assistant" },
+        },
+      ],
     });
+
+    const link = await gateway.createSubscriptionCheckout({
+      customerId: "cus_1",
+      uid: "client-uid",
+      plan: "ai_assistant",
+      ...urls,
+    });
+
+    expect(link).toEqual({ id: "cs_open", url: "https://x/open" });
+    expect(stripe.checkout.sessions.list).toHaveBeenCalledWith({
+      customer: "cus_1",
+      status: "open",
+    });
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
   });
 
   it("explains how to fix a catalog that was never seeded", async () => {

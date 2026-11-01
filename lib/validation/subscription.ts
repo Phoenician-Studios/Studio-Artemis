@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { SubscriptionStatus } from "@/lib/types/models";
+import type { SubscriptionPlan, SubscriptionStatus } from "@/lib/types/models";
 
 export const subscriptionPlans = [
   "care_essential",
@@ -28,6 +28,11 @@ export const subscriptionSchema = z.object({
   // When Stripe created the newest event applied, so older ones are skipped.
   lastEventAt: z.date(),
 });
+
+export const toSubscriptionPlan = (
+  value: string | null | undefined,
+): SubscriptionPlan | undefined =>
+  subscriptionPlans.find((plan) => plan === value);
 
 // Terminal in Stripe: the plan is free to buy again and no event revives it.
 const endedSubscriptionStatuses: readonly SubscriptionStatus[] = [

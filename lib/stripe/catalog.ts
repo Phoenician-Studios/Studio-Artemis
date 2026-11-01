@@ -1,5 +1,8 @@
 import type { SubscriptionPlan } from "@/lib/types/models";
-import { subscriptionPlans } from "@/lib/validation/subscription";
+import {
+  subscriptionPlans,
+  toSubscriptionPlan,
+} from "@/lib/validation/subscription";
 
 // Prices are found by lookup key, never by id, so the same code works against
 // any Stripe account that `npm run stripe:seed` has populated.
@@ -85,5 +88,4 @@ export const checkoutLookupKeysFor = (plan: SubscriptionPlan): string[] =>
 // The monthly price's lookup key is the plan id itself.
 export const planForLookupKey = (
   lookupKey: string | null,
-): SubscriptionPlan | undefined =>
-  subscriptionPlans.find((plan) => plan === lookupKey);
+): SubscriptionPlan | undefined => toSubscriptionPlan(lookupKey);

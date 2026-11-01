@@ -16,7 +16,9 @@ import type { SubscriptionPlan } from "@/lib/types/models";
 export type StripeApi = {
   customers: Pick<Stripe["customers"], "create">;
   prices: Pick<Stripe["prices"], "list">;
-  checkout: { sessions: Pick<Stripe["checkout"]["sessions"], "create"> };
+  checkout: {
+    sessions: Pick<Stripe["checkout"]["sessions"], "list" | "create">;
+  };
   billingPortal: {
     sessions: Pick<Stripe["billingPortal"]["sessions"], "create">;
   };
@@ -56,6 +58,22 @@ type StripeGatewayDependencies = {
   stripe: StripeApi;
   // Read on use, so a missing secret only breaks the webhook.
   webhookSecret: () => string;
+  now: () => Date;
+};
+
+// Stripe's shortest allowed Checkout lifetime, used as the dedupe window.
+const planCheckoutWindowSeconds = 30 * 60;
+
+// Calls in the same window share an idempotency key, so two tabs clicking
+// Subscribe at once get one Checkout instead of two subscriptions. The
+// expiry is derived from the window too, because a replayed key must send
+// identical parameters; it lands 30 to 60 minutes out.
+const planCheckoutWindow = (now: Date) => {
+  const index = Math.floor(now.getTime() / 1000 / planCheckoutWindowSeconds);
+  return {
+    index,
+    expiresAt: (index + 2) * planCheckoutWindowSeconds,
+  };
 };
 
 const toCheckoutLink = ({ id, url }: Stripe.Checkout.Session): CheckoutLink => {
@@ -68,6 +86,7 @@ const toCheckoutLink = ({ id, url }: Stripe.Checkout.Session): CheckoutLink => {
 export const createStripeGateway = ({
   stripe,
   webhookSecret,
+  now,
 }: StripeGatewayDependencies) => {
   const findPriceIds = async (lookupKeys: string[]): Promise<string[]> => {
     const { data: prices } = await stripe.prices.list({
@@ -104,7 +123,20 @@ export const createStripeGateway = ({
     return customer.id;
   };
 
-  // The uid rides on the subscription so its webhooks can find the owner.
+  const findOpenPlanCheckout = async (
+    customerId: string,
+    plan: SubscriptionPlan,
+  ) => {
+    const { data: openSessions } = await stripe.checkout.sessions.list({
+      customer: customerId,
+      status: "open",
+    });
+    return openSessions.find((session) => session.metadata?.plan === plan);
+  };
+
+  // An unfinished Checkout for the same plan is reused, so a second tab can't
+  // start a second subscription. The uid rides on the subscription so its
+  // webhooks can find the owner.
   const createSubscriptionCheckout = async ({
     customerId,
     uid,
@@ -112,19 +144,29 @@ export const createStripeGateway = ({
     successUrl,
     cancelUrl,
   }: SubscriptionCheckout): Promise<CheckoutLink> => {
+    const openCheckout = await findOpenPlanCheckout(customerId, plan);
+    if (openCheckout) return toCheckoutLink(openCheckout);
+
     const priceIds = await findPriceIds(checkoutLookupKeysFor(plan));
     const metadata = { uid, plan };
+    const checkoutWindow = planCheckoutWindow(now());
 
-    const session = await stripe.checkout.sessions.create({
-      mode: "subscription",
-      customer: customerId,
-      client_reference_id: uid,
-      line_items: priceIds.map((price) => ({ price, quantity: 1 })),
-      metadata,
-      subscription_data: { metadata },
-      success_url: successUrl,
-      cancel_url: cancelUrl,
-    });
+    const session = await stripe.checkout.sessions.create(
+      {
+        mode: "subscription",
+        customer: customerId,
+        client_reference_id: uid,
+        line_items: priceIds.map((price) => ({ price, quantity: 1 })),
+        metadata,
+        subscription_data: { metadata },
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+        expires_at: checkoutWindow.expiresAt,
+      },
+      {
+        idempotencyKey: `plan-checkout-${uid}-${plan}-${checkoutWindow.index}`,
+      },
+    );
     return toCheckoutLink(session);
   };
 
@@ -212,4 +254,5 @@ export const getStripeGateway = (): StripeGateway =>
   createStripeGateway({
     stripe: getStripe(),
     webhookSecret: getStripeWebhookSecret,
+    now: () => new Date(),
   });

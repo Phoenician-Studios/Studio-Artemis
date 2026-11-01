@@ -36,8 +36,8 @@ type SubscriptionEvent = Extract<BillingEvent, { kind: "subscription" }>;
 
 type StripeWebhookServiceDependencies = {
   stripe: Pick<StripeGateway, "parseWebhookEvent">;
-  payments: Pick<PaymentsRepository, "findById" | "save">;
-  subscriptions: Pick<SubscriptionsRepository, "findById" | "save">;
+  payments: Pick<PaymentsRepository, "replaceIf">;
+  subscriptions: Pick<SubscriptionsRepository, "replaceIf">;
   users: Pick<UsersRepository, "findByStripeCustomerId">;
   stripeEvents: Pick<StripeEventsRepository, "hasProcessed" | "markProcessed">;
   now: () => Date;
@@ -76,28 +76,27 @@ export const createStripeWebhookService = ({
     const uid = await resolveUid(owner);
     if (!uid) return ignored(`No user owns payment ${payment.id}.`);
 
-    const existing = await payments.findById(payment.id);
-    if (existing && !canTransitionPayment(existing.status, payment.status)) {
-      return ignored(
-        `Payment ${payment.id} is already ${existing.status}; ignoring a late ${payment.status}.`,
-      );
-    }
-
-    await payments.save({ ...payment, uid });
-    return processed;
+    const written = await payments.replaceIf(
+      { ...payment, uid },
+      (stored) =>
+        !stored || canTransitionPayment(stored.status, payment.status),
+    );
+    return written
+      ? processed
+      : ignored(`Payment ${payment.id} already has a later status.`);
   };
 
   // Stripe doesn't guarantee delivery order. Each subscription event carries
   // the whole object, so the newest event wins; ties (several events in one
   // second) apply in arrival order. An ended subscription is never revived.
   const isStale = (
-    existing: Subscription | undefined,
+    stored: Subscription | undefined,
     incoming: SubscriptionEvent["subscription"],
     eventAt: Date,
   ) =>
-    existing !== undefined &&
-    (eventAt < existing.lastEventAt ||
-      (isSubscriptionEnded(existing.status) &&
+    stored !== undefined &&
+    (eventAt < stored.lastEventAt ||
+      (isSubscriptionEnded(stored.status) &&
         !isSubscriptionEnded(incoming.status)));
 
   const recordSubscription = async (
@@ -107,13 +106,13 @@ export const createStripeWebhookService = ({
     const uid = await resolveUid(owner);
     if (!uid) return ignored(`No user owns subscription ${subscription.id}.`);
 
-    const existing = await subscriptions.findById(subscription.id);
-    if (isStale(existing, subscription, eventAt)) {
-      return ignored(`Subscription ${subscription.id} has a newer state.`);
-    }
-
-    await subscriptions.save({ ...subscription, uid, lastEventAt: eventAt });
-    return processed;
+    const written = await subscriptions.replaceIf(
+      { ...subscription, uid, lastEventAt: eventAt },
+      (stored) => !isStale(stored, subscription, eventAt),
+    );
+    return written
+      ? processed
+      : ignored(`Subscription ${subscription.id} has a newer state.`);
   };
 
   const apply = ({

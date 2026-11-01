@@ -62,6 +62,21 @@ export const createEntityCollection = <Schema extends EntitySchema>(
     await collection.doc(entity.id).set(entity);
   };
 
+  // Reads and writes in one transaction, so two concurrent webhooks can't
+  // both pass the check and let the older write land last.
+  const replaceIf = (
+    entity: Entity,
+    shouldReplace: (stored: Entity | undefined) => boolean,
+  ): Promise<boolean> =>
+    db.runTransaction(async (transaction) => {
+      const document = collection.doc(entity.id);
+      const stored = (await transaction.get(document)).data();
+      if (!shouldReplace(stored)) return false;
+
+      transaction.set(document, entity);
+      return true;
+    });
+
   const create = async (data: z.input<Schema>): Promise<Entity> => {
     const document = collection.doc();
     const entity: Entity = { ...schema.parse(data), id: document.id };
@@ -74,5 +89,5 @@ export const createEntityCollection = <Schema extends EntitySchema>(
     return snapshot.docs.map((document) => document.data());
   };
 
-  return { collection, findById, save, create, list };
+  return { collection, findById, save, replaceIf, create, list };
 };

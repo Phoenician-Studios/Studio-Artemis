@@ -1,7 +1,10 @@
 import type Stripe from "stripe";
 import { billingCurrency, planForLookupKey } from "@/lib/stripe/catalog";
 import type { Payment, PaymentStatus, Subscription } from "@/lib/types/models";
-import { subscriptionStatuses } from "@/lib/validation/subscription";
+import {
+  subscriptionStatuses,
+  toSubscriptionPlan,
+} from "@/lib/validation/subscription";
 
 // Translates Stripe webhook objects into this app's records, so nothing past
 // lib/stripe depends on Stripe's types. The uid is resolved by the caller.
@@ -135,10 +138,21 @@ export const billingEventFromInvoice = (
   },
 });
 
-const findPlanItem = (subscription: SubscriptionFields) =>
+const findLookupKeyMatch = (subscription: SubscriptionFields) =>
   subscription.items.data
     .map((item) => ({ item, plan: planForLookupKey(item.price.lookup_key) }))
     .find(({ plan }) => plan !== undefined);
+
+// Checkout stores the plan in the subscription's metadata, which survives the
+// seed moving a lookup key to a new price. The lookup key covers
+// subscriptions created outside this app, such as in the dashboard.
+const findPlanItem = (subscription: SubscriptionFields) => {
+  const lookupKeyMatch = findLookupKeyMatch(subscription);
+  const plan =
+    toSubscriptionPlan(subscription.metadata.plan) ?? lookupKeyMatch?.plan;
+  const item = lookupKeyMatch?.item ?? subscription.items.data[0];
+  return plan && item ? { plan, item } : undefined;
+};
 
 const isKnownStatus = (status: string): status is Subscription["status"] =>
   subscriptionStatuses.some((known) => known === status);
@@ -147,7 +161,7 @@ export const billingEventFromSubscription = (
   subscription: SubscriptionFields,
 ): BillingEvent => {
   const planItem = findPlanItem(subscription);
-  if (!planItem?.plan) {
+  if (!planItem) {
     return ignored(`Subscription ${subscription.id} is not a catalog plan.`);
   }
   if (!isKnownStatus(subscription.status)) {

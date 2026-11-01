@@ -188,9 +188,25 @@ describe("billingEventFromSubscription", () => {
     );
   });
 
+  it("keeps the plan from metadata after the seed moved its lookup key to a new price", () => {
+    const event = billingEventFromSubscription(
+      subscription({
+        items: {
+          data: [{ current_period_end: created, price: { lookup_key: null } }],
+        },
+      }),
+    );
+
+    expect(event.kind === "subscription" && event.subscription).toMatchObject({
+      plan: "care_pro",
+      currentPeriodEnd: createdAt,
+    });
+  });
+
   it("ignores a subscription that is not one of the catalog plans", () => {
     const event = billingEventFromSubscription(
       subscription({
+        metadata: {},
         items: {
           data: [
             { current_period_end: created, price: { lookup_key: "other" } },
