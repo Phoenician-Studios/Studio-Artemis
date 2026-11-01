@@ -24,7 +24,7 @@ Next.js (App Router, TypeScript strict), Tailwind v4, shadcn/ui, Heroicons (`@he
 - **shadcn/ui:** `npx shadcn@latest add <name>` generates with Lucide icons. Swap them for Heroicons before committing (ESLint blocks `lucide-react`).
 - **Exports:** named exports and `const` arrow components everywhere, except Next.js route files (`page`, `layout`, ...) and tool configs, which need default exports (ESLint enforces the named-export rule).
 - **Env:** client values via `clientEnv`; server values via `getServerEnv()`, which throws if called in the browser. Add new variables to the schema in `lib/env.ts` and to `.env.example`.
-- **Cache Components is on** (`next.config.ts`). Reading the clock or randomness during render needs `<Suspense>`, `connection()`, or `"use cache"`; see `components/layout/copyright-notice.tsx`.
+- **Cache Components is on** (`next.config.ts`). Reading the clock or randomness during render needs `"use cache"`, `<Suspense>`, or `connection()`; see `components/layout/current-copyright-notice.tsx`. Home section anchors are typed (`homeSectionHref` in `lib/routes.ts`).
 - Read the bundled Next.js docs in `node_modules/next/dist/docs/` before using an unfamiliar API (see `AGENTS.md`).
 
 ## Commands

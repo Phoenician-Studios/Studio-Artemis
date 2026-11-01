@@ -1,11 +1,11 @@
-"use client";
-
 import { siteConfig } from "@/lib/site-config";
 
-// Reads the clock, so it must render inside <Suspense>: Cache Components
-// would otherwise freeze the year into the prerendered page.
-export const CopyrightNotice = () => (
+type CopyrightNoticeProps = {
+  year: number;
+};
+
+export const CopyrightNotice = ({ year }: CopyrightNoticeProps) => (
   <p>
-    © {new Date().getFullYear()} {siteConfig.legalName}. All rights reserved.
+    © {year} {siteConfig.legalName}. All rights reserved.
   </p>
 );

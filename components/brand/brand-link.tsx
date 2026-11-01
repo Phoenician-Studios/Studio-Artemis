@@ -11,10 +11,7 @@ type BrandLinkProps = {
 export const BrandLink = ({ className }: BrandLinkProps) => (
   <Link
     href={routes.home}
-    className={cn(
-      "flex items-center gap-3 rounded-full text-foreground",
-      className,
-    )}
+    className={cn("flex items-center gap-3 text-foreground", className)}
   >
     <LogoMark className="size-9 text-primary" />
     <span className="font-heading text-xl font-bold tracking-[0.02em]">

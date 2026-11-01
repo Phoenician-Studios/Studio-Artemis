@@ -1,18 +1,16 @@
 import { render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { CopyrightNotice } from "@/components/layout/copyright-notice";
 import { SiteFooter } from "@/components/layout/site-footer";
 
+// The real notice is an async cached Server Component, which React Testing
+// Library cannot render; it has its own test.
+vi.mock("@/components/layout/current-copyright-notice", () => ({
+  CurrentCopyrightNotice: () => <CopyrightNotice year={2027} />,
+}));
+
 describe("SiteFooter", () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2027-03-15T12:00:00Z"));
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("shows the copyright for the current year", () => {
+  it("shows the copyright notice", () => {
     render(<SiteFooter />);
 
     expect(

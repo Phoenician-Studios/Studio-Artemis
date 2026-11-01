@@ -1,4 +1,4 @@
-import { homeSection, routes } from "@/lib/routes";
+import { homeSectionHref, routes } from "@/lib/routes";
 
 export type NavLink = {
   label: string;
@@ -17,10 +17,10 @@ export const siteConfig = {
 } as const;
 
 export const mainNavLinks: readonly NavLink[] = [
-  { label: "Services", href: homeSection("services") },
-  { label: "Work", href: homeSection("work") },
-  { label: "AI assistants", href: homeSection("ai") },
-  { label: "Pricing", href: homeSection("pricing") },
+  { label: "Services", href: homeSectionHref("services") },
+  { label: "Work", href: homeSectionHref("work") },
+  { label: "AI assistants", href: homeSectionHref("ai") },
+  { label: "Pricing", href: homeSectionHref("pricing") },
 ];
 
 export const startProjectLink: NavLink = {

@@ -6,4 +6,9 @@ export const routes = {
   terms: "/terms",
 } as const;
 
-export const homeSection = (sectionId: string) => `${routes.home}#${sectionId}`;
+export const homeSectionIds = ["services", "work", "ai", "pricing"] as const;
+
+export type HomeSectionId = (typeof homeSectionIds)[number];
+
+export const homeSectionHref = (sectionId: HomeSectionId) =>
+  `${routes.home}#${sectionId}`;
