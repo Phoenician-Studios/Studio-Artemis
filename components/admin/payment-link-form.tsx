@@ -7,6 +7,7 @@ import {
   useState,
   useTransition,
   type ComponentProps,
+  type FormEvent,
 } from "react";
 import {
   Controller,
@@ -104,7 +105,7 @@ export const PaymentLinkForm = ({
 
   // The server parses the raw input with the same schema, so it gets the
   // values as typed rather than the client's parsed cents.
-  const submit = form.handleSubmit(() => {
+  const createLink = () => {
     setFormError(undefined);
     startTransition(async () => {
       const result = await onCreate(form.getValues());
@@ -115,7 +116,10 @@ export const PaymentLinkForm = ({
       }
       onCreated(result.url);
     });
-  });
+  };
+
+  const submit = (event: FormEvent<HTMLFormElement>) =>
+    form.handleSubmit(createLink)(event);
 
   return (
     <form noValidate onSubmit={submit}>
