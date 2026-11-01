@@ -65,8 +65,8 @@ Dependency direction: `app` -> `components` / `lib/services` -> `lib/repositorie
 | Collection | Fields | Writer |
 |---|---|---|
 | `users/{uid}` | email, displayName, role (`client`/`admin`, mirrored from custom claim), stripeCustomerId, createdAt | server |
-| `projectRequests/{id}` | uid \| null, name, email, company, website?, problem, services[], budget, timeline, status (`new`/`contacted`/`quoted`/`won`/`lost`), createdAt | server action |
-| `payments/{id}` | uid, checkoutSessionId, paymentIntentId, amount, currency, description, status, createdAt | Stripe webhook |
+| `projectRequests/{id}` | uid \| null, name, email, company, website?, problem, services[], budget, timeline, status (`new`/`contacted`/`quoted`/`won`/`lost`), stripeCustomerId? (guest requests an admin billed), createdAt | server action, admin |
+| `payments/{id}` | uid \| null (null for a guest's request), projectRequestId?, checkoutSessionId \| null, invoiceId \| null, paymentIntentId, amount, currency, description, status, createdAt | admin (pending link only), then Stripe webhook |
 | `subscriptions/{id}` | uid, stripeSubscriptionId, plan (`care_essential`/`care_pro`/`ai_assistant`), status, currentPeriodEnd | Stripe webhook |
 
 Rules: deny by default; a signed-in user reads their own `users`, `projectRequests`, `payments`, `subscriptions` docs; admins read all; no client-side writes (all writes go through the Admin SDK).
