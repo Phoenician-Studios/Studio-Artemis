@@ -39,10 +39,10 @@ const blankToUndefined = (value: unknown) =>
 
 // People type "acme.com", not "https://acme.com".
 const withHttpsScheme = (value: unknown) => {
-  const trimmed = blankToUndefined(value);
-  if (typeof trimmed !== "string") return trimmed;
+  const candidate = blankToUndefined(value);
+  if (typeof candidate !== "string") return candidate;
 
-  const website = trimmed.trim();
+  const website = candidate.trim();
   return /^[a-z][a-z\d+.-]*:/i.test(website) ? website : `https://${website}`;
 };
 

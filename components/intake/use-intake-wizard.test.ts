@@ -142,6 +142,24 @@ describe("useIntakeWizard", () => {
     expect(result.current.submitError).toBe("Slow down.");
   });
 
+  it("keeps the answers and offers email when the request cannot be sent", async () => {
+    const { result } = setup(
+      vi.fn(async () => {
+        throw new Error("Network down");
+      }),
+    );
+    reachContactStep(result);
+    fillContactStep(result.current);
+
+    await act(async () => result.current.goNext());
+
+    expect(result.current.isSubmitted).toBe(false);
+    expect(result.current.values.name).toBe("Grace Hopper");
+    expect(result.current.submitError).toBe(
+      "We couldn't send your request. Please try again or email hello@studioartemis.io.",
+    );
+  });
+
   it("reports while the request is in flight", async () => {
     let finish: (result: ActionResult) => void = () => {};
     const { result } = setup(

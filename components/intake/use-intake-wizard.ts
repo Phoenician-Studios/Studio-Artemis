@@ -2,6 +2,7 @@
 
 import { useCallback, useState, useTransition } from "react";
 import { z } from "zod";
+import { submissionFailedMessage } from "@/lib/content/project-request-messages";
 import type { ActionResult } from "@/lib/types/action-result";
 import type { BudgetId, ServiceId, TimelineId } from "@/lib/types/models";
 import {
@@ -77,6 +78,18 @@ const toggled = <Item>(items: readonly Item[], item: Item) =>
     ? items.filter((existing) => existing !== item)
     : [...items, item];
 
+// A dropped connection must not throw away everything the visitor typed.
+const submitSafely = async (
+  submit: UseIntakeWizardOptions["submit"],
+  values: IntakeValues,
+): Promise<ActionResult> => {
+  try {
+    return await submit(values);
+  } catch {
+    return { status: "error", message: submissionFailedMessage };
+  }
+};
+
 export const useIntakeWizard = ({ submit }: UseIntakeWizardOptions) => {
   const [stepIndex, setStepIndex] = useState(0);
   const [values, setValues] = useState(initialValues);
@@ -125,7 +138,7 @@ export const useIntakeWizard = ({ submit }: UseIntakeWizardOptions) => {
   const sendRequest = () =>
     startSubmitting(async () => {
       setSubmitError(undefined);
-      const result = await submit(values);
+      const result = await submitSafely(submit, values);
       if (result.status === "success") setIsSubmitted(true);
       else setSubmitError(result.message);
     });

@@ -10,6 +10,30 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { describeProjectPicks } from "@/lib/content/project-request-options";
 
+type ContactInput = {
+  field: Exclude<IntakeTextField, "problem" | "honeypot">;
+  label: string;
+  type: "text" | "email" | "url";
+  autoComplete: string;
+};
+
+const contactInputs: readonly ContactInput[] = [
+  { field: "name", label: "Name", type: "text", autoComplete: "name" },
+  { field: "email", label: "Email", type: "email", autoComplete: "email" },
+  {
+    field: "company",
+    label: "Company",
+    type: "text",
+    autoComplete: "organization",
+  },
+  {
+    field: "website",
+    label: "Current website (optional)",
+    type: "url",
+    autoComplete: "url",
+  },
+];
+
 type ContactStepProps = {
   headingRef?: Ref<HTMLHeadingElement>;
   values: IntakeValues;
@@ -26,52 +50,20 @@ export const ContactStep = ({
   <div className="flex flex-col gap-6">
     <StepHeading ref={headingRef}>Tell us about you</StepHeading>
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-4">
-      <FormField label="Name" error={errors.name}>
-        {(control) => (
-          <Input
-            {...control}
-            name="name"
-            autoComplete="name"
-            value={values.name}
-            onChange={(event) => onFieldChange("name", event.target.value)}
-          />
-        )}
-      </FormField>
-      <FormField label="Email" error={errors.email}>
-        {(control) => (
-          <Input
-            {...control}
-            type="email"
-            name="email"
-            autoComplete="email"
-            value={values.email}
-            onChange={(event) => onFieldChange("email", event.target.value)}
-          />
-        )}
-      </FormField>
-      <FormField label="Company" error={errors.company}>
-        {(control) => (
-          <Input
-            {...control}
-            name="company"
-            autoComplete="organization"
-            value={values.company}
-            onChange={(event) => onFieldChange("company", event.target.value)}
-          />
-        )}
-      </FormField>
-      <FormField label="Current website (optional)" error={errors.website}>
-        {(control) => (
-          <Input
-            {...control}
-            type="url"
-            name="website"
-            autoComplete="url"
-            value={values.website}
-            onChange={(event) => onFieldChange("website", event.target.value)}
-          />
-        )}
-      </FormField>
+      {contactInputs.map(({ field, label, type, autoComplete }) => (
+        <FormField key={field} label={label} error={errors[field]}>
+          {(control) => (
+            <Input
+              {...control}
+              type={type}
+              name={field}
+              autoComplete={autoComplete}
+              value={values[field]}
+              onChange={(event) => onFieldChange(field, event.target.value)}
+            />
+          )}
+        </FormField>
+      ))}
       <FormField
         label="What problem should this solve?"
         error={errors.problem}

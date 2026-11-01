@@ -1,12 +1,12 @@
 "use server";
 
 import { headers } from "next/headers";
+import { submissionFailedMessage } from "@/lib/content/project-request-messages";
 import { getClientIp } from "@/lib/http/client-ip";
 import {
   getProjectRequestService,
   RateLimitExceededError,
 } from "@/lib/services/project-request-service";
-import { siteConfig } from "@/lib/site-config";
 import type { ActionResult } from "@/lib/types/action-result";
 import { projectRequestSubmissionSchema } from "@/lib/validation/project-request";
 
@@ -14,7 +14,6 @@ const invalidInputMessage =
   "Some answers look incomplete. Check the form and try again.";
 const rateLimitedMessage =
   "You've sent several requests in a short time. Please wait a few minutes and try again.";
-const unexpectedFailureMessage = `We couldn't send your request. Please try again or email ${siteConfig.email}.`;
 
 const failure = (message: string): ActionResult => ({
   status: "error",
@@ -30,7 +29,7 @@ export const submitProjectRequest = async (
   try {
     await getProjectRequestService().submit({
       submission: parsed.data,
-      // Auth (#5) attaches the signed-in client's uid here.
+      // Guests submit without an account; signed-in uids attach once auth lands.
       uid: null,
       clientKey: getClientIp(await headers()),
     });
@@ -40,6 +39,6 @@ export const submitProjectRequest = async (
       return failure(rateLimitedMessage);
     }
     console.error("Project request submission failed", error);
-    return failure(unexpectedFailureMessage);
+    return failure(submissionFailedMessage);
   }
 };

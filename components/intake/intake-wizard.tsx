@@ -21,16 +21,15 @@ type IntakeWizardProps = {
 };
 
 // Moves focus to the new heading after each step change, so screen readers
-// announce it, but leaves focus alone on the first render.
+// announce it. Comparing keys (not a first-render flag) keeps StrictMode's
+// double effect run from stealing focus on page load.
 const useFocusOnChange = (key: string) => {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const isFirstRender = useRef(true);
+  const previousKey = useRef(key);
 
   useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
+    if (previousKey.current === key) return;
+    previousKey.current = key;
     headingRef.current?.focus();
   }, [key]);
 
@@ -42,13 +41,12 @@ const nextLabelFor = ({ isLastStep, isSubmitting }: IntakeWizardState) => {
   return isSubmitting ? "Sending…" : "Send request";
 };
 
-const CurrentStep = ({
-  wizard,
-  headingRef,
-}: {
+type CurrentStepProps = {
   wizard: IntakeWizardState;
   headingRef: Ref<HTMLHeadingElement>;
-}) => {
+};
+
+const CurrentStep = ({ wizard, headingRef }: CurrentStepProps) => {
   const { step, values, errors } = wizard;
 
   if (step === "services") {
