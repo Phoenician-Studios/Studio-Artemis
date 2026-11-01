@@ -7,6 +7,12 @@ describe("resolveRedirectPath", () => {
     expect(resolveRedirectPath("")).toBe("/portal");
   });
 
+  it("keeps a hash and normalizes the path", () => {
+    expect(resolveRedirectPath("/portal/./billing#plan")).toBe(
+      "/portal/billing#plan",
+    );
+  });
+
   it("keeps an internal path with its query", () => {
     expect(resolveRedirectPath("/portal/billing?tab=plan")).toBe(
       "/portal/billing?tab=plan",
@@ -19,6 +25,9 @@ describe("resolveRedirectPath", () => {
     "/\\evil.example",
     "javascript:alert(1)",
     "portal",
+    "/\t/evil.example",
+    "/\n/evil.example",
+    "/\r\n/evil.example",
   ])("rejects %s so sign-in can't redirect off-site", (next) => {
     expect(resolveRedirectPath(next)).toBe("/portal");
   });

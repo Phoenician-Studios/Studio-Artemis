@@ -1,8 +1,22 @@
 import { routes } from "@/lib/routes";
 
-// `//host` and `/\host` are protocol-relative URLs to browsers, so only a
-// single leading slash followed by a normal path character is trusted.
-const internalPathPattern = /^\/(?![/\\])/;
+// A placeholder origin: only used to see where the browser would resolve
+// `next`, never shown or navigated to.
+const internalOrigin = "https://internal.invalid";
 
-export const resolveRedirectPath = (next: string | null | undefined): string =>
-  next && internalPathPattern.test(next) ? next : routes.portal;
+// Resolving the value the way the browser will catches every trick at once:
+// `//host`, `/\host`, and control characters (`/\t/host`) that URL parsing
+// strips before treating the result as protocol-relative.
+export const resolveRedirectPath = (
+  next: string | null | undefined,
+): string => {
+  if (!next?.startsWith("/")) {
+    return routes.portal;
+  }
+
+  const destination = new URL(next, internalOrigin);
+  if (destination.origin !== internalOrigin) {
+    return routes.portal;
+  }
+  return `${destination.pathname}${destination.search}${destination.hash}`;
+};
