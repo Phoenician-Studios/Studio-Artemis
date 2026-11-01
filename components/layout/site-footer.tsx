@@ -8,7 +8,7 @@ const footerLinkClassName = "underline transition-colors hover:text-foreground";
 
 export const SiteFooter = () => (
   <footer className="border-t border-border py-8">
-    <Container className="flex flex-wrap justify-between gap-4 text-sm text-subtle-foreground">
+    <Container className="flex flex-wrap justify-between gap-4 text-[14px] text-subtle-foreground">
       <Suspense>
         <CopyrightNotice />
       </Suspense>

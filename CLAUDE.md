@@ -19,7 +19,7 @@ Next.js (App Router, TypeScript strict), Tailwind v4, shadcn/ui, Heroicons (`@he
 ## Conventions set by the scaffold
 
 - **Routes and links:** internal paths come from `lib/routes.ts`; company details and nav links from `lib/site-config.ts`. Never hardcode a path or the studio email in a component.
-- **Layout:** marketing pages live in the `app/(marketing)/` route group, which wraps them in `SiteHeader` and `SiteFooter`. Wrap section content in `components/layout/container.tsx` (1200px max, 24px gutters).
+- **Layout:** marketing pages live in the `app/(marketing)/` route group, which wraps them in `SiteHeader` and `SiteFooter`. Wrap section content in `components/layout/container.tsx` (1200px content width, 24px gutters).
 - **Theme:** brand tokens are CSS variables in `app/globals.css`, mapped to shadcn names (`bg-card`, `text-muted-foreground`, `border-input`, `bg-primary hover:bg-primary-hover`, `text-subtle-foreground`). Use those utilities, not hex values. Fonts: `font-heading` (Space Grotesk), `font-sans` (Inter).
 - **shadcn/ui:** `npx shadcn@latest add <name>` generates with Lucide icons. Swap them for Heroicons before committing (ESLint blocks `lucide-react`).
 - **Exports:** named exports and `const` arrow components everywhere, except Next.js route files (`page`, `layout`, ...) and tool configs, which need default exports (ESLint enforces the named-export rule).

@@ -19,12 +19,17 @@ export const MobileNav = () => {
   return (
     <Sheet open={isOpen} onOpenChange={setIsOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Open menu">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Open menu"
+          className="-mr-2"
+        >
           <Bars3Icon className="size-6" />
         </Button>
       </SheetTrigger>
       <SheetContent side="right" aria-describedby={undefined}>
-        <SheetHeader>
+        <SheetHeader className="px-6 pt-5">
           <SheetTitle>Menu</SheetTitle>
         </SheetHeader>
         <SiteNav
