@@ -9,9 +9,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  budgetOptions,
-  describeProjectPicks,
-  labelOf,
+  budgetLabel,
+  describeServices,
 } from "@/lib/content/project-request-options";
 import { formatDate } from "@/lib/format/date";
 import { adminRequestHref } from "@/lib/routes";
@@ -51,10 +50,10 @@ export const RequestsTable = ({ requests }: RequestsTableProps) => (
               {request.company}
             </TableCell>
             <TableCell className="hidden whitespace-normal lg:table-cell">
-              {describeProjectPicks({ services: request.services })}
+              {describeServices(request.services)}
             </TableCell>
             <TableCell className="hidden md:table-cell">
-              {labelOf(budgetOptions, request.budget)}
+              {budgetLabel(request.budget)}
             </TableCell>
             <TableCell>
               <RequestStatusBadge status={request.status} />

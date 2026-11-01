@@ -49,3 +49,7 @@ export const getStripeWebhookSecret = (): string => {
   }
   return STRIPE_WEBHOOK_SECRET;
 };
+
+// Test-mode secret and restricted keys share the `_test_` infix.
+export const isTestModeSecretKey = (key: string | undefined): boolean =>
+  /^(sk|rk)_test_/.test(key ?? "");

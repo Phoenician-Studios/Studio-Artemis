@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
 import {
-  budgetOptions,
-  describeProjectPicks,
-  labelOf,
-  timelineOptions,
+  budgetLabel,
+  describeServices,
+  timelineLabel,
 } from "@/lib/content/project-request-options";
 import { formatDate } from "@/lib/format/date";
 import type { ProjectRequest } from "@/lib/types/models";
@@ -40,13 +39,9 @@ export const RequestSummary = ({ request }: { request: ProjectRequest }) => (
         )}
       </Detail>
       <Detail term="Account">{request.uid ? "Signed in" : "Guest"}</Detail>
-      <Detail term="Services">
-        {describeProjectPicks({ services: request.services })}
-      </Detail>
-      <Detail term="Budget">{labelOf(budgetOptions, request.budget)}</Detail>
-      <Detail term="Timeline">
-        {labelOf(timelineOptions, request.timeline)}
-      </Detail>
+      <Detail term="Services">{describeServices(request.services)}</Detail>
+      <Detail term="Budget">{budgetLabel(request.budget)}</Detail>
+      <Detail term="Timeline">{timelineLabel(request.timeline)}</Detail>
       <Detail term="Received">{formatDate(request.createdAt)}</Detail>
     </dl>
     <div className="flex flex-col gap-2">

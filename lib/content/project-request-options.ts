@@ -49,25 +49,31 @@ type ProjectPicks = {
   timeline?: TimelineId;
 };
 
-export const labelOf = <Id extends string>(
+const labelOf = <Id extends string>(
   options: readonly ProjectOption<Id>[],
   id: Id | undefined,
 ) => options.find((option) => option.id === id)?.label;
+
+export const describeServices = (services: readonly ServiceId[]) =>
+  serviceOptions
+    .filter(({ id }) => services.includes(id))
+    .map(({ label }) => label)
+    .join(", ");
+
+export const budgetLabel = (budget: BudgetId) => labelOf(budgetOptions, budget);
+
+export const timelineLabel = (timeline: TimelineId) =>
+  labelOf(timelineOptions, timeline);
 
 export const describeProjectPicks = ({
   services,
   budget,
   timeline,
-}: ProjectPicks) => {
-  const serviceLabels = serviceOptions
-    .filter(({ id }) => services.includes(id))
-    .map(({ label }) => label);
-
-  return [
-    serviceLabels.join(", ") || "Nothing selected",
+}: ProjectPicks) =>
+  [
+    describeServices(services) || "Nothing selected",
     labelOf(budgetOptions, budget),
     labelOf(timelineOptions, timeline),
   ]
     .filter(Boolean)
     .join(" · ");
-};

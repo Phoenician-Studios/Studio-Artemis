@@ -3,6 +3,7 @@ import {
   adminRequestHref,
   adminRequestsHref,
   checkoutReturnHref,
+  portalRequestHref,
   homeSectionHref,
   signInHref,
   withReturnTo,
@@ -60,5 +61,11 @@ describe("adminRequestsHref", () => {
 describe("adminRequestHref", () => {
   it("links to one request, escaping its id", () => {
     expect(adminRequestHref("abc 123")).toBe("/admin/requests/abc%20123");
+  });
+});
+
+describe("portalRequestHref", () => {
+  it("points at one request's detail page", () => {
+    expect(portalRequestHref("req 1")).toBe("/portal/requests/req%201");
   });
 });

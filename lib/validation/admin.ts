@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isDocumentId } from "@/lib/validation/document-id";
 import { projectRequestStatuses } from "@/lib/validation/project-request";
 
 export const requestStatusSchema = z.enum(projectRequestStatuses);
@@ -8,10 +9,5 @@ export const requestStatusFilterSchema = requestStatusSchema
   .optional()
   .catch(undefined);
 
-// Firestore ids can't contain "/" or be "." or "..", and an id from the URL
-// becomes a document path.
-export const requestIdSchema = z
-  .string()
-  .min(1)
-  .max(1500)
-  .refine((id) => !id.includes("/") && id !== "." && id !== "..");
+// An id from the URL becomes a document path, so it must be a valid one.
+export const requestIdSchema = z.string().refine(isDocumentId);

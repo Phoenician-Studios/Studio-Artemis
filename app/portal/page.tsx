@@ -1,17 +1,21 @@
-import { RocketLaunchIcon } from "@heroicons/react/24/outline";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { EmptyState } from "@/components/portal/empty-state";
+import { ActivePlansCard } from "@/components/portal/active-plans-card";
+import { PaymentHistory } from "@/components/portal/payment-history";
 import { PortalPage } from "@/components/portal/portal-page";
+import { PortalSection } from "@/components/portal/portal-section";
+import { RequestList } from "@/components/portal/request-list";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/current-user";
 import { routes } from "@/lib/routes";
-import { startProjectLink } from "@/lib/site-config";
+import { getClientPortalService } from "@/lib/services/client-portal-service";
 
 export const metadata: Metadata = { title: "Portal" };
 
 const PortalOverviewPage = async () => {
   const user = await requireUser(routes.portal);
+  const { recentRequests, recentPayments, activePlans } =
+    await getClientPortalService().getOverview(user.uid);
   const greeting = user.name ? `Welcome, ${user.name}` : "Welcome";
 
   return (
@@ -19,16 +23,33 @@ const PortalOverviewPage = async () => {
       title={greeting}
       description="Your project requests, payments and plan, all in one place."
     >
-      <EmptyState
-        icon={RocketLaunchIcon}
-        title="Nothing here yet"
-        description="Start a project and your requests, payments and plan will show up here."
-        action={
-          <Button asChild>
-            <Link href={startProjectLink.href}>{startProjectLink.label}</Link>
-          </Button>
-        }
-      />
+      <div className="grid gap-8 lg:grid-cols-3">
+        <PortalSection
+          title="Recent requests"
+          link={{ label: "All requests", href: routes.portalRequests }}
+          className="lg:col-span-2"
+        >
+          <RequestList requests={recentRequests} />
+        </PortalSection>
+        <PortalSection title="Your plans">
+          <ActivePlansCard
+            plans={activePlans}
+            action={
+              <Button asChild variant="outline">
+                <Link href={routes.portalBilling}>
+                  {activePlans.length > 0 ? "View billing" : "See plans"}
+                </Link>
+              </Button>
+            }
+          />
+        </PortalSection>
+      </div>
+      <PortalSection
+        title="Recent payments"
+        link={{ label: "All payments", href: routes.portalBilling }}
+      >
+        <PaymentHistory payments={recentPayments} />
+      </PortalSection>
     </PortalPage>
   );
 };

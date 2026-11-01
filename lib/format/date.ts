@@ -1,7 +1,9 @@
-// The studio works from Alabama, so days follow Central time.
-const calendarDay = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium",
-  timeZone: "America/Chicago",
+// UTC, so the server render and the browser agree whatever their time zone.
+const shortDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
 });
 
-export const formatDate = (date: Date): string => calendarDay.format(date);
+export const formatDate = (date: Date): string => shortDate.format(date);
