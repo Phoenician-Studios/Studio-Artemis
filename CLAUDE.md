@@ -25,6 +25,7 @@ Next.js (App Router, TypeScript strict), Tailwind v4, shadcn/ui, Heroicons (`@he
 - **Exports:** named exports and `const` arrow components everywhere. Exceptions: Next.js route files (`page`, `layout`, ...) and tool configs need default exports, and generated shadcn primitives in `components/ui/` keep their upstream `function` form so `shadcn add` updates stay clean. ESLint enforces both rules and their exceptions.
 - **Env:** client values via `clientEnv`; server values via `getServerEnv()`, which throws if called in the browser. Add new variables to the schema in `lib/env.ts` and to `.env.example`.
 - **Cache Components is on** (`next.config.ts`). Reading the clock or randomness during render needs `"use cache"`, `<Suspense>`, or `connection()`; see `components/layout/current-copyright-notice.tsx`. Home section anchors are typed (`homeSectionHref` in `lib/routes.ts`).
+- **Auth:** the httpOnly `session` cookie (Firebase session cookie, set by `/api/auth/session`) is the only session; the client SDK keeps nothing. In server code use `getCurrentUser()` / `requireUser(path)` / `requireAdmin(path)` from `lib/auth/current-user.ts`, and call them in every protected page and server action: `proxy.ts` only checks the cookie exists, and layouts don't re-run on navigation. Grant admin with `npm run set-admin -- <email>`.
 - Read the bundled Next.js docs in `node_modules/next/dist/docs/` before using an unfamiliar API (see `AGENTS.md`).
 
 ## Commands
@@ -36,7 +37,7 @@ npm run lint
 npm run typecheck
 npm test             # Vitest
 npm run test:rules   # Firestore rules tests on the emulator
-npm run test:e2e     # Playwright
+npm run test:e2e     # Playwright on the emulators (E2E_PORT=3100 to avoid a busy :3000)
 npm run build
 ```
 

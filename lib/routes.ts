@@ -4,6 +4,16 @@ export const routes = {
   startProject: "/start-project",
   privacy: "/privacy",
   terms: "/terms",
+  signIn: "/sign-in",
+  signUp: "/sign-up",
+  portal: "/portal",
+  portalRequests: "/portal/requests",
+  portalBilling: "/portal/billing",
+  admin: "/admin",
+} as const;
+
+export const apiRoutes = {
+  session: "/api/auth/session",
 } as const;
 
 export const homeSectionIds = ["services", "work", "ai", "pricing"] as const;
@@ -12,3 +22,10 @@ export type HomeSectionId = (typeof homeSectionIds)[number];
 
 export const homeSectionHref = (sectionId: HomeSectionId) =>
   `${routes.home}#${sectionId}`;
+
+// `next` is validated where it is used (resolveRedirectPath), not here.
+export const withReturnTo = (path: string, returnTo?: string | null) =>
+  returnTo ? `${path}?${new URLSearchParams({ next: returnTo })}` : path;
+
+export const signInHref = (returnTo?: string) =>
+  withReturnTo(routes.signIn, returnTo);

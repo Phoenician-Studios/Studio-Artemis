@@ -14,7 +14,7 @@ export const BrandLink = ({ className }: BrandLinkProps) => (
     className={cn("flex items-center gap-3 text-foreground", className)}
   >
     <LogoMark className="size-9 text-primary" />
-    <span className="font-heading text-xl font-bold tracking-[0.02em]">
+    <span className="font-heading text-xl font-bold tracking-[0.02em] whitespace-nowrap">
       {siteConfig.name}
     </span>
   </Link>

@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SessionUser } from "@/lib/services/auth-service";
 import { RateLimitExceededError } from "@/lib/services/project-request-service";
 import { submitProjectRequest } from "./actions";
 
 const submit = vi.fn();
+const getCurrentUser = vi.hoisted(() =>
+  vi.fn<() => Promise<SessionUser | undefined>>(),
+);
 
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7" }),
 }));
+
+vi.mock("@/lib/auth/current-user", () => ({ getCurrentUser }));
 
 vi.mock("@/lib/services/project-request-service", async (importOriginal) => ({
   ...(await importOriginal<
@@ -29,10 +35,29 @@ const input = {
 
 beforeEach(() => {
   submit.mockReset();
+  getCurrentUser.mockReset();
+  getCurrentUser.mockResolvedValue(undefined);
 });
 
 describe("submitProjectRequest", () => {
-  it("passes the parsed submission, no uid yet, and the client IP", async () => {
+  it("attaches the signed-in client's uid", async () => {
+    submit.mockResolvedValue(undefined);
+    getCurrentUser.mockResolvedValue({
+      uid: "uid-1",
+      email: "grace@example.com",
+      name: "Grace Hopper",
+      isAdmin: false,
+    });
+
+    const result = await submitProjectRequest(input);
+
+    expect(result).toEqual({ status: "success" });
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({ uid: "uid-1" }),
+    );
+  });
+
+  it("passes the parsed submission, no uid for a guest, and the client IP", async () => {
     submit.mockResolvedValue(undefined);
 
     const result = await submitProjectRequest(input);

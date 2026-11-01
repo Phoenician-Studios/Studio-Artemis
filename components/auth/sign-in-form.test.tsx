@@ -1,0 +1,99 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SignInForm } from "@/components/auth/sign-in-form";
+
+const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
+const browserSession = vi.hoisted(() => ({
+  signInWithPassword: vi.fn(async () => undefined),
+  signInWithGoogle: vi.fn(async () => undefined),
+}));
+
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("@/lib/auth/browser-session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth/browser-session")>()),
+  ...browserSession,
+}));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.history.replaceState(null, "", "/sign-in");
+});
+
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+});
+
+const fillAndSubmit = async (email: string, password: string) => {
+  const user = userEvent.setup();
+  if (email) await user.type(screen.getByLabelText("Email"), email);
+  if (password) await user.type(screen.getByLabelText("Password"), password);
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+  return user;
+};
+
+describe("SignInForm", () => {
+  it("signs in and goes to the portal", async () => {
+    render(<SignInForm />);
+
+    await fillAndSubmit("ada@example.com", "secret");
+
+    expect(browserSession.signInWithPassword).toHaveBeenCalledWith({
+      email: "ada@example.com",
+      password: "secret",
+    });
+    expect(router.replace).toHaveBeenCalledWith("/portal");
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it("returns to the page that asked for sign-in", async () => {
+    window.history.replaceState(null, "", "/sign-in?next=%2Fportal%2Fbilling");
+    render(<SignInForm />);
+
+    await fillAndSubmit("ada@example.com", "secret");
+
+    expect(router.replace).toHaveBeenCalledWith("/portal/billing");
+  });
+
+  it("shows field errors without calling Firebase", async () => {
+    render(<SignInForm />);
+
+    await fillAndSubmit("ada", "");
+
+    expect(
+      await screen.findByText("Enter a valid email address."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Enter your password.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(browserSession.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("explains a failed sign-in", async () => {
+    browserSession.signInWithPassword.mockRejectedValueOnce(
+      Object.assign(new Error("bad"), { code: "auth/invalid-credential" }),
+    );
+    render(<SignInForm />);
+
+    await fillAndSubmit("ada@example.com", "wrong");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That email and password don't match.",
+    );
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("signs in with Google", async () => {
+    const user = userEvent.setup();
+    render(<SignInForm />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Continue with Google" }),
+    );
+
+    expect(browserSession.signInWithGoogle).toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledWith("/portal");
+  });
+});

@@ -1,7 +1,7 @@
 "use client";
 
 import { Bars3Icon } from "@heroicons/react/24/outline";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { SiteNav } from "@/components/layout/site-nav";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,7 +12,11 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
-export const MobileNav = () => {
+type MobileNavProps = {
+  accountLink: ReactNode;
+};
+
+export const MobileNav = ({ accountLink }: MobileNavProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const closeMenu = () => setIsOpen(false);
 
@@ -37,6 +41,7 @@ export const MobileNav = () => {
           <SheetTitle>Menu</SheetTitle>
         </SheetHeader>
         <SiteNav
+          accountLink={accountLink}
           onNavigate={closeMenu}
           className="flex-col items-start gap-6 px-6 text-lg"
         />

@@ -1,0 +1,72 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SignUpForm } from "@/components/auth/sign-up-form";
+
+const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
+const browserSession = vi.hoisted(() => ({
+  signUpWithPassword: vi.fn(async () => undefined),
+  signInWithGoogle: vi.fn(async () => undefined),
+}));
+
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("@/lib/auth/browser-session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth/browser-session")>()),
+  ...browserSession,
+}));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.history.replaceState(null, "", "/sign-up");
+});
+
+describe("SignUpForm", () => {
+  it("creates an account and goes to the portal", async () => {
+    const user = userEvent.setup();
+    render(<SignUpForm />);
+
+    await user.type(screen.getByLabelText("Name"), "Ada Lovelace");
+    await user.type(screen.getByLabelText("Email"), "ada@example.com");
+    await user.type(screen.getByLabelText("Password"), "correct horse");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(browserSession.signUpWithPassword).toHaveBeenCalledWith({
+      name: "Ada Lovelace",
+      email: "ada@example.com",
+      password: "correct horse",
+    });
+    expect(router.replace).toHaveBeenCalledWith("/portal");
+  });
+
+  it("asks for a longer password", async () => {
+    const user = userEvent.setup();
+    render(<SignUpForm />);
+
+    await user.type(screen.getByLabelText("Name"), "Ada");
+    await user.type(screen.getByLabelText("Email"), "ada@example.com");
+    await user.type(screen.getByLabelText("Password"), "short");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(
+      await screen.findByText("Use at least 8 characters."),
+    ).toBeInTheDocument();
+    expect(browserSession.signUpWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("explains an email that is already registered", async () => {
+    browserSession.signUpWithPassword.mockRejectedValueOnce(
+      Object.assign(new Error("taken"), { code: "auth/email-already-in-use" }),
+    );
+    const user = userEvent.setup();
+    render(<SignUpForm />);
+
+    await user.type(screen.getByLabelText("Name"), "Ada");
+    await user.type(screen.getByLabelText("Email"), "ada@example.com");
+    await user.type(screen.getByLabelText("Password"), "correct horse");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "An account with this email already exists. Sign in instead.",
+    );
+  });
+});

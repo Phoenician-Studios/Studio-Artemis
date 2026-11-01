@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { getCurrentUser } from "@/lib/auth/current-user";
 import { submissionFailedMessage } from "@/lib/content/project-request-messages";
 import { getClientIp } from "@/lib/http/client-ip";
 import {
@@ -27,10 +28,11 @@ export const submitProjectRequest = async (
   if (!parsed.success) return failure(invalidInputMessage);
 
   try {
+    const user = await getCurrentUser();
     await getProjectRequestService().submit({
       submission: parsed.data,
-      // Guests submit without an account; signed-in uids attach once auth lands.
-      uid: null,
+      // Guests submit without an account.
+      uid: user?.uid ?? null,
       clientKey: getClientIp(await headers()),
     });
     return { status: "success" };
