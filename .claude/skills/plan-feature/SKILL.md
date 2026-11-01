@@ -33,14 +33,14 @@ Plan progress:
 
 Ask only for missing pieces. Prefer short questions. Capture:
 
-| Field | What to learn |
-|-------|----------------|
-| Problem | What is broken or missing? |
-| Goals (v1) | Must-ship outcomes |
-| Out of scope | Explicit non-goals for this plan |
-| Constraints | Perf, privacy, flags, backward compat, mobile, etc. |
-| Acceptance | How we know v1 is done |
-| Related work | Existing docs, PRs, branches, prior attempts |
+| Field        | What to learn                                       |
+| ------------ | --------------------------------------------------- |
+| Problem      | What is broken or missing?                          |
+| Goals (v1)   | Must-ship outcomes                                  |
+| Out of scope | Explicit non-goals for this plan                    |
+| Constraints  | Perf, privacy, flags, backward compat, mobile, etc. |
+| Acceptance   | How we know v1 is done                              |
+| Related work | Existing docs, PRs, branches, prior attempts        |
 
 If the user already pasted a full brief, do not re-ask; fill gaps from the repo.
 
@@ -88,8 +88,8 @@ Do **not** start implementation unless the user explicitly asks.
 
 ## Naming examples
 
-| Feature | File |
-|---------|------|
-| Match check-in | `docs/features/check-in-feature-plan.md` |
-| Pitch lineup | `docs/features/pitch-lineup-feature-plan.md` |
-| RSVP concurrency | `docs/features/rsvp-concurrency-plan.md` |
+| Feature          | File                                         |
+| ---------------- | -------------------------------------------- |
+| Match check-in   | `docs/features/check-in-feature-plan.md`     |
+| Pitch lineup     | `docs/features/pitch-lineup-feature-plan.md` |
+| RSVP concurrency | `docs/features/rsvp-concurrency-plan.md`     |

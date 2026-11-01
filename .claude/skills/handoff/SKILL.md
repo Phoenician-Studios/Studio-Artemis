@@ -55,14 +55,14 @@ Edit the existing markdown in place. Preserve the plan’s design sections unles
 
 **Always update:**
 
-| Section | Action |
-|---------|--------|
-| Status table | Set `in-progress` / `blocked` / `done`; bump **Last updated**; set **Related PR / branch** |
-| Todos | Check off completed items; rewrite in-progress items to match reality |
-| Handoff → Done so far | Bullet the concrete work completed (paths, behaviors) |
-| Handoff → Remaining work | Ordered next steps; first item = immediate next action |
-| Handoff → Blockers / risks | Open blockers only; remove resolved ones |
-| Handoff → Pointers | Entry file, footguns, how to verify |
+| Section                    | Action                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------ |
+| Status table               | Set `in-progress` / `blocked` / `done`; bump **Last updated**; set **Related PR / branch** |
+| Todos                      | Check off completed items; rewrite in-progress items to match reality                      |
+| Handoff → Done so far      | Bullet the concrete work completed (paths, behaviors)                                      |
+| Handoff → Remaining work   | Ordered next steps; first item = immediate next action                                     |
+| Handoff → Blockers / risks | Open blockers only; remove resolved ones                                                   |
+| Handoff → Pointers         | Entry file, footguns, how to verify                                                        |
 
 **Update when needed:**
 
@@ -82,12 +82,12 @@ Rules:
 ```markdown
 ## Status
 
-| Field | Value |
-|-------|-------|
-| Status | in-progress |
-| Owner session | … |
-| Last updated | YYYY-MM-DD |
-| Related PR / branch | … |
+| Field               | Value       |
+| ------------------- | ----------- |
+| Status              | in-progress |
+| Owner session       | …           |
+| Last updated        | YYYY-MM-DD  |
+| Related PR / branch | …           |
 
 ## Handoff
 
@@ -99,7 +99,7 @@ Rules:
 
 ### Remaining work
 
-1. …   <!-- immediate next step first -->
+1. … <!-- immediate next step first -->
 2. …
 
 ### Blockers / risks

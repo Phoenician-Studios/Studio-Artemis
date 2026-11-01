@@ -9,12 +9,12 @@ Use this structure for `docs/features/<slug>-feature-plan.md`. Omit sections tha
 
 ## Status
 
-| Field | Value |
-|-------|-------|
-| Status | planned \| in-progress \| blocked \| done |
-| Owner session | <optional agent/user note> |
-| Last updated | YYYY-MM-DD |
-| Related PR / branch | <none \| url \| branch name> |
+| Field               | Value                                     |
+| ------------------- | ----------------------------------------- |
+| Status              | planned \| in-progress \| blocked \| done |
+| Owner session       | <optional agent/user note>                |
+| Last updated        | YYYY-MM-DD                                |
+| Related PR / branch | <none \| url \| branch name>              |
 
 ## Goals (v1)
 
@@ -43,8 +43,8 @@ Non-obvious constraints or “do not break X” notes.
 ## Files to touch
 
 | Path | Change |
-|------|--------|
-| `…` | … |
+| ---- | ------ |
+| `…`  | …      |
 
 ## Acceptance criteria
 

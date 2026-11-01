@@ -1,6 +1,7 @@
 ---
 name: address-feedback
-argument-hint: [feedback in any form: pasted list, prose, file path, URL, screenshot]
+argument-hint:
+  [feedback in any form: pasted list, prose, file path, URL, screenshot]
 description: Take feedback in any form, split it into items, group them by logic and code proximity, start one sub-agent session per group, and have each one open a PR, loop on Greptile review with /address-pr-feedback until Greptile scores 5/5 with green CI, then merge its own PR.
 disable-model-invocation: true
 ---
@@ -21,6 +22,7 @@ Invoking this skill is the user's standing instruction: "Group these feedback it
 Use `start_session` with `initiation: "user_asked"`, `context: "fresh"`, `use_worktree: true`, one session per group, with a bold title line before each call and a chapter mark before the batch. If sessions can't be started (for example over Remote Control), fall back to background `Agent` calls with `isolation: "worktree"` carrying the same brief, and say so in one line.
 
 Each brief must be self-contained and include:
+
 - The items verbatim, with what done looks like for each.
 - File ownership from step 1, plus: if `main` moves, merge `origin/main` into the branch (never rebase or force-push) and resolve conflicts.
 - Repo rules: follow the repo's AGENTS.md / CLAUDE.md (branch prefix, PR style, UI evidence). Only Greptile reviews; never tag `@codex` or other review bots.
