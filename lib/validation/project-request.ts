@@ -8,17 +8,97 @@ export const projectRequestStatuses = [
   "lost",
 ] as const;
 
-export const projectRequestSchema = z.object({
+// Stored as stable ids; display labels live in lib/content/project-request-options.ts.
+export const serviceIds = [
+  "website",
+  "web-app",
+  "mobile-app",
+  "ai-assistant",
+] as const;
+
+export const budgetIds = [
+  "under-5k",
+  "5k-10k",
+  "10k-25k",
+  "25k-plus",
+  "not-sure",
+] as const;
+
+export const timelineIds = [
+  "asap",
+  "1-3-months",
+  "3-6-months",
+  "flexible",
+] as const;
+
+const requiredText = (maxLength: number, error: string) =>
+  z.string().trim().min(1, { error }).max(maxLength);
+
+const blankToUndefined = (value: unknown) =>
+  typeof value === "string" && value.trim() === "" ? undefined : value;
+
+// People type "acme.com", not "https://acme.com".
+const withHttpsScheme = (value: unknown) => {
+  const candidate = blankToUndefined(value);
+  if (typeof candidate !== "string") return candidate;
+
+  const website = candidate.trim();
+  return /^[a-z][a-z\d+.-]*:/i.test(website) ? website : `https://${website}`;
+};
+
+const websiteSchema = z.preprocess(
+  withHttpsScheme,
+  z
+    .url({
+      protocol: /^https?$/,
+      hostname: z.regexes.domain,
+      error: "Enter a valid website address, like acme.com.",
+    })
+    .max(2048)
+    .optional(),
+);
+
+const hasNoDuplicates = (values: readonly string[]) =>
+  new Set(values).size === values.length;
+
+export const servicesStepSchema = z.object({
+  services: z
+    .array(z.enum(serviceIds))
+    .min(1, { error: "Pick at least one service." })
+    .refine(hasNoDuplicates, { error: "Pick each service once." }),
+});
+
+export const budgetTimelineStepSchema = z.object({
+  budget: z.enum(budgetIds, { error: "Pick a budget range." }),
+  timeline: z.enum(timelineIds, { error: "Pick a launch window." }),
+});
+
+export const contactStepSchema = z.object({
+  name: requiredText(120, "Enter your name."),
+  email: z
+    .string()
+    .trim()
+    .pipe(z.email({ error: "Enter a valid email address." }).max(254)),
+  company: requiredText(120, "Enter your company name."),
+  website: websiteSchema,
+  problem: requiredText(5000, "Tell us what this should solve."),
+});
+
+// What a visitor fills in across the three wizard steps.
+export const projectRequestInputSchema = z.object({
+  ...servicesStepSchema.shape,
+  ...budgetTimelineStepSchema.shape,
+  ...contactStepSchema.shape,
+});
+
+// What the wizard posts: the input plus a hidden field only bots fill in.
+export const projectRequestSubmissionSchema = projectRequestInputSchema.extend({
+  honeypot: z.string().max(1000).default(""),
+});
+
+export const projectRequestSchema = projectRequestInputSchema.extend({
   // Null when a visitor submits the wizard without an account.
   uid: z.string().min(1).nullable(),
-  name: z.string().trim().min(1),
-  email: z.email(),
-  company: z.string().trim(),
-  website: z.url().optional(),
-  problem: z.string().trim().min(1),
-  services: z.array(z.string().min(1)).min(1),
-  budget: z.string().min(1),
-  timeline: z.string().min(1),
   status: z.enum(projectRequestStatuses),
   createdAt: z.date(),
 });
