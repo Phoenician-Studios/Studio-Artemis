@@ -1,11 +1,8 @@
 import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
-import { z } from "zod";
 import { createEntityCollection } from "@/lib/repositories/entity-collection";
 import type { User } from "@/lib/types/models";
-import { userSchema } from "@/lib/validation/user";
-
-const stripeCustomerIdSchema = z.string().min(1);
+import { stripeCustomerIdSchema, userSchema } from "@/lib/validation/user";
 
 // Documents are keyed by the Firebase Auth uid.
 export const createUsersRepository = (db: Firestore) => {

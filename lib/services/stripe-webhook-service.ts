@@ -18,9 +18,12 @@ import {
 } from "@/lib/repositories/users-repository";
 import {
   getStripeGateway,
+  type ParsedWebhookEvent,
   type StripeGateway,
 } from "@/lib/stripe/stripe-gateway";
 import type { BillingEvent, BillingOwner } from "@/lib/stripe/webhook-events";
+import type { Subscription } from "@/lib/types/models";
+import { canTransitionPayment } from "@/lib/validation/payment";
 import { isSubscriptionEnded } from "@/lib/validation/subscription";
 
 export type WebhookOutcome =
@@ -73,44 +76,55 @@ export const createStripeWebhookService = ({
     const uid = await resolveUid(owner);
     if (!uid) return ignored(`No user owns payment ${payment.id}.`);
 
-    // Stripe doesn't guarantee delivery order, so a late failure must not
-    // undo a charge that already succeeded.
     const existing = await payments.findById(payment.id);
-    if (existing?.status === "paid" && payment.status !== "paid") {
-      return ignored(`Payment ${payment.id} is already paid.`);
+    if (existing && !canTransitionPayment(existing.status, payment.status)) {
+      return ignored(
+        `Payment ${payment.id} is already ${existing.status}; ignoring a late ${payment.status}.`,
+      );
     }
 
     await payments.save({ ...payment, uid });
     return processed;
   };
 
-  const recordSubscription = async ({
-    subscription,
-    owner,
-  }: SubscriptionEvent): Promise<WebhookOutcome> => {
+  // Stripe doesn't guarantee delivery order. Each subscription event carries
+  // the whole object, so the newest event wins; ties (several events in one
+  // second) apply in arrival order. An ended subscription is never revived.
+  const isStale = (
+    existing: Subscription | undefined,
+    incoming: SubscriptionEvent["subscription"],
+    eventAt: Date,
+  ) =>
+    existing !== undefined &&
+    (eventAt < existing.lastEventAt ||
+      (isSubscriptionEnded(existing.status) &&
+        !isSubscriptionEnded(incoming.status)));
+
+  const recordSubscription = async (
+    { subscription, owner }: SubscriptionEvent,
+    eventAt: Date,
+  ): Promise<WebhookOutcome> => {
     const uid = await resolveUid(owner);
     if (!uid) return ignored(`No user owns subscription ${subscription.id}.`);
 
-    // Likewise, a late update must not revive a subscription that has ended.
     const existing = await subscriptions.findById(subscription.id);
-    if (
-      existing &&
-      isSubscriptionEnded(existing.status) &&
-      !isSubscriptionEnded(subscription.status)
-    ) {
-      return ignored(`Subscription ${subscription.id} has already ended.`);
+    if (isStale(existing, subscription, eventAt)) {
+      return ignored(`Subscription ${subscription.id} has a newer state.`);
     }
 
-    await subscriptions.save({ ...subscription, uid });
+    await subscriptions.save({ ...subscription, uid, lastEventAt: eventAt });
     return processed;
   };
 
-  const apply = (billingEvent: BillingEvent): Promise<WebhookOutcome> => {
+  const apply = ({
+    billingEvent,
+    createdAt,
+  }: ParsedWebhookEvent): Promise<WebhookOutcome> => {
     switch (billingEvent.kind) {
       case "payment":
         return recordPayment(billingEvent);
       case "subscription":
-        return recordSubscription(billingEvent);
+        return recordSubscription(billingEvent, createdAt);
       case "ignored":
         return Promise.resolve(ignored(billingEvent.reason));
     }
@@ -128,7 +142,7 @@ export const createStripeWebhookService = ({
       return { status: "duplicate" };
     }
 
-    const outcome = await apply(event.billingEvent);
+    const outcome = await apply(event);
     await stripeEvents.markProcessed({
       id: event.id,
       type: event.type,

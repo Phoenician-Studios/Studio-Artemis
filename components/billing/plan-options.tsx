@@ -1,12 +1,8 @@
 import { BillingActionButton } from "@/components/billing/billing-action-button";
+import type { PlanOffer } from "@/lib/content/plan-offers";
 import type { ActionResult } from "@/lib/types/action-result";
-import type { SubscriptionPlan } from "@/lib/types/models";
 
-export type PlanOption = {
-  id: SubscriptionPlan;
-  name: string;
-  description: string;
-  price: string;
+export type PlanOption = PlanOffer & {
   checkout: () => Promise<ActionResult>;
 };
 

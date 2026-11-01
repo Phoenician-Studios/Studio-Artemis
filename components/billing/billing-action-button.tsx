@@ -19,7 +19,7 @@ export const BillingActionButton = ({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
 
-  const run = () => {
+  const handleClick = () => {
     setError(undefined);
     startTransition(async () => {
       const result = await action();
@@ -29,7 +29,7 @@ export const BillingActionButton = ({
 
   return (
     <div className="flex flex-col gap-2">
-      <Button variant={variant} disabled={isPending} onClick={run}>
+      <Button variant={variant} disabled={isPending} onClick={handleClick}>
         {children}
       </Button>
       {error && (

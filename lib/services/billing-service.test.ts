@@ -24,6 +24,7 @@ const subscription = (overrides: Partial<Subscription> = {}): Subscription => ({
   plan: "care_pro",
   status: "active",
   currentPeriodEnd: new Date("2026-12-01T00:00:00.000Z"),
+  lastEventAt: new Date("2026-11-01T00:00:00.000Z"),
   ...overrides,
 });
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PaymentStatus } from "@/lib/types/models";
 
 export const paymentStatuses = [
   "pending",
@@ -21,3 +22,16 @@ export const paymentSchema = z.object({
   status: z.enum(paymentStatuses),
   createdAt: z.date(),
 });
+
+// Stripe doesn't guarantee delivery order, so a late event must not move a
+// payment backwards: a pending charge can settle either way, a failed one can
+// still be paid on retry, and a paid one can only be refunded.
+const nextPaymentStatuses: Record<PaymentStatus, readonly PaymentStatus[]> = {
+  pending: paymentStatuses,
+  failed: ["failed", "paid"],
+  paid: ["paid", "refunded"],
+  refunded: ["refunded"],
+};
+
+export const canTransitionPayment = (from: PaymentStatus, to: PaymentStatus) =>
+  nextPaymentStatuses[from].includes(to);

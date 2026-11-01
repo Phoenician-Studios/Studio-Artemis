@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import { planForLookupKey } from "@/lib/stripe/catalog";
+import { billingCurrency, planForLookupKey } from "@/lib/stripe/catalog";
 import type { Payment, PaymentStatus, Subscription } from "@/lib/types/models";
 import { subscriptionStatuses } from "@/lib/validation/subscription";
 
@@ -12,7 +12,7 @@ export type BillingEvent =
   | { kind: "payment"; payment: Omit<Payment, "uid">; owner: BillingOwner }
   | {
       kind: "subscription";
-      subscription: Omit<Subscription, "uid">;
+      subscription: Omit<Subscription, "uid" | "lastEventAt">;
       owner: BillingOwner;
     }
   | { kind: "ignored"; reason: string };
@@ -70,17 +70,14 @@ const fromUnixSeconds = (seconds: number) => new Date(seconds * 1000);
 
 const ignored = (reason: string): BillingEvent => ({ kind: "ignored", reason });
 
+// Delayed methods (bank debits) complete the Checkout before the money moves.
 const checkoutPaymentStatus = (
   session: CheckoutSessionFields,
-  asyncPaymentFailed: boolean,
-): PaymentStatus => {
-  if (asyncPaymentFailed) return "failed";
-  return session.payment_status === "unpaid" ? "pending" : "paid";
-};
+): PaymentStatus => (session.payment_status === "unpaid" ? "pending" : "paid");
 
 export const billingEventFromCheckoutSession = (
   session: CheckoutSessionFields,
-  { asyncPaymentFailed = false } = {},
+  status: PaymentStatus = checkoutPaymentStatus(session),
 ): BillingEvent => {
   if (session.mode !== "payment") {
     return ignored(
@@ -100,9 +97,9 @@ export const billingEventFromCheckoutSession = (
       invoiceId: null,
       paymentIntentId: idOf(session.payment_intent),
       amount: session.amount_total ?? 0,
-      currency: session.currency ?? "usd",
+      currency: session.currency ?? billingCurrency,
       description: session.metadata?.description ?? "Payment",
-      status: checkoutPaymentStatus(session, asyncPaymentFailed),
+      status,
       createdAt: fromUnixSeconds(session.created),
     },
   };
@@ -181,9 +178,7 @@ export const billingEventFromStripeEvent = (
     case "checkout.session.async_payment_succeeded":
       return billingEventFromCheckoutSession(event.data.object);
     case "checkout.session.async_payment_failed":
-      return billingEventFromCheckoutSession(event.data.object, {
-        asyncPaymentFailed: true,
-      });
+      return billingEventFromCheckoutSession(event.data.object, "failed");
     case "invoice.paid":
       return billingEventFromInvoice(event.data.object, "paid");
     case "invoice.payment_failed":

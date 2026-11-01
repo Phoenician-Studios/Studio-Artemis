@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { SubscriptionStatus } from "@/lib/types/models";
 
 export const subscriptionPlans = [
   "care_essential",
@@ -18,14 +19,14 @@ export const subscriptionStatuses = [
   "paused",
 ] as const;
 
-type SubscriptionStatus = (typeof subscriptionStatuses)[number];
-
 export const subscriptionSchema = z.object({
   uid: z.string().min(1),
   stripeSubscriptionId: z.string().min(1),
   plan: z.enum(subscriptionPlans),
   status: z.enum(subscriptionStatuses),
   currentPeriodEnd: z.date(),
+  // When Stripe created the newest event applied, so older ones are skipped.
+  lastEventAt: z.date(),
 });
 
 // Terminal in Stripe: the plan is free to buy again and no event revives it.

@@ -187,6 +187,7 @@ describe("parseWebhookEvent", () => {
   const payload = JSON.stringify({
     id: "evt_1",
     object: "event",
+    created: 1_775_000_000,
     type: "customer.created",
     data: { object: { id: "cus_1", object: "customer" } },
   });
@@ -200,6 +201,7 @@ describe("parseWebhookEvent", () => {
     expect(gateway.parseWebhookEvent(payload, signature)).toEqual({
       id: "evt_1",
       type: "customer.created",
+      createdAt: new Date(1_775_000_000 * 1000),
       billingEvent: { kind: "ignored", reason: expect.any(String) },
     });
   });

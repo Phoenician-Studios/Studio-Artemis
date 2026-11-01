@@ -84,7 +84,7 @@ describe("billingEventFromCheckoutSession", () => {
   it("marks the payment failed when Stripe reports the async payment failed", () => {
     const event = billingEventFromCheckoutSession(
       checkoutSession({ payment_status: "unpaid" }),
-      { asyncPaymentFailed: true },
+      "failed",
     );
 
     expect(event.kind === "payment" && event.payment.status).toBe("failed");

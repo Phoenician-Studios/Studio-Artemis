@@ -20,7 +20,9 @@ const payment: Omit<Payment, "uid"> = {
   createdAt: new Date("2026-10-31T00:00:00.000Z"),
 };
 
-const subscription: Omit<Subscription, "uid"> = {
+const eventAt = new Date("2026-10-31T00:00:00.000Z");
+
+const subscription: Omit<Subscription, "uid" | "lastEventAt"> = {
   id: "sub_1",
   stripeSubscriptionId: "sub_1",
   plan: "care_pro",
@@ -72,8 +74,11 @@ const setup = ({
     now: () => processedAt,
   };
   const service = createStripeWebhookService(deps);
-  const deliver = (billingEvent: BillingEvent, id = "evt_1") => {
-    nextEvent = { id, type: "test.event", billingEvent };
+  const deliver = (
+    billingEvent: BillingEvent,
+    { id = "evt_1", createdAt = eventAt } = {},
+  ) => {
+    nextEvent = { id, type: "test.event", createdAt, billingEvent };
     return service.handleEvent("{}", "t=1,v1=signature");
   };
   return { deps, deliver };
@@ -116,6 +121,7 @@ describe("handleEvent", () => {
     expect(context.deps.subscriptions.store.get("sub_1")).toEqual({
       ...subscription,
       uid: "client-uid",
+      lastEventAt: eventAt,
     });
   });
 
@@ -177,6 +183,21 @@ describe("handleEvent", () => {
     expect(context.deps.payments.store.get("cs_1")?.status).toBe("paid");
   });
 
+  it("keeps a failed async payment failed when the earlier pending arrives late", async () => {
+    context = setup({
+      payments: [{ ...payment, status: "failed", uid: "client-uid" }],
+    });
+
+    const outcome = await context.deliver({
+      kind: "payment",
+      payment: { ...payment, status: "pending" },
+      owner,
+    });
+
+    expect(outcome.status).toBe("ignored");
+    expect(context.deps.payments.store.get("cs_1")?.status).toBe("failed");
+  });
+
   it("lets a failed invoice payment become paid on a later retry", async () => {
     context = setup({
       payments: [{ ...payment, status: "failed", uid: "client-uid" }],
@@ -190,7 +211,12 @@ describe("handleEvent", () => {
   it("never revives a canceled subscription from a late update", async () => {
     context = setup({
       subscriptions: [
-        { ...subscription, status: "canceled", uid: "client-uid" },
+        {
+          ...subscription,
+          status: "canceled",
+          uid: "client-uid",
+          lastEventAt: eventAt,
+        },
       ],
     });
 
@@ -203,6 +229,46 @@ describe("handleEvent", () => {
     expect(outcome.status).toBe("ignored");
     expect(context.deps.subscriptions.store.get("sub_1")?.status).toBe(
       "canceled",
+    );
+  });
+
+  it("skips a subscription event older than the one already applied", async () => {
+    context = setup({
+      subscriptions: [
+        { ...subscription, uid: "client-uid", lastEventAt: eventAt },
+      ],
+    });
+
+    const outcome = await context.deliver(
+      {
+        kind: "subscription",
+        subscription: { ...subscription, status: "past_due" },
+        owner,
+      },
+      { createdAt: new Date(eventAt.getTime() - 1000) },
+    );
+
+    expect(outcome.status).toBe("ignored");
+    expect(context.deps.subscriptions.store.get("sub_1")?.status).toBe(
+      "active",
+    );
+  });
+
+  it("applies a subscription event from the same second or later", async () => {
+    context = setup({
+      subscriptions: [
+        { ...subscription, uid: "client-uid", lastEventAt: eventAt },
+      ],
+    });
+
+    await context.deliver({
+      kind: "subscription",
+      subscription: { ...subscription, status: "past_due" },
+      owner,
+    });
+
+    expect(context.deps.subscriptions.store.get("sub_1")?.status).toBe(
+      "past_due",
     );
   });
 });

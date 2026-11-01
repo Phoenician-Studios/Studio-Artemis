@@ -8,31 +8,16 @@ import {
 import { EmptyState } from "@/components/portal/empty-state";
 import { PortalPage } from "@/components/portal/portal-page";
 import { requireUser } from "@/lib/auth/current-user";
-import { formatUsd } from "@/lib/format/currency";
+import { planOffers } from "@/lib/content/plan-offers";
 import { routes } from "@/lib/routes";
-import { catalogPlans, type CatalogPlan } from "@/lib/stripe/catalog";
-import { subscriptionPlans } from "@/lib/validation/subscription";
 import { openCustomerPortal, startPlanCheckout } from "./actions";
 
 export const metadata: Metadata = { title: "Billing" };
 
-const planPrice = ({ monthlyAmount, setupFeeAmount }: CatalogPlan) => {
-  const monthly = `${formatUsd(monthlyAmount)}/mo`;
-  return setupFeeAmount === undefined
-    ? monthly
-    : `${monthly} + ${formatUsd(setupFeeAmount)} setup`;
-};
-
-const planOptions: PlanOption[] = subscriptionPlans.map((plan) => {
-  const { product } = catalogPlans[plan];
-  return {
-    id: plan,
-    name: product.name,
-    description: product.description,
-    price: planPrice(catalogPlans[plan]),
-    checkout: startPlanCheckout.bind(null, plan),
-  };
-});
+const planOptions: PlanOption[] = planOffers.map((offer) => ({
+  ...offer,
+  checkout: startPlanCheckout.bind(null, offer.id),
+}));
 
 const PortalBillingPage = async () => {
   await requireUser(routes.portalBilling);

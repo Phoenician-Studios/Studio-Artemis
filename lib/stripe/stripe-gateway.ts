@@ -48,6 +48,7 @@ type PortalSession = { customerId: string; returnUrl: string };
 export type ParsedWebhookEvent = {
   id: string;
   type: string;
+  createdAt: Date;
   billingEvent: BillingEvent;
 };
 
@@ -191,6 +192,7 @@ export const createStripeGateway = ({
     return {
       id: event.id,
       type: event.type,
+      createdAt: new Date(event.created * 1000),
       billingEvent: billingEventFromStripeEvent(event),
     };
   };
