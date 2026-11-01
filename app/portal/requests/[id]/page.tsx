@@ -5,8 +5,8 @@ import { PortalPage } from "@/components/portal/portal-page";
 import { RequestDetails } from "@/components/portal/request-details";
 import { requireUser } from "@/lib/auth/current-user";
 import { portalRequestHref, routes } from "@/lib/routes";
-import { getClientPortalService } from "@/lib/services/client-portal-service";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
+import { getClientPortalService } from "@/lib/services/client-portal-service";
 
 export const metadata = privatePageMetadata("Request");
 

@@ -3,21 +3,15 @@ import { AuthPageLink } from "@/components/auth/auth-page-link";
 import { SignUpForm } from "@/components/auth/sign-up-form";
 import { Container } from "@/components/layout/container";
 import { routes } from "@/lib/routes";
-import { publicPageMetadata } from "@/lib/seo/page-metadata";
+import { privatePageMetadata } from "@/lib/seo/page-metadata";
 
-const description = "Track your project, pay invoices and manage your plan.";
-
-export const metadata = publicPageMetadata({
-  title: "Create an account",
-  description,
-  path: routes.signUp,
-});
+export const metadata = privatePageMetadata("Create an account");
 
 const SignUpPage = () => (
   <Container className="flex justify-center py-12 sm:py-20">
     <AuthCard
       title="Create your account"
-      description={description}
+      description="Track your project, pay invoices and manage your plan."
       footer={
         <>
           Already have an account?{" "}

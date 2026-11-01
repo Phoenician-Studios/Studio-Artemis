@@ -15,7 +15,7 @@ export const sharedOpenGraph = {
   siteName: siteConfig.name,
   locale: "en_US",
   images: [shareImage],
-} as const;
+} satisfies Metadata["openGraph"];
 
 export const publicPageMetadata = ({ title, description, path }: PublicPage) =>
   ({

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { routes, withReturnTo } from "@/lib/routes";
+import { routes, signInHref } from "@/lib/routes";
 
 export type Account = { name: string; email: string; password: string };
 
@@ -41,6 +41,6 @@ export const signIn = async (
   account: Pick<Account, "email" | "password">,
   returnTo?: string,
 ) => {
-  await page.goto(withReturnTo(routes.signIn, returnTo));
+  await page.goto(signInHref(returnTo));
   await submitSignInForm(page, account);
 };

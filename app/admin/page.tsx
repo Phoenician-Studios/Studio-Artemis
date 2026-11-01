@@ -4,10 +4,10 @@ import { RequestsTable } from "@/components/admin/requests-table";
 import { requireAdmin } from "@/lib/auth/current-user";
 import { requestStatusLabel } from "@/lib/content/request-statuses";
 import { routes } from "@/lib/routes";
+import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import { getAdminRequestService } from "@/lib/services/admin-request-service";
 import type { ProjectRequestStatus } from "@/lib/types/models";
 import { requestStatusFilterSchema } from "@/lib/validation/admin";
-import { privatePageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata = privatePageMetadata("Admin");
 

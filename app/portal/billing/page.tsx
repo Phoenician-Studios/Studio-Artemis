@@ -14,11 +14,11 @@ import { PortalSection } from "@/components/portal/portal-section";
 import { requireUser } from "@/lib/auth/current-user";
 import { planOffers } from "@/lib/content/plan-offers";
 import { routes } from "@/lib/routes";
+import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import { isBillingTestMode } from "@/lib/services/billing-service";
 import { getClientPortalService } from "@/lib/services/client-portal-service";
 import { parseCheckoutOutcome } from "@/lib/validation/checkout-outcome";
 import { openCustomerPortal, startPlanCheckout } from "./actions";
-import { privatePageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata = privatePageMetadata("Billing");
 

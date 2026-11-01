@@ -50,7 +50,7 @@ const everyProductId = [
 ];
 
 describe("assertSeedKey", () => {
-  it("accepts a test-mode secret key by default", () => {
+  it("accepts a test-mode secret key in test mode", () => {
     expect(() => assertSeedKey("sk_test_abc", "test")).not.toThrow();
   });
 

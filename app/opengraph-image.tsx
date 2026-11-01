@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { LogoMark } from "@/components/brand/logo-mark";
 import { brandColors } from "@/lib/brand-colors";
+import { heroContent } from "@/lib/content/hero";
 import { shareImage } from "@/lib/seo/share-image";
 import { siteConfig } from "@/lib/site-config";
 
@@ -10,16 +11,16 @@ export const alt = shareImage.alt;
 export const size = { width: shareImage.width, height: shareImage.height };
 export const contentType = "image/png";
 
-// next/og reads woff but not woff2, and can't use next/font.
-const loadSpaceGroteskBold = () =>
-  readFile(
-    join(
-      process.cwd(),
-      "node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff",
-    ),
-  );
+// next/og reads woff but not woff2, and can't use next/font. Reading at module
+// load keeps the image static, so it's rendered once at build time.
+const spaceGroteskBold = await readFile(
+  join(
+    process.cwd(),
+    "node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff",
+  ),
+);
 
-const OpenGraphImage = async () =>
+const OpenGraphImage = () =>
   new ImageResponse(
     <div
       style={{
@@ -49,10 +50,10 @@ const OpenGraphImage = async () =>
             color: brandColors.moonSilver,
           }}
         >
-          We build software that hits the mark.
+          {heroContent.headline}
         </span>
         <span style={{ fontSize: 32, color: brandColors.mutedSilver }}>
-          Websites · Web apps · Mobile · AI assistants
+          {heroContent.eyebrow}
         </span>
       </div>
     </div>,
@@ -61,7 +62,7 @@ const OpenGraphImage = async () =>
       fonts: [
         {
           name: "Space Grotesk",
-          data: await loadSpaceGroteskBold(),
+          data: spaceGroteskBold,
           weight: 700,
         },
       ],
