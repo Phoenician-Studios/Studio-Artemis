@@ -101,6 +101,20 @@ describe("billingEventFromCheckoutSession", () => {
     );
   });
 
+  it("links the payment to the project request it was requested for", () => {
+    const event = billingEventFromCheckoutSession(
+      checkoutSession({
+        client_reference_id: null,
+        metadata: { projectRequestId: "request-1", description: "Deposit" },
+      }),
+    );
+
+    expect(event.kind === "payment" && event.owner.uid).toBeNull();
+    expect(event.kind === "payment" && event.payment.projectRequestId).toBe(
+      "request-1",
+    );
+  });
+
   it("leaves subscription Checkouts to the subscription events", () => {
     expect(
       billingEventFromCheckoutSession(

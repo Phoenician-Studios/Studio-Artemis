@@ -1,0 +1,28 @@
+import type { ProjectOption } from "@/lib/content/project-request-options";
+import type { PaymentStatus, ProjectRequestStatus } from "@/lib/types/models";
+import { projectRequestStatuses } from "@/lib/validation/project-request";
+
+const requestStatusLabels: Record<ProjectRequestStatus, string> = {
+  new: "New",
+  contacted: "Contacted",
+  quoted: "Quoted",
+  won: "Won",
+  lost: "Lost",
+};
+
+// In pipeline order, which is also the order filters and pickers show.
+export const requestStatusOptions: readonly ProjectOption<ProjectRequestStatus>[] =
+  projectRequestStatuses.map((id) => ({ id, label: requestStatusLabels[id] }));
+
+export const requestStatusLabel = (status: ProjectRequestStatus) =>
+  requestStatusLabels[status];
+
+const paymentStatusLabels: Record<PaymentStatus, string> = {
+  pending: "Awaiting payment",
+  paid: "Paid",
+  failed: "Failed",
+  refunded: "Refunded",
+};
+
+export const paymentStatusLabel = (status: PaymentStatus) =>
+  paymentStatusLabels[status];

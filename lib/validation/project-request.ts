@@ -100,5 +100,7 @@ export const projectRequestSchema = projectRequestInputSchema.extend({
   // Null when a visitor submits the wizard without an account.
   uid: z.string().min(1).nullable(),
   status: z.enum(projectRequestStatuses),
+  // Set once an admin bills a guest request, so later links reuse it.
+  stripeCustomerId: z.string().min(1).optional(),
   createdAt: z.date(),
 });

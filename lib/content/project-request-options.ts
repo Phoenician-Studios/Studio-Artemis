@@ -49,7 +49,7 @@ type ProjectPicks = {
   timeline?: TimelineId;
 };
 
-const labelOf = <Id extends string>(
+export const labelOf = <Id extends string>(
   options: readonly ProjectOption<Id>[],
   id: Id | undefined,
 ) => options.find((option) => option.id === id)?.label;

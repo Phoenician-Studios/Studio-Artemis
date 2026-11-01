@@ -7,6 +7,7 @@ import {
   projectRequestSchema,
   projectRequestStatuses,
 } from "@/lib/validation/project-request";
+import { stripeCustomerIdSchema } from "@/lib/validation/user";
 
 const statusSchema = z.enum(projectRequestStatuses);
 
@@ -26,9 +27,22 @@ export const createProjectRequestsRepository = (db: Firestore) => {
       collection.where("uid", "==", uid).orderBy("createdAt", "desc"),
     );
 
-  // `update` skips the converter, so the status is validated here instead.
+  const listByStatus = (status: ProjectRequestStatus) =>
+    projectRequests.list(
+      collection
+        .where("status", "==", statusSchema.parse(status))
+        .orderBy("createdAt", "desc"),
+    );
+
+  // `update` skips the converter, so values are validated here instead.
   const updateStatus = async (id: string, status: ProjectRequestStatus) => {
     await collection.doc(id).update({ status: statusSchema.parse(status) });
+  };
+
+  const setStripeCustomerId = async (id: string, customerId: string) => {
+    await collection
+      .doc(id)
+      .update({ stripeCustomerId: stripeCustomerIdSchema.parse(customerId) });
   };
 
   return {
@@ -36,7 +50,9 @@ export const createProjectRequestsRepository = (db: Firestore) => {
     findById: projectRequests.findById,
     listAll,
     listByUid,
+    listByStatus,
     updateStatus,
+    setStripeCustomerId,
   };
 };
 

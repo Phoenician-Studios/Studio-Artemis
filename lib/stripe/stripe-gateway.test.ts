@@ -230,6 +230,55 @@ describe("createPaymentCheckout", () => {
   });
 });
 
+describe("createRequestCustomer", () => {
+  it("tags the customer with the project request and retries safely", async () => {
+    const customerId = await gateway.createRequestCustomer({
+      projectRequestId: "request-1",
+      email: "grace@example.com",
+      name: "Grace Hopper",
+    });
+
+    expect(customerId).toBe("cus_new");
+    expect(stripe.customers.create).toHaveBeenCalledWith(
+      {
+        email: "grace@example.com",
+        name: "Grace Hopper",
+        metadata: { projectRequestId: "request-1" },
+      },
+      { idempotencyKey: "customer-request-request-1" },
+    );
+  });
+});
+
+describe("createPaymentCheckout for a project request", () => {
+  it("links the Checkout to the request and leaves out an unknown uid", async () => {
+    await gateway.createPaymentCheckout({
+      customerId: "cus_1",
+      uid: null,
+      projectRequestId: "request-1",
+      description: "Project deposit (50%)",
+      amount: 237500,
+      ...urls,
+    });
+
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: {
+          projectRequestId: "request-1",
+          description: "Project deposit (50%)",
+        },
+        payment_intent_data: {
+          description: "Project deposit (50%)",
+          metadata: { projectRequestId: "request-1" },
+        },
+      }),
+    );
+    expect(
+      stripe.checkout.sessions.create.mock.calls[0]?.[0],
+    ).not.toHaveProperty("client_reference_id");
+  });
+});
+
 describe("createPortalSession", () => {
   it("returns the Customer Portal URL", async () => {
     const url = await gateway.createPortalSession({

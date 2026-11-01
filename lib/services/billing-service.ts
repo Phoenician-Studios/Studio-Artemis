@@ -2,6 +2,14 @@ import "server-only";
 import { clientEnv } from "@/lib/env";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
+  createPaymentsRepository,
+  type PaymentsRepository,
+} from "@/lib/repositories/payments-repository";
+import {
+  createProjectRequestsRepository,
+  type ProjectRequestsRepository,
+} from "@/lib/repositories/project-requests-repository";
+import {
   createSubscriptionsRepository,
   type SubscriptionsRepository,
 } from "@/lib/repositories/subscriptions-repository";
@@ -10,12 +18,18 @@ import {
   type UsersRepository,
 } from "@/lib/repositories/users-repository";
 import { checkoutReturnHref, routes } from "@/lib/routes";
+import { ProjectRequestNotFoundError } from "@/lib/services/admin-request-service";
+import { billingCurrency } from "@/lib/stripe/catalog";
 import {
   getStripeGateway,
   type CheckoutLink,
   type StripeGateway,
 } from "@/lib/stripe/stripe-gateway";
-import type { SubscriptionPlan, User } from "@/lib/types/models";
+import type {
+  ProjectRequest,
+  SubscriptionPlan,
+  User,
+} from "@/lib/types/models";
 import { isSubscriptionEnded } from "@/lib/validation/subscription";
 
 export class BillingProfileNotFoundError extends Error {
@@ -43,25 +57,34 @@ type BillingUrls = {
   checkoutSuccess: string;
   checkoutCancel: string;
   portalReturn: string;
+  // Clients without an account have no portal to come back to.
+  guestCheckoutReturn: string;
 };
 
 type BillingServiceDependencies = {
   stripe: Pick<
     StripeGateway,
     | "createCustomer"
+    | "createRequestCustomer"
     | "createSubscriptionCheckout"
     | "createPaymentCheckout"
     | "createPortalSession"
   >;
   users: Pick<UsersRepository, "findById" | "setStripeCustomerId">;
   subscriptions: Pick<SubscriptionsRepository, "listByUid">;
+  projectRequests: Pick<
+    ProjectRequestsRepository,
+    "findById" | "setStripeCustomerId"
+  >;
+  payments: Pick<PaymentsRepository, "replaceIf">;
   urls: BillingUrls;
+  now: () => Date;
 };
 
 type PlanCheckout = { uid: string; plan: SubscriptionPlan };
 
-type PaymentCheckout = {
-  uid: string;
+type RequestPaymentLink = {
+  projectRequestId: string;
   description: string;
   // Smallest currency unit (cents).
   amount: number;
@@ -71,7 +94,10 @@ export const createBillingService = ({
   stripe,
   users,
   subscriptions,
+  projectRequests,
+  payments,
   urls,
+  now,
 }: BillingServiceDependencies) => {
   const findProfile = async (uid: string): Promise<User> => {
     const profile = await users.findById(uid);
@@ -127,16 +153,80 @@ export const createBillingService = ({
     });
   };
 
-  // Deposits and invoices: the admin flow decides the amount.
-  const createPaymentCheckout = async (
-    checkout: PaymentCheckout,
-  ): Promise<CheckoutLink> => {
-    const customerId = await ensureCustomerId(checkout.uid);
-    return stripe.createPaymentCheckout({
-      ...checkout,
-      customerId,
-      ...checkoutReturnUrls,
+  const findProjectRequest = async (id: string): Promise<ProjectRequest> => {
+    const request = await projectRequests.findById(id);
+    if (!request) {
+      throw new ProjectRequestNotFoundError(id);
+    }
+    return request;
+  };
+
+  // A client with an account is billed on their own customer, so the payment
+  // shows up in their portal; a guest gets one customer per request.
+  const ensureRequestCustomerId = async (
+    request: ProjectRequest,
+  ): Promise<string> => {
+    if (request.uid) return ensureCustomerId(request.uid);
+    if (request.stripeCustomerId) return request.stripeCustomerId;
+
+    const customerId = await stripe.createRequestCustomer({
+      projectRequestId: request.id,
+      email: request.email,
+      name: request.name,
     });
+    await projectRequests.setStripeCustomerId(request.id, customerId);
+    return customerId;
+  };
+
+  const requestReturnUrls = (request: ProjectRequest) =>
+    request.uid
+      ? checkoutReturnUrls
+      : {
+          successUrl: urls.guestCheckoutReturn,
+          cancelUrl: urls.guestCheckoutReturn,
+        };
+
+  // The webhook may already have settled the payment, so the pending record
+  // is only written when nothing is stored yet.
+  const recordPendingPayment = (
+    link: CheckoutLink,
+    request: ProjectRequest,
+    { description, amount }: RequestPaymentLink,
+  ) =>
+    payments.replaceIf(
+      {
+        id: link.id,
+        uid: request.uid,
+        projectRequestId: request.id,
+        checkoutSessionId: link.id,
+        invoiceId: null,
+        paymentIntentId: null,
+        amount,
+        currency: billingCurrency,
+        description,
+        status: "pending",
+        createdAt: now(),
+      },
+      (stored) => stored === undefined,
+    );
+
+  // Deposits and invoices: the admin decides the amount. The payment's status
+  // only changes from here on through the webhook.
+  const createRequestPaymentLink = async (
+    paymentLink: RequestPaymentLink,
+  ): Promise<CheckoutLink> => {
+    const request = await findProjectRequest(paymentLink.projectRequestId);
+    const customerId = await ensureRequestCustomerId(request);
+    const link = await stripe.createPaymentCheckout({
+      customerId,
+      uid: request.uid,
+      projectRequestId: request.id,
+      description: paymentLink.description,
+      amount: paymentLink.amount,
+      ...requestReturnUrls(request),
+    });
+    await recordPendingPayment(link, request, paymentLink);
+    return link;
   };
 
   const createPortalSession = async (uid: string): Promise<string> => {
@@ -150,7 +240,7 @@ export const createBillingService = ({
     });
   };
 
-  return { startPlanCheckout, createPaymentCheckout, createPortalSession };
+  return { startPlanCheckout, createRequestPaymentLink, createPortalSession };
 };
 
 export type BillingService = ReturnType<typeof createBillingService>;
@@ -164,10 +254,14 @@ export const getBillingService = (): BillingService => {
     stripe: getStripeGateway(),
     users: createUsersRepository(db),
     subscriptions: createSubscriptionsRepository(db),
+    projectRequests: createProjectRequestsRepository(db),
+    payments: createPaymentsRepository(db),
     urls: {
       checkoutSuccess: absoluteUrl(checkoutReturnHref("success")),
       checkoutCancel: absoluteUrl(checkoutReturnHref("canceled")),
       portalReturn: absoluteUrl(routes.portalBilling),
+      guestCheckoutReturn: absoluteUrl(routes.home),
     },
+    now: () => new Date(),
   });
 };

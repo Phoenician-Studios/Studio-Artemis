@@ -12,6 +12,12 @@ export const routes = {
   admin: "/admin",
 } as const;
 
+export const adminRequestsHref = (status?: string) =>
+  status ? `${routes.admin}?${new URLSearchParams({ status })}` : routes.admin;
+
+export const adminRequestHref = (requestId: string) =>
+  `${routes.admin}/requests/${encodeURIComponent(requestId)}`;
+
 export const apiRoutes = {
   session: "/api/auth/session",
   stripeWebhook: "/api/stripe/webhook",

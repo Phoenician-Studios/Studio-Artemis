@@ -41,9 +41,17 @@ type SubscriptionCheckout = ReturnUrls & {
   purchaseNumber: number;
 };
 
+type NewRequestCustomer = {
+  projectRequestId: string;
+  email: string;
+  name: string;
+};
+
 type PaymentCheckout = ReturnUrls & {
   customerId: string;
-  uid: string;
+  // Null when the client has no account yet.
+  uid: string | null;
+  projectRequestId?: string;
   description: string;
   // Smallest currency unit (cents).
   amount: number;
@@ -127,6 +135,19 @@ export const createStripeGateway = ({
     return customer.id;
   };
 
+  // For clients billed from a project request before they have an account.
+  const createRequestCustomer = async ({
+    projectRequestId,
+    email,
+    name,
+  }: NewRequestCustomer): Promise<string> => {
+    const customer = await stripe.customers.create(
+      { email, name, metadata: { projectRequestId } },
+      { idempotencyKey: `customer-request-${projectRequestId}` },
+    );
+    return customer.id;
+  };
+
   const findOpenPlanCheckout = async (
     customerId: string,
     plan: SubscriptionPlan,
@@ -178,15 +199,21 @@ export const createStripeGateway = ({
   const createPaymentCheckout = async ({
     customerId,
     uid,
+    projectRequestId,
     description,
     amount,
     successUrl,
     cancelUrl,
   }: PaymentCheckout): Promise<CheckoutLink> => {
+    // Stripe rejects empty metadata values, so unknown owners are left out.
+    const owner = {
+      ...(uid && { uid }),
+      ...(projectRequestId && { projectRequestId }),
+    };
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       customer: customerId,
-      client_reference_id: uid,
+      ...(uid && { client_reference_id: uid }),
       line_items: [
         {
           quantity: 1,
@@ -197,8 +224,8 @@ export const createStripeGateway = ({
           },
         },
       ],
-      metadata: { uid, description },
-      payment_intent_data: { description, metadata: { uid } },
+      metadata: { ...owner, description },
+      payment_intent_data: { description, metadata: owner },
       success_url: successUrl,
       cancel_url: cancelUrl,
     });
@@ -246,6 +273,7 @@ export const createStripeGateway = ({
 
   return {
     createCustomer,
+    createRequestCustomer,
     createSubscriptionCheckout,
     createPaymentCheckout,
     createPortalSession,

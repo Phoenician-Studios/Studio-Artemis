@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  adminRequestHref,
+  adminRequestsHref,
   checkoutReturnHref,
   homeSectionHref,
   signInHref,
@@ -42,5 +44,21 @@ describe("checkoutReturnHref", () => {
     expect(checkoutReturnHref("canceled")).toBe(
       "/portal/billing?checkout=canceled",
     );
+  });
+});
+
+describe("adminRequestsHref", () => {
+  it("lists every request without a filter", () => {
+    expect(adminRequestsHref()).toBe("/admin");
+  });
+
+  it("filters the list by status", () => {
+    expect(adminRequestsHref("quoted")).toBe("/admin?status=quoted");
+  });
+});
+
+describe("adminRequestHref", () => {
+  it("links to one request, escaping its id", () => {
+    expect(adminRequestHref("abc 123")).toBe("/admin/requests/abc%20123");
   });
 });
