@@ -203,6 +203,16 @@ describe("billingEventFromSubscription", () => {
     });
   });
 
+  it("follows a plan change made in the Customer Portal over the original metadata", () => {
+    const event = billingEventFromSubscription(
+      subscription({ metadata: { uid: "client-uid", plan: "care_essential" } }),
+    );
+
+    expect(event.kind === "subscription" && event.subscription.plan).toBe(
+      "care_pro",
+    );
+  });
+
   it("ignores a subscription that is not one of the catalog plans", () => {
     const event = billingEventFromSubscription(
       subscription({

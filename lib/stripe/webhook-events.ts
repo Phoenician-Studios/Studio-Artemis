@@ -143,14 +143,17 @@ const findLookupKeyMatch = (subscription: SubscriptionFields) =>
     .map((item) => ({ item, plan: planForLookupKey(item.price.lookup_key) }))
     .find(({ plan }) => plan !== undefined);
 
-// Checkout stores the plan in the subscription's metadata, which survives the
-// seed moving a lookup key to a new price. The lookup key covers
-// subscriptions created outside this app, such as in the dashboard.
+// The current price's lookup key wins, so a plan change made in the Customer
+// Portal is recorded. Checkout's metadata covers a price whose lookup key the
+// seed has since moved to a newer price.
 const findPlanItem = (subscription: SubscriptionFields) => {
   const lookupKeyMatch = findLookupKeyMatch(subscription);
-  const plan =
-    toSubscriptionPlan(subscription.metadata.plan) ?? lookupKeyMatch?.plan;
-  const item = lookupKeyMatch?.item ?? subscription.items.data[0];
+  if (lookupKeyMatch?.plan) {
+    return { plan: lookupKeyMatch.plan, item: lookupKeyMatch.item };
+  }
+
+  const plan = toSubscriptionPlan(subscription.metadata.plan);
+  const [item] = subscription.items.data;
   return plan && item ? { plan, item } : undefined;
 };
 
