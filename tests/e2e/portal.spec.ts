@@ -1,14 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
-  requestIdOf,
   seedClient,
+  seedPassword,
+  uniqueSuffix,
   type SeededClient,
 } from "./support/portal-seed";
 
 const signIn = async (page: Page, client: SeededClient) => {
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(client.email);
-  await page.getByLabel("Password").fill(client.password);
+  await page.getByLabel("Password").fill(seedPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/portal");
 };
@@ -36,7 +37,7 @@ test("a client sees their own request and payment, never another client's", asyn
   await expect(page.getByText(ada.paymentDescription)).toBeVisible();
   await expect(page.getByText(grace.paymentDescription)).toHaveCount(0);
 
-  await page.goto(`/portal/requests/${await requestIdOf(grace)}`);
+  await page.goto(`/portal/requests/${grace.requestId}`);
   await expect(
     page.getByRole("heading", { name: "We couldn't find that" }),
   ).toBeVisible();
@@ -46,10 +47,8 @@ test("a client sees their own request and payment, never another client's", asyn
 test("a new client sees empty states and the plans", async ({ page }) => {
   await page.goto("/sign-up");
   await page.getByLabel("Name").fill("Lin Wei");
-  await page
-    .getByLabel("Email")
-    .fill(`lin-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`);
-  await page.getByLabel("Password").fill("correct horse battery");
+  await page.getByLabel("Email").fill(`lin-${uniqueSuffix()}@example.com`);
+  await page.getByLabel("Password").fill(seedPassword);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL("/portal");
 

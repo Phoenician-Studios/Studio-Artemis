@@ -11,15 +11,18 @@ const adminApp = () => {
   return getApps()[0] ?? initializeApp({ projectId: emulatorProjectId });
 };
 
+export const seedPassword = "correct horse battery";
+
+export const uniqueSuffix = () =>
+  `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+
 export type SeededClient = {
   uid: string;
+  requestId: string;
   email: string;
-  password: string;
   company: string;
   paymentDescription: string;
 };
-
-const uniqueSuffix = () => `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
 // One account with a project request and a paid deposit. The labels are
 // unique per run, so a test can prove another client's data is absent.
@@ -27,13 +30,13 @@ export const seedClient = async (name: string): Promise<SeededClient> => {
   const app = adminApp();
   const suffix = uniqueSuffix();
   const email = `${name.toLowerCase()}-${suffix}@example.com`;
-  const password = "correct horse battery";
   const company = `${name} Labs ${suffix}`;
   const paymentDescription = `${name} deposit ${suffix}`;
+  const requestId = `req-${suffix}`;
 
   const { uid } = await getAuth(app).createUser({
     email,
-    password,
+    password: seedPassword,
     displayName: name,
   });
   const db = getFirestore(app);
@@ -69,14 +72,5 @@ export const seedClient = async (name: string): Promise<SeededClient> => {
       createdAt,
     });
 
-  return { uid, email, password, company, paymentDescription };
-};
-
-export const requestIdOf = async ({ uid }: SeededClient): Promise<string> => {
-  const snapshot = await getFirestore(adminApp())
-    .collection("projectRequests")
-    .where("uid", "==", uid)
-    .limit(1)
-    .get();
-  return snapshot.docs[0].id;
+  return { uid, requestId, email, company, paymentDescription };
 };

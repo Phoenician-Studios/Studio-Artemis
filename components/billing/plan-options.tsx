@@ -10,11 +10,14 @@ export type PlanOption = PlanOffer & {
 
 type PlanOptionsProps = {
   plans: readonly PlanOption[];
-  // Billing would refuse a second subscription to it, so it isn't offered.
-  currentPlanId?: SubscriptionPlan;
+  // Billing refuses a second subscription to a plan, so these aren't offered.
+  subscribedPlanIds?: readonly SubscriptionPlan[];
 };
 
-export const PlanOptions = ({ plans, currentPlanId }: PlanOptionsProps) => (
+export const PlanOptions = ({
+  plans,
+  subscribedPlanIds = [],
+}: PlanOptionsProps) => (
   <section aria-labelledby="plans-heading" className="flex flex-col gap-4">
     <h2 id="plans-heading" className="font-heading text-xl font-bold">
       Monthly plans
@@ -30,7 +33,7 @@ export const PlanOptions = ({ plans, currentPlanId }: PlanOptionsProps) => (
             <p className="font-heading text-primary">{price}</p>
             <p className="text-muted-foreground">{description}</p>
           </div>
-          {id === currentPlanId ? (
+          {subscribedPlanIds.includes(id) ? (
             <Badge variant="outline" className="h-9 w-full text-sm">
               Current plan
             </Badge>

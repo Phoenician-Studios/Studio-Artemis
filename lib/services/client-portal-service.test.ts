@@ -25,7 +25,9 @@ const setup = ({
     ),
     // Like Firestore, which rejects a path with an odd number of segments.
     findById: vi.fn(async (id: string) => {
-      if (id.includes("/")) throw new Error(`Invalid document path ${id}`);
+      if (!/^(?!\.\.?$)(?!__.*__$)[^/]{1,1500}$/.test(id)) {
+        throw new Error(`Invalid document id ${id}`);
+      }
       return requests.find((request) => request.id === id);
     }),
   };
@@ -68,13 +70,17 @@ describe("findRequest", () => {
     await expect(service.findRequest("ada", "req_1")).resolves.toBeUndefined();
   });
 
-  it("returns nothing for an id that can't name a document", async () => {
-    const service = setup();
-
-    await expect(
-      service.findRequest("ada", "req_1/payments/x"),
-    ).resolves.toBeUndefined();
-  });
+  it.each([
+    { label: "a path", id: "req_1/payments/x" },
+    { label: "a dot segment", id: ".." },
+    { label: "a reserved id", id: "__reserved__" },
+    { label: "an overlong id", id: "x".repeat(1501) },
+  ])(
+    "returns nothing for $label, which can't name a document",
+    async ({ id }) => {
+      await expect(setup().findRequest("ada", id)).resolves.toBeUndefined();
+    },
+  );
 
   it("returns nothing for an unknown id", async () => {
     await expect(
@@ -105,18 +111,19 @@ describe("listRequests and listPayments", () => {
   });
 });
 
-describe("findCurrentPlan", () => {
-  it("returns the newest subscription that hasn't ended", async () => {
+describe("listActivePlans", () => {
+  it("returns every subscription that hasn't ended", async () => {
     const service = setup({
       subscriptions: [
         aSubscription({ id: "sub_old", status: "canceled" }),
-        aSubscription({ id: "sub_live", status: "past_due" }),
+        aSubscription({ id: "sub_care", status: "past_due" }),
+        aSubscription({ id: "sub_ai", plan: "ai_assistant" }),
       ],
     });
 
-    await expect(service.findCurrentPlan("ada")).resolves.toMatchObject({
-      id: "sub_live",
-    });
+    const plans = await service.listActivePlans("ada");
+
+    expect(plans.map(({ id }) => id)).toEqual(["sub_care", "sub_ai"]);
   });
 
   it("returns nothing once every subscription has ended", async () => {
@@ -124,12 +131,12 @@ describe("findCurrentPlan", () => {
       subscriptions: [aSubscription({ status: "incomplete_expired" })],
     });
 
-    await expect(service.findCurrentPlan("ada")).resolves.toBeUndefined();
+    await expect(service.listActivePlans("ada")).resolves.toEqual([]);
   });
 });
 
 describe("getOverview", () => {
-  it("summarizes recent requests, recent payments and the current plan", async () => {
+  it("summarizes recent requests, recent payments and active plans", async () => {
     const requests = Array.from({ length: 5 }, (_, index) =>
       aProjectRequest({ id: `req_${index}` }),
     );
@@ -150,6 +157,6 @@ describe("getOverview", () => {
       "req_2",
     ]);
     expect(overview.recentPayments).toHaveLength(5);
-    expect(overview.currentPlan?.id).toBe("sub_live");
+    expect(overview.activePlans.map(({ id }) => id)).toEqual(["sub_live"]);
   });
 });

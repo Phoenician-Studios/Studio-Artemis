@@ -40,7 +40,7 @@ describe("PlanOptions", () => {
   it("marks the client's current plan instead of offering it again", () => {
     render(
       <PlanOptions
-        currentPlanId="care_pro"
+        subscribedPlanIds={["care_pro"]}
         plans={[
           {
             id: "care_pro",

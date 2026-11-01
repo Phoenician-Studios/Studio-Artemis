@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CurrentPlanCard } from "@/components/portal/current-plan-card";
+import { ActivePlansCard } from "@/components/portal/active-plans-card";
 import { PaymentHistory } from "@/components/portal/payment-history";
 import { PortalPage } from "@/components/portal/portal-page";
 import { PortalSection } from "@/components/portal/portal-section";
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Portal" };
 
 const PortalOverviewPage = async () => {
   const user = await requireUser(routes.portal);
-  const { recentRequests, recentPayments, currentPlan } =
+  const { recentRequests, recentPayments, activePlans } =
     await getClientPortalService().getOverview(user.uid);
   const greeting = user.name ? `Welcome, ${user.name}` : "Welcome";
 
@@ -31,13 +31,13 @@ const PortalOverviewPage = async () => {
         >
           <RequestList requests={recentRequests} />
         </PortalSection>
-        <PortalSection title="Your plan">
-          <CurrentPlanCard
-            plan={currentPlan}
+        <PortalSection title="Your plans">
+          <ActivePlansCard
+            plans={activePlans}
             action={
               <Button asChild variant="outline">
                 <Link href={routes.portalBilling}>
-                  {currentPlan ? "View billing" : "See plans"}
+                  {activePlans.length > 0 ? "View billing" : "See plans"}
                 </Link>
               </Button>
             }

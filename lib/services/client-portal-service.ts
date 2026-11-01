@@ -13,6 +13,7 @@ import {
   type SubscriptionsRepository,
 } from "@/lib/repositories/subscriptions-repository";
 import type { Payment, ProjectRequest, Subscription } from "@/lib/types/models";
+import { isDocumentId } from "@/lib/validation/document-id";
 import { isSubscriptionEnded } from "@/lib/validation/subscription";
 
 type ClientPortalServiceDependencies = {
@@ -24,11 +25,8 @@ type ClientPortalServiceDependencies = {
 export type PortalOverview = {
   recentRequests: ProjectRequest[];
   recentPayments: Payment[];
-  currentPlan: Subscription | undefined;
+  activePlans: Subscription[];
 };
-
-// The id comes from the URL; a slash would point Firestore at another path.
-const isDocumentId = (id: string) => id !== "" && !id.includes("/");
 
 const overviewRequestCount = 3;
 const overviewPaymentCount = 5;
@@ -53,24 +51,22 @@ export const createClientPortalService = ({
 
   const listPayments = (uid: string) => payments.listByUid(uid);
 
-  // Subscriptions come newest period first, so the first live one is current.
-  const findCurrentPlan = async (
-    uid: string,
-  ): Promise<Subscription | undefined> =>
-    (await subscriptions.listByUid(uid)).find(
+  // A client may hold several plans at once (care and an AI assistant).
+  const listActivePlans = async (uid: string): Promise<Subscription[]> =>
+    (await subscriptions.listByUid(uid)).filter(
       ({ status }) => !isSubscriptionEnded(status),
     );
 
   const getOverview = async (uid: string): Promise<PortalOverview> => {
-    const [requests, clientPayments, currentPlan] = await Promise.all([
+    const [requests, clientPayments, activePlans] = await Promise.all([
       listRequests(uid),
       listPayments(uid),
-      findCurrentPlan(uid),
+      listActivePlans(uid),
     ]);
     return {
       recentRequests: requests.slice(0, overviewRequestCount),
       recentPayments: clientPayments.slice(0, overviewPaymentCount),
-      currentPlan,
+      activePlans,
     };
   };
 
@@ -78,7 +74,7 @@ export const createClientPortalService = ({
     listRequests,
     findRequest,
     listPayments,
-    findCurrentPlan,
+    listActivePlans,
     getOverview,
   };
 };

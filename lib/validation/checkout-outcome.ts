@@ -1,10 +1,7 @@
 import { z } from "zod";
-import type { CheckoutOutcome } from "@/lib/routes";
+import { checkoutOutcomes, type CheckoutOutcome } from "@/lib/routes";
 
-const checkoutOutcomeSchema = z.enum([
-  "success",
-  "canceled",
-] as const satisfies readonly CheckoutOutcome[]);
+const checkoutOutcomeSchema = z.enum(checkoutOutcomes);
 
 // The `checkout` query param only picks a notice to show; payment state
 // always comes from webhooks.

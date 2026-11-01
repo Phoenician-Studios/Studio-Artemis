@@ -14,15 +14,12 @@ import {
 } from "@/lib/content/project-request-options";
 import { formatDate } from "@/lib/format/date";
 import type { ProjectRequest } from "@/lib/types/models";
+import { cn } from "@/lib/utils";
 
 type DetailProps = { term: string; children: ReactNode; wide?: boolean };
 
 const Detail = ({ term, children, wide = false }: DetailProps) => (
-  <div
-    className={
-      wide ? "flex flex-col gap-1 sm:col-span-2" : "flex flex-col gap-1"
-    }
-  >
+  <div className={cn("flex flex-col gap-1", wide && "sm:col-span-2")}>
     <dt className="text-sm text-muted-foreground">{term}</dt>
     <dd className="break-words whitespace-pre-line">{children}</dd>
   </div>

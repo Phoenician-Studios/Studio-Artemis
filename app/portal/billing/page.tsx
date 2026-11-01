@@ -8,7 +8,7 @@ import {
   CheckoutNotice,
   TestModeBanner,
 } from "@/components/portal/billing-notices";
-import { CurrentPlanCard } from "@/components/portal/current-plan-card";
+import { ActivePlansCard } from "@/components/portal/active-plans-card";
 import { PaymentHistory } from "@/components/portal/payment-history";
 import { PortalPage } from "@/components/portal/portal-page";
 import { PortalSection } from "@/components/portal/portal-section";
@@ -32,9 +32,9 @@ const PortalBillingPage = async ({
 }: PageProps<"/portal/billing">) => {
   const user = await requireUser(routes.portalBilling);
   const portal = getClientPortalService();
-  const [payments, currentPlan, { checkout }] = await Promise.all([
+  const [payments, activePlans, { checkout }] = await Promise.all([
     portal.listPayments(user.uid),
-    portal.findCurrentPlan(user.uid),
+    portal.listActivePlans(user.uid),
     searchParams,
   ]);
   const checkoutOutcome = parseCheckoutOutcome(checkout);
@@ -47,9 +47,9 @@ const PortalBillingPage = async ({
         <PortalSection title="Payment history" className="lg:col-span-2">
           <PaymentHistory payments={payments} />
         </PortalSection>
-        <PortalSection title="Your plan">
-          <CurrentPlanCard
-            plan={currentPlan}
+        <PortalSection title="Your plans">
+          <ActivePlansCard
+            plans={activePlans}
             action={
               <BillingActionButton
                 action={openCustomerPortal}
@@ -61,7 +61,10 @@ const PortalBillingPage = async ({
           />
         </PortalSection>
       </div>
-      <PlanOptions plans={planOptions} currentPlanId={currentPlan?.plan} />
+      <PlanOptions
+        plans={planOptions}
+        subscribedPlanIds={activePlans.map(({ plan }) => plan)}
+      />
     </PortalPage>
   );
 };

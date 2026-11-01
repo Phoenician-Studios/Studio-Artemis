@@ -33,10 +33,12 @@ export const signInHref = (returnTo?: string) =>
 
 // Where Stripe Checkout returns the client. Pages may use the param to show a
 // notice, never as payment state: that comes only from webhooks.
-export const checkoutReturnHref = (outcome: "success" | "canceled") =>
+export const checkoutOutcomes = ["success", "canceled"] as const;
+
+export type CheckoutOutcome = (typeof checkoutOutcomes)[number];
+
+export const checkoutReturnHref = (outcome: CheckoutOutcome) =>
   `${routes.portalBilling}?${new URLSearchParams({ checkout: outcome })}`;
 
 export const portalRequestHref = (requestId: string) =>
   `${routes.portalRequests}/${encodeURIComponent(requestId)}`;
-
-export type CheckoutOutcome = Parameters<typeof checkoutReturnHref>[0];
