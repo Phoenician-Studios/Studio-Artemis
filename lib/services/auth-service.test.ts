@@ -48,9 +48,10 @@ const setup = ({
     grantAdminClaim: vi.fn(async () => "uid-1"),
     ...sessionAuth,
   };
-  const users: Pick<UsersRepository, "findById" | "save"> = {
+  const users: Pick<UsersRepository, "findById" | "save" | "setRole"> = {
     findById: vi.fn(async () => storedUser),
     save: vi.fn(async () => undefined),
+    setRole: vi.fn(async () => undefined),
   };
   const service = createAuthService({
     sessionAuth: fakeSessionAuth,
@@ -107,7 +108,9 @@ describe("createSession", () => {
 
     await service.createSession("id-token");
 
-    expect(users.save).toHaveBeenCalledWith({ ...existingUser, role: "admin" });
+    // A field update, so billing fields written meanwhile survive.
+    expect(users.setRole).toHaveBeenCalledWith(existingUser.id, "admin");
+    expect(users.save).not.toHaveBeenCalled();
   });
 
   it("rejects an invalid ID token", async () => {
@@ -198,7 +201,7 @@ describe("grantAdmin", () => {
     await expect(service.grantAdmin("ada@example.com")).resolves.toBe("uid-1");
 
     expect(sessionAuth.grantAdminClaim).toHaveBeenCalledWith("ada@example.com");
-    expect(users.save).toHaveBeenCalledWith({ ...existingUser, role: "admin" });
+    expect(users.setRole).toHaveBeenCalledWith(existingUser.id, "admin");
     expect(sessionAuth.revokeSessions).toHaveBeenCalledWith("uid-1");
   });
 
@@ -207,6 +210,6 @@ describe("grantAdmin", () => {
 
     await service.grantAdmin("ada@example.com");
 
-    expect(users.save).not.toHaveBeenCalled();
+    expect(users.setRole).not.toHaveBeenCalled();
   });
 });

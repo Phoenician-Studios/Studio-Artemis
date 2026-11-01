@@ -91,6 +91,7 @@ describe("startPlanCheckout", () => {
       customerId: "cus_new",
       uid: "client-uid",
       plan: "care_pro",
+      purchaseNumber: 1,
       successUrl: urls.checkoutSuccess,
       cancelUrl: urls.checkoutCancel,
     });
@@ -132,6 +133,10 @@ describe("startPlanCheckout", () => {
         plan: "care_pro",
       }),
     ).resolves.toEqual(checkoutLink);
+    // A new purchase number, so Stripe can't replay the earlier Checkout.
+    expect(context.stripe.createSubscriptionCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({ purchaseNumber: 2 }),
+    );
   });
 
   it("allows a different plan alongside an existing one", async () => {

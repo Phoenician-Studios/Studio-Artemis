@@ -79,4 +79,16 @@ describe("users repository", () => {
 
     await expect(users.setStripeCustomerId(ada.id, "")).rejects.toThrow();
   });
+
+  it("sets the role without touching billing fields", async () => {
+    await users.save({ ...ada, stripeCustomerId: "cus_ada" });
+
+    await users.setRole(ada.id, "admin");
+
+    expect(await users.findById(ada.id)).toEqual({
+      ...ada,
+      role: "admin",
+      stripeCustomerId: "cus_ada",
+    });
+  });
 });

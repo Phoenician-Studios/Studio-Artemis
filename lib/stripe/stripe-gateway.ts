@@ -35,6 +35,10 @@ type SubscriptionCheckout = ReturnUrls & {
   customerId: string;
   uid: string;
   plan: SubscriptionPlan;
+  // 1 for the client's first purchase of this plan, 2 after that one ended,
+  // and so on. Part of the idempotency key, so a repurchase never replays the
+  // completed Checkout of an earlier purchase.
+  purchaseNumber: number;
 };
 
 type PaymentCheckout = ReturnUrls & {
@@ -141,6 +145,7 @@ export const createStripeGateway = ({
     customerId,
     uid,
     plan,
+    purchaseNumber,
     successUrl,
     cancelUrl,
   }: SubscriptionCheckout): Promise<CheckoutLink> => {
@@ -164,7 +169,7 @@ export const createStripeGateway = ({
         expires_at: checkoutWindow.expiresAt,
       },
       {
-        idempotencyKey: `plan-checkout-${uid}-${plan}-${checkoutWindow.index}`,
+        idempotencyKey: `plan-checkout-${uid}-${plan}-${purchaseNumber}-${checkoutWindow.index}`,
       },
     );
     return toCheckoutLink(session);

@@ -94,15 +94,19 @@ export const createBillingService = ({
     return customerId;
   };
 
-  const assertPlanAvailable = async ({ uid, plan }: PlanCheckout) => {
-    const existing = await subscriptions.listByUid(uid);
-    const hasPlan = existing.some(
-      (subscription) =>
-        subscription.plan === plan && !isSubscriptionEnded(subscription.status),
+  // Returns which purchase of this plan the checkout would be: earlier ones
+  // must all have ended, so a client never pays for the same plan twice.
+  const nextPurchaseNumber = async ({
+    uid,
+    plan,
+  }: PlanCheckout): Promise<number> => {
+    const earlier = (await subscriptions.listByUid(uid)).filter(
+      (subscription) => subscription.plan === plan,
     );
-    if (hasPlan) {
+    if (earlier.some(({ status }) => !isSubscriptionEnded(status))) {
       throw new AlreadySubscribedError(plan);
     }
+    return earlier.length + 1;
   };
 
   const checkoutReturnUrls = {
@@ -113,10 +117,11 @@ export const createBillingService = ({
   const startPlanCheckout = async (
     checkout: PlanCheckout,
   ): Promise<CheckoutLink> => {
-    await assertPlanAvailable(checkout);
+    const purchaseNumber = await nextPurchaseNumber(checkout);
     const customerId = await ensureCustomerId(checkout.uid);
     return stripe.createSubscriptionCheckout({
       ...checkout,
+      purchaseNumber,
       customerId,
       ...checkoutReturnUrls,
     });

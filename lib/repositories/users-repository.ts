@@ -1,8 +1,12 @@
 import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
 import { createEntityCollection } from "@/lib/repositories/entity-collection";
-import type { User } from "@/lib/types/models";
-import { stripeCustomerIdSchema, userSchema } from "@/lib/validation/user";
+import type { User, UserRole } from "@/lib/types/models";
+import {
+  stripeCustomerIdSchema,
+  userRoleSchema,
+  userSchema,
+} from "@/lib/validation/user";
 
 // Documents are keyed by the Firebase Auth uid.
 export const createUsersRepository = (db: Firestore) => {
@@ -18,12 +22,17 @@ export const createUsersRepository = (db: Firestore) => {
     return user;
   };
 
-  // A field update, so a concurrent profile save (sign-in) can't erase it.
-  // `update` skips the converter, so the id is validated here instead.
+  // Field updates, so the auth flow (role) and billing (customer id) can't
+  // erase each other's writes. `update` skips the converter, so values are
+  // validated here instead.
   const setStripeCustomerId = async (uid: string, customerId: string) => {
     await collection
       .doc(uid)
       .update({ stripeCustomerId: stripeCustomerIdSchema.parse(customerId) });
+  };
+
+  const setRole = async (uid: string, role: UserRole) => {
+    await collection.doc(uid).update({ role: userRoleSchema.parse(role) });
   };
 
   return {
@@ -31,6 +40,7 @@ export const createUsersRepository = (db: Firestore) => {
     save: users.save,
     findByStripeCustomerId,
     setStripeCustomerId,
+    setRole,
   };
 };
 

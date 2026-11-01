@@ -101,6 +101,7 @@ describe("createSubscriptionCheckout", () => {
       customerId: "cus_1",
       uid: "client-uid",
       plan: "ai_assistant",
+      purchaseNumber: 1,
       ...urls,
     });
 
@@ -129,7 +130,7 @@ describe("createSubscriptionCheckout", () => {
         cancel_url: urls.cancelUrl,
         expires_at: planCheckoutExpiresAt,
       },
-      { idempotencyKey: "plan-checkout-client-uid-ai_assistant-996408" },
+      { idempotencyKey: "plan-checkout-client-uid-ai_assistant-1-996408" },
     );
   });
 
@@ -153,6 +154,7 @@ describe("createSubscriptionCheckout", () => {
       customerId: "cus_1",
       uid: "client-uid",
       plan: "ai_assistant",
+      purchaseNumber: 1,
       ...urls,
     });
 
@@ -164,6 +166,20 @@ describe("createSubscriptionCheckout", () => {
     expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
   });
 
+  it("uses a fresh key for the next purchase of a plan bought before", async () => {
+    await gateway.createSubscriptionCheckout({
+      customerId: "cus_1",
+      uid: "client-uid",
+      plan: "care_pro",
+      purchaseNumber: 2,
+      ...urls,
+    });
+
+    expect(stripe.checkout.sessions.create.mock.calls[0]?.[1]).toEqual({
+      idempotencyKey: "plan-checkout-client-uid-care_pro-2-996408",
+    });
+  });
+
   it("explains how to fix a catalog that was never seeded", async () => {
     stripe.prices.list.mockResolvedValue({ data: [] });
 
@@ -172,6 +188,7 @@ describe("createSubscriptionCheckout", () => {
         customerId: "cus_1",
         uid: "client-uid",
         plan: "care_pro",
+        purchaseNumber: 1,
         ...urls,
       }),
     ).rejects.toThrow(CatalogPriceMissingError);
