@@ -16,6 +16,17 @@ Next.js (App Router, TypeScript strict), Tailwind v4, shadcn/ui, Heroicons (`@he
 - **Clean code:** no `any`, named exports, `type` over `interface`, small single-purpose functions, intention-revealing names, guard clauses, errors thrown and handled at boundaries. Comments explain why, not what.
 - **Security:** validate every server action input, verify Stripe webhook signatures, payment state only from webhooks, deny-by-default Firestore rules.
 
+## Conventions set by the scaffold
+
+- **Routes and links:** internal paths come from `lib/routes.ts`; company details and nav links from `lib/site-config.ts`. Never hardcode a path or the studio email in a component.
+- **Layout:** marketing pages live in the `app/(marketing)/` route group, which wraps them in `SiteHeader` and `SiteFooter`. Wrap section content in `components/layout/container.tsx` (1200px content width, 24px gutters).
+- **Theme:** brand tokens are CSS variables in `app/globals.css`, mapped to shadcn names (`bg-card`, `text-muted-foreground`, `border-input`, `bg-primary hover:bg-primary-hover`, `text-subtle-foreground`). Use those utilities, not hex values. Fonts: `font-heading` (Space Grotesk), `font-sans` (Inter).
+- **shadcn/ui:** `npx shadcn@latest add <name>` generates with Lucide icons. Swap them for Heroicons before committing (ESLint blocks `lucide-react`).
+- **Exports:** named exports and `const` arrow components everywhere. Exceptions: Next.js route files (`page`, `layout`, ...) and tool configs need default exports, and generated shadcn primitives in `components/ui/` keep their upstream `function` form so `shadcn add` updates stay clean. ESLint enforces both rules and their exceptions.
+- **Env:** client values via `clientEnv`; server values via `getServerEnv()`, which throws if called in the browser. Add new variables to the schema in `lib/env.ts` and to `.env.example`.
+- **Cache Components is on** (`next.config.ts`). Reading the clock or randomness during render needs `"use cache"`, `<Suspense>`, or `connection()`; see `components/layout/current-copyright-notice.tsx`. Home section anchors are typed (`homeSectionHref` in `lib/routes.ts`).
+- Read the bundled Next.js docs in `node_modules/next/dist/docs/` before using an unfamiliar API (see `AGENTS.md`).
+
 ## Commands
 
 ```bash

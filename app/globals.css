@@ -1,0 +1,90 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Studio Artemis is dark-only. Brand tokens live in :root and are mapped to
+ * shadcn/ui's semantic names, so primitives pick up the brand automatically.
+ * Use the semantic utilities (bg-card, text-muted-foreground, border-input),
+ * never raw hex values, in components.
+ */
+:root {
+  color-scheme: dark;
+
+  --night-ink: #0b0f1a;
+  --surface: #121828;
+  --surface-raised: #1a2236;
+  --border-subtle: #1c2233;
+  --border-strong: #2a3245;
+  --moon-silver: #e8e6e1;
+  --muted-silver: #b7bcc8;
+  --dim-silver: #8a92a6;
+  --arrow-mint: #7ce0c3;
+  --arrow-mint-hover: #b5f2df;
+
+  --background: var(--night-ink);
+  --foreground: var(--moon-silver);
+  --card: var(--surface);
+  --card-foreground: var(--moon-silver);
+  --popover: var(--surface);
+  --popover-foreground: var(--moon-silver);
+  --primary: var(--arrow-mint);
+  --primary-hover: var(--arrow-mint-hover);
+  --primary-foreground: var(--night-ink);
+  --secondary: var(--surface-raised);
+  --secondary-foreground: var(--moon-silver);
+  --muted: var(--surface-raised);
+  --muted-foreground: var(--muted-silver);
+  --subtle-foreground: var(--dim-silver);
+  --accent: var(--surface-raised);
+  --accent-foreground: var(--moon-silver);
+  --destructive: #f87171;
+  --border: var(--border-subtle);
+  --input: var(--border-strong);
+  --ring: var(--arrow-mint);
+  --radius: 1rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --font-sans: var(--font-inter);
+  --font-heading: var(--font-space-grotesk);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.25);
+  --radius-2xl: calc(var(--radius) * 1.5);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-[17px] leading-[1.6] text-foreground antialiased;
+  }
+}
