@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { generateKeyPairSync } from "node:crypto";
+import { cert } from "firebase-admin/app";
 import { describe, expect, it } from "vitest";
 import {
   normalizePrivateKey,
@@ -36,14 +38,31 @@ describe("resolveAdminCredential", () => {
   it("uses the service account when both credentials are set", () => {
     expect(
       resolveAdminCredential({
+        FIREBASE_PROJECT_ID: "studio-artemis-app",
         FIREBASE_CLIENT_EMAIL: "sa@example.com",
         FIREBASE_PRIVATE_KEY: '"line\\nline"',
       }),
     ).toEqual({
       kind: "serviceAccount",
+      projectId: "studio-artemis-app",
       clientEmail: "sa@example.com",
       privateKey: "line\nline",
     });
+  });
+
+  it("resolves a service account the real Admin SDK accepts", () => {
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+    const credential = resolveAdminCredential({
+      FIREBASE_PROJECT_ID: "studio-artemis-app",
+      FIREBASE_CLIENT_EMAIL: "sa@studio-artemis-app.iam.gserviceaccount.com",
+      FIREBASE_PRIVATE_KEY: JSON.stringify(pem).slice(1, -1),
+    });
+    if (credential.kind !== "serviceAccount") {
+      throw new Error("Expected a service account credential.");
+    }
+
+    expect(() => cert(credential)).not.toThrow();
   });
 
   it("uses no credential when an emulator is configured", () => {

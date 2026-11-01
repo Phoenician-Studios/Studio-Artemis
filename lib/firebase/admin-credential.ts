@@ -1,13 +1,19 @@
 import type { ServerEnv } from "@/lib/env";
 
 export type AdminCredential =
-  | { kind: "serviceAccount"; clientEmail: string; privateKey: string }
+  | {
+      kind: "serviceAccount";
+      projectId: string;
+      clientEmail: string;
+      privateKey: string;
+    }
   | { kind: "emulator" }
   | { kind: "applicationDefault" };
 
 type CredentialEnv = Partial<
   Pick<
     ServerEnv,
+    | "FIREBASE_PROJECT_ID"
     | "FIREBASE_CLIENT_EMAIL"
     | "FIREBASE_PRIVATE_KEY"
     | "FIRESTORE_EMULATOR_HOST"
@@ -27,9 +33,15 @@ export const normalizePrivateKey = (rawKey: string): string => {
 };
 
 export const resolveAdminCredential = (env: CredentialEnv): AdminCredential => {
-  if (env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY) {
+  // cert() rejects a service account without its project id.
+  if (
+    env.FIREBASE_PROJECT_ID &&
+    env.FIREBASE_CLIENT_EMAIL &&
+    env.FIREBASE_PRIVATE_KEY
+  ) {
     return {
       kind: "serviceAccount",
+      projectId: env.FIREBASE_PROJECT_ID,
       clientEmail: env.FIREBASE_CLIENT_EMAIL,
       privateKey: normalizePrivateKey(env.FIREBASE_PRIVATE_KEY),
     };

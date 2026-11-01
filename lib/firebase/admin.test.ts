@@ -45,6 +45,7 @@ describe("getAdminFirestore", () => {
     getAdminFirestore();
 
     expect(cert).toHaveBeenCalledWith({
+      projectId: "studio-artemis-app",
       clientEmail: "sa@studio-artemis-app.com",
       privateKey: "line1\nline2",
     });

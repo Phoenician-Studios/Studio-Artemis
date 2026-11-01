@@ -24,6 +24,7 @@ const toCredentialOption = (
     case "serviceAccount":
       return {
         credential: cert({
+          projectId: credential.projectId,
           clientEmail: credential.clientEmail,
           privateKey: credential.privateKey,
         }),
