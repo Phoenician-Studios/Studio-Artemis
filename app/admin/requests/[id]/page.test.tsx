@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminRequestPage from "@/app/admin/requests/[id]/page";
+import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import {
   buildProjectRequest,
   buildRequestPayment,
@@ -20,15 +21,9 @@ vi.mock("@/app/admin/actions", () => ({
   changeRequestStatus: vi.fn(),
   createPaymentLink: vi.fn(),
 }));
-vi.mock("@/lib/services/admin-request-service", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@/lib/services/admin-request-service")
-  >()),
+vi.mock("@/lib/services/admin-request-service", () => ({
   getAdminRequestService: () => adminRequests,
 }));
-
-const { ProjectRequestNotFoundError } =
-  await import("@/lib/services/admin-request-service");
 
 const renderPage = async (id = "request-1") =>
   render(

@@ -18,7 +18,7 @@ import {
   type UsersRepository,
 } from "@/lib/repositories/users-repository";
 import { checkoutReturnHref, routes } from "@/lib/routes";
-import { ProjectRequestNotFoundError } from "@/lib/services/admin-request-service";
+import { findProjectRequestOrThrow } from "@/lib/services/project-request-errors";
 import { billingCurrency } from "@/lib/stripe/catalog";
 import {
   getStripeGateway,
@@ -153,14 +153,6 @@ export const createBillingService = ({
     });
   };
 
-  const findProjectRequest = async (id: string): Promise<ProjectRequest> => {
-    const request = await projectRequests.findById(id);
-    if (!request) {
-      throw new ProjectRequestNotFoundError(id);
-    }
-    return request;
-  };
-
   // A client with an account is billed on their own customer, so the payment
   // shows up in their portal; a guest gets one customer per request.
   const ensureRequestCustomerId = async (
@@ -215,7 +207,10 @@ export const createBillingService = ({
   const createRequestPaymentLink = async (
     paymentLink: RequestPaymentLink,
   ): Promise<CheckoutLink> => {
-    const request = await findProjectRequest(paymentLink.projectRequestId);
+    const request = await findProjectRequestOrThrow(
+      projectRequests,
+      paymentLink.projectRequestId,
+    );
     const customerId = await ensureRequestCustomerId(request);
     const link = await stripe.createPaymentCheckout({
       customerId,

@@ -6,7 +6,7 @@ import {
   createBillingService,
   NoBillingAccountError,
 } from "@/lib/services/billing-service";
-import { ProjectRequestNotFoundError } from "@/lib/services/admin-request-service";
+import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import type {
   Payment,
   ProjectRequest,

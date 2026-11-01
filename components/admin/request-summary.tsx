@@ -50,7 +50,7 @@ export const RequestSummary = ({ request }: { request: ProjectRequest }) => (
       <Detail term="Received">{formatDate(request.createdAt)}</Detail>
     </dl>
     <div className="flex flex-col gap-2">
-      <h2 className="text-sm text-subtle-foreground">What it should solve</h2>
+      <h3 className="text-sm text-subtle-foreground">What it should solve</h3>
       <p className="whitespace-pre-line text-prose-foreground">
         {request.problem}
       </p>

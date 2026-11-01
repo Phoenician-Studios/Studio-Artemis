@@ -1,3 +1,5 @@
+import type { ProjectRequestStatus } from "@/lib/types/models";
+
 // Single source of truth for internal paths, so links never drift from routes.
 export const routes = {
   home: "/",
@@ -12,7 +14,7 @@ export const routes = {
   admin: "/admin",
 } as const;
 
-export const adminRequestsHref = (status?: string) =>
+export const adminRequestsHref = (status?: ProjectRequestStatus) =>
   status ? `${routes.admin}?${new URLSearchParams({ status })}` : routes.admin;
 
 export const adminRequestHref = (requestId: string) =>

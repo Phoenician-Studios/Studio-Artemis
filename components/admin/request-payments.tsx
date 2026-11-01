@@ -30,7 +30,7 @@ export const RequestPayments = ({ payments }: RequestPaymentsProps) => {
       <TableHeader>
         <TableRow>
           <TableHead>Description</TableHead>
-          <TableHead>Amount</TableHead>
+          <TableHead className="hidden sm:table-cell">Amount</TableHead>
           <TableHead>Status</TableHead>
           <TableHead className="hidden sm:table-cell">Requested</TableHead>
         </TableRow>
@@ -40,8 +40,12 @@ export const RequestPayments = ({ payments }: RequestPaymentsProps) => {
           <TableRow key={payment.id}>
             <TableCell className="whitespace-normal">
               {payment.description}
+              {/* Narrow screens fold the amount in here, so nothing scrolls. */}
+              <p className="text-muted-foreground tabular-nums sm:hidden">
+                {formatUsd(payment.amount)}
+              </p>
             </TableCell>
-            <TableCell className="tabular-nums">
+            <TableCell className="hidden tabular-nums sm:table-cell">
               {formatUsd(payment.amount)}
             </TableCell>
             <TableCell>

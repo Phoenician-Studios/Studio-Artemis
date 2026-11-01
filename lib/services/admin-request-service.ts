@@ -8,18 +8,12 @@ import {
   createProjectRequestsRepository,
   type ProjectRequestsRepository,
 } from "@/lib/repositories/project-requests-repository";
+import { findProjectRequestOrThrow } from "@/lib/services/project-request-errors";
 import type {
   Payment,
   ProjectRequest,
   ProjectRequestStatus,
 } from "@/lib/types/models";
-
-export class ProjectRequestNotFoundError extends Error {
-  constructor(id: string) {
-    super(`Project request ${id} does not exist.`);
-    this.name = "ProjectRequestNotFoundError";
-  }
-}
 
 type AdminRequestServiceDependencies = {
   projectRequests: Pick<
@@ -39,13 +33,8 @@ export const createAdminRequestService = ({
   projectRequests,
   payments,
 }: AdminRequestServiceDependencies) => {
-  const findRequest = async (id: string): Promise<ProjectRequest> => {
-    const request = await projectRequests.findById(id);
-    if (!request) {
-      throw new ProjectRequestNotFoundError(id);
-    }
-    return request;
-  };
+  const findRequest = (id: string) =>
+    findProjectRequestOrThrow(projectRequests, id);
 
   const listRequests = (status?: ProjectRequestStatus) =>
     status ? projectRequests.listByStatus(status) : projectRequests.listAll();

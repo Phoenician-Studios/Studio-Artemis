@@ -1,9 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  createAdminRequestService,
-  ProjectRequestNotFoundError,
-} from "@/lib/services/admin-request-service";
+import { createAdminRequestService } from "@/lib/services/admin-request-service";
+import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import type { Payment, ProjectRequest } from "@/lib/types/models";
 
 const request = (overrides: Partial<ProjectRequest> = {}): ProjectRequest => ({

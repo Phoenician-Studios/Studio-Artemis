@@ -8,7 +8,7 @@ import { routes } from "@/lib/routes";
 export const AdminShell = ({ children }: { children: ReactNode }) => (
   <>
     <header className="border-b border-border">
-      <Container className="flex items-center justify-between gap-4 py-5">
+      <Container className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 py-5">
         <div className="flex items-center gap-3">
           <BrandLink />
           <Badge variant="outline">Admin</Badge>

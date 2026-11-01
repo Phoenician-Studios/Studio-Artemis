@@ -21,10 +21,10 @@ describe("RequestPayments", () => {
 
     const [, first, second] = screen.getAllByRole("row");
     expect(within(first!).getByText("Project deposit (50%)")).toBeVisible();
-    expect(within(first!).getByText("$2,375")).toBeVisible();
+    expect(first).toHaveTextContent("$2,375");
     expect(within(first!).getByText("Awaiting payment")).toBeVisible();
     expect(within(first!).getByText("Oct 2, 2026")).toBeVisible();
-    expect(within(second!).getByText("$2,375.50")).toBeVisible();
+    expect(second).toHaveTextContent("$2,375.50");
     expect(within(second!).getByText("Paid")).toBeVisible();
   });
 

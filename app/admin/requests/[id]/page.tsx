@@ -11,9 +11,9 @@ import { requireAdmin } from "@/lib/auth/current-user";
 import { adminRequestHref, routes } from "@/lib/routes";
 import {
   getAdminRequestService,
-  ProjectRequestNotFoundError,
   type RequestDetail,
 } from "@/lib/services/admin-request-service";
+import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import { requestIdSchema } from "@/lib/validation/admin";
 
 export const metadata: Metadata = {

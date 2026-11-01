@@ -3,29 +3,31 @@
 import { refresh } from "next/cache";
 import { requireAdmin } from "@/lib/auth/current-user";
 import { routes } from "@/lib/routes";
+import { getAdminRequestService } from "@/lib/services/admin-request-service";
 import {
-  getAdminRequestService,
-  ProjectRequestNotFoundError,
-} from "@/lib/services/admin-request-service";
-import { getBillingService } from "@/lib/services/billing-service";
+  BillingProfileNotFoundError,
+  getBillingService,
+} from "@/lib/services/billing-service";
+import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import type { ActionResult } from "@/lib/types/action-result";
 import { requestIdSchema, requestStatusSchema } from "@/lib/validation/admin";
 import { paymentLinkSchema } from "@/lib/validation/billing";
 
-export type PaymentLinkResult =
-  { status: "success"; url: string } | { status: "error"; message: string };
-
 const invalidRequestMessage = "That request or status isn't valid.";
 const missingRequestMessage = "This request no longer exists.";
 const statusFailedMessage = "We couldn't save the status. Please try again.";
-const paymentFailedMessage =
-  "We couldn't reach our payment provider. Please try again in a moment.";
+const paymentFailedMessage = "We couldn't create the link. Please try again.";
+const missingAccountMessage =
+  "This client's account no longer exists, so the link can't be billed to it.";
 
 const failure = (message: string) => ({ status: "error", message }) as const;
 
 const failureFor = (error: unknown, fallbackMessage: string) => {
   if (error instanceof ProjectRequestNotFoundError) {
     return failure(missingRequestMessage);
+  }
+  if (error instanceof BillingProfileNotFoundError) {
+    return failure(missingAccountMessage);
   }
   console.error("Admin action failed", error);
   return failure(fallbackMessage);

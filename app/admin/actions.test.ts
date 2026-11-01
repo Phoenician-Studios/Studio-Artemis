@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import { changeRequestStatus, createPaymentLink } from "./actions";
 
 const adminRequests = vi.hoisted(() => ({ changeStatus: vi.fn() }));
@@ -9,10 +10,7 @@ const requireAdmin = vi.hoisted(() => vi.fn());
 
 vi.mock("next/cache", () => ({ refresh }));
 vi.mock("@/lib/auth/current-user", () => ({ requireAdmin }));
-vi.mock("@/lib/services/admin-request-service", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@/lib/services/admin-request-service")
-  >()),
+vi.mock("@/lib/services/admin-request-service", () => ({
   getAdminRequestService: () => adminRequests,
 }));
 vi.mock("@/lib/services/billing-service", async (importOriginal) => ({
@@ -20,8 +18,8 @@ vi.mock("@/lib/services/billing-service", async (importOriginal) => ({
   getBillingService: () => billing,
 }));
 
-const { ProjectRequestNotFoundError } =
-  await import("@/lib/services/admin-request-service");
+const { BillingProfileNotFoundError } =
+  await import("@/lib/services/billing-service");
 
 const admin = {
   uid: "admin-uid",
@@ -138,12 +136,23 @@ describe("createPaymentLink", () => {
     });
   });
 
-  it("shows a generic message when Stripe is unreachable", async () => {
+  it("explains that a signed-in client's account is gone", async () => {
+    billing.createRequestPaymentLink.mockRejectedValue(
+      new BillingProfileNotFoundError("client-uid"),
+    );
+
+    expect(await createPaymentLink("request-1", form)).toEqual({
+      status: "error",
+      message: expect.stringMatching(/account no longer exists/),
+    });
+  });
+
+  it("shows a generic message when the link can't be created", async () => {
     billing.createRequestPaymentLink.mockRejectedValue(new Error("ECONNRESET"));
 
     expect(await createPaymentLink("request-1", form)).toEqual({
       status: "error",
-      message: expect.stringMatching(/payment provider/),
+      message: expect.stringMatching(/couldn't create the link/),
     });
   });
 });
