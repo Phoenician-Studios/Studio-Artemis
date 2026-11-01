@@ -37,7 +37,7 @@ const toSessionUser = ({
 
 type AuthServiceDependencies = {
   sessionAuth: SessionAuth;
-  users: UsersRepository;
+  users: Pick<UsersRepository, "findById" | "save" | "setRole">;
   now: () => Date;
 };
 
@@ -74,7 +74,7 @@ export const createAuthService = ({
       return;
     }
     if (profile.role !== roleFor(identity)) {
-      await users.save({ ...profile, role: roleFor(identity) });
+      await users.setRole(identity.uid, roleFor(identity));
     }
   };
 
@@ -108,7 +108,7 @@ export const createAuthService = ({
     const uid = await sessionAuth.grantAdminClaim(email);
     const profile = await users.findById(uid);
     if (profile && profile.role !== "admin") {
-      await users.save({ ...profile, role: "admin" });
+      await users.setRole(uid, "admin");
     }
     await sessionAuth.revokeSessions(uid);
     return uid;

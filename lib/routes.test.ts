@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { homeSectionHref, signInHref, withReturnTo } from "@/lib/routes";
+import {
+  checkoutReturnHref,
+  homeSectionHref,
+  signInHref,
+  withReturnTo,
+} from "@/lib/routes";
 
 describe("homeSectionHref", () => {
   it("links to a section anchor on the homepage", () => {
@@ -26,5 +31,16 @@ describe("withReturnTo", () => {
 
   it("leaves the page alone without a return path", () => {
     expect(withReturnTo("/sign-up", null)).toBe("/sign-up");
+  });
+});
+
+describe("checkoutReturnHref", () => {
+  it("returns from Stripe Checkout to the billing page", () => {
+    expect(checkoutReturnHref("success")).toBe(
+      "/portal/billing?checkout=success",
+    );
+    expect(checkoutReturnHref("canceled")).toBe(
+      "/portal/billing?checkout=canceled",
+    );
   });
 });

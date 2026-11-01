@@ -14,6 +14,7 @@ export const routes = {
 
 export const apiRoutes = {
   session: "/api/auth/session",
+  stripeWebhook: "/api/stripe/webhook",
 } as const;
 
 export const homeSectionIds = ["services", "work", "ai", "pricing"] as const;
@@ -29,3 +30,8 @@ export const withReturnTo = (path: string, returnTo?: string | null) =>
 
 export const signInHref = (returnTo?: string) =>
   withReturnTo(routes.signIn, returnTo);
+
+// Where Stripe Checkout returns the client. Pages may use the param to show a
+// notice, never as payment state: that comes only from webhooks.
+export const checkoutReturnHref = (outcome: "success" | "canceled") =>
+  `${routes.portalBilling}?${new URLSearchParams({ checkout: outcome })}`;

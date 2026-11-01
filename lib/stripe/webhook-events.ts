@@ -1,0 +1,210 @@
+import type Stripe from "stripe";
+import { billingCurrency, planForLookupKey } from "@/lib/stripe/catalog";
+import type { Payment, PaymentStatus, Subscription } from "@/lib/types/models";
+import {
+  subscriptionStatuses,
+  toSubscriptionPlan,
+} from "@/lib/validation/subscription";
+
+// Translates Stripe webhook objects into this app's records, so nothing past
+// lib/stripe depends on Stripe's types. The uid is resolved by the caller.
+
+export type BillingOwner = { uid: string | null; customerId: string | null };
+
+export type BillingEvent =
+  | { kind: "payment"; payment: Omit<Payment, "uid">; owner: BillingOwner }
+  | {
+      kind: "subscription";
+      subscription: Omit<Subscription, "uid" | "lastEventAt">;
+      owner: BillingOwner;
+    }
+  | { kind: "ignored"; reason: string };
+
+// The fields read from each object, so tests can build small fixtures.
+export type CheckoutSessionFields = Pick<
+  Stripe.Checkout.Session,
+  | "id"
+  | "mode"
+  | "payment_status"
+  | "payment_intent"
+  | "amount_total"
+  | "currency"
+  | "metadata"
+  | "client_reference_id"
+  | "customer"
+  | "created"
+>;
+
+export type InvoiceFields = Pick<
+  Stripe.Invoice,
+  | "id"
+  | "amount_due"
+  | "currency"
+  | "description"
+  | "number"
+  | "created"
+  | "customer"
+  | "metadata"
+> & {
+  parent: {
+    subscription_details: { metadata: Stripe.Metadata | null } | null;
+  } | null;
+  lines: { data: { description: string | null }[] };
+};
+
+export type SubscriptionFields = Pick<
+  Stripe.Subscription,
+  "id" | "status" | "metadata" | "customer"
+> & {
+  items: {
+    data: {
+      current_period_end: number;
+      price: { lookup_key: string | null };
+    }[];
+  };
+};
+
+type ExpandableId = string | { id: string } | null;
+
+const idOf = (value: ExpandableId): string | null =>
+  typeof value === "string" ? value : (value?.id ?? null);
+
+const fromUnixSeconds = (seconds: number) => new Date(seconds * 1000);
+
+const ignored = (reason: string): BillingEvent => ({ kind: "ignored", reason });
+
+// Delayed methods (bank debits) complete the Checkout before the money moves.
+const checkoutPaymentStatus = (
+  session: CheckoutSessionFields,
+): PaymentStatus => (session.payment_status === "unpaid" ? "pending" : "paid");
+
+export const billingEventFromCheckoutSession = (
+  session: CheckoutSessionFields,
+  status: PaymentStatus = checkoutPaymentStatus(session),
+): BillingEvent => {
+  if (session.mode !== "payment") {
+    return ignored(
+      `${session.mode} Checkouts are recorded from their subscription and invoice events.`,
+    );
+  }
+
+  return {
+    kind: "payment",
+    owner: {
+      uid: session.client_reference_id ?? session.metadata?.uid ?? null,
+      customerId: idOf(session.customer),
+    },
+    payment: {
+      id: session.id,
+      checkoutSessionId: session.id,
+      invoiceId: null,
+      paymentIntentId: idOf(session.payment_intent),
+      amount: session.amount_total ?? 0,
+      currency: session.currency ?? billingCurrency,
+      description: session.metadata?.description ?? "Payment",
+      status,
+      createdAt: fromUnixSeconds(session.created),
+    },
+  };
+};
+
+const invoiceDescription = (invoice: InvoiceFields): string =>
+  invoice.description ??
+  invoice.lines.data[0]?.description ??
+  `Invoice ${invoice.number ?? invoice.id}`;
+
+export const billingEventFromInvoice = (
+  invoice: InvoiceFields,
+  status: Extract<PaymentStatus, "paid" | "failed">,
+): BillingEvent => ({
+  kind: "payment",
+  owner: {
+    uid:
+      invoice.parent?.subscription_details?.metadata?.uid ??
+      invoice.metadata?.uid ??
+      null,
+    customerId: idOf(invoice.customer),
+  },
+  payment: {
+    id: invoice.id,
+    checkoutSessionId: null,
+    invoiceId: invoice.id,
+    paymentIntentId: null,
+    amount: invoice.amount_due,
+    currency: invoice.currency,
+    description: invoiceDescription(invoice),
+    status,
+    createdAt: fromUnixSeconds(invoice.created),
+  },
+});
+
+const findLookupKeyMatch = (subscription: SubscriptionFields) =>
+  subscription.items.data
+    .map((item) => ({ item, plan: planForLookupKey(item.price.lookup_key) }))
+    .find(({ plan }) => plan !== undefined);
+
+// The current price's lookup key wins, so a plan change made in the Customer
+// Portal is recorded. Checkout's metadata covers a price whose lookup key the
+// seed has since moved to a newer price.
+const findPlanItem = (subscription: SubscriptionFields) => {
+  const lookupKeyMatch = findLookupKeyMatch(subscription);
+  if (lookupKeyMatch?.plan) {
+    return { plan: lookupKeyMatch.plan, item: lookupKeyMatch.item };
+  }
+
+  const plan = toSubscriptionPlan(subscription.metadata.plan);
+  const [item] = subscription.items.data;
+  return plan && item ? { plan, item } : undefined;
+};
+
+const isKnownStatus = (status: string): status is Subscription["status"] =>
+  subscriptionStatuses.some((known) => known === status);
+
+export const billingEventFromSubscription = (
+  subscription: SubscriptionFields,
+): BillingEvent => {
+  const planItem = findPlanItem(subscription);
+  if (!planItem) {
+    return ignored(`Subscription ${subscription.id} is not a catalog plan.`);
+  }
+  if (!isKnownStatus(subscription.status)) {
+    return ignored(`Unknown subscription status "${subscription.status}".`);
+  }
+
+  return {
+    kind: "subscription",
+    owner: {
+      uid: subscription.metadata.uid ?? null,
+      customerId: idOf(subscription.customer),
+    },
+    subscription: {
+      id: subscription.id,
+      stripeSubscriptionId: subscription.id,
+      plan: planItem.plan,
+      status: subscription.status,
+      currentPeriodEnd: fromUnixSeconds(planItem.item.current_period_end),
+    },
+  };
+};
+
+export const billingEventFromStripeEvent = (
+  event: Stripe.Event,
+): BillingEvent => {
+  switch (event.type) {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded":
+      return billingEventFromCheckoutSession(event.data.object);
+    case "checkout.session.async_payment_failed":
+      return billingEventFromCheckoutSession(event.data.object, "failed");
+    case "invoice.paid":
+      return billingEventFromInvoice(event.data.object, "paid");
+    case "invoice.payment_failed":
+      return billingEventFromInvoice(event.data.object, "failed");
+    case "customer.subscription.created":
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted":
+      return billingEventFromSubscription(event.data.object);
+    default:
+      return ignored(`Unhandled event type ${event.type}.`);
+  }
+};

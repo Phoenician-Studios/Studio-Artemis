@@ -23,6 +23,7 @@ export const createSubscriptionsRepository = (db: Firestore) => {
   return {
     findById: subscriptions.findById,
     save: subscriptions.save,
+    replaceIf: subscriptions.replaceIf,
     listAll,
     listByUid,
   };

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PaymentStatus } from "@/lib/types/models";
 
 export const paymentStatuses = [
   "pending",
@@ -9,7 +10,10 @@ export const paymentStatuses = [
 
 export const paymentSchema = z.object({
   uid: z.string().min(1),
-  checkoutSessionId: z.string().min(1),
+  // One of these is set: Checkout covers deposits and one-off payments,
+  // invoices cover subscription charges.
+  checkoutSessionId: z.string().min(1).nullable(),
+  invoiceId: z.string().min(1).nullable(),
   paymentIntentId: z.string().min(1).nullable(),
   // Smallest currency unit (cents), as Stripe reports it.
   amount: z.number().int().nonnegative(),
@@ -18,3 +22,16 @@ export const paymentSchema = z.object({
   status: z.enum(paymentStatuses),
   createdAt: z.date(),
 });
+
+// Stripe doesn't guarantee delivery order, so a late event must not move a
+// payment backwards: a pending charge can settle either way, a failed one can
+// still be paid on retry, and a paid one can only be refunded.
+const nextPaymentStatuses: Record<PaymentStatus, readonly PaymentStatus[]> = {
+  pending: paymentStatuses,
+  failed: ["failed", "paid"],
+  paid: ["paid", "refunded"],
+  refunded: ["refunded"],
+};
+
+export const canTransitionPayment = (from: PaymentStatus, to: PaymentStatus) =>
+  nextPaymentStatuses[from].includes(to);

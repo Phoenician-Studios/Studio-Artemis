@@ -50,4 +50,45 @@ describe("users repository", () => {
 
     await expect(users.findById(ada.id)).rejects.toThrow();
   });
+
+  it("finds a user by their Stripe customer id", async () => {
+    await users.save({ ...ada, stripeCustomerId: "cus_ada" });
+    await users.save({
+      ...ada,
+      id: "other-uid",
+      stripeCustomerId: "cus_other",
+    });
+
+    expect((await users.findByStripeCustomerId("cus_ada"))?.id).toBe(ada.id);
+    expect(await users.findByStripeCustomerId("cus_missing")).toBeUndefined();
+  });
+
+  it("sets the Stripe customer id without touching the rest", async () => {
+    await users.save(ada);
+
+    await users.setStripeCustomerId(ada.id, "cus_ada");
+
+    expect(await users.findById(ada.id)).toEqual({
+      ...ada,
+      stripeCustomerId: "cus_ada",
+    });
+  });
+
+  it("rejects an empty Stripe customer id", async () => {
+    await users.save(ada);
+
+    await expect(users.setStripeCustomerId(ada.id, "")).rejects.toThrow();
+  });
+
+  it("sets the role without touching billing fields", async () => {
+    await users.save({ ...ada, stripeCustomerId: "cus_ada" });
+
+    await users.setRole(ada.id, "admin");
+
+    expect(await users.findById(ada.id)).toEqual({
+      ...ada,
+      role: "admin",
+      stripeCustomerId: "cus_ada",
+    });
+  });
 });

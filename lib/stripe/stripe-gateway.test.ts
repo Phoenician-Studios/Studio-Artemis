@@ -1,0 +1,292 @@
+// @vitest-environment node
+import Stripe from "stripe";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  CatalogPriceMissingError,
+  WebhookSignatureError,
+} from "@/lib/stripe/errors";
+import { createStripeGateway } from "@/lib/stripe/stripe-gateway";
+
+const webhookSecret = "whsec_gateway_test";
+// Offline: only the signature helpers run, which make no network calls.
+const realStripe = new Stripe("sk_test_offline");
+
+const fakeStripe = () => ({
+  customers: { create: vi.fn().mockResolvedValue({ id: "cus_new" }) },
+  prices: {
+    list: vi.fn().mockResolvedValue({
+      data: [
+        { id: "price_ai", lookup_key: "ai_assistant" },
+        { id: "price_ai_setup", lookup_key: "ai_assistant_setup" },
+        { id: "price_pro", lookup_key: "care_pro" },
+      ],
+    }),
+  },
+  checkout: {
+    sessions: {
+      list: vi.fn().mockResolvedValue({ data: [] }),
+      create: vi.fn().mockResolvedValue({
+        id: "cs_test_1",
+        url: "https://checkout.stripe.com/c/pay/cs_test_1",
+      }),
+    },
+  },
+  billingPortal: {
+    sessions: {
+      create: vi
+        .fn()
+        .mockResolvedValue({ url: "https://billing.stripe.com/p/session_1" }),
+    },
+  },
+  webhooks: realStripe.webhooks,
+});
+
+const now = new Date("2026-11-01T12:10:00.000Z");
+// Checkouts started in the same half hour share a key and an expiry
+// (13:00 UTC), so an idempotent replay sends identical parameters.
+const planCheckoutExpiresAt = Date.parse("2026-11-01T13:00:00.000Z") / 1000;
+
+let stripe: ReturnType<typeof fakeStripe>;
+let gateway: ReturnType<typeof createStripeGateway>;
+
+const urls = {
+  successUrl: "https://studio.test/portal/billing?checkout=success",
+  cancelUrl: "https://studio.test/portal/billing?checkout=canceled",
+};
+
+beforeEach(() => {
+  stripe = fakeStripe();
+  gateway = createStripeGateway({
+    stripe,
+    webhookSecret: () => webhookSecret,
+    now: () => now,
+  });
+});
+
+describe("createCustomer", () => {
+  it("tags the customer with the uid and retries safely", async () => {
+    const customerId = await gateway.createCustomer({
+      uid: "client-uid",
+      email: "ada@example.com",
+      name: "Ada Lovelace",
+    });
+
+    expect(customerId).toBe("cus_new");
+    expect(stripe.customers.create).toHaveBeenCalledWith(
+      {
+        email: "ada@example.com",
+        name: "Ada Lovelace",
+        metadata: { uid: "client-uid" },
+      },
+      { idempotencyKey: "customer-client-uid" },
+    );
+  });
+
+  it("leaves the name out when the profile has none", async () => {
+    await gateway.createCustomer({
+      uid: "client-uid",
+      email: "ada@example.com",
+      name: null,
+    });
+
+    expect(stripe.customers.create.mock.calls[0]?.[0]).not.toHaveProperty(
+      "name",
+    );
+  });
+});
+
+describe("createSubscriptionCheckout", () => {
+  it("checks out the plan's prices, found by lookup key", async () => {
+    const link = await gateway.createSubscriptionCheckout({
+      customerId: "cus_1",
+      uid: "client-uid",
+      plan: "ai_assistant",
+      purchaseNumber: 1,
+      ...urls,
+    });
+
+    expect(link).toEqual({
+      id: "cs_test_1",
+      url: "https://checkout.stripe.com/c/pay/cs_test_1",
+    });
+    expect(stripe.prices.list).toHaveBeenCalledWith({
+      lookup_keys: ["ai_assistant", "ai_assistant_setup"],
+      active: true,
+    });
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
+      {
+        mode: "subscription",
+        customer: "cus_1",
+        client_reference_id: "client-uid",
+        line_items: [
+          { price: "price_ai", quantity: 1 },
+          { price: "price_ai_setup", quantity: 1 },
+        ],
+        metadata: { uid: "client-uid", plan: "ai_assistant" },
+        subscription_data: {
+          metadata: { uid: "client-uid", plan: "ai_assistant" },
+        },
+        success_url: urls.successUrl,
+        cancel_url: urls.cancelUrl,
+        expires_at: planCheckoutExpiresAt,
+      },
+      { idempotencyKey: "plan-checkout-client-uid-ai_assistant-1-996408" },
+    );
+  });
+
+  it("reuses the client's open Checkout for the same plan", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [
+        {
+          id: "cs_other",
+          url: "https://x/other",
+          metadata: { plan: "care_pro" },
+        },
+        {
+          id: "cs_open",
+          url: "https://x/open",
+          metadata: { plan: "ai_assistant" },
+        },
+      ],
+    });
+
+    const link = await gateway.createSubscriptionCheckout({
+      customerId: "cus_1",
+      uid: "client-uid",
+      plan: "ai_assistant",
+      purchaseNumber: 1,
+      ...urls,
+    });
+
+    expect(link).toEqual({ id: "cs_open", url: "https://x/open" });
+    expect(stripe.checkout.sessions.list).toHaveBeenCalledWith({
+      customer: "cus_1",
+      status: "open",
+    });
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("uses a fresh key for the next purchase of a plan bought before", async () => {
+    await gateway.createSubscriptionCheckout({
+      customerId: "cus_1",
+      uid: "client-uid",
+      plan: "care_pro",
+      purchaseNumber: 2,
+      ...urls,
+    });
+
+    expect(stripe.checkout.sessions.create.mock.calls[0]?.[1]).toEqual({
+      idempotencyKey: "plan-checkout-client-uid-care_pro-2-996408",
+    });
+  });
+
+  it("explains how to fix a catalog that was never seeded", async () => {
+    stripe.prices.list.mockResolvedValue({ data: [] });
+
+    await expect(
+      gateway.createSubscriptionCheckout({
+        customerId: "cus_1",
+        uid: "client-uid",
+        plan: "care_pro",
+        purchaseNumber: 1,
+        ...urls,
+      }),
+    ).rejects.toThrow(CatalogPriceMissingError);
+  });
+});
+
+describe("createPaymentCheckout", () => {
+  it("charges the given amount once, labelled with the description", async () => {
+    await gateway.createPaymentCheckout({
+      customerId: "cus_1",
+      uid: "client-uid",
+      description: "Project deposit (50%)",
+      amount: 475000,
+      ...urls,
+    });
+
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledWith({
+      mode: "payment",
+      customer: "cus_1",
+      client_reference_id: "client-uid",
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "usd",
+            unit_amount: 475000,
+            product_data: { name: "Project deposit (50%)" },
+          },
+        },
+      ],
+      metadata: { uid: "client-uid", description: "Project deposit (50%)" },
+      payment_intent_data: {
+        description: "Project deposit (50%)",
+        metadata: { uid: "client-uid" },
+      },
+      success_url: urls.successUrl,
+      cancel_url: urls.cancelUrl,
+    });
+  });
+});
+
+describe("createPortalSession", () => {
+  it("returns the Customer Portal URL", async () => {
+    const url = await gateway.createPortalSession({
+      customerId: "cus_1",
+      returnUrl: "https://studio.test/portal/billing",
+    });
+
+    expect(url).toBe("https://billing.stripe.com/p/session_1");
+    expect(stripe.billingPortal.sessions.create).toHaveBeenCalledWith({
+      customer: "cus_1",
+      return_url: "https://studio.test/portal/billing",
+    });
+  });
+});
+
+describe("parseWebhookEvent", () => {
+  const payload = JSON.stringify({
+    id: "evt_1",
+    object: "event",
+    created: 1_775_000_000,
+    type: "customer.created",
+    data: { object: { id: "cus_1", object: "customer" } },
+  });
+
+  it("verifies the signature and maps the event", () => {
+    const signature = realStripe.webhooks.generateTestHeaderString({
+      payload,
+      secret: webhookSecret,
+    });
+
+    expect(gateway.parseWebhookEvent(payload, signature)).toEqual({
+      id: "evt_1",
+      type: "customer.created",
+      createdAt: new Date(1_775_000_000 * 1000),
+      billingEvent: { kind: "ignored", reason: expect.any(String) },
+    });
+  });
+
+  it("rejects a payload signed with another secret", () => {
+    const signature = realStripe.webhooks.generateTestHeaderString({
+      payload,
+      secret: "whsec_someone_else",
+    });
+
+    expect(() => gateway.parseWebhookEvent(payload, signature)).toThrow(
+      WebhookSignatureError,
+    );
+  });
+
+  it("rejects a tampered payload", () => {
+    const signature = realStripe.webhooks.generateTestHeaderString({
+      payload,
+      secret: webhookSecret,
+    });
+
+    expect(() =>
+      gateway.parseWebhookEvent(payload.replace("evt_1", "evt_2"), signature),
+    ).toThrow(WebhookSignatureError);
+  });
+});

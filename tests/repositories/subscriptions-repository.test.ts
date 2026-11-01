@@ -15,6 +15,7 @@ const buildSubscription = (
   plan: "care_pro",
   status: "active",
   currentPeriodEnd: new Date("2026-05-01T00:00:00.000Z"),
+  lastEventAt: new Date("2026-04-01T00:00:00.000Z"),
   ...overrides,
 });
 
@@ -87,5 +88,17 @@ describe("subscriptions repository", () => {
       // @ts-expect-error: guards against untyped callers.
       subscriptions.save(buildSubscription({ plan: "gold" })),
     ).rejects.toThrow();
+  });
+
+  it("replaces a subscription only when the check on the stored one passes", async () => {
+    await subscriptions.save(buildSubscription({ status: "canceled" }));
+
+    const written = await subscriptions.replaceIf(
+      buildSubscription({ status: "active" }),
+      (stored) => stored?.status !== "canceled",
+    );
+
+    expect(written).toBe(false);
+    expect((await subscriptions.findById("sub_1"))?.status).toBe("canceled");
   });
 });

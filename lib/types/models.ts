@@ -5,6 +5,7 @@ import type {
   projectRequestSchema,
   projectRequestSubmissionSchema,
 } from "@/lib/validation/project-request";
+import type { stripeEventSchema } from "@/lib/validation/stripe-event";
 import type { subscriptionSchema } from "@/lib/validation/subscription";
 import type { userSchema } from "@/lib/validation/user";
 
@@ -33,3 +34,5 @@ export type SubscriptionData = z.infer<typeof subscriptionSchema>;
 export type Subscription = WithId<SubscriptionData>;
 export type SubscriptionPlan = SubscriptionData["plan"];
 export type SubscriptionStatus = SubscriptionData["status"];
+
+export type ProcessedStripeEvent = WithId<z.infer<typeof stripeEventSchema>>;

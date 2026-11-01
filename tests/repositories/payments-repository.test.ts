@@ -10,6 +10,7 @@ const buildPayment = (overrides: Partial<Payment> = {}): Payment => ({
   id: "cs_test_1",
   uid: "client-uid",
   checkoutSessionId: "cs_test_1",
+  invoiceId: null,
   paymentIntentId: "pi_1",
   amount: 150000,
   currency: "usd",
@@ -62,5 +63,32 @@ describe("payments repository", () => {
     await expect(
       payments.save(buildPayment({ amount: 10.5 })),
     ).rejects.toThrow();
+  });
+
+  it("replaces a payment only when the check on the stored one passes", async () => {
+    await payments.save(buildPayment({ status: "paid" }));
+
+    const keptPaid = await payments.replaceIf(
+      buildPayment({ status: "failed" }),
+      (stored) => stored?.status !== "paid",
+    );
+    const refunded = await payments.replaceIf(
+      buildPayment({ status: "refunded" }),
+      (stored) => stored?.status === "paid",
+    );
+
+    expect(keptPaid).toBe(false);
+    expect(refunded).toBe(true);
+    expect((await payments.findById("cs_test_1"))?.status).toBe("refunded");
+  });
+
+  it("hands the check undefined when nothing is stored yet", async () => {
+    const written = await payments.replaceIf(
+      buildPayment(),
+      (stored) => stored === undefined,
+    );
+
+    expect(written).toBe(true);
+    expect(await payments.findById("cs_test_1")).toEqual(buildPayment());
   });
 });

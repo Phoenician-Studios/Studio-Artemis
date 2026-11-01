@@ -19,6 +19,7 @@ export default defineConfig({
       "tests/rules/**/*.test.ts",
       "tests/repositories/**/*.test.ts",
       "tests/actions/**/*.test.ts",
+      "tests/webhooks/**/*.test.ts",
     ],
     // Every file shares one emulator project and clears it between tests.
     fileParallelism: false,
