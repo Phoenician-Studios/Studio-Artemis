@@ -1,0 +1,102 @@
+import { expect, test } from "@playwright/test";
+import { expectNoBlockingA11yViolations } from "./support/accessibility";
+import {
+  newAccount,
+  signIn,
+  testPassword,
+  uniqueSuffix,
+} from "./support/accounts";
+import {
+  createAdminAccount,
+  seedClient,
+  seedGuestProjectRequest,
+} from "./support/emulators";
+
+const publicPages = [
+  { path: "/", heading: "We build software that hits the mark." },
+  { path: "/start-project", heading: "What are we building?" },
+  { path: "/privacy", heading: "Privacy Policy" },
+  { path: "/terms", heading: "Terms of Service" },
+  { path: "/sign-in", heading: "Welcome back" },
+  { path: "/sign-up", heading: "Create your account" },
+];
+
+for (const { path, heading } of publicPages) {
+  test(`${path} has no serious accessibility violations`, async ({
+    page,
+  }, testInfo) => {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+
+    await expectNoBlockingA11yViolations(page, testInfo);
+  });
+}
+
+test("the wizard's later steps have no serious accessibility violations", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/start-project");
+  await page.getByRole("button", { name: /Web application/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Budget and timing" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolations(page, testInfo);
+
+  await page.getByRole("button", { name: "$10k–25k" }).click();
+  await page.getByRole("button", { name: "1–3 months" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Tell us about you" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolations(page, testInfo);
+});
+
+test("the client portal has no serious accessibility violations", async ({
+  page,
+}, testInfo) => {
+  const client = await seedClient("Ada");
+  await signIn(page, { email: client.email, password: testPassword });
+  await expect(page).toHaveURL("/portal");
+
+  for (const path of [
+    "/portal",
+    "/portal/requests",
+    `/portal/requests/${client.requestId}`,
+    "/portal/billing",
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expectNoBlockingA11yViolations(page, testInfo);
+  }
+});
+
+test("the admin view has no serious accessibility violations", async ({
+  page,
+}, testInfo) => {
+  const admin = newAccount("Studio Owner");
+  await createAdminAccount(admin);
+  const requestId = `a11y-request-${uniqueSuffix()}`;
+  await seedGuestProjectRequest({
+    id: requestId,
+    name: "Grace Hopper",
+    email: `grace-${uniqueSuffix()}@example.com`,
+  });
+  await signIn(page, admin, "/admin");
+  await expect(page).toHaveURL("/admin");
+
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Project requests" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolations(page, testInfo);
+
+  await page.goto(`/admin/requests/${requestId}`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Grace Hopper" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolations(page, testInfo);
+
+  await page.getByRole("button", { name: "Request payment" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectNoBlockingA11yViolations(page, testInfo);
+});

@@ -1,8 +1,8 @@
 import { LegalPage } from "@/components/legal/legal-page";
-import { legalPageMetadata } from "@/lib/content/legal/legal-page-metadata";
 import { privacyPolicy } from "@/lib/content/legal/privacy-policy";
+import { publicPageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata = legalPageMetadata(privacyPolicy);
+export const metadata = publicPageMetadata(privacyPolicy);
 
 const PrivacyPage = () => <LegalPage content={privacyPolicy} />;
 

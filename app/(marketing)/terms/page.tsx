@@ -1,8 +1,8 @@
 import { LegalPage } from "@/components/legal/legal-page";
-import { legalPageMetadata } from "@/lib/content/legal/legal-page-metadata";
 import { termsOfService } from "@/lib/content/legal/terms-of-service";
+import { publicPageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata = legalPageMetadata(termsOfService);
+export const metadata = publicPageMetadata(termsOfService);
 
 const TermsPage = () => <LegalPage content={termsOfService} />;
 

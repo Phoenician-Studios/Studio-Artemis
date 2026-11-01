@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ActivePlansCard } from "@/components/portal/active-plans-card";
 import { PaymentHistory } from "@/components/portal/payment-history";
@@ -9,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/current-user";
 import { routes } from "@/lib/routes";
 import { getClientPortalService } from "@/lib/services/client-portal-service";
+import { privatePageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = { title: "Portal" };
+export const metadata = privatePageMetadata("Portal");
 
 const PortalOverviewPage = async () => {
   const user = await requireUser(routes.portal);

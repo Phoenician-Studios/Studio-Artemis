@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
 import { PortalPage } from "@/components/portal/portal-page";
 import { RequestList } from "@/components/portal/request-list";
 import { requireUser } from "@/lib/auth/current-user";
 import { routes } from "@/lib/routes";
 import { getClientPortalService } from "@/lib/services/client-portal-service";
+import { privatePageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = { title: "Requests" };
+export const metadata = privatePageMetadata("Requests");
 
 const PortalRequestsPage = async () => {
   const user = await requireUser(routes.portalRequests);

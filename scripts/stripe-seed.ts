@@ -1,13 +1,21 @@
-// Creates the catalog's products and prices in a Stripe test account, found
-// by lookup key afterwards. Safe to re-run; it refuses live keys.
+// Creates the catalog's products and prices in a Stripe account, found by
+// lookup key afterwards. Safe to re-run. Test keys by default; the live
+// account needs the --live flag and a live key.
 //
-//   npm run stripe:seed   (reads STRIPE_SECRET_KEY from .env.local)
+//   npm run stripe:seed             (reads STRIPE_SECRET_KEY from .env.local)
+//   npm run stripe:seed -- --live
 import { getServerEnv } from "@/lib/env";
 import { getStripe } from "@/lib/stripe/client";
-import { assertTestModeKey, seedCatalog } from "@/lib/stripe/seed-catalog";
+import {
+  assertSeedKey,
+  seedCatalog,
+  type SeedMode,
+} from "@/lib/stripe/seed-catalog";
+
+const seedMode: SeedMode = process.argv.includes("--live") ? "live" : "test";
 
 const main = async () => {
-  assertTestModeKey(getServerEnv().STRIPE_SECRET_KEY);
+  assertSeedKey(getServerEnv().STRIPE_SECRET_KEY, seedMode);
 
   const results = await seedCatalog(getStripe());
   for (const { lookupKey, outcome } of results) {

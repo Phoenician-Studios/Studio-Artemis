@@ -34,11 +34,18 @@ export type SeedOutcome = "created" | "unchanged" | "replaced";
 
 export type SeedResult = { lookupKey: string; outcome: SeedOutcome };
 
-// A guard against seeding test prices into the live account by mistake.
-export const assertTestModeKey = (secretKey: string | undefined) => {
-  if (!secretKey?.startsWith("sk_test_")) {
+export type SeedMode = "test" | "live";
+
+// Seeding the live account has to be asked for explicitly, so a stray live
+// key in .env.local can't create live prices by mistake.
+export const assertSeedKey = (
+  secretKey: string | undefined,
+  mode: SeedMode,
+) => {
+  const prefix = `sk_${mode}_`;
+  if (!secretKey?.startsWith(prefix)) {
     throw new Error(
-      "Refusing to run: STRIPE_SECRET_KEY must be a test-mode secret key (sk_test_...).",
+      `Refusing to run: STRIPE_SECRET_KEY must be a ${mode}-mode secret key (${prefix}...).`,
     );
   }
 };

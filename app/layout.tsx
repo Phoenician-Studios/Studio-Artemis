@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
 import { clientEnv } from "@/lib/env";
+import { sharedOpenGraph } from "@/lib/seo/page-metadata";
 import { siteConfig } from "@/lib/site-config";
 import "./globals.css";
 
@@ -22,6 +23,12 @@ export const metadata: Metadata = {
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
+  openGraph: {
+    ...sharedOpenGraph,
+    title: siteConfig.name,
+    description: siteConfig.description,
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 const RootLayout = ({ children }: LayoutProps<"/">) => (

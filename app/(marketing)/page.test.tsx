@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import HomePage from "@/app/(marketing)/page";
+import HomePage, { metadata } from "@/app/(marketing)/page";
 
 describe("HomePage", () => {
   it("has exactly one h1", () => {
@@ -17,5 +17,9 @@ describe("HomePage", () => {
         (section) => section.id,
       ),
     ).toEqual(["top", "services", "work", "ai", "pricing", "contact"]);
+  });
+
+  it("is the canonical home of the site", () => {
+    expect(metadata.alternates).toEqual({ canonical: "/" });
   });
 });

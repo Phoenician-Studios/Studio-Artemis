@@ -17,5 +17,6 @@ describe("StartProjectPage", () => {
 
   it("has its own title", () => {
     expect(metadata.title).toBe("Start a project");
+    expect(metadata.alternates).toEqual({ canonical: "/start-project" });
   });
 });

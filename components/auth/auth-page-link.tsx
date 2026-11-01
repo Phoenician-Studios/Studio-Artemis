@@ -10,7 +10,9 @@ type AuthPageLinkProps = {
   children: ReactNode;
 };
 
-const linkClassName = "text-primary hover:underline";
+// Underlined so the link stands out from the sentence without relying on color.
+const linkClassName =
+  "text-primary underline underline-offset-4 hover:text-primary-hover";
 
 const LinkKeepingReturnPath = ({ href, children }: AuthPageLinkProps) => {
   const next = useSearchParams().get("next");

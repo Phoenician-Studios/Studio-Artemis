@@ -20,9 +20,11 @@ export const adminRequestsHref = (status?: ProjectRequestStatus) =>
 export const adminRequestHref = (requestId: string) =>
   `${routes.admin}/requests/${encodeURIComponent(requestId)}`;
 
+export const apiBasePath = "/api";
+
 export const apiRoutes = {
-  session: "/api/auth/session",
-  stripeWebhook: "/api/stripe/webhook",
+  session: `${apiBasePath}/auth/session`,
+  stripeWebhook: `${apiBasePath}/stripe/webhook`,
 } as const;
 
 export const homeSectionIds = ["services", "work", "ai", "pricing"] as const;

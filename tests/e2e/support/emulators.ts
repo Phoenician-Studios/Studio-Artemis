@@ -1,42 +1,32 @@
+import { getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
 import { emulatorProjectId } from "@/lib/env";
+import { testPassword, uniqueSuffix, type Account } from "./accounts";
 
-// Seeds the emulators over their REST APIs. `firebase emulators:exec` sets
-// the hosts; the fallbacks match firebase.json for a hand-started suite.
-const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9399";
-const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8380";
-// The emulators accept "owner" as an admin credential.
-const asOwner = { Authorization: "Bearer owner" };
-
-const post = async (url: string, body: unknown, headers = {}) => {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) {
-    throw new Error(`${url} failed: ${await response.text()}`);
+// Seeds and reads the emulators that `npm run test:e2e` starts; never a real
+// project.
+const adminApp = () => {
+  if (!process.env.FIRESTORE_EMULATOR_HOST) {
+    throw new Error("Run e2e tests through `npm run test:e2e`.");
   }
-  return response.json();
+  return getApps()[0] ?? initializeApp({ projectId: emulatorProjectId });
 };
 
-export type Account = { name: string; email: string; password: string };
+const auth = () => getAuth(adminApp());
+const db = () => getFirestore(adminApp());
 
-export const newAccount = (name: string): Account => ({
+export const createAdminAccount = async ({
   name,
-  email: `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`,
-  password: "correct horse battery",
-});
-
-export const createAdminAccount = async (account: Account) => {
-  const { localId } = await post(
-    `http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-api-key`,
-    { email: account.email, password: account.password },
-  );
-  await post(
-    `http://${authHost}/identitytoolkit.googleapis.com/v1/projects/${emulatorProjectId}/accounts:update`,
-    { localId, customAttributes: JSON.stringify({ admin: true }) },
-    asOwner,
-  );
+  email,
+  password,
+}: Account) => {
+  const { uid } = await auth().createUser({
+    email,
+    password,
+    displayName: name,
+  });
+  await auth().setCustomUserClaims(uid, { admin: true });
 };
 
 type GuestRequest = { id: string; name: string; email: string };
@@ -46,23 +36,83 @@ export const seedGuestProjectRequest = async ({
   name,
   email,
 }: GuestRequest) => {
-  const text = (value: string) => ({ stringValue: value });
-  await post(
-    `http://${firestoreHost}/v1/projects/${emulatorProjectId}/databases/(default)/documents/projectRequests?documentId=${id}`,
-    {
-      fields: {
-        uid: { nullValue: null },
-        name: text(name),
-        email: text(email),
-        company: text("Hopper Logistics"),
-        problem: text("Our booking calls go to voicemail after hours."),
-        services: { arrayValue: { values: [text("web-app")] } },
-        budget: text("10k-25k"),
-        timeline: text("1-3-months"),
-        status: text("new"),
-        createdAt: { timestampValue: new Date().toISOString() },
-      },
-    },
-    asOwner,
-  );
+  await db()
+    .collection("projectRequests")
+    .doc(id)
+    .set({
+      uid: null,
+      name,
+      email,
+      company: "Hopper Logistics",
+      problem: "Our booking calls go to voicemail after hours.",
+      services: ["web-app"],
+      budget: "10k-25k",
+      timeline: "1-3-months",
+      status: "new",
+      createdAt: new Date(),
+    });
+};
+
+export const findProjectRequestsByEmail = async (email: string) => {
+  const snapshot = await db()
+    .collection("projectRequests")
+    .where("email", "==", email)
+    .get();
+  return snapshot.docs.map((doc) => doc.data());
+};
+
+export type SeededClient = {
+  uid: string;
+  requestId: string;
+  email: string;
+  company: string;
+  paymentDescription: string;
+};
+
+// One account with a project request and a paid deposit. The labels are
+// unique per run, so a test can prove another client's data is absent.
+export const seedClient = async (name: string): Promise<SeededClient> => {
+  const suffix = uniqueSuffix();
+  const email = `${name.toLowerCase()}-${suffix}@example.com`;
+  const company = `${name} Labs ${suffix}`;
+  const paymentDescription = `${name} deposit ${suffix}`;
+  const requestId = `req-${suffix}`;
+  const createdAt = new Date();
+
+  const { uid } = await auth().createUser({
+    email,
+    password: testPassword,
+    displayName: name,
+  });
+  await db()
+    .collection("projectRequests")
+    .doc(requestId)
+    .set({
+      uid,
+      services: ["web-app"],
+      budget: "10k-25k",
+      timeline: "1-3-months",
+      name,
+      email,
+      company,
+      problem: `${name} needs a client portal.`,
+      status: "quoted",
+      createdAt,
+    });
+  await db()
+    .collection("payments")
+    .doc(`cs_${suffix}`)
+    .set({
+      uid,
+      checkoutSessionId: `cs_${suffix}`,
+      invoiceId: null,
+      paymentIntentId: `pi_${suffix}`,
+      amount: 250000,
+      currency: "usd",
+      description: paymentDescription,
+      status: "paid",
+      createdAt,
+    });
+
+  return { uid, requestId, email, company, paymentDescription };
 };
