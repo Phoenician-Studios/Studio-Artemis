@@ -28,7 +28,11 @@ export const MobileNav = () => {
           <Bars3Icon className="size-6" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" aria-describedby={undefined}>
+      <SheetContent
+        side="right"
+        aria-describedby={undefined}
+        className="overflow-y-auto"
+      >
         <SheetHeader className="px-6 pt-5">
           <SheetTitle>Menu</SheetTitle>
         </SheetHeader>

@@ -1,16 +1,81 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import prettier from "eslint-config-prettier/flat";
+
+const heroiconsOnly = {
+  name: "lucide-react",
+  message: "Use Heroicons (@heroicons/react) instead.",
+};
 
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Override default ignores of eslint-config-next.
+  prettier,
+  {
+    rules: {
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/consistent-type-definitions": ["error", "type"],
+      "import/no-default-export": "error",
+      "no-restricted-imports": ["error", { paths: [heroiconsOnly] }],
+      "react/function-component-definition": [
+        "error",
+        {
+          namedComponents: "arrow-function",
+          unnamedComponents: "arrow-function",
+        },
+      ],
+    },
+  },
+  {
+    // shadcn/ui primitives keep their generated form so `shadcn add` updates
+    // stay a clean diff. Our own components use const arrows.
+    files: ["components/ui/**/*.tsx"],
+    rules: { "react/function-component-definition": "off" },
+  },
+  {
+    // Next.js route files and tool configs must use default exports.
+    files: [
+      "app/**/{page,layout,loading,error,not-found,template,default,global-error}.tsx",
+      "*.config.{ts,mts,mjs}",
+    ],
+    rules: { "import/no-default-export": "off" },
+  },
+  {
+    // Components stay presentational: data access goes through lib/services.
+    files: ["components/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [heroiconsOnly],
+          patterns: [
+            {
+              group: [
+                "@/lib/repositories/*",
+                "@/lib/firebase/*",
+                "@/lib/stripe/*",
+                "firebase",
+                "firebase/*",
+                "firebase-admin",
+                "firebase-admin/*",
+                "stripe",
+              ],
+              message:
+                "Components must not touch repositories or SDKs. Call a service from a route or server action instead.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   globalIgnores([
-    // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
     "build/**",
+    "coverage/**",
+    "playwright-report/**",
+    "test-results/**",
     "next-env.d.ts",
   ]),
 ]);
