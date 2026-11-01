@@ -1,22 +1,23 @@
+import Image from "next/image";
 import { useId } from "react";
 import { Eyebrow } from "@/components/marketing/eyebrow";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import type { CaseStudy } from "@/lib/content/work";
+import type { CaseStudy, CaseStudyScreenshot } from "@/lib/content/work";
 
 type CaseStudyCardProps = {
   caseStudy: CaseStudy;
 };
 
 export const CaseStudyCard = ({
-  caseStudy: { title, category, summary, status },
+  caseStudy: { title, category, summary, status, screenshot },
 }: CaseStudyCardProps) => {
   const titleId = useId();
 
   return (
     <article aria-labelledby={titleId}>
       <Card className="h-full gap-0 py-0">
-        <ScreenshotPlaceholder title={title} />
+        <Screenshot {...screenshot} />
         <div className="flex flex-col gap-2.5 p-7">
           <div className="flex flex-wrap items-center gap-2.5">
             <Eyebrow className="text-[13px] tracking-[0.12em]">
@@ -41,18 +42,19 @@ export const CaseStudyCard = ({
   );
 };
 
-// Real screenshots arrive with the case study assets; until then the design
-// shows a labelled placeholder.
-type ScreenshotPlaceholderProps = {
-  title: string;
-};
+// The grid is two columns from md up, so a card is at most half the
+// 1200px content width.
+const screenshotSizes =
+  "(min-width: 1248px) 588px, (min-width: 768px) 50vw, 100vw";
 
-const ScreenshotPlaceholder = ({ title }: ScreenshotPlaceholderProps) => (
-  <div
-    role="img"
-    aria-label={`${title} screenshot placeholder`}
-    className="flex h-60 items-center justify-center bg-secondary px-6 text-center text-sm text-subtle-foreground"
-  >
-    [{title} screenshot]
+const Screenshot = ({ src, alt }: CaseStudyScreenshot) => (
+  <div className="relative aspect-video overflow-hidden border-b border-border bg-secondary">
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      sizes={screenshotSizes}
+      className="object-cover object-top"
+    />
   </div>
 );

@@ -11,7 +11,7 @@ export const WorkSection = () => (
         local service businesses.
       </p>
     </div>
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] gap-6">
+    <div className="grid gap-6 md:grid-cols-2">
       {caseStudies.map((caseStudy) => (
         <CaseStudyCard key={caseStudy.title} caseStudy={caseStudy} />
       ))}
