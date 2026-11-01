@@ -10,9 +10,9 @@ describe("RequestDetails", () => {
     render(<RequestDetails request={aProjectRequest({ status: "lost" })} />);
 
     expect(screen.getByText("Closed")).toBeInTheDocument();
-    expect(term("Services")).toHaveTextContent(
-      "Website, AI phone or chat assistant",
-    );
+    expect(
+      screen.getByText("Website, AI phone or chat assistant"),
+    ).toBeInTheDocument();
     expect(term("Budget")).toHaveTextContent("$10k–25k");
     expect(term("Timeline")).toHaveTextContent("1–3 months");
     expect(term("Company")).toHaveTextContent("Analytical Engines");

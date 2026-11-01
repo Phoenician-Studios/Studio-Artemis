@@ -42,7 +42,6 @@ export const RequestDetails = ({ request }: RequestDetailsProps) => (
     </CardHeader>
     <CardContent>
       <dl className="grid gap-6 sm:grid-cols-2">
-        <Detail term="Services">{describeServices(request.services)}</Detail>
         <Detail term="Submitted">{formatDate(request.createdAt)}</Detail>
         <Detail term="Budget">{budgetLabel(request.budget)}</Detail>
         <Detail term="Timeline">{timelineLabel(request.timeline)}</Detail>

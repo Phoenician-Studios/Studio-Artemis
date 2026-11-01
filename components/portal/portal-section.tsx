@@ -23,7 +23,8 @@ export const PortalSection = ({
   return (
     <section
       aria-labelledby={headingId}
-      className={cn("flex flex-col gap-4", className)}
+      // min-w-0 lets long titles truncate instead of widening a grid column.
+      className={cn("flex min-w-0 flex-col gap-4", className)}
     >
       <div className="flex items-baseline justify-between gap-4">
         <h2 id={headingId} className="font-heading text-xl font-bold">
