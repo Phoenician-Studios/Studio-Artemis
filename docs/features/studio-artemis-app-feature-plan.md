@@ -1,0 +1,128 @@
+# Studio Artemis web app
+
+Marketing site, project intake, client accounts, and Stripe billing for Studio Artemis LLC, built in Next.js with Firebase and Stripe.
+
+## Status
+
+| Field | Value |
+|-------|-------|
+| Status | planned |
+| Owner session | Overnight orchestrator session, one session per GitHub issue |
+| Last updated | 2026-11-01 |
+| Related PR / branch | none |
+
+## Goals (v1)
+
+- **Marketing site** that matches the designs in [`docs/design/`](../design/): homepage, Privacy, Terms.
+- **Start a project** 3-step wizard that stores requests in Firestore (anonymous or signed in).
+- **Client accounts** with Firebase Auth (email/password + Google) and a `/portal` showing the client's requests, payments, and plan.
+- **Payments** with Stripe: one-time Checkout for project deposits (50% per Terms) and invoices, plus monthly subscriptions (Care Essential $149, Care Pro $449, AI Assistant $249 + $1,500 setup).
+- **Admin view** for the owner to see requests and send a client a payment link.
+- **Out of scope for v1:** AI phone/chat assistant itself, CMS for case studies, marketing email, analytics dashboards, production deploy (needs real keys).
+
+## Todos
+
+Each todo is one GitHub issue and one PR. Waves run in order; issues inside a wave run in parallel.
+
+| Wave | Issue | Depends on |
+|------|-------|-----------|
+| A | Scaffold: Next.js, tooling, shadcn/ui, CI, brand theme, site header/footer | none |
+| B | Homepage | Scaffold |
+| B | Privacy and Terms pages | Scaffold |
+| B | Firebase foundation: SDKs, emulators, rules + rules tests, repositories | Scaffold |
+| C | Authentication and protected `/portal` shell | Firebase |
+| C | Start a project wizard + Firestore persistence | Firebase |
+| D | Stripe billing: Checkout, webhook, Customer Portal | Auth |
+| D2 | Client portal dashboard | Stripe, wizard |
+| D2 | Admin view | Stripe, wizard |
+| E | SEO, accessibility, and end-to-end smoke suite | all |
+
+## Current state
+
+Empty repo. Designs exported from the design canvas into [`docs/design/`](../design/) (`*.dc.html` artboards; open in a browser to read the markup, styles are inline). Brand tokens in [`docs/design/Brand.dc.html`](../design/Brand.dc.html).
+
+## Design
+
+### Architecture
+
+```
+app/                      routes, layouts, thin server actions and route handlers
+components/ui/            shadcn/ui primitives (generated, themed)
+components/<domain>/      reusable composed components (marketing, intake, portal, admin, auth)
+lib/env.ts                typed, validated env (zod), server/client split
+lib/validation/           zod schemas shared by client and server
+lib/services/             business logic (pure where possible, unit tested)
+lib/repositories/         Firestore data access, one module per collection
+lib/firebase/             client + admin SDK wrappers
+lib/stripe/               Stripe SDK wrapper, price catalog, webhook event mapping
+tests/                    rules tests, e2e (Playwright); unit tests live next to code as *.test.ts(x)
+```
+
+Dependency direction: `app` -> `components` / `lib/services` -> `lib/repositories` -> `lib/firebase` | `lib/stripe`. Components never import repositories or SDKs directly.
+
+### Data model (Firestore)
+
+| Collection | Fields | Writer |
+|---|---|---|
+| `users/{uid}` | email, displayName, role (`client`/`admin`, mirrored from custom claim), stripeCustomerId, createdAt | server |
+| `projectRequests/{id}` | uid \| null, name, email, company, website?, problem, services[], budget, timeline, status (`new`/`contacted`/`quoted`/`won`/`lost`), createdAt | server action |
+| `payments/{id}` | uid, checkoutSessionId, paymentIntentId, amount, currency, description, status, createdAt | Stripe webhook |
+| `subscriptions/{id}` | uid, stripeSubscriptionId, plan (`care_essential`/`care_pro`/`ai_assistant`), status, currentPeriodEnd | Stripe webhook |
+
+Rules: deny by default; a signed-in user reads their own `users`, `projectRequests`, `payments`, `subscriptions` docs; admins read all; no client-side writes (all writes go through the Admin SDK).
+
+### Auth
+
+Firebase client SDK signs in, then posts the ID token to `/api/auth/session` which sets an httpOnly session cookie via Admin SDK. Middleware guards `/portal/*` and `/admin/*` (admin also checks the `admin` claim server-side).
+
+### Payments
+
+Price catalog in `lib/stripe/catalog.ts` (lookup keys, not hardcoded price IDs). Checkout sessions created in server actions; `/api/stripe/webhook` verifies the signature and handles `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated|deleted` idempotently (event id stored). Customer Portal for plan management.
+
+### Local dev and CI
+
+Firebase Emulator Suite (auth, firestore) for dev and tests. Stripe calls are behind `lib/stripe` and mocked in unit tests; webhook tests use signed fixture payloads built with `stripe.webhooks.generateTestHeaderString`. `.env.example` documents every variable.
+
+## Critical decisions
+
+- Firebase over Supabase (owner's preference, Google integration).
+- No real credentials overnight: everything runs on emulators and Stripe fixtures. The owner adds a real Firebase project and Stripe test keys later.
+- Payment and subscription state comes only from Stripe webhooks, never from redirect query params.
+- Store only what's needed: no card data, no analytics events, no message history.
+
+## Files to touch
+
+Created per issue; see each issue's "Files" section.
+
+## Acceptance criteria
+
+- [ ] CI (lint, typecheck, unit, rules tests, build) green on `main`.
+- [ ] Homepage, Privacy, Terms, Start a project match the designs at 1440px and 375px.
+- [ ] Wizard submission creates a `projectRequests` doc (emulator).
+- [ ] Sign-up and sign-in reach `/portal`; signed-out users are redirected.
+- [ ] Checkout session created for a deposit and for each plan; webhook fixtures write `payments`/`subscriptions`.
+- [ ] Admin can list requests and generate a payment link.
+- [ ] Playwright smoke suite passes.
+
+## Handoff
+
+> Updated by `/handoff`. `/feature-context` reads this first.
+
+### Done so far
+
+- Designs exported to `docs/design/`, plan written, GitHub issues created.
+
+### Remaining work
+
+- All waves, starting with the Scaffold issue.
+
+### Blockers / risks
+
+- Real Firebase project and Stripe keys not provisioned yet (by design).
+- Greptile must be installed on the repo for the review loop.
+
+### Pointers for the next agent
+
+- Start at: the GitHub issue you were assigned, then `CLAUDE.md`.
+- Do not: read SDKs from components, hardcode Stripe price IDs, trust Checkout redirect params, or commit secrets.
+- Verify with: `npm run lint && npm run typecheck && npm test && npm run build`, plus browser screenshots against `docs/design/`.

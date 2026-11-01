@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Studio Artemis brand starter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1200px; height: 980px; box-sizing: border-box; padding: 64px; background: #0B0F1A; color: #E8E6E1; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 48px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 40px">Brand starter</h1>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+<div style="background: #121828; border-radius: 16px; height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+<svg width="72" height="72" viewBox="0 0 40 40" role="img" aria-label="Crescent and arrow mark" fill="none" stroke="#7CE0C3" stroke-width="2.5" stroke-linecap="round"><path d="M28 6a16 16 0 1 0 6 22A13 13 0 0 1 28 6z"></path><path d="M8 32L30 10"></path><path d="M22 10h8v8"></path></svg>
+<span style="font-size: 14px; color: #B7BCC8">A · Crescent + arrow</span>
+</div>
+<div style="background: #121828; border-radius: 16px; height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+<svg width="72" height="72" viewBox="0 0 40 40" role="img" aria-label="Letter A as arrowhead" fill="none" stroke="#7CE0C3" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M6 34L20 5l14 29"></path><path d="M12 24h16"></path><path d="M20 24v10"></path></svg>
+<span style="font-size: 14px; color: #B7BCC8">B · Arrowhead "A"</span>
+</div>
+<div style="background: #121828; border-radius: 16px; height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+<svg width="72" height="72" viewBox="0 0 40 40" role="img" aria-label="Target rings" fill="none" stroke="#7CE0C3" stroke-width="2.5"><circle cx="20" cy="20" r="15"></circle><circle cx="20" cy="20" r="8"></circle><circle cx="20" cy="20" r="2" fill="#7CE0C3"></circle></svg>
+<span style="font-size: 14px; color: #B7BCC8">C · Bullseye</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px">Palette options</h2>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; font-size: 13px">
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 88px; border-radius: 12px; background: #0B0F1A; border: 1px solid #2A3245"></div>Night Ink #0B0F1A</div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 88px; border-radius: 12px; background: #E8E6E1"></div>Moon Silver #E8E6E1</div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 88px; border-radius: 12px; background: #7CE0C3"></div>Arrow Mint #7CE0C3 (primary)</div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; height: 88px"><div style="border-radius: 12px; background: #C9B6FF"></div><div style="border-radius: 12px; background: #F2C46D"></div><div style="border-radius: 12px; background: #8FB8FF"></div></div>Alt accents: Lavender, Gold, Sky</div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+<div style="background: #121828; border-radius: 16px; padding: 28px">
+<p style="margin: 0 0 8px; font-size: 13px; color: #B7BCC8">Display · Space Grotesk</p>
+<p style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 44px; font-weight: 700; line-height: 1.1">Software that hits the mark.</p>
+</div>
+<div style="background: #121828; border-radius: 16px; padding: 28px">
+<p style="margin: 0 0 8px; font-size: 13px; color: #B7BCC8">Body · Inter</p>
+<p style="margin: 0; font-size: 17px; line-height: 1.6">Clean, highly legible body text for service descriptions, case studies and pricing details.</p>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":980}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
