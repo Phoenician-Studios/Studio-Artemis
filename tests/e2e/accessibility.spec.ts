@@ -17,6 +17,11 @@ const publicPages = [
   { path: "/start-project", heading: "What are we building?" },
   { path: "/privacy", heading: "Privacy Policy" },
   { path: "/terms", heading: "Terms of Service" },
+  { path: "/blog", heading: "Answers for small business owners" },
+  {
+    path: "/blog/landing-page-or-full-website",
+    heading: "Landing page or full website: which one do you need?",
+  },
   { path: "/sign-in", heading: "Welcome back" },
   { path: "/sign-up", heading: "Create your account" },
 ];

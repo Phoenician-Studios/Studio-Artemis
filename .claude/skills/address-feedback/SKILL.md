@@ -2,13 +2,13 @@
 name: address-feedback
 argument-hint:
   [feedback in any form: pasted list, prose, file path, URL, screenshot]
-description: Take feedback in any form, split it into items, group them by logic and code proximity, start one sub-agent session per group, and have each one open a PR, loop on Greptile review with /address-pr-feedback until Greptile scores 5/5 with green CI, then merge its own PR.
+description: Take feedback in any form, split it into items, group them by logic and code proximity, start one sub-agent session per group, and have each one open a PR, loop on AI review (Greptile, else Codex, else /code-review) with /address-pr-feedback until the review is clean with green CI, then merge its own PR.
 disable-model-invocation: true
 ---
 
 # /address-feedback
 
-Invoking this skill is the user's standing instruction: "Group these feedback items by logic or code proximity, then start new agents in sub-agent sessions of this chat to address them. Each agent raises a PR, listens for Greptile's feedback, runs /address-pr-feedback, and repeats until Greptile scores 5/5. Then merge the PRs." Don't wait for them to repeat it. The merge authorization covers only PRs opened by this run, only after the gate below passes.
+Invoking this skill is the user's standing instruction: "Group these feedback items by logic or code proximity, then start new agents in sub-agent sessions of this chat to address them. Each agent raises a PR, listens for review feedback (Greptile, else Codex, else /code-review), runs /address-pr-feedback, and repeats until the review is clean. Then merge the PRs." Don't wait for them to repeat it. The merge authorization covers only PRs opened by this run, only after the gate below passes.
 
 ## 1. Collect and group the items
 
@@ -25,7 +25,7 @@ Each brief must be self-contained and include:
 
 - The items verbatim, with what done looks like for each.
 - File ownership from step 1, plus: if `main` moves, merge `origin/main` into the branch (never rebase or force-push) and resolve conflicts.
-- Repo rules: follow the repo's AGENTS.md / CLAUDE.md (branch prefix, PR style, UI evidence). Only Greptile reviews; never tag `@codex` or other review bots.
+- Repo rules: follow the repo's AGENTS.md / CLAUDE.md (branch prefix, PR style, UI evidence). Reviewers in this order: Greptile, then Codex (`@codex review`) if Greptile doesn't review, then the `/code-review` skill if Codex isn't available. Never tag other review bots.
 - Isolation for parallel local runs: a distinct simulator/emulator device per session, a distinct Metro/dev-server port, and distinct backend emulator ports where the stack has them (for Firebase, a copy of the emulator config outside the repo with shifted ports, passed to the app through its port env vars). Name the specific values.
 - How to run the app locally and any test data or logins this conversation already established; never real production data or credentials.
 - Validation: focused tests for each item, the repo's typecheck and unit suites, and UI evidence when screens change.
@@ -33,7 +33,7 @@ Each brief must be self-contained and include:
 
 ### Review loop and merge gate (put this in every brief)
 
-> After opening the PR, wait for Greptile's automatic review with bounded waits and backoff. Then run `/address-pr-feedback` on the PR. If that skill or the plugin it wraps is unavailable, do its steps directly: verify each finding against the code, fix valid ones with tests, commit and push, reply on every thread with what changed (or why it was declined), resolve the threads, then post a new top-level PR comment `@greptileai` to request a re-review. Repeat until Greptile's latest summary on the current head gives 5/5 confidence, every required CI check passes on that head, and no review threads are unresolved. Then squash-merge with `gh pr merge <n> --squash --match-head-commit <head sha>`. If Greptile hasn't responded about 30 minutes after a re-tag, or the score is stuck below 5/5 after three rounds with no new actionable findings, stop and report the PR, the score and the remaining findings instead of looping or merging.
+> After opening the PR, wait for Greptile's automatic review with bounded waits and backoff, up to about 15 minutes. If Greptile hasn't reviewed the current head by then, post a top-level PR comment `@codex review`. If Codex isn't available (no reaction or review about 15 minutes after the tag, or it replies that it can't review), run the `/code-review` skill on the PR instead. Then run `/address-pr-feedback` on the PR. If that skill or the plugin it wraps is unavailable, do its steps directly: verify each finding against the code, fix valid ones with tests, commit and push, reply on every thread with what changed (or why it was declined), resolve the threads, then request a re-review from the same reviewer (`@greptileai`, `@codex review`, or a fresh `/code-review` run). Repeat until the latest review on the current head is clean (Greptile: 5/5 confidence; Codex: no new findings; `/code-review`: no remaining valid findings), every required CI check passes on that head, and no review threads are unresolved. Then squash-merge with `gh pr merge <n> --squash --match-head-commit <head sha>`. If no reviewer responds about 30 minutes after a re-tag, or the review is stuck after three rounds with no new actionable findings, stop and report the PR, the latest review and the remaining findings instead of looping or merging.
 
 ## 3. Coordinate while they run
 
@@ -43,4 +43,4 @@ Each brief must be self-contained and include:
 
 ## 4. Report
 
-When every session has merged or stopped, give the user one summary: per group, the PR link, merge commit or stop reason, Greptile's final score, and anything left unverified (for example screens not checked on a device).
+When every session has merged or stopped, give the user one summary: per group, the PR link, merge commit or stop reason, which reviewer ran and its final result, and anything left unverified (for example screens not checked on a device).

@@ -1,5 +1,5 @@
 import { Section, SectionHeading } from "@/components/marketing/section";
-import { ServiceCard } from "@/components/marketing/service-card";
+import { FeatureCard } from "@/components/marketing/feature-card";
 import { services } from "@/lib/content/services";
 
 export const ServicesSection = () => (
@@ -7,7 +7,7 @@ export const ServicesSection = () => (
     <SectionHeading sectionId="services">What we build</SectionHeading>
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-6">
       {services.map((service) => (
-        <ServiceCard key={service.title} service={service} />
+        <FeatureCard key={service.title} feature={service} />
       ))}
     </div>
   </Section>

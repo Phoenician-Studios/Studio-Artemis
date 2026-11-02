@@ -33,6 +33,15 @@ describe("SiteFooter", () => {
     ).toHaveAttribute("href", "mailto:hello@studioartemis.io");
   });
 
+  it("links the studio phone number for tap-to-call", () => {
+    render(<SiteFooter />);
+    const nav = screen.getByRole("navigation", { name: "Legal" });
+
+    expect(
+      within(nav).getByRole("link", { name: "(256) 581-1214" }),
+    ).toHaveAttribute("href", "tel:+12565811214");
+  });
+
   it("states where the company is registered", () => {
     render(<SiteFooter />);
 

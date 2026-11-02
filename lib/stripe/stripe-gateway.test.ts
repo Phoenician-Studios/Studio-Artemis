@@ -17,7 +17,6 @@ const fakeStripe = () => ({
     list: vi.fn().mockResolvedValue({
       data: [
         { id: "price_ai", lookup_key: "ai_assistant" },
-        { id: "price_ai_setup", lookup_key: "ai_assistant_setup" },
         { id: "price_pro", lookup_key: "care_pro" },
       ],
     }),
@@ -31,6 +30,7 @@ const fakeStripe = () => ({
       }),
     },
   },
+  subscriptions: { update: vi.fn().mockResolvedValue({ id: "sub_1" }) },
   billingPortal: {
     sessions: {
       create: vi
@@ -95,6 +95,22 @@ describe("createCustomer", () => {
   });
 });
 
+describe("endSubscriptionAt", () => {
+  it("cancels the subscription at the end of its term without prorating", async () => {
+    await gateway.endSubscriptionAt({
+      subscriptionId: "sub_1",
+      endsAt: new Date("2027-11-02T00:00:00.000Z"),
+    });
+
+    const endsAt = Date.parse("2027-11-02T00:00:00.000Z") / 1000;
+    expect(stripe.subscriptions.update).toHaveBeenCalledWith(
+      "sub_1",
+      { cancel_at: endsAt, proration_behavior: "none" },
+      { idempotencyKey: `end-term-sub_1-${endsAt}` },
+    );
+  });
+});
+
 describe("createSubscriptionCheckout", () => {
   it("checks out the plan's prices, found by lookup key", async () => {
     const link = await gateway.createSubscriptionCheckout({
@@ -110,7 +126,7 @@ describe("createSubscriptionCheckout", () => {
       url: "https://checkout.stripe.com/c/pay/cs_test_1",
     });
     expect(stripe.prices.list).toHaveBeenCalledWith({
-      lookup_keys: ["ai_assistant", "ai_assistant_setup"],
+      lookup_keys: ["ai_assistant"],
       active: true,
     });
     expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
@@ -118,10 +134,7 @@ describe("createSubscriptionCheckout", () => {
         mode: "subscription",
         customer: "cus_1",
         client_reference_id: "client-uid",
-        line_items: [
-          { price: "price_ai", quantity: 1 },
-          { price: "price_ai_setup", quantity: 1 },
-        ],
+        line_items: [{ price: "price_ai", quantity: 1 }],
         metadata: { uid: "client-uid", plan: "ai_assistant" },
         subscription_data: {
           metadata: { uid: "client-uid", plan: "ai_assistant" },

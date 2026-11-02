@@ -34,7 +34,7 @@ export const PricingTierCard = ({
       )}
     </div>
     <p className="text-muted-foreground">{description}</p>
-    <p className="font-heading text-[38px] font-bold sm:text-[44px]">
+    <p className="flex flex-wrap items-baseline gap-x-1.5 font-heading text-[38px] font-bold sm:text-[44px]">
       {price}
       <span className="font-sans text-base font-normal text-muted-foreground">
         {priceQualifier}

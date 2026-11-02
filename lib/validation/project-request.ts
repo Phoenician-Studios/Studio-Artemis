@@ -16,13 +16,21 @@ export const serviceIds = [
   "ai-assistant",
 ] as const;
 
-export const budgetIds = [
-  "under-5k",
+// The ranges the wizard offers today, smallest first.
+export const offeredBudgetIds = [
+  "under-1k",
+  "1k-2500",
+  "2500-5k",
   "5k-10k",
   "10k-25k",
   "25k-plus",
   "not-sure",
 ] as const;
+
+// Requests saved before the small-project ranges existed still hold these.
+const retiredBudgetIds = ["under-5k"] as const;
+
+export const budgetIds = [...offeredBudgetIds, ...retiredBudgetIds] as const;
 
 export const timelineIds = [
   "asap",
@@ -69,7 +77,7 @@ export const servicesStepSchema = z.object({
 });
 
 export const budgetTimelineStepSchema = z.object({
-  budget: z.enum(budgetIds, { error: "Pick a budget range." }),
+  budget: z.enum(offeredBudgetIds, { error: "Pick a budget range." }),
   timeline: z.enum(timelineIds, { error: "Pick a launch window." }),
 });
 
@@ -97,6 +105,7 @@ export const projectRequestSubmissionSchema = projectRequestInputSchema.extend({
 });
 
 export const projectRequestSchema = projectRequestInputSchema.extend({
+  budget: z.enum(budgetIds),
   // Null when a visitor submits the wizard without an account.
   uid: z.string().min(1).nullable(),
   status: z.enum(projectRequestStatuses),

@@ -19,6 +19,7 @@ export type StripeApi = {
   checkout: {
     sessions: Pick<Stripe["checkout"]["sessions"], "list" | "create">;
   };
+  subscriptions: Pick<Stripe["subscriptions"], "update">;
   billingPortal: {
     sessions: Pick<Stripe["billingPortal"]["sessions"], "create">;
   };
@@ -58,6 +59,8 @@ type PaymentCheckout = ReturnUrls & {
 };
 
 type PortalSession = { customerId: string; returnUrl: string };
+
+type SubscriptionEnd = { subscriptionId: string; endsAt: Date };
 
 export type ParsedWebhookEvent = {
   id: string;
@@ -243,6 +246,19 @@ export const createStripeGateway = ({
     return session.url;
   };
 
+  // No proration: the client has paid for every month up to the end.
+  const endSubscriptionAt = async ({
+    subscriptionId,
+    endsAt,
+  }: SubscriptionEnd): Promise<void> => {
+    const cancelAt = Math.floor(endsAt.getTime() / 1000);
+    await stripe.subscriptions.update(
+      subscriptionId,
+      { cancel_at: cancelAt, proration_behavior: "none" },
+      { idempotencyKey: `end-term-${subscriptionId}-${cancelAt}` },
+    );
+  };
+
   const verifyEvent = (payload: string, signature: string): Stripe.Event => {
     try {
       return stripe.webhooks.constructEvent(
@@ -277,6 +293,7 @@ export const createStripeGateway = ({
     createSubscriptionCheckout,
     createPaymentCheckout,
     createPortalSession,
+    endSubscriptionAt,
     parseWebhookEvent,
   };
 };

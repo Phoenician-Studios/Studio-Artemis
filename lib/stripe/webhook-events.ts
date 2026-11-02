@@ -11,11 +11,14 @@ import {
 
 export type BillingOwner = { uid: string | null; customerId: string | null };
 
+export type BillingCycle = { anchor: Date; cancelAt: Date | null };
+
 export type BillingEvent =
   | { kind: "payment"; payment: Omit<Payment, "uid">; owner: BillingOwner }
   | {
       kind: "subscription";
       subscription: Omit<Subscription, "uid" | "lastEventAt">;
+      billingCycle: BillingCycle;
       owner: BillingOwner;
     }
   | { kind: "ignored"; reason: string };
@@ -54,12 +57,17 @@ export type InvoiceFields = Pick<
 
 export type SubscriptionFields = Pick<
   Stripe.Subscription,
-  "id" | "status" | "metadata" | "customer"
+  | "id"
+  | "status"
+  | "metadata"
+  | "customer"
+  | "billing_cycle_anchor"
+  | "cancel_at"
 > & {
   items: {
     data: {
       current_period_end: number;
-      price: { lookup_key: string | null };
+      price: { lookup_key: string | null; unit_amount: number | null };
     }[];
   };
 };
@@ -173,6 +181,7 @@ export const billingEventFromSubscription = (
     return ignored(`Unknown subscription status "${subscription.status}".`);
   }
 
+  const { unit_amount } = planItem.item.price;
   return {
     kind: "subscription",
     owner: {
@@ -185,6 +194,14 @@ export const billingEventFromSubscription = (
       plan: planItem.plan,
       status: subscription.status,
       currentPeriodEnd: fromUnixSeconds(planItem.item.current_period_end),
+      ...(unit_amount !== null && { monthlyAmount: unit_amount }),
+    },
+    billingCycle: {
+      anchor: fromUnixSeconds(subscription.billing_cycle_anchor),
+      cancelAt:
+        subscription.cancel_at === null
+          ? null
+          : fromUnixSeconds(subscription.cancel_at),
     },
   };
 };

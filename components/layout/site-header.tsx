@@ -20,7 +20,7 @@ export const SiteHeader = () => (
       <BrandLink />
       <SiteNav
         accountLink={accountLink}
-        className="hidden items-center gap-7 lg:flex"
+        className="hidden items-center gap-6 lg:flex xl:gap-7"
       />
       <div className="lg:hidden">
         <MobileNav accountLink={accountLink} />

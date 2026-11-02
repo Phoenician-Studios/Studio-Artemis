@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { PhoneLink } from "@/components/layout/phone-link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { mainNavLinks, startProjectLink } from "@/lib/site-config";
@@ -23,11 +24,18 @@ export const SiteNav = ({
         key={link.href}
         href={link.href}
         onClick={onNavigate}
-        className="text-muted-foreground transition-colors hover:text-foreground"
+        className="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground"
       >
         {link.label}
       </Link>
     ))}
+    <PhoneLink
+      showIcon
+      onClick={onNavigate}
+      // Desktop shows only the icon until there is room for the number.
+      numberClassName="lg:sr-only xl:not-sr-only"
+      className="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground"
+    />
     {/* The link may be a server component, so the click is caught here. */}
     <span onClick={onNavigate}>{accountLink}</span>
     <Button asChild>

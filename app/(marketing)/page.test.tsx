@@ -16,7 +16,16 @@ describe("HomePage", () => {
       Array.from(container.querySelectorAll("section")).map(
         (section) => section.id,
       ),
-    ).toEqual(["top", "services", "work", "ai", "pricing", "contact"]);
+    ).toEqual([
+      "top",
+      "services",
+      "help",
+      "work",
+      "industries",
+      "ai",
+      "pricing",
+      "contact",
+    ]);
   });
 
   it("is the canonical home of the site", () => {

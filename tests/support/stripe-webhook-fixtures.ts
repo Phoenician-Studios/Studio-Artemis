@@ -61,13 +61,19 @@ export const carePlanSubscription = (
   status: "active",
   metadata: { uid: "client-uid", plan: "care_pro" },
   customer: "cus_client",
+  billing_cycle_anchor: created,
+  cancel_at: null,
   items: {
     object: "list",
     data: [
       {
         id: "si_1",
         current_period_end: created + 30 * 24 * 60 * 60,
-        price: { id: "price_care_pro", lookup_key: "care_pro" },
+        price: {
+          id: "price_care_pro",
+          lookup_key: "care_pro",
+          unit_amount: 9900,
+        },
       },
     ],
   },

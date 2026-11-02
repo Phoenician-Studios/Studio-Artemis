@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { planOfferFor, planOffers } from "@/lib/content/plan-offers";
 
 describe("planOffers", () => {
-  it("lists every plan with its price, setup fee included", () => {
+  it("lists every plan with its monthly price", () => {
     expect(planOffers.map(({ id, name, price }) => [id, name, price])).toEqual([
-      ["care_essential", "Care Essential", "$149/mo"],
-      ["care_pro", "Care Pro", "$449/mo"],
-      ["ai_assistant", "AI Assistant", "$249/mo + $1,500 setup"],
+      ["care_essential", "Care Essential", "$29/mo"],
+      ["care_pro", "Care Pro", "$99/mo"],
+      ["ai_assistant", "AI Assistant", "$99/mo"],
+      ["website_monthly", "Pay-monthly website", "$79/mo"],
     ]);
   });
 });

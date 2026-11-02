@@ -85,5 +85,8 @@ describe("LegalPage", () => {
     expect(
       screen.getByRole("link", { name: "hello@studioartemis.io" }),
     ).toHaveAttribute("href", "mailto:hello@studioartemis.io");
+    expect(
+      screen.getByRole("link", { name: "(256) 581-1214" }),
+    ).toHaveAttribute("href", "tel:+12565811214");
   });
 });

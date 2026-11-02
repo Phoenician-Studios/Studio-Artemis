@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { routes } from "@/lib/routes";
+import { blogPosts } from "@/lib/content/blog/posts";
+import { blogPostHref, routes } from "@/lib/routes";
 import { absoluteUrl } from "@/lib/absolute-url";
 
 const publicPaths = [
@@ -7,6 +8,8 @@ const publicPaths = [
   routes.startProject,
   routes.privacy,
   routes.terms,
+  routes.blog,
+  ...blogPosts.map(({ slug }) => blogPostHref(slug)),
 ];
 
 const sitemap = (): MetadataRoute.Sitemap =>

@@ -16,7 +16,7 @@ Marketing site, project intake, client accounts, and Stripe billing for Studio A
 - **Marketing site** that matches the designs in [`docs/design/`](../design/): homepage, Privacy, Terms.
 - **Start a project** 3-step wizard that stores requests in Firestore (anonymous or signed in).
 - **Client accounts** with Firebase Auth (email/password + Google) and a `/portal` showing the client's requests, payments, and plan.
-- **Payments** with Stripe: one-time Checkout for project deposits (50% per Terms) and invoices, plus monthly subscriptions (Care Essential $149, Care Pro $449, AI Assistant $249 + $1,500 setup).
+- **Payments** with Stripe: one-time Checkout for project deposits (50% per Terms, or paid in full up to $1,000) and invoices, plus monthly subscriptions (Care Essential $29, Care Pro $99, AI Assistant $99, Pay-monthly website $79 for 12 months). Prices live in `lib/stripe/catalog.ts`.
 - **Admin view** for the owner to see requests and send a client a payment link.
 - **Out of scope for v1:** AI phone/chat assistant itself, CMS for case studies, marketing email, analytics dashboards, production deploy (needs real keys).
 

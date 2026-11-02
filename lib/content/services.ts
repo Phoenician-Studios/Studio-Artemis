@@ -4,15 +4,9 @@ import {
   ComputerDesktopIcon,
   DevicePhoneMobileIcon,
 } from "@heroicons/react/24/outline";
-import type { IconComponent } from "@/lib/content/types";
+import type { FeatureItem } from "@/lib/content/types";
 
-export type Service = {
-  title: string;
-  description: string;
-  icon: IconComponent;
-};
-
-export const services: readonly Service[] = [
+export const services: readonly FeatureItem[] = [
   {
     title: "Custom websites",
     description:

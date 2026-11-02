@@ -8,7 +8,7 @@ type AccountNavLinkProps = {
 export const AccountNavLink = ({ isSignedIn }: AccountNavLinkProps) => (
   <Link
     href={isSignedIn ? routes.portal : routes.signIn}
-    className="text-muted-foreground transition-colors hover:text-foreground"
+    className="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground"
   >
     {isSignedIn ? "Portal" : "Sign in"}
   </Link>

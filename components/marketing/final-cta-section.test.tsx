@@ -19,6 +19,14 @@ describe("FinalCtaSection", () => {
     ).toHaveAttribute("href", "/start-project");
   });
 
+  it("offers the studio phone number as an alternative", () => {
+    render(<FinalCtaSection />);
+
+    expect(
+      screen.getByRole("link", { name: "(256) 581-1214" }),
+    ).toHaveAttribute("href", "tel:+12565811214");
+  });
+
   it("offers the studio email as an alternative", () => {
     render(<FinalCtaSection />);
 

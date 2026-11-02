@@ -5,6 +5,7 @@ export const subscriptionPlans = [
   "care_essential",
   "care_pro",
   "ai_assistant",
+  "website_monthly",
 ] as const;
 
 // Mirrors Stripe's subscription statuses so webhook values store unchanged.
@@ -25,6 +26,10 @@ export const subscriptionSchema = z.object({
   plan: z.enum(subscriptionPlans),
   status: z.enum(subscriptionStatuses),
   currentPeriodEnd: z.date(),
+  // What Stripe charges each month, in cents. Prices are kept for existing
+  // subscribers when the catalog changes, so this can differ from today's
+  // offer. Missing on records saved before it was stored.
+  monthlyAmount: z.number().int().nonnegative().optional(),
   // When Stripe created the newest event applied, so older ones are skipped.
   lastEventAt: z.date(),
 });

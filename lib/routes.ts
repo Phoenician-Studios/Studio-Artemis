@@ -6,6 +6,7 @@ export const routes = {
   startProject: "/start-project",
   privacy: "/privacy",
   terms: "/terms",
+  blog: "/blog",
   signIn: "/sign-in",
   signUp: "/sign-up",
   portal: "/portal",
@@ -27,7 +28,17 @@ export const apiRoutes = {
   stripeWebhook: `${apiBasePath}/stripe/webhook`,
 } as const;
 
-export const homeSectionIds = ["services", "work", "ai", "pricing"] as const;
+export const blogPostHref = (slug: string) =>
+  `${routes.blog}/${encodeURIComponent(slug)}`;
+
+export const homeSectionIds = [
+  "services",
+  "help",
+  "work",
+  "industries",
+  "ai",
+  "pricing",
+] as const;
 
 export type HomeSectionId = (typeof homeSectionIds)[number];
 

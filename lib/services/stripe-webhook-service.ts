@@ -21,6 +21,7 @@ import {
   type ParsedWebhookEvent,
   type StripeGateway,
 } from "@/lib/stripe/stripe-gateway";
+import { fixedTermEndFor } from "@/lib/stripe/catalog";
 import type { BillingEvent, BillingOwner } from "@/lib/stripe/webhook-events";
 import type { Subscription } from "@/lib/types/models";
 import { canTransitionPayment } from "@/lib/validation/payment";
@@ -35,7 +36,7 @@ type PaymentEvent = Extract<BillingEvent, { kind: "payment" }>;
 type SubscriptionEvent = Extract<BillingEvent, { kind: "subscription" }>;
 
 type StripeWebhookServiceDependencies = {
-  stripe: Pick<StripeGateway, "parseWebhookEvent">;
+  stripe: Pick<StripeGateway, "parseWebhookEvent" | "endSubscriptionAt">;
   payments: Pick<PaymentsRepository, "replaceIf">;
   subscriptions: Pick<SubscriptionsRepository, "replaceIf">;
   users: Pick<UsersRepository, "findByStripeCustomerId">;
@@ -103,10 +104,28 @@ export const createStripeWebhookService = ({
       (isSubscriptionEnded(stored.status) &&
         !isSubscriptionEnded(incoming.status)));
 
+  // Checkout can't end a subscription by itself, so a fixed-term plan gets
+  // its end date from the first event that shows it running without one.
+  // A cancellation the client already scheduled is left as it is.
+  const scheduleFixedTermEnd = async ({
+    subscription,
+    billingCycle,
+  }: SubscriptionEvent) => {
+    const endsAt = fixedTermEndFor(subscription.plan, billingCycle.anchor);
+    if (!endsAt || billingCycle.cancelAt) return;
+    if (isSubscriptionEnded(subscription.status)) return;
+
+    await stripe.endSubscriptionAt({
+      subscriptionId: subscription.stripeSubscriptionId,
+      endsAt,
+    });
+  };
+
   const recordSubscription = async (
-    { subscription, owner }: SubscriptionEvent,
+    event: SubscriptionEvent,
     eventAt: Date,
   ): Promise<WebhookOutcome> => {
+    const { subscription, owner } = event;
     const uid = await resolveUid(owner);
     if (!uid) return ignored(`No user owns subscription ${subscription.id}.`);
 
@@ -114,9 +133,12 @@ export const createStripeWebhookService = ({
       { ...subscription, uid, lastEventAt: eventAt },
       (stored) => !isStale(stored, subscription, eventAt),
     );
-    return written
-      ? processed
-      : ignored(`Subscription ${subscription.id} has a newer state.`);
+    if (!written) {
+      return ignored(`Subscription ${subscription.id} has a newer state.`);
+    }
+
+    await scheduleFixedTermEnd(event);
+    return processed;
   };
 
   const apply = ({

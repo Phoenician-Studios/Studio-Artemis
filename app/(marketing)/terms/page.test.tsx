@@ -27,8 +27,8 @@ describe("Terms page", () => {
       screen.getByRole("heading", { level: 1, name: "Terms of Service" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("November 1, 2026").parentElement,
-    ).toHaveTextContent("Effective date: November 1, 2026");
+      screen.getByText("November 2, 2026").parentElement,
+    ).toHaveTextContent("Effective date: November 2, 2026");
   });
 
   it("shows every section heading from the design", () => {
@@ -46,6 +46,20 @@ describe("Terms page", () => {
 
     expect(
       screen.getByText(/non-refundable deposit of 50% before work begins/),
+    ).toBeInTheDocument();
+  });
+
+  it("bills small projects up front and spells out pay-monthly terms", () => {
+    render(<TermsPage />);
+
+    expect(
+      screen.getByText(/\$1,000 or less.*paid in full before work begins/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Pay-monthly websites need no deposit.*12 months/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/pay-monthly website, that happens with the 12th/),
     ).toBeInTheDocument();
   });
 
