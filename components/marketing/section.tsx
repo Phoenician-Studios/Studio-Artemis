@@ -24,7 +24,7 @@ export const Section = ({
   <section
     id={id}
     aria-labelledby={headingIdFor(id)}
-    className={cn("border-t border-border py-24", className)}
+    className={cn("border-t border-border py-14 sm:py-16 lg:py-24", className)}
   >
     <Container className={containerClassName}>{children}</Container>
   </section>
@@ -42,7 +42,7 @@ export const SectionHeading = ({
   <h2
     id={headingIdFor(sectionId)}
     className={cn(
-      "font-heading text-[44px] leading-[1.1] font-bold",
+      "font-heading text-[34px] leading-[1.1] font-bold sm:text-[44px]",
       className,
     )}
     {...props}

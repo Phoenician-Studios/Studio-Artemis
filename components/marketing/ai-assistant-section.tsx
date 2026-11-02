@@ -8,7 +8,7 @@ export const AiAssistantSection = () => (
   <Section
     id="ai"
     className="bg-card/40"
-    containerClassName="grid grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] items-center gap-14"
+    containerClassName="grid grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] items-center gap-10 lg:gap-14"
   >
     <div className="flex flex-col gap-5">
       <Eyebrow>{aiAssistant.eyebrow}</Eyebrow>

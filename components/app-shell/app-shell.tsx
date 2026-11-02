@@ -79,7 +79,7 @@ export const AppShell = ({ brand, nav, account, children }: AppShellProps) => {
           </div>
         </div>
 
-        <main inert={isOpen} className="min-w-0 flex-1 py-10 lg:py-12">
+        <main inert={isOpen} className="min-w-0 flex-1 py-8 lg:py-12">
           <Container>{children}</Container>
         </main>
       </div>

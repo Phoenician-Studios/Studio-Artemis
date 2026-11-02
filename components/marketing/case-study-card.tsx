@@ -18,7 +18,7 @@ export const CaseStudyCard = ({
     <article aria-labelledby={titleId}>
       <Card className="h-full gap-0 py-0">
         <Screenshot {...screenshot} />
-        <div className="flex flex-col gap-2.5 p-7">
+        <div className="flex flex-col gap-2.5 p-6 sm:p-7">
           <div className="flex flex-wrap items-center gap-2.5">
             <Eyebrow className="text-[13px] tracking-[0.12em]">
               {category}
@@ -32,7 +32,10 @@ export const CaseStudyCard = ({
               </Badge>
             )}
           </div>
-          <h3 id={titleId} className="font-heading text-[26px] font-bold">
+          <h3
+            id={titleId}
+            className="font-heading text-[22px] font-bold sm:text-[26px]"
+          >
             {title}
           </h3>
           <p className="text-muted-foreground">{summary}</p>

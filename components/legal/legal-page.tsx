@@ -8,7 +8,7 @@ type LegalPageProps = {
 };
 
 export const LegalPage = ({ content }: LegalPageProps) => (
-  <Container className="max-w-[760px] pt-12 pb-24">
+  <Container className="max-w-[760px] pt-6 pb-16 sm:pt-12 sm:pb-24">
     <article className="leading-[1.7] text-prose-foreground">
       <h1 className="mb-2 font-heading text-[clamp(40px,10vw,52px)] leading-[1.1] font-bold text-foreground">
         {content.title}

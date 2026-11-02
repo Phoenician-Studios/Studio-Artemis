@@ -22,7 +22,10 @@ export const PricingTierCard = ({
   },
 }: PricingTierCardProps) => (
   <Card
-    className={cn("gap-[18px] p-9", highlight && "border-2 border-primary")}
+    className={cn(
+      "gap-[18px] p-7 sm:p-9",
+      highlight && "border-2 border-primary",
+    )}
   >
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-heading text-2xl font-bold">{name}</h3>
@@ -31,7 +34,7 @@ export const PricingTierCard = ({
       )}
     </div>
     <p className="text-muted-foreground">{description}</p>
-    <p className="font-heading text-[44px] font-bold">
+    <p className="font-heading text-[38px] font-bold sm:text-[44px]">
       {price}
       <span className="font-sans text-base font-normal text-muted-foreground">
         {priceQualifier}

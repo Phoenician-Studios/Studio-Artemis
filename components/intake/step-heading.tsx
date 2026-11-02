@@ -6,7 +6,7 @@ export const StepHeading = ({ className, ...props }: ComponentProps<"h1">) => (
   <h1
     tabIndex={-1}
     className={cn(
-      "font-heading text-[44px] leading-[1.1] font-bold outline-none",
+      "font-heading text-[34px] leading-[1.1] font-bold outline-none sm:text-[44px]",
       className,
     )}
     {...props}

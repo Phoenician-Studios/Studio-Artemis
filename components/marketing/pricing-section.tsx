@@ -4,7 +4,7 @@ import { Section, SectionHeading } from "@/components/marketing/section";
 import { pricingAddOns, pricingTiers } from "@/lib/content/pricing";
 
 export const PricingSection = () => (
-  <Section id="pricing" containerClassName="flex flex-col gap-12">
+  <Section id="pricing" containerClassName="flex flex-col gap-8 lg:gap-12">
     <div className="flex flex-col items-center gap-3 text-center">
       <SectionHeading sectionId="pricing">
         Simple, project-based pricing

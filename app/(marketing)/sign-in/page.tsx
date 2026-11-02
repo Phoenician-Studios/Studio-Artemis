@@ -8,7 +8,7 @@ import { privatePageMetadata } from "@/lib/seo/page-metadata";
 export const metadata = privatePageMetadata("Sign in");
 
 const SignInPage = () => (
-  <Container className="flex justify-center py-12 sm:py-20">
+  <Container className="flex justify-center py-6 sm:py-20">
     <AuthCard
       title="Welcome back"
       description="Sign in to see your project requests, payments and plan."
