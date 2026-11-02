@@ -3,6 +3,7 @@ import {
   budgetTimelineStepSchema,
   contactStepSchema,
   projectRequestInputSchema,
+  projectRequestSchema,
   projectRequestSubmissionSchema,
   servicesStepSchema,
 } from "@/lib/validation/project-request";
@@ -47,6 +48,38 @@ describe("budgetTimelineStepSchema", () => {
       "Pick a budget range.",
       "Pick a launch window.",
     ]);
+  });
+
+  it("accepts the small-project ranges", () => {
+    expect(
+      budgetTimelineStepSchema.safeParse({
+        budget: "under-1k",
+        timeline: "asap",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("no longer offers the retired Under $5k range", () => {
+    expect(
+      budgetTimelineStepSchema.safeParse({
+        budget: "under-5k",
+        timeline: "asap",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("projectRequestSchema", () => {
+  it("still reads requests saved with a retired budget range", () => {
+    const stored = {
+      ...validInput,
+      budget: "under-5k",
+      uid: null,
+      status: "new",
+      createdAt: new Date("2026-10-01T00:00:00.000Z"),
+    };
+
+    expect(projectRequestSchema.parse(stored).budget).toBe("under-5k");
   });
 });
 

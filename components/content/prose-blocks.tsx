@@ -1,3 +1,4 @@
+import { PhoneLink } from "@/components/layout/phone-link";
 import type { ProseBlock } from "@/lib/content/prose";
 import { siteConfig } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
@@ -11,13 +12,14 @@ const blockSpacing = "my-[1em]";
 
 const mailtoHref = `mailto:${siteConfig.email}`;
 
+const contactLinkClassName =
+  "text-primary underline transition-colors hover:text-primary-hover";
+
 const StudioContact = () => (
   <p className={blockSpacing}>
     {siteConfig.legalName} · {siteConfig.location} ·{" "}
-    <a
-      href={mailtoHref}
-      className="text-primary underline transition-colors hover:text-primary-hover"
-    >
+    <PhoneLink className={contactLinkClassName} /> ·{" "}
+    <a href={mailtoHref} className={contactLinkClassName}>
       {siteConfig.email}
     </a>
   </p>

@@ -23,7 +23,7 @@ vi.mock("@/lib/services/project-request-service", async (importOriginal) => ({
 
 const input = {
   services: ["website"],
-  budget: "under-5k",
+  budget: "under-1k",
   timeline: "asap",
   name: "Grace Hopper",
   email: "grace@example.com",

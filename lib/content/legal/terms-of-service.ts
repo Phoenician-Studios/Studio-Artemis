@@ -1,13 +1,13 @@
 import type { LegalDocument } from "@/lib/content/legal/types";
 import { routes } from "@/lib/routes";
 
-// Copy is verbatim from docs/design/Terms.dc.html.
+// Copy matches docs/design/Terms.dc.html; change both together.
 export const termsOfService: LegalDocument = {
   title: "Terms of Service",
   description:
     "The terms that govern your use of studioartemis.io and the design, development and AI assistant services provided by Studio Artemis LLC.",
   path: routes.terms,
-  effectiveDate: "2026-11-01",
+  effectiveDate: "2026-11-02",
   intro: [
     {
       kind: "paragraph",
@@ -40,13 +40,16 @@ export const termsOfService: LegalDocument = {
           kind: "list",
           items: [
             {
-              text: "Projects require a non-refundable deposit of 50% before work begins, with the balance due at the milestones in the SOW.",
+              text: "Projects quoted at $1,000 or less, such as a landing page, are paid in full before work begins. Larger projects require a non-refundable deposit of 50% before work begins, with the balance due at the milestones in the SOW.",
             },
             {
               text: "Invoices are due within 15 days. Late balances may pause work and accrue a late fee of 1.5% per month or the maximum allowed by law, whichever is lower.",
             },
             {
               text: "Monthly plans (care plans and AI assistants) bill in advance and renew automatically until cancelled with 30 days' notice.",
+            },
+            {
+              text: "Pay-monthly websites need no deposit. They bill monthly in advance for a minimum term of 12 months. If you cancel before the 12th payment, you can pay the remaining months to keep the site; otherwise we take the site offline and it remains ours.",
             },
           ],
         },
@@ -66,7 +69,7 @@ export const termsOfService: LegalDocument = {
       blocks: [
         {
           kind: "paragraph",
-          text: "Once paid in full, you own the final deliverables created specifically for you. We keep ownership of our pre-existing code, tools and know-how and grant you a perpetual license to use them as part of your deliverables. Open-source and third-party components remain under their own licenses. Unless you ask us not to in writing, we may show the finished work in our portfolio.",
+          text: "Once paid in full, you own the final deliverables created specifically for you. For a pay-monthly website, that happens with the 12th monthly payment. We keep ownership of our pre-existing code, tools and know-how and grant you a perpetual license to use them as part of your deliverables. Open-source and third-party components remain under their own licenses. Unless you ask us not to in writing, we may show the finished work in our portfolio.",
         },
       ],
     },

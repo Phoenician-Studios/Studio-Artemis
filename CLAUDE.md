@@ -49,6 +49,16 @@ Before opening a PR: all of the above pass, then run the `hzblj-skills:clean-rev
 
 Short title and description, no em dashes, no hard-wrapped paragraphs. `Closes #<issue>`. Include before/after or design-vs-build screenshots for UI work.
 
+### Code review on every PR
+
+Every PR gets an AI review, tried in this order:
+
+1. **Greptile** reviews automatically. Give it about 15 minutes after the PR opens or after a push.
+2. **Codex**, if Greptile hasn't reviewed the current head by then: post a top-level PR comment `@codex review`.
+3. **`/code-review`**, if Codex isn't available: it hasn't reacted or reviewed about 15 minutes after the tag, or it replies that it can't (not connected to the repo, usage limit). Run the `/code-review` skill on the PR locally and fix what it finds.
+
+Address every finding from whichever reviewer ran (`/address-pr-feedback`) before merging. When re-requesting a review after a push, tag the same reviewer that reviewed last.
+
 ## Brand tokens
 
 Night Ink `#0B0F1A` (background), Surface `#121828`, Border `#1C2233` / `#2A3245`, Moon Silver `#E8E6E1` (text), Muted `#B7BCC8`, Arrow Mint `#7CE0C3` (primary; hover `#B5F2DF`). Display font Space Grotesk, body Inter (via `next/font`). Pill buttons (`rounded-full`), 16px card radius.

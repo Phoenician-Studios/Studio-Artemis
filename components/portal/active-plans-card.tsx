@@ -41,7 +41,8 @@ const NoPlan = () => (
   <div className="flex flex-col gap-1">
     <CardTitle className="text-xl font-bold">No monthly plan</CardTitle>
     <p className="text-sm text-muted-foreground">
-      Care and AI assistant plans keep your site maintained after launch.
+      Pay-monthly, care and AI assistant plans keep your site running after
+      launch.
     </p>
   </div>
 );
