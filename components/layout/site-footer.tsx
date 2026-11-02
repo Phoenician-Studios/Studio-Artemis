@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Container } from "@/components/layout/container";
 import { CurrentCopyrightNotice } from "@/components/layout/current-copyright-notice";
+import { PhoneLink } from "@/components/layout/phone-link";
 import { legalNavLinks, siteConfig } from "@/lib/site-config";
 
 const footerLinkClassName = "underline transition-colors hover:text-foreground";
@@ -20,7 +21,8 @@ export const SiteFooter = () => (
           </Link>
         ))}
         <span>
-          {siteConfig.location} ·{" "}
+          {siteConfig.location} · <PhoneLink className={footerLinkClassName} />{" "}
+          ·{" "}
           <a
             href={`mailto:${siteConfig.email}`}
             className={footerLinkClassName}

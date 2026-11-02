@@ -16,7 +16,7 @@ describe("PricingSection", () => {
     render(<PricingSection />);
 
     expect(
-      screen.getByRole("region", { name: "Simple, project-based pricing" }),
+      screen.getByRole("region", { name: "Friendly, upfront pricing" }),
     ).toHaveAttribute("id", "pricing");
   });
 
@@ -24,9 +24,10 @@ describe("PricingSection", () => {
     render(<PricingSection />);
 
     expect(pricingTiers.map((tier) => tier.name)).toEqual([
-      "Launch",
-      "Growth",
-      "Platform",
+      "Landing page",
+      "Business site",
+      "Web app",
+      "Custom platform",
     ]);
     for (const tier of pricingTiers) {
       const card = getTierCard(tier.name);
@@ -55,12 +56,21 @@ describe("PricingSection", () => {
     }
   });
 
-  it("renders the AI assistant add-on and care plans", () => {
+  it("starts with a $250 one-time landing page", () => {
+    render(<PricingSection />);
+
+    const card = getTierCard("Landing page");
+    expect(card.getByText("$250")).toBeInTheDocument();
+    expect(card.getByText("one time")).toBeInTheDocument();
+  });
+
+  it("renders the pay-monthly option, care plans and AI assistant", () => {
     render(<PricingSection />);
 
     expect(pricingAddOns.map((addOn) => addOn.title)).toEqual([
-      "AI Assistant add-on",
+      "Pay monthly",
       "Care plans",
+      "AI Assistant add-on",
     ]);
     for (const addOn of pricingAddOns) {
       expect(
@@ -68,5 +78,15 @@ describe("PricingSection", () => {
       ).toBeInTheDocument();
       expect(screen.getByText(addOn.description)).toBeInTheDocument();
     }
+  });
+
+  it("quotes monthly prices from the Stripe catalog", () => {
+    render(<PricingSection />);
+
+    expect(screen.getByText(/\$0 down, then \$79\/mo/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Essential \$29\/mo.*Pro \$99\/mo/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/\$99\/mo, no setup fee/)).toBeInTheDocument();
   });
 });

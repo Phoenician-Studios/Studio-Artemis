@@ -5,6 +5,7 @@ export const subscriptionPlans = [
   "care_essential",
   "care_pro",
   "ai_assistant",
+  "website_monthly",
 ] as const;
 
 // Mirrors Stripe's subscription statuses so webhook values store unchanged.

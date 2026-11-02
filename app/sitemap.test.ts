@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import sitemap from "@/app/sitemap";
+import { blogPosts } from "@/lib/content/blog/posts";
 
 describe("sitemap", () => {
   it("lists every public page as an absolute URL", () => {
@@ -8,6 +9,8 @@ describe("sitemap", () => {
       "http://localhost:3000/start-project",
       "http://localhost:3000/privacy",
       "http://localhost:3000/terms",
+      "http://localhost:3000/blog",
+      ...blogPosts.map(({ slug }) => `http://localhost:3000/blog/${slug}`),
     ]);
   });
 

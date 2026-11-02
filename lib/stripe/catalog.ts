@@ -17,8 +17,8 @@ export type CatalogProduct = {
 
 export type CatalogPlan = {
   product: CatalogProduct;
+  // Smallest currency unit (cents).
   monthlyAmount: number;
-  setupFeeAmount?: number;
 };
 
 export type CatalogPrice = {
@@ -26,8 +26,7 @@ export type CatalogPrice = {
   product: CatalogProduct;
   // Smallest currency unit (cents).
   unitAmount: number;
-  // Undefined for one-time prices.
-  interval?: "month";
+  interval: "month";
 };
 
 export const catalogPlans: Record<SubscriptionPlan, CatalogPlan> = {
@@ -37,7 +36,7 @@ export const catalogPlans: Record<SubscriptionPlan, CatalogPlan> = {
       name: "Care Essential",
       description: "Hosting, updates and backups.",
     },
-    monthlyAmount: 14900,
+    monthlyAmount: 2900,
   },
   care_pro: {
     product: {
@@ -45,7 +44,7 @@ export const catalogPlans: Record<SubscriptionPlan, CatalogPlan> = {
       name: "Care Pro",
       description: "Care Essential plus monthly dev hours and reports.",
     },
-    monthlyAmount: 44900,
+    monthlyAmount: 9900,
   },
   ai_assistant: {
     product: {
@@ -53,39 +52,37 @@ export const catalogPlans: Record<SubscriptionPlan, CatalogPlan> = {
       name: "AI Assistant",
       description: "A phone or chat assistant trained on your business.",
     },
-    monthlyAmount: 24900,
-    setupFeeAmount: 150000,
+    monthlyAmount: 9900,
+  },
+  website_monthly: {
+    product: {
+      id: "studio_artemis_website_monthly",
+      name: "Pay-monthly website",
+      description:
+        "A business site with hosting and care, paid monthly over 12 months.",
+    },
+    monthlyAmount: 7900,
   },
 };
 
-const setupFeeLookupKey = (plan: SubscriptionPlan) => `${plan}_setup`;
-
-const pricesForPlan = (plan: SubscriptionPlan): CatalogPrice[] => {
-  const { product, monthlyAmount, setupFeeAmount } = catalogPlans[plan];
-  const monthly: CatalogPrice = {
+// The monthly price's lookup key is the plan id itself.
+const priceForPlan = (plan: SubscriptionPlan): CatalogPrice => {
+  const { product, monthlyAmount } = catalogPlans[plan];
+  return {
     lookupKey: plan,
     product,
     unitAmount: monthlyAmount,
     interval: "month",
   };
-  if (setupFeeAmount === undefined) return [monthly];
-
-  const setupFee: CatalogPrice = {
-    lookupKey: setupFeeLookupKey(plan),
-    product,
-    unitAmount: setupFeeAmount,
-  };
-  return [monthly, setupFee];
 };
 
 export const catalogPrices: readonly CatalogPrice[] =
-  subscriptionPlans.flatMap(pricesForPlan);
+  subscriptionPlans.map(priceForPlan);
 
-// One-time setup fees ride along on the first invoice of the subscription.
-export const checkoutLookupKeysFor = (plan: SubscriptionPlan): string[] =>
-  pricesForPlan(plan).map(({ lookupKey }) => lookupKey);
+export const checkoutLookupKeysFor = (plan: SubscriptionPlan): string[] => [
+  priceForPlan(plan).lookupKey,
+];
 
-// The monthly price's lookup key is the plan id itself.
 export const planForLookupKey = (
   lookupKey: string | null,
 ): SubscriptionPlan | undefined => toSubscriptionPlan(lookupKey);

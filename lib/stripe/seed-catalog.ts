@@ -93,7 +93,7 @@ const ensurePrice = async (
     currency: billingCurrency,
     unit_amount: price.unitAmount,
     lookup_key: price.lookupKey,
-    ...(price.interval && { recurring: { interval: price.interval } }),
+    recurring: { interval: price.interval },
     ...(current && { transfer_lookup_key: true }),
   });
   return {

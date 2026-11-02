@@ -18,6 +18,7 @@ export const siteConfig = {
   description:
     "Custom websites, web apps and mobile platforms, connected to AI phone and chat assistants.",
   email: "hello@studioartemis.io",
+  phone: { display: "(256) 581-1214", href: "tel:+12565811214" },
   location: "Jacksonville, Alabama",
   registration:
     "Studio Artemis LLC is a limited liability company registered in the State of Alabama.",
@@ -28,6 +29,7 @@ export const mainNavLinks: readonly NavLink[] = [
   { label: "Work", href: homeSectionHref("work") },
   { label: "AI assistants", href: homeSectionHref("ai") },
   { label: "Pricing", href: homeSectionHref("pricing") },
+  { label: "Blog", href: routes.blog },
 ];
 
 export const startProjectLink: NavLink = {

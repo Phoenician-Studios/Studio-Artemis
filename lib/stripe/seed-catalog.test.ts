@@ -47,6 +47,7 @@ const everyProductId = [
   "studio_artemis_care_essential",
   "studio_artemis_care_pro",
   "studio_artemis_ai_assistant",
+  "studio_artemis_website_monthly",
 ];
 
 describe("assertSeedKey", () => {
@@ -87,9 +88,9 @@ describe("seedCatalog", () => {
       { lookupKey: "care_essential", outcome: "created" },
       { lookupKey: "care_pro", outcome: "created" },
       { lookupKey: "ai_assistant", outcome: "created" },
-      { lookupKey: "ai_assistant_setup", outcome: "created" },
+      { lookupKey: "website_monthly", outcome: "created" },
     ]);
-    expect(stripe.products.create).toHaveBeenCalledTimes(3);
+    expect(stripe.products.create).toHaveBeenCalledTimes(4);
     expect(stripe.products.create).toHaveBeenCalledWith({
       id: "studio_artemis_care_pro",
       name: "Care Pro",
@@ -98,15 +99,9 @@ describe("seedCatalog", () => {
     expect(stripe.prices.create).toHaveBeenCalledWith({
       product: "studio_artemis_care_pro",
       currency: "usd",
-      unit_amount: 44900,
+      unit_amount: 9900,
       lookup_key: "care_pro",
       recurring: { interval: "month" },
-    });
-    expect(stripe.prices.create).toHaveBeenCalledWith({
-      product: "studio_artemis_ai_assistant",
-      currency: "usd",
-      unit_amount: 150000,
-      lookup_key: "ai_assistant_setup",
     });
   });
 
@@ -130,7 +125,7 @@ describe("seedCatalog", () => {
         ...catalogPrices.map(({ lookupKey }) => storedPrice(lookupKey)),
       ].map((price) =>
         price.lookup_key === "care_pro"
-          ? { ...price, unit_amount: 39900 }
+          ? { ...price, unit_amount: 44900 }
           : price,
       ),
     });
@@ -145,7 +140,7 @@ describe("seedCatalog", () => {
     expect(stripe.prices.create).toHaveBeenCalledWith(
       expect.objectContaining({
         lookup_key: "care_pro",
-        unit_amount: 44900,
+        unit_amount: 9900,
         transfer_lookup_key: true,
       }),
     );

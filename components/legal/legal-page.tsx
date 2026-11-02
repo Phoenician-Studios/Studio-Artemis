@@ -1,4 +1,4 @@
-import { LegalBlocks } from "@/components/legal/legal-block";
+import { ProseBlocks } from "@/components/content/prose-blocks";
 import { Container } from "@/components/layout/container";
 import { formatEffectiveDate } from "@/lib/content/legal/format-effective-date";
 import type { LegalDocument } from "@/lib/content/legal/types";
@@ -19,13 +19,13 @@ export const LegalPage = ({ content }: LegalPageProps) => (
           {formatEffectiveDate(content.effectiveDate)}
         </time>
       </p>
-      <LegalBlocks blocks={content.intro} />
+      <ProseBlocks blocks={content.intro} />
       {content.sections.map((section) => (
         <section key={section.heading}>
           <h2 className="mt-10 mb-3 font-heading text-[26px] font-bold text-foreground">
             {section.heading}
           </h2>
-          <LegalBlocks blocks={section.blocks} />
+          <ProseBlocks blocks={section.blocks} />
         </section>
       ))}
     </article>

@@ -1,9 +1,9 @@
-import type { LegalContentBlock } from "@/lib/content/legal/types";
+import type { ProseBlock } from "@/lib/content/prose";
 import { siteConfig } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 
-type LegalBlockProps = {
-  block: LegalContentBlock;
+type ProseBlockViewProps = {
+  block: ProseBlock;
 };
 
 // Matches the browser default paragraph and list spacing the design relies on.
@@ -11,7 +11,7 @@ const blockSpacing = "my-[1em]";
 
 const mailtoHref = `mailto:${siteConfig.email}`;
 
-const LegalContact = () => (
+const StudioContact = () => (
   <p className={blockSpacing}>
     {siteConfig.legalName} · {siteConfig.location} ·{" "}
     <a
@@ -23,7 +23,7 @@ const LegalContact = () => (
   </p>
 );
 
-export const LegalBlock = ({ block }: LegalBlockProps) => {
+const ProseBlockView = ({ block }: ProseBlockViewProps) => {
   switch (block.kind) {
     case "paragraph":
       return <p className={blockSpacing}>{block.text}</p>;
@@ -48,14 +48,14 @@ export const LegalBlock = ({ block }: LegalBlockProps) => {
         </ul>
       );
     case "contact":
-      return <LegalContact />;
+      return <StudioContact />;
   }
 };
 
-type LegalBlocksProps = {
-  blocks: readonly LegalContentBlock[];
+type ProseBlocksProps = {
+  blocks: readonly ProseBlock[];
 };
 
-export const LegalBlocks = ({ blocks }: LegalBlocksProps) =>
+export const ProseBlocks = ({ blocks }: ProseBlocksProps) =>
   // Content is static, so block order never changes between renders.
-  blocks.map((block, index) => <LegalBlock key={index} block={block} />);
+  blocks.map((block, index) => <ProseBlockView key={index} block={block} />);

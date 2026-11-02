@@ -17,7 +17,6 @@ const fakeStripe = () => ({
     list: vi.fn().mockResolvedValue({
       data: [
         { id: "price_ai", lookup_key: "ai_assistant" },
-        { id: "price_ai_setup", lookup_key: "ai_assistant_setup" },
         { id: "price_pro", lookup_key: "care_pro" },
       ],
     }),
@@ -110,7 +109,7 @@ describe("createSubscriptionCheckout", () => {
       url: "https://checkout.stripe.com/c/pay/cs_test_1",
     });
     expect(stripe.prices.list).toHaveBeenCalledWith({
-      lookup_keys: ["ai_assistant", "ai_assistant_setup"],
+      lookup_keys: ["ai_assistant"],
       active: true,
     });
     expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
@@ -118,10 +117,7 @@ describe("createSubscriptionCheckout", () => {
         mode: "subscription",
         customer: "cus_1",
         client_reference_id: "client-uid",
-        line_items: [
-          { price: "price_ai", quantity: 1 },
-          { price: "price_ai_setup", quantity: 1 },
-        ],
+        line_items: [{ price: "price_ai", quantity: 1 }],
         metadata: { uid: "client-uid", plan: "ai_assistant" },
         subscription_data: {
           metadata: { uid: "client-uid", plan: "ai_assistant" },

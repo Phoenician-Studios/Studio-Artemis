@@ -1,7 +1,11 @@
 import Link from "next/link";
+import { PhoneLink } from "@/components/layout/phone-link";
 import { Section, SectionHeading } from "@/components/marketing/section";
 import { Button } from "@/components/ui/button";
 import { siteConfig, startProjectLink } from "@/lib/site-config";
+
+const contactLinkClassName =
+  "text-primary underline-offset-4 hover:text-primary-hover hover:underline";
 
 export const FinalCtaSection = () => (
   <Section
@@ -22,11 +26,9 @@ export const FinalCtaSection = () => (
       <Link href={startProjectLink.href}>{startProjectLink.label}</Link>
     </Button>
     <p className="text-[15px] text-muted-foreground">
-      Prefer email?{" "}
-      <a
-        href={`mailto:${siteConfig.email}`}
-        className="text-primary underline-offset-4 hover:text-primary-hover hover:underline"
-      >
+      Prefer to talk? Call <PhoneLink className={contactLinkClassName} /> or
+      email{" "}
+      <a href={`mailto:${siteConfig.email}`} className={contactLinkClassName}>
         {siteConfig.email}
       </a>
     </p>

@@ -12,14 +12,14 @@ describe("catalog", () => {
     );
 
     expect(amounts).toEqual({
-      care_essential: 14900,
-      care_pro: 44900,
-      ai_assistant: 24900,
-      ai_assistant_setup: 150000,
+      care_essential: 2900,
+      care_pro: 9900,
+      ai_assistant: 9900,
+      website_monthly: 7900,
     });
   });
 
-  it("bills the plans monthly and the setup fee once", () => {
+  it("bills every plan monthly", () => {
     const intervals = Object.fromEntries(
       catalogPrices.map(({ lookupKey, interval }) => [lookupKey, interval]),
     );
@@ -28,19 +28,13 @@ describe("catalog", () => {
       care_essential: "month",
       care_pro: "month",
       ai_assistant: "month",
-      ai_assistant_setup: undefined,
+      website_monthly: "month",
     });
   });
 
-  it("checks out a care plan with its monthly price only", () => {
+  it("checks out a plan with its monthly price only", () => {
     expect(checkoutLookupKeysFor("care_pro")).toEqual(["care_pro"]);
-  });
-
-  it("adds the one-time setup fee to the AI Assistant checkout", () => {
-    expect(checkoutLookupKeysFor("ai_assistant")).toEqual([
-      "ai_assistant",
-      "ai_assistant_setup",
-    ]);
+    expect(checkoutLookupKeysFor("ai_assistant")).toEqual(["ai_assistant"]);
   });
 
   it("maps a recurring lookup key back to its plan", () => {
@@ -49,7 +43,6 @@ describe("catalog", () => {
   });
 
   it("maps anything else to no plan", () => {
-    expect(planForLookupKey("ai_assistant_setup")).toBeUndefined();
     expect(planForLookupKey("something_else")).toBeUndefined();
     expect(planForLookupKey(null)).toBeUndefined();
   });

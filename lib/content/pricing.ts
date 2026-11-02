@@ -1,3 +1,5 @@
+import { monthlyPriceOf } from "@/lib/content/plan-offers";
+
 export type PricingTier = {
   name: string;
   description: string;
@@ -16,37 +18,54 @@ export type PricingAddOn = {
 
 export const pricingTiers: readonly PricingTier[] = [
   {
-    name: "Launch",
-    description: "For small businesses that need a professional site, fast.",
-    price: "$3,500",
-    priceQualifier: " starting",
+    name: "Landing page",
+    description:
+      "One clean page that tells people who you are and how to reach you.",
+    price: "$250",
+    priceQualifier: "one time",
     features: [
-      "Up to 6 custom pages",
-      "Mobile-first, SEO basics",
-      "Contact and quote forms",
-      "2–4 week delivery",
+      "Single scrolling page",
+      "Looks right on every phone",
+      "Contact form and tap-to-call",
+      "Live in about a week",
     ],
-    ctaLabel: "Get a quote",
+    ctaLabel: "Get started",
   },
   {
-    name: "Growth",
-    description: "A custom web app or site plus an AI assistant.",
-    price: "$9,500",
-    priceQualifier: " starting",
+    name: "Business site",
+    description:
+      "A complete website for a local business that wants more calls.",
+    price: "$750",
+    priceQualifier: "starting",
     features: [
-      "Accounts, dashboards, payments",
-      "AI chat assistant included",
-      "CMS and integrations",
-      "6–10 week delivery",
+      "Up to 5 pages",
+      "Google Business Profile setup",
+      "Quote or booking form",
+      "Local SEO basics",
+      "2–3 week delivery",
     ],
     ctaLabel: "Get a quote",
     highlight: "Most popular",
   },
   {
-    name: "Platform",
-    description: "Full products: web plus iOS and Android apps.",
-    price: "$25k",
-    priceQualifier: "+ custom",
+    name: "Web app",
+    description:
+      "Accounts, payments or a customer portal, plus an AI chat assistant.",
+    price: "$2,500",
+    priceQualifier: "starting",
+    features: [
+      "Accounts, dashboards, payments",
+      "AI chat assistant included",
+      "CMS and integrations",
+      "4–8 week delivery",
+    ],
+    ctaLabel: "Get a quote",
+  },
+  {
+    name: "Custom platform",
+    description: "Full products: a web app plus iOS and Android apps.",
+    price: "$7,500",
+    priceQualifier: "starting",
     features: [
       "Web app + mobile apps",
       "AI phone and chat assistants",
@@ -57,16 +76,24 @@ export const pricingTiers: readonly PricingTier[] = [
   },
 ];
 
-// [X] is the design's placeholder until the included minutes are decided.
+export const tierPrice = (name: string): string => {
+  const tier = pricingTiers.find((candidate) => candidate.name === name);
+  if (!tier) throw new Error(`No pricing tier named ${name}.`);
+  return tier.price;
+};
+
+// Monthly prices come from the Stripe catalog so the page matches Checkout.
 export const pricingAddOns: readonly PricingAddOn[] = [
   {
-    title: "AI Assistant add-on",
-    description:
-      "$1,500 setup + $249/mo. Phone or chat, trained on your business, usage included up to [X] minutes.",
+    title: "Pay monthly",
+    description: `$0 down, then ${monthlyPriceOf("website_monthly")} for 12 months: a Business site with hosting and care included. It's yours to keep after month 12.`,
   },
   {
     title: "Care plans",
-    description:
-      "Essential $149/mo (hosting, updates, backups) · Pro $449/mo (adds monthly dev hours and reports).",
+    description: `Essential ${monthlyPriceOf("care_essential")} (hosting, updates, backups) · Pro ${monthlyPriceOf("care_pro")} (adds monthly dev hours and reports).`,
+  },
+  {
+    title: "AI Assistant add-on",
+    description: `${monthlyPriceOf("ai_assistant")}, no setup fee. Answers your phone or website chat, trained on your business.`,
   },
 ];
