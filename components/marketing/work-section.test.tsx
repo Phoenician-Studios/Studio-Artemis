@@ -15,6 +15,24 @@ describe("WorkSection", () => {
     ).toHaveAttribute("id", "work");
   });
 
+  it("leads with Southeastern Electrical Services, then Origin Supply Partners", () => {
+    render(<WorkSection />);
+
+    const [first, second] = screen.getAllByRole("article");
+    expect(first).toHaveAccessibleName("Southeastern Electrical Services");
+    expect(second).toHaveAccessibleName("Origin Supply Partners");
+  });
+
+  it("shows that the studio builds restaurant and coffee shop websites", () => {
+    render(<WorkSection />);
+
+    expect(
+      within(getCaseStudyArticle("The Daily Grind")).getByText(
+        "Restaurant & coffee shop website",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("renders every case study with its category and summary", () => {
     render(<WorkSection />);
 
