@@ -1,4 +1,6 @@
 import type { StaticImageData } from "next/image";
+import coffeeShopScreenshot from "@/public/images/work/coffee-shop.webp";
+import originSupplyPartnersScreenshot from "@/public/images/work/origin-supply-partners.webp";
 import soccervilleScreenshot from "@/public/images/work/soccerville.webp";
 import southeasternElectricalScreenshot from "@/public/images/work/southeastern-electrical.webp";
 import storyTurnScreenshot from "@/public/images/work/storyturn.webp";
@@ -15,11 +17,42 @@ export type CaseStudy = {
   category: string;
   summary: string;
   screenshot: CaseStudyScreenshot;
-  /** Shown as a badge when the product has not launched yet. */
-  status?: string;
+  /** Badge for work that isn't a launched client product. */
+  status?: "In development" | "Template";
 };
 
 export const caseStudies: readonly CaseStudy[] = [
+  {
+    title: "Southeastern Electrical Services",
+    category: "Local business website",
+    summary:
+      "A fast, mobile-first website for a local electrical contractor, built to turn visitors into service calls and quote requests.",
+    screenshot: {
+      src: southeasternElectricalScreenshot,
+      alt: "Southeastern Electrical Services home page with an electrician working on a breaker panel",
+    },
+  },
+  {
+    title: "Origin Supply Partners",
+    category: "B2B business website",
+    summary:
+      "A website for a manufacturing supply firm that connects manufacturers with partners for CNC machining, castings, forgings and logistics, at home and abroad.",
+    screenshot: {
+      src: originSupplyPartnersScreenshot,
+      alt: "Origin Supply Partners home page with an illustrated factory line beside the headline",
+    },
+  },
+  {
+    title: "The Daily Grind",
+    category: "Restaurant & coffee shop website",
+    status: "Template",
+    summary:
+      "A ready-to-brand site for cafés and restaurants: a tabbed menu with prices, the story behind the place, reviews, opening hours and online ordering.",
+    screenshot: {
+      src: coffeeShopScreenshot,
+      alt: "The Daily Grind coffee shop home page with the headline Where Every Cup Tells a Story",
+    },
+  },
   {
     title: "Soccerville",
     category: "Sports platform",
@@ -49,16 +82,6 @@ export const caseStudies: readonly CaseStudy[] = [
     screenshot: {
       src: teamHangoutScreenshot,
       alt: "Three Team Hangout iPhone screens: household events, a team's attendance summary and the schedule",
-    },
-  },
-  {
-    title: "Southeastern Electrical Services",
-    category: "Local business website",
-    summary:
-      "A fast, mobile-first website for a local electrical contractor, built to turn visitors into service calls and quote requests.",
-    screenshot: {
-      src: southeasternElectricalScreenshot,
-      alt: "Southeastern Electrical Services home page with an electrician working on a breaker panel",
     },
   },
 ];

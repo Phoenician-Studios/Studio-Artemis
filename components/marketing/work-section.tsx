@@ -8,7 +8,7 @@ export const WorkSection = () => (
       <SectionHeading sectionId="work">Selected work</SectionHeading>
       <p className="max-w-[420px] text-muted-foreground">
         Products we designed, built and launched, from community platforms to
-        local service businesses.
+        local service businesses, restaurants and cafés.
       </p>
     </div>
     <div className="grid gap-6 md:grid-cols-2">
