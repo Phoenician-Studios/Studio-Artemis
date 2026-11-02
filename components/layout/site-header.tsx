@@ -16,7 +16,7 @@ const accountLink = (
 
 export const SiteHeader = () => (
   <header>
-    <Container className="flex items-center justify-between gap-4 py-6">
+    <Container className="flex items-center justify-between gap-4 py-4 sm:py-6">
       <BrandLink />
       <SiteNav
         accountLink={accountLink}

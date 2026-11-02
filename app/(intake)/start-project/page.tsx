@@ -13,7 +13,7 @@ export const metadata = publicPageMetadata({
 });
 
 const StartProjectPage = () => (
-  <Container className="max-w-[808px] pt-12 pb-24">
+  <Container className="max-w-[808px] pt-6 pb-16 sm:pt-12 sm:pb-24">
     <IntakeWizard
       submit={submitProjectRequest}
       bookingUrl={clientEnv.NEXT_PUBLIC_BOOKING_URL}

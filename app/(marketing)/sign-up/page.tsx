@@ -8,7 +8,7 @@ import { privatePageMetadata } from "@/lib/seo/page-metadata";
 export const metadata = privatePageMetadata("Create an account");
 
 const SignUpPage = () => (
-  <Container className="flex justify-center py-12 sm:py-20">
+  <Container className="flex justify-center py-6 sm:py-20">
     <AuthCard
       title="Create your account"
       description="Track your project, pay invoices and manage your plan."

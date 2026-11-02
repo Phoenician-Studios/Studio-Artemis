@@ -3,7 +3,7 @@ import { Section, SectionHeading } from "@/components/marketing/section";
 import { caseStudies } from "@/lib/content/work";
 
 export const WorkSection = () => (
-  <Section id="work" containerClassName="flex flex-col gap-12">
+  <Section id="work" containerClassName="flex flex-col gap-8 lg:gap-12">
     <div className="flex flex-wrap items-end justify-between gap-4">
       <SectionHeading sectionId="work">Selected work</SectionHeading>
       <p className="max-w-[420px] text-muted-foreground">

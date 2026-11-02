@@ -6,7 +6,7 @@ import { routes } from "@/lib/routes";
 // For single-task pages like the intake wizard: no nav to pull visitors away.
 export const FocusedHeader = () => (
   <header>
-    <Container className="flex flex-wrap items-center justify-between gap-4 py-6">
+    <Container className="flex flex-wrap items-center justify-between gap-4 py-4 sm:py-6">
       <BrandLink />
       <Link
         href={routes.home}

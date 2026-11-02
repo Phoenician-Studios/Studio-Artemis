@@ -8,7 +8,7 @@ import { homeSectionHref, routes } from "@/lib/routes";
 
 export const HeroSection = () => (
   <section id="top" aria-labelledby={headingIdFor("top")}>
-    <Container className="flex flex-col gap-7 pt-24 pb-28">
+    <Container className="flex flex-col gap-6 pt-10 pb-12 sm:gap-7 sm:pt-16 sm:pb-20 lg:pt-24 lg:pb-28">
       <Eyebrow>{heroContent.eyebrow}</Eyebrow>
       <h1
         id={headingIdFor("top")}
@@ -21,7 +21,7 @@ export const HeroSection = () => (
         platforms, then connects them to AI phone and chat assistants that
         answer your customers around the clock.
       </p>
-      <div className="mt-2 flex flex-wrap gap-4">
+      <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
         <Button asChild size="lg">
           <Link href={routes.startProject}>Book a free discovery call</Link>
         </Button>

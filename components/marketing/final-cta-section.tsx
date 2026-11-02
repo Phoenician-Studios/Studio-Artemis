@@ -6,13 +6,16 @@ import { siteConfig, startProjectLink } from "@/lib/site-config";
 export const FinalCtaSection = () => (
   <Section
     id="contact"
-    className="py-28"
+    className="py-20 lg:py-28"
     containerClassName="flex max-w-[808px] flex-col items-center gap-6 text-center"
   >
-    <SectionHeading sectionId="contact" className="text-[52px] leading-[1.05]">
+    <SectionHeading
+      sectionId="contact"
+      className="text-[40px] leading-[1.05] sm:text-[52px]"
+    >
       Have a target in mind?
     </SectionHeading>
-    <p className="text-[19px] text-muted-foreground">
+    <p className="text-[17px] text-muted-foreground sm:text-[19px]">
       Tell us what you want to build. We reply within one business day.
     </p>
     <Button asChild size="lg" className="w-full sm:w-auto">

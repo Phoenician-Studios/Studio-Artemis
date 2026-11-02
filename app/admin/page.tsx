@@ -30,7 +30,7 @@ const AdminRequestsPage = async ({ searchParams }: PageProps<"/admin">) => {
       {requests.length > 0 ? (
         <RequestsTable requests={requests} />
       ) : (
-        <p className="rounded-2xl border border-dashed border-input bg-card px-6 py-16 text-center text-muted-foreground">
+        <p className="rounded-2xl border border-dashed border-input bg-card px-6 py-12 text-center text-muted-foreground sm:py-16">
           {emptyMessage(status)}
         </p>
       )}

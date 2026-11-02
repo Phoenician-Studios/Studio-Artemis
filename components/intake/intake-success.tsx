@@ -14,9 +14,9 @@ export const IntakeSuccess = ({
   headingRef,
   bookingUrl,
 }: IntakeSuccessProps) => (
-  <div className="flex flex-col items-start gap-6 pt-12">
+  <div className="flex flex-col items-start gap-6 pt-4 sm:pt-12">
     <CheckCircleIcon className="size-14 text-primary" aria-hidden="true" />
-    <StepHeading ref={headingRef} className="text-5xl">
+    <StepHeading ref={headingRef} className="text-4xl sm:text-5xl">
       Request received.
     </StepHeading>
     <p className="text-[19px] text-muted-foreground">
