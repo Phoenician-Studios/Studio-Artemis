@@ -48,8 +48,15 @@ const subscription = (
   status: "active",
   metadata: { uid: "client-uid", plan: "care_pro" },
   customer: "cus_123",
+  billing_cycle_anchor: created,
+  cancel_at: null,
   items: {
-    data: [{ current_period_end: created, price: { lookup_key: "care_pro" } }],
+    data: [
+      {
+        current_period_end: created,
+        price: { lookup_key: "care_pro", unit_amount: 9900 },
+      },
+    ],
   },
   ...overrides,
 });
@@ -188,8 +195,39 @@ describe("billingEventFromSubscription", () => {
         plan: "care_pro",
         status: "active",
         currentPeriodEnd: createdAt,
+        monthlyAmount: 9900,
       },
+      billingCycle: { anchor: createdAt, cancelAt: null },
     });
+  });
+
+  it("records the amount Stripe charges, not today's catalog price", () => {
+    const event = billingEventFromSubscription(
+      subscription({
+        items: {
+          data: [
+            {
+              current_period_end: created,
+              price: { lookup_key: null, unit_amount: 44900 },
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(
+      event.kind === "subscription" && event.subscription.monthlyAmount,
+    ).toBe(44900);
+  });
+
+  it("carries a scheduled cancellation", () => {
+    const event = billingEventFromSubscription(
+      subscription({ cancel_at: created }),
+    );
+
+    expect(
+      event.kind === "subscription" && event.billingCycle.cancelAt,
+    ).toEqual(createdAt);
   });
 
   it("carries Stripe's status through unchanged", () => {
@@ -206,7 +244,12 @@ describe("billingEventFromSubscription", () => {
     const event = billingEventFromSubscription(
       subscription({
         items: {
-          data: [{ current_period_end: created, price: { lookup_key: null } }],
+          data: [
+            {
+              current_period_end: created,
+              price: { lookup_key: null, unit_amount: 9900 },
+            },
+          ],
         },
       }),
     );
@@ -233,7 +276,10 @@ describe("billingEventFromSubscription", () => {
         metadata: {},
         items: {
           data: [
-            { current_period_end: created, price: { lookup_key: "other" } },
+            {
+              current_period_end: created,
+              price: { lookup_key: "other", unit_amount: 100 },
+            },
           ],
         },
       }),

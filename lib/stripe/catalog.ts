@@ -19,6 +19,8 @@ export type CatalogPlan = {
   product: CatalogProduct;
   // Smallest currency unit (cents).
   monthlyAmount: number;
+  // Set for plans that stop billing after a fixed number of monthly payments.
+  termMonths?: number;
 };
 
 export type CatalogPrice = {
@@ -62,7 +64,33 @@ export const catalogPlans: Record<SubscriptionPlan, CatalogPlan> = {
         "A business site with hosting and care, paid monthly over 12 months.",
     },
     monthlyAmount: 7900,
+    termMonths: 12,
   },
+};
+
+// Stripe bills a month-end start on the last day of shorter months, so the
+// term ends there too instead of spilling into the next month.
+const addCalendarMonths = (start: Date, months: number): Date => {
+  const end = new Date(start);
+  end.setUTCDate(1);
+  end.setUTCMonth(end.getUTCMonth() + months);
+  const lastDayOfMonth = new Date(
+    Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  end.setUTCDate(Math.min(start.getUTCDate(), lastDayOfMonth));
+  return end;
+};
+
+// When a fixed-term plan that started billing at `billingStart` must end:
+// the moment its next payment after the last one would fall due.
+export const fixedTermEndFor = (
+  plan: SubscriptionPlan,
+  billingStart: Date,
+): Date | undefined => {
+  const { termMonths } = catalogPlans[plan];
+  return termMonths === undefined
+    ? undefined
+    : addCalendarMonths(billingStart, termMonths);
 };
 
 // The monthly price's lookup key is the plan id itself.

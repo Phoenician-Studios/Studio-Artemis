@@ -10,8 +10,10 @@ export type PlanOffer = {
   price: string;
 };
 
+export const formatMonthlyPrice = (amount: number) => `${formatUsd(amount)}/mo`;
+
 export const monthlyPriceOf = (plan: SubscriptionPlan) =>
-  `${formatUsd(catalogPlans[plan].monthlyAmount)}/mo`;
+  formatMonthlyPrice(catalogPlans[plan].monthlyAmount);
 
 // Display copy comes from the same catalog the seed script and Checkout use,
 // so the prices shown can't drift from the prices charged.

@@ -128,6 +128,7 @@ describe("POST /api/stripe/webhook", () => {
       plan: "care_pro",
       status: "canceled",
       currentPeriodEnd: new Date((created + 30 * 24 * 60 * 60) * 1000),
+      monthlyAmount: 9900,
       lastEventAt: new Date(created * 1000),
     });
   });

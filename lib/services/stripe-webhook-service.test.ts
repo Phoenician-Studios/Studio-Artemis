@@ -30,6 +30,16 @@ const subscription: Omit<Subscription, "uid" | "lastEventAt"> = {
   currentPeriodEnd: new Date("2026-12-01T00:00:00.000Z"),
 };
 
+const billingCycle = {
+  anchor: new Date("2026-11-02T00:00:00.000Z"),
+  cancelAt: null,
+};
+
+const websiteSubscription = {
+  ...subscription,
+  plan: "website_monthly" as const,
+};
+
 const inMemory = <Entity extends { id: string }>(seed: Entity[] = []) => {
   const store = new Map(seed.map((entity) => [entity.id, entity]));
   return {
@@ -54,7 +64,10 @@ const setup = ({
   let nextEvent: ParsedWebhookEvent;
   const processed = new Set<string>();
   const deps = {
-    stripe: { parseWebhookEvent: vi.fn(() => nextEvent) },
+    stripe: {
+      parseWebhookEvent: vi.fn(() => nextEvent),
+      endSubscriptionAt: vi.fn(async () => undefined),
+    },
     payments: inMemory(payments),
     subscriptions: inMemory(subscriptions),
     users: {
@@ -96,6 +109,55 @@ beforeEach(() => {
   context = setup();
 });
 
+describe("fixed-term plans", () => {
+  it("ends a pay-monthly website after its 12 payments", async () => {
+    await context.deliver({
+      kind: "subscription",
+      subscription: websiteSubscription,
+      billingCycle,
+      owner,
+    });
+
+    expect(context.deps.stripe.endSubscriptionAt).toHaveBeenCalledWith({
+      subscriptionId: "sub_1",
+      endsAt: new Date("2027-11-02T00:00:00.000Z"),
+    });
+  });
+
+  it("leaves a cancellation that is already scheduled alone", async () => {
+    await context.deliver({
+      kind: "subscription",
+      subscription: websiteSubscription,
+      billingCycle: { ...billingCycle, cancelAt: new Date("2027-11-02") },
+      owner,
+    });
+
+    expect(context.deps.stripe.endSubscriptionAt).not.toHaveBeenCalled();
+  });
+
+  it("does not schedule an end for an ended subscription", async () => {
+    await context.deliver({
+      kind: "subscription",
+      subscription: { ...websiteSubscription, status: "canceled" },
+      billingCycle,
+      owner,
+    });
+
+    expect(context.deps.stripe.endSubscriptionAt).not.toHaveBeenCalled();
+  });
+
+  it("leaves open-ended plans running", async () => {
+    await context.deliver({
+      kind: "subscription",
+      subscription,
+      billingCycle,
+      owner,
+    });
+
+    expect(context.deps.stripe.endSubscriptionAt).not.toHaveBeenCalled();
+  });
+});
+
 describe("handleEvent", () => {
   it("passes the raw payload and signature to verification", async () => {
     await context.deliver({ kind: "ignored", reason: "test" });
@@ -122,7 +184,12 @@ describe("handleEvent", () => {
   });
 
   it("records a subscription for its owner", async () => {
-    await context.deliver({ kind: "subscription", subscription, owner });
+    await context.deliver({
+      kind: "subscription",
+      subscription,
+      billingCycle,
+      owner,
+    });
 
     expect(context.deps.subscriptions.store.get("sub_1")).toEqual({
       ...subscription,
@@ -266,6 +333,7 @@ describe("handleEvent", () => {
     const outcome = await context.deliver({
       kind: "subscription",
       subscription,
+      billingCycle,
       owner,
     });
 
@@ -286,6 +354,7 @@ describe("handleEvent", () => {
       {
         kind: "subscription",
         subscription: { ...subscription, status: "past_due" },
+        billingCycle,
         owner,
       },
       { createdAt: new Date(eventAt.getTime() - 1000) },
@@ -307,6 +376,7 @@ describe("handleEvent", () => {
     await context.deliver({
       kind: "subscription",
       subscription: { ...subscription, status: "past_due" },
+      billingCycle,
       owner,
     });
 

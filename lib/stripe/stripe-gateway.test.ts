@@ -30,6 +30,7 @@ const fakeStripe = () => ({
       }),
     },
   },
+  subscriptions: { update: vi.fn().mockResolvedValue({ id: "sub_1" }) },
   billingPortal: {
     sessions: {
       create: vi
@@ -90,6 +91,22 @@ describe("createCustomer", () => {
 
     expect(stripe.customers.create.mock.calls[0]?.[0]).not.toHaveProperty(
       "name",
+    );
+  });
+});
+
+describe("endSubscriptionAt", () => {
+  it("cancels the subscription at the end of its term without prorating", async () => {
+    await gateway.endSubscriptionAt({
+      subscriptionId: "sub_1",
+      endsAt: new Date("2027-11-02T00:00:00.000Z"),
+    });
+
+    const endsAt = Date.parse("2027-11-02T00:00:00.000Z") / 1000;
+    expect(stripe.subscriptions.update).toHaveBeenCalledWith(
+      "sub_1",
+      { cancel_at: endsAt, proration_behavior: "none" },
+      { idempotencyKey: `end-term-sub_1-${endsAt}` },
     );
   });
 });

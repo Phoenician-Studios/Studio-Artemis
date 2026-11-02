@@ -35,6 +35,24 @@ describe("ActivePlansCard", () => {
     expect(screen.getByText("AI Assistant")).toBeInTheDocument();
   });
 
+  it("shows what the client actually pays after a price change", () => {
+    render(
+      <ActivePlansCard
+        plans={[
+          aSubscription({ plan: "care_essential", monthlyAmount: 14900 }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("$149/mo")).toBeInTheDocument();
+  });
+
+  it("falls back to the catalog price for plans saved without an amount", () => {
+    render(<ActivePlansCard plans={[aSubscription({ plan: "care_pro" })]} />);
+
+    expect(screen.getByText("$99/mo")).toBeInTheDocument();
+  });
+
   it("says when a plan in trouble ends instead of renewing", () => {
     render(<ActivePlansCard plans={[aSubscription({ status: "past_due" })]} />);
 

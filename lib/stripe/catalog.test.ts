@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   catalogPrices,
   checkoutLookupKeysFor,
+  fixedTermEndFor,
   planForLookupKey,
 } from "@/lib/stripe/catalog";
 
@@ -35,6 +36,24 @@ describe("catalog", () => {
   it("checks out a plan with its monthly price only", () => {
     expect(checkoutLookupKeysFor("care_pro")).toEqual(["care_pro"]);
     expect(checkoutLookupKeysFor("ai_assistant")).toEqual(["ai_assistant"]);
+  });
+
+  it("ends the pay-monthly website 12 months after billing starts", () => {
+    expect(
+      fixedTermEndFor("website_monthly", new Date("2026-11-02T15:00:00Z")),
+    ).toEqual(new Date("2027-11-02T15:00:00Z"));
+  });
+
+  it("keeps a month-end start on the last day of a shorter month", () => {
+    expect(
+      fixedTermEndFor("website_monthly", new Date("2028-02-29T00:00:00Z")),
+    ).toEqual(new Date("2029-02-28T00:00:00Z"));
+  });
+
+  it("leaves open-ended plans without an end", () => {
+    expect(
+      fixedTermEndFor("care_essential", new Date("2026-11-02T00:00:00Z")),
+    ).toBeUndefined();
   });
 
   it("maps a recurring lookup key back to its plan", () => {

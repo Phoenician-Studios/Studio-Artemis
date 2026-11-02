@@ -7,7 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { planOfferFor } from "@/lib/content/plan-offers";
+import { formatMonthlyPrice, planOfferFor } from "@/lib/content/plan-offers";
 import { formatDate } from "@/lib/format/date";
 import type { Subscription } from "@/lib/types/models";
 
@@ -23,6 +23,13 @@ const periodEndText = ({ status, currentPeriodEnd }: Subscription) => {
   return `${verb} ${formatDate(currentPeriodEnd)}`;
 };
 
+// Existing subscribers keep their price when the catalog changes, so show
+// what Stripe charges them when it is known.
+const chargedPrice = ({ monthlyAmount, plan }: Subscription) =>
+  monthlyAmount === undefined
+    ? planOfferFor(plan).price
+    : formatMonthlyPrice(monthlyAmount);
+
 const PlanSummary = ({ plan }: { plan: Subscription }) => {
   const offer = planOfferFor(plan.plan);
   return (
@@ -31,7 +38,7 @@ const PlanSummary = ({ plan }: { plan: Subscription }) => {
         <CardTitle className="text-xl font-bold">{offer.name}</CardTitle>
         <PlanStatusBadge status={plan.status} />
       </div>
-      <p className="font-heading text-primary">{offer.price}</p>
+      <p className="font-heading text-primary">{chargedPrice(plan)}</p>
       <p className="text-sm text-muted-foreground">{periodEndText(plan)}</p>
     </li>
   );
