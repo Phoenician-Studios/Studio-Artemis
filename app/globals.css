@@ -172,10 +172,12 @@
  * crescent turns. Then the page scrolls on into "What we build". The
  * animations run on the page's scroll position, so they need no JavaScript.
  *
- * Pinning only happens where the animation can play: browsers with scroll
- * timelines and visitors without reduced motion. Everyone else gets a hero
- * that scrolls normally. Each animation sits on an element with no load-in
- * animation, because a second `animation` would replace the first.
+ * The whole story (pin and animations) shares one condition: a large screen
+ * at least 640px tall, so the hero copy and its buttons fit under the header
+ * while pinned; scroll timeline support; and no reduced motion. Anywhere else
+ * the hero scrolls normally and nothing fades, so its buttons are always
+ * reachable. Each animation sits on an element with no load-in animation,
+ * because a second `animation` would replace the first.
  */
 /* Distance from the viewport centre to the orbit's resting spot. Registered
    so it animates; a `translate` declaration in the keyframes is dropped by
@@ -237,7 +239,7 @@
    story plays. A separate `relative` class would override the sticky. */
 @utility hero-stage {
   position: relative;
-  @media (width >= 64rem) and (prefers-reduced-motion: no-preference) {
+  @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll()) {
       position: sticky;
       top: var(--site-header-height);
@@ -248,7 +250,7 @@
 /* How long the hero stays pinned, in scroll distance. */
 @utility hero-pin-spacer {
   display: none;
-  @media (width >= 64rem) and (prefers-reduced-motion: no-preference) {
+  @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll()) {
       display: block;
       height: 640px;
@@ -257,7 +259,7 @@
 }
 
 @utility hero-scroll-content {
-  @media (prefers-reduced-motion: no-preference) {
+  @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll()) {
       animation: hero-scroll-content linear both;
       animation-timeline: scroll(root);
@@ -269,7 +271,7 @@
 /* Ends when the pin releases. The header is sticky, so the hero pins at
    once and the pin lasts as long as the spacer is tall. */
 @utility hero-scroll-orbit {
-  @media (prefers-reduced-motion: no-preference) {
+  @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll()) {
       animation: hero-scroll-orbit linear both;
       animation-timeline: scroll(root);
@@ -279,7 +281,7 @@
 }
 
 @utility hero-scroll-crescent {
-  @media (prefers-reduced-motion: no-preference) {
+  @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll()) {
       animation: hero-scroll-crescent linear both;
       animation-timeline: scroll(root);

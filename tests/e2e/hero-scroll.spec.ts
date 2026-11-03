@@ -33,7 +33,11 @@ const scrollPastIntro = async (page: Page) => {
 };
 
 test.describe("hero scroll effect", () => {
-  test("the hero copy drifts away as the page scrolls", async ({ page }) => {
+  test("the hero copy drifts away as the page scrolls", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "The scroll story only plays on large screens.");
     await page.goto("/");
     expect(RESTING_TRANSFORMS).toContain(
       await transformOf(page, "[data-hero-content]"),
@@ -81,6 +85,21 @@ test.describe("hero scroll effect", () => {
     await scrollPastIntro(page);
 
     expect(await stageTopOf(page)).toBe(await headerBottomOf(page));
+  });
+
+  test("on a window too short for the whole hero, it scrolls normally and its buttons can be reached", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto("/");
+
+    const cta = page.getByRole("link", { name: "Book a free discovery call" });
+    await cta.scrollIntoViewIfNeeded();
+
+    await expect(cta).toBeVisible();
+    expect(RESTING_TRANSFORMS).toContain(
+      await transformOf(page, "[data-hero-content]"),
+    );
   });
 
   test("nothing moves or pins on scroll for reduced-motion visitors", async ({
