@@ -4,17 +4,10 @@ import {
   adminRequestsHref,
   checkoutReturnHref,
   portalRequestHref,
-  homeSectionHref,
   blogPostHref,
   signInHref,
   withReturnTo,
 } from "@/lib/routes";
-
-describe("homeSectionHref", () => {
-  it("links to a section anchor on the homepage", () => {
-    expect(homeSectionHref("pricing")).toBe("/#pricing");
-  });
-});
 
 describe("blogPostHref", () => {
   it("links to a post under the blog", () => {

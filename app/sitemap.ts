@@ -5,6 +5,10 @@ import { absoluteUrl } from "@/lib/absolute-url";
 
 const publicPaths = [
   routes.home,
+  routes.services,
+  routes.work,
+  routes.aiAssistants,
+  routes.pricing,
   routes.startProject,
   routes.privacy,
   routes.terms,

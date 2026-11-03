@@ -14,6 +14,16 @@ import {
 
 const publicPages = [
   { path: "/", heading: "We build software that hits the mark." },
+  {
+    path: "/services",
+    heading: "Websites, apps and AI assistants, built to fit",
+  },
+  { path: "/work", heading: "Products we designed, built and launched" },
+  {
+    path: "/ai-assistants",
+    heading: "An assistant that answers when you can't",
+  },
+  { path: "/pricing", heading: "Pricing you can plan around" },
   { path: "/start-project", heading: "What are we building?" },
   { path: "/privacy", heading: "Privacy Policy" },
   { path: "/terms", heading: "Terms of Service" },

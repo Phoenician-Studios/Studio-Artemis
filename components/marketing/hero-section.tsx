@@ -10,7 +10,7 @@ import {
 import { headingIdFor } from "@/components/marketing/section";
 import { Button } from "@/components/ui/button";
 import { heroContent } from "@/lib/content/hero";
-import { homeSectionHref, routes } from "@/lib/routes";
+import { routes } from "@/lib/routes";
 
 // The intro and the scroll story play with CSS alone, so the hero stays a
 // server component and renders complete without JavaScript.
@@ -53,7 +53,7 @@ export const HeroSection = () => (
             <Link href={routes.startProject}>Book a free discovery call</Link>
           </Button>
           <Button asChild size="lg" variant="outline" className="font-medium">
-            <Link href={homeSectionHref("work")}>See our work</Link>
+            <Link href={routes.work}>See our work</Link>
           </Button>
         </div>
       </Container>

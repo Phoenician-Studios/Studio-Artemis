@@ -3,6 +3,10 @@ import type { ProjectRequestStatus } from "@/lib/types/models";
 // Single source of truth for internal paths, so links never drift from routes.
 export const routes = {
   home: "/",
+  services: "/services",
+  work: "/work",
+  aiAssistants: "/ai-assistants",
+  pricing: "/pricing",
   startProject: "/start-project",
   privacy: "/privacy",
   terms: "/terms",
@@ -42,9 +46,6 @@ export const homeSectionIds = [
 ] as const;
 
 export type HomeSectionId = (typeof homeSectionIds)[number];
-
-export const homeSectionHref = (sectionId: HomeSectionId) =>
-  `${routes.home}#${sectionId}`;
 
 // `next` is validated where it is used (resolveRedirectPath), not here.
 export const withReturnTo = (path: string, returnTo?: string | null) =>
