@@ -6,12 +6,23 @@ import { expect, type Page, test } from "@playwright/test";
 // An element at rest reports "none", or the identity matrix while a scroll
 // animation sits at its first keyframe.
 const RESTING_TRANSFORMS = ["none", "matrix(1, 0, 0, 1, 0, 0)"];
-const SCROLL_PAST_INTRO_PX = 360;
+// Far enough for the story to be under way, but still inside the pin.
+const SCROLL_PAST_INTRO_PX = 400;
 
 const transformOf = (page: Page, selector: string) =>
   page
     .locator(selector)
     .evaluate((element) => getComputedStyle(element).transform);
+
+const stageTopOf = (page: Page) =>
+  page
+    .locator("[data-hero-stage]")
+    .evaluate((element) => Math.round(element.getBoundingClientRect().top));
+
+const headerBottomOf = (page: Page) =>
+  page
+    .getByRole("banner")
+    .evaluate((element) => Math.round(element.getBoundingClientRect().bottom));
 
 const scrollPastIntro = async (page: Page) => {
   await page.evaluate((y) => window.scrollTo(0, y), SCROLL_PAST_INTRO_PX);
@@ -60,7 +71,19 @@ test.describe("hero scroll effect", () => {
       .toBe(false);
   });
 
-  test("nothing moves on scroll for reduced-motion visitors", async ({
+  test("the hero holds in place while the story plays on large screens", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "The hero only pins from the lg breakpoint.");
+    await page.goto("/");
+
+    await scrollPastIntro(page);
+
+    expect(await stageTopOf(page)).toBe(await headerBottomOf(page));
+  });
+
+  test("nothing moves or pins on scroll for reduced-motion visitors", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -71,5 +94,6 @@ test.describe("hero scroll effect", () => {
     expect(RESTING_TRANSFORMS).toContain(
       await transformOf(page, "[data-hero-content]"),
     );
+    expect(await stageTopOf(page)).toBeLessThan(await headerBottomOf(page));
   });
 });

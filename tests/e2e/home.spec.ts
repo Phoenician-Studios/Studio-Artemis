@@ -13,3 +13,21 @@ test("home page renders the site header and footer", async ({ page }) => {
     }),
   ).toBeVisible();
 });
+
+test("the site header stays at the top while the page scrolls", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  await page.evaluate(() => window.scrollTo(0, 2000));
+
+  const header = page.getByRole("banner");
+  await expect
+    .poll(() =>
+      header.evaluate((element) => element.getBoundingClientRect().top),
+    )
+    .toBe(0);
+  await expect(
+    header.getByRole("link", { name: "Studio Artemis" }),
+  ).toBeVisible();
+});

@@ -45,6 +45,13 @@
   --input: var(--border-strong);
   --ring: var(--arrow-mint);
   --radius: 1rem;
+
+  /* The sticky site header's height. The pinned hero sits under it and
+     in-page anchors scroll clear of it. */
+  --site-header-height: 5rem;
+  @media (width >= 40rem) {
+    --site-header-height: 6rem;
+  }
 }
 
 @theme inline {
@@ -159,61 +166,124 @@
 }
 
 /*
- * Scroll-driven hero exit. As the hero scrolls off the top, the copy drifts up
- * and fades, the orbit swings toward the centre and its crescent turns. Only
- * the crescent rotates, so the service chips stay upright. These run on
- * the hero section's view timeline (--hero), so they need no JavaScript.
- * Browsers without scroll timelines, and reduced-motion visitors, keep the
- * static hero. Each goes on an element with no other animation, because a
- * second `animation` would replace the load-in one.
+ * Scroll story for the hero. On large screens the hero pins for a stretch of
+ * scrolling (hero-stage plus hero-pin-spacer) while the copy lifts away, the
+ * orbit glides to the centre and grows, its left-side fade clears and the
+ * crescent turns. Then the page scrolls on into "What we build". The
+ * animations run on the page's scroll position, so they need no JavaScript.
+ *
+ * Pinning only happens where the animation can play: browsers with scroll
+ * timelines and visitors without reduced motion. Everyone else gets a hero
+ * that scrolls normally. Each animation sits on an element with no load-in
+ * animation, because a second `animation` would replace the first.
  */
+/* Distance from the viewport centre to the orbit's resting spot. Registered
+   so it animates; a `translate` declaration in the keyframes is dropped by
+   the CSS build. */
+@property --orbit-shift {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --orbit-fade {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 45%;
+}
+
 @keyframes hero-scroll-content {
   to {
     opacity: 0;
     transform: translateY(-64px);
+    visibility: hidden;
   }
 }
 @keyframes hero-scroll-orbit {
   to {
-    transform: translate(-12%, 14%) scale(1.15);
+    --orbit-shift: 0px;
+    --orbit-fade: 0%;
+    opacity: 1;
+    transform: scale(1.15);
   }
 }
 @keyframes hero-scroll-crescent {
   to {
-    transform: rotate(70deg);
+    transform: rotate(120deg);
   }
 }
 
-@utility hero-scroll-timeline {
-  view-timeline-name: --hero;
+/* Centred, then shifted right to rest beside the headline. The scroll story
+   animates the shift back to zero. */
+@utility hero-orbit-position {
+  top: 50%;
+  left: 50%;
+  --orbit-shift: calc(50vw - 182px);
+  translate: calc(var(--orbit-shift) - 50%) -50%;
+  @media (width >= 80rem) {
+    --orbit-shift: calc(50vw - 334px);
+  }
 }
 
-@utility hero-scroll-content {
-  @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      animation: hero-scroll-content linear both;
-      animation-timeline: --hero;
-      animation-range: exit 0% exit 70%;
+/* Fades the orbit's left side so chips pass behind the headline. */
+@utility hero-orbit-fade {
+  mask-image: linear-gradient(
+    to right,
+    transparent calc(var(--orbit-fade) * 0.22),
+    black var(--orbit-fade)
+  );
+}
+
+/* Relative by default so the orbit positions against it; sticky where the
+   story plays. A separate `relative` class would override the sticky. */
+@utility hero-stage {
+  position: relative;
+  @media (width >= 64rem) and (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      position: sticky;
+      top: var(--site-header-height);
     }
   }
 }
 
+/* How long the hero stays pinned, in scroll distance. */
+@utility hero-pin-spacer {
+  display: none;
+  @media (width >= 64rem) and (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      display: block;
+      height: 640px;
+    }
+  }
+}
+
+@utility hero-scroll-content {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      animation: hero-scroll-content linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px 360px;
+    }
+  }
+}
+
+/* Ends when the pin releases. The header is sticky, so the hero pins at
+   once and the pin lasts as long as the spacer is tall. */
 @utility hero-scroll-orbit {
   @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
+    @supports (animation-timeline: scroll()) {
       animation: hero-scroll-orbit linear both;
-      animation-timeline: --hero;
-      animation-range: exit 0% exit 100%;
+      animation-timeline: scroll(root);
+      animation-range: 0px 640px;
     }
   }
 }
 
 @utility hero-scroll-crescent {
   @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
+    @supports (animation-timeline: scroll()) {
       animation: hero-scroll-crescent linear both;
-      animation-timeline: --hero;
-      animation-range: exit 0% exit 100%;
+      animation-timeline: scroll(root);
+      animation-range: 0px 640px;
     }
   }
 }
@@ -224,6 +294,7 @@
   }
   html {
     @apply font-sans;
+    scroll-padding-top: var(--site-header-height);
   }
   body {
     @apply bg-background text-[17px] leading-[1.6] text-foreground antialiased;
