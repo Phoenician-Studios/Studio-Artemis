@@ -5,7 +5,9 @@ const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const blockingImpacts = new Set(["serious", "critical"]);
 
 // Mid-transition colors (a dialog fading in) would fail contrast checks.
-// Endless animations, like loading skeletons, are left running.
+// Endless animations, like loading skeletons, are left running, and so are
+// scroll-driven ones (the hero's exit), which only advance when the page
+// scrolls and would never finish.
 const waitForTransitions = (page: Page) =>
   page.evaluate(() =>
     Promise.all(
@@ -13,6 +15,7 @@ const waitForTransitions = (page: Page) =>
         .getAnimations()
         .filter(
           (animation) =>
+            animation.timeline === document.timeline &&
             animation.effect?.getComputedTiming().endTime !== Infinity,
         )
         // A canceled animation (its element re-rendered) rejects; that's done too.
