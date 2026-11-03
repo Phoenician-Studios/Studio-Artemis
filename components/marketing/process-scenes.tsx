@@ -132,21 +132,24 @@ const LaunchScene = () => (
   </div>
 );
 
+// The booking card overlaps the chat's bottom edge, like a notification
+// arriving, so the scene fits the pinned stage on 720px-tall screens.
 const AnswerScene = () => (
-  <div className="flex flex-col gap-4">
+  <div className="relative pb-12">
     <div data-story-chat="">
       <ChatPreview messages={aiAssistant.conversation} />
     </div>
     <div
       data-story-booked=""
-      className="flex items-center gap-3 rounded-2xl border border-primary bg-primary/10 p-4"
+      className="absolute right-4 bottom-0 left-12 flex items-center gap-2.5 rounded-2xl border border-primary bg-card px-4 py-3 shadow-lg shadow-black/40"
     >
-      <CheckCircleIcon aria-hidden="true" className="size-7 text-primary" />
-      <span className="flex flex-col">
+      <CheckCircleIcon
+        aria-hidden="true"
+        className="size-6 shrink-0 text-primary"
+      />
+      <span className="truncate">
         <span className="font-semibold">Job booked</span>
-        <span className="text-[15px] text-muted-foreground">
-          In your calendar, customer texted
-        </span>
+        <span className="text-muted-foreground"> · Thu 9am</span>
       </span>
     </div>
   </div>

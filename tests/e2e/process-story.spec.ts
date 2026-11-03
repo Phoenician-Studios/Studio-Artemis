@@ -57,6 +57,45 @@ test.describe("process scroll story", () => {
     expect(storyTop).toBe(headerBottom);
   });
 
+  // Steps stack in a fixed-height stage and scrolling drives the timeline,
+  // so anything taller than the stage could never be scrolled into view.
+  for (const viewport of [
+    { width: 1024, height: 720 },
+    { width: 1280, height: 720 },
+  ]) {
+    test(`every step fits inside the pinned stage at ${viewport.width}x${viewport.height}`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, "The story only pins and plays on large screens.");
+      await page.setViewportSize(viewport);
+      await page.goto("/");
+      // The steps only stack into the stage once the story starts playing.
+      await expect(page.locator('[data-story="playing"]')).toBeAttached();
+      await scrollToStory(page);
+      // Measure the resting layout, not the start poses of entrance tweens.
+      await page.addStyleTag({
+        content:
+          "[data-process-step], [data-process-step] * { transform: none !important; }",
+      });
+
+      const overflows = await page.evaluate(() =>
+        Array.from(
+          document.querySelectorAll<HTMLElement>("[data-process-step]"),
+        ).flatMap((step) => {
+          // Relative to the step, so the steps' own slide-in offsets cancel.
+          const box = step.getBoundingClientRect();
+          return Array.from(step.querySelectorAll("*"))
+            .map((element) => element.getBoundingClientRect())
+            .filter((rect) => rect.bottom - box.top > box.height + 1)
+            .map(() => step.dataset.processStep);
+        }),
+      );
+
+      expect([...new Set(overflows)]).toEqual([]);
+    });
+  }
+
   test("shows every step as a readable list for reduced-motion visitors", async ({
     page,
   }) => {

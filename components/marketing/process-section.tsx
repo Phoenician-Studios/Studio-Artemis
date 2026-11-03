@@ -22,7 +22,7 @@ const playing = {
   stage:
     "group-data-[story=playing]/process:h-[calc(100svh-var(--site-header-height))]",
   content:
-    "group-data-[story=playing]/process:h-full group-data-[story=playing]/process:py-10",
+    "group-data-[story=playing]/process:h-full group-data-[story=playing]/process:gap-6 group-data-[story=playing]/process:py-6",
   body: "group-data-[story=playing]/process:grid group-data-[story=playing]/process:min-h-0 group-data-[story=playing]/process:flex-1 group-data-[story=playing]/process:grid-cols-[150px_minmax(0,1fr)] group-data-[story=playing]/process:gap-10",
   rail: "hidden group-data-[story=playing]/process:block",
   steps: "group-data-[story=playing]/process:relative",
