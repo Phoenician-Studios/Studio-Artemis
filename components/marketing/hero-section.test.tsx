@@ -38,7 +38,7 @@ describe("HeroSection", () => {
 
     expect(screen.getByRole("link", { name: "See our work" })).toHaveAttribute(
       "href",
-      "/#work",
+      "/work",
     );
   });
 });

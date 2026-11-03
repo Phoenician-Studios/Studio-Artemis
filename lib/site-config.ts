@@ -5,7 +5,7 @@ import {
   Squares2X2Icon,
 } from "@heroicons/react/24/outline";
 import type { IconComponent } from "@/lib/content/types";
-import { homeSectionHref, routes } from "@/lib/routes";
+import { routes } from "@/lib/routes";
 
 export type NavLink = {
   label: string;
@@ -25,10 +25,10 @@ export const siteConfig = {
 } as const;
 
 export const mainNavLinks: readonly NavLink[] = [
-  { label: "Services", href: homeSectionHref("services") },
-  { label: "Work", href: homeSectionHref("work") },
-  { label: "AI assistants", href: homeSectionHref("ai") },
-  { label: "Pricing", href: homeSectionHref("pricing") },
+  { label: "Services", href: routes.services },
+  { label: "Work", href: routes.work },
+  { label: "AI assistants", href: routes.aiAssistants },
+  { label: "Pricing", href: routes.pricing },
   { label: "Blog", href: routes.blog },
 ];
 
