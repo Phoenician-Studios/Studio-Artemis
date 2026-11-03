@@ -45,6 +45,13 @@
   --input: var(--border-strong);
   --ring: var(--arrow-mint);
   --radius: 1rem;
+
+  /* The sticky site header's height. The pinned hero sits under it and
+     in-page anchors scroll clear of it. */
+  --site-header-height: 5rem;
+  @media (width >= 40rem) {
+    --site-header-height: 6rem;
+  }
 }
 
 @theme inline {
@@ -158,12 +165,138 @@
   }
 }
 
+/*
+ * Scroll story for the hero. On large screens the hero pins for a stretch of
+ * scrolling (hero-stage plus hero-pin-spacer) while the copy lifts away, the
+ * orbit glides to the centre and grows, its left-side fade clears and the
+ * crescent turns. Then the page scrolls on into "What we build". The
+ * animations run on the page's scroll position, so they need no JavaScript.
+ *
+ * The whole story (pin and animations) shares one condition: a large screen
+ * at least 640px tall, so the hero copy and its buttons fit under the header
+ * while pinned; scroll timeline support; and no reduced motion. Anywhere else
+ * the hero scrolls normally and nothing fades, so its buttons are always
+ * reachable. Each animation sits on an element with no load-in animation,
+ * because a second `animation` would replace the first.
+ */
+/* Distance from the viewport centre to the orbit's resting spot. Registered
+   so it animates; a `translate` declaration in the keyframes is dropped by
+   the CSS build. */
+@property --orbit-shift {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --orbit-fade {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 45%;
+}
+
+@keyframes hero-scroll-content {
+  to {
+    opacity: 0;
+    transform: translateY(-64px);
+    visibility: hidden;
+  }
+}
+@keyframes hero-scroll-orbit {
+  to {
+    --orbit-shift: 0px;
+    --orbit-fade: 0%;
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+@keyframes hero-scroll-crescent {
+  to {
+    transform: rotate(120deg);
+  }
+}
+
+/* Centred, then shifted right to rest beside the headline. The scroll story
+   animates the shift back to zero. */
+@utility hero-orbit-position {
+  top: 50%;
+  left: 50%;
+  --orbit-shift: calc(50vw - 182px);
+  translate: calc(var(--orbit-shift) - 50%) -50%;
+  @media (width >= 80rem) {
+    --orbit-shift: calc(50vw - 334px);
+  }
+}
+
+/* Fades the orbit's left side so chips pass behind the headline. */
+@utility hero-orbit-fade {
+  mask-image: linear-gradient(
+    to right,
+    transparent calc(var(--orbit-fade) * 0.22),
+    black var(--orbit-fade)
+  );
+}
+
+/* Relative by default so the orbit positions against it; sticky where the
+   story plays. A separate `relative` class would override the sticky. */
+@utility hero-stage {
+  position: relative;
+  @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      position: sticky;
+      top: var(--site-header-height);
+    }
+  }
+}
+
+/* How long the hero stays pinned, in scroll distance. */
+@utility hero-pin-spacer {
+  display: none;
+  @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      display: block;
+      height: 640px;
+    }
+  }
+}
+
+@utility hero-scroll-content {
+  @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      animation: hero-scroll-content linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px 360px;
+    }
+  }
+}
+
+/* Ends when the pin releases. The header is sticky, so the hero pins at
+   once and the pin lasts as long as the spacer is tall. */
+@utility hero-scroll-orbit {
+  @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      animation: hero-scroll-orbit linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px 640px;
+    }
+  }
+}
+
+@utility hero-scroll-crescent {
+  @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      animation: hero-scroll-crescent linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px 640px;
+    }
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   html {
     @apply font-sans;
+    scroll-padding-top: var(--site-header-height);
   }
   body {
     @apply bg-background text-[17px] leading-[1.6] text-foreground antialiased;

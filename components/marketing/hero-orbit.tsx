@@ -11,8 +11,8 @@ type OrbitRing = {
 };
 
 const orbitRings: readonly OrbitRing[] = [
-  { className: "inset-5", reverse: false, slots: ["top", "left"] },
-  { className: "inset-32", reverse: true, slots: ["bottom", "right"] },
+  { className: "inset-[2.2%]", reverse: false, slots: ["top", "left"] },
+  { className: "inset-[14.2%]", reverse: true, slots: ["bottom", "right"] },
 ];
 
 const slotPosition: Record<OrbitSlot, string> = {
@@ -45,12 +45,13 @@ type HeroOrbitProps = {
 export const HeroOrbit = ({ className }: HeroOrbitProps) => (
   <div
     aria-hidden="true"
-    className={cn("pointer-events-none size-[900px]", className)}
+    data-hero-orbit=""
+    className={cn("pointer-events-none aspect-square", className)}
   >
     <svg
       viewBox="0 0 900 900"
       fill="none"
-      className="absolute inset-0 size-full"
+      className="absolute inset-0 size-full hero-scroll-crescent"
     >
       <circle cx="450" cy="450" r="430" className="stroke-border" />
       <circle cx="450" cy="450" r="320" className="stroke-border" />
