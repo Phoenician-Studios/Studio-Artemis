@@ -40,6 +40,7 @@ export default defineConfig({
       env: {
         ...inheritedEnv,
         STRIPE_SECRET_KEY: "sk_test_e2e",
+        NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_e2e",
         STRIPE_API_URL: fakeStripeUrl,
       },
       reuseExistingServer: !process.env.CI,

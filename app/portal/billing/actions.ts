@@ -8,6 +8,7 @@ import {
   getBillingService,
   NoBillingAccountError,
 } from "@/lib/services/billing-service";
+import type { PlanCheckoutAction } from "@/components/billing/plan-checkout-button";
 import type { ActionResult } from "@/lib/types/action-result";
 import { planCheckoutSchema } from "@/lib/validation/billing";
 
@@ -19,12 +20,14 @@ const noBillingAccountMessage =
 const billingUnavailableMessage =
   "We couldn't reach our payment provider. Please try again in a moment.";
 
-const failure = (message: string): ActionResult => ({
+type ActionFailure = Extract<ActionResult, { status: "error" }>;
+
+const failure = (message: string): ActionFailure => ({
   status: "error",
   message,
 });
 
-const failureFor = (error: unknown): ActionResult => {
+const failureFor = (error: unknown): ActionFailure => {
   if (error instanceof AlreadySubscribedError) {
     return failure(alreadySubscribedMessage);
   }
@@ -35,25 +38,23 @@ const failureFor = (error: unknown): ActionResult => {
   return failure(billingUnavailableMessage);
 };
 
-// Success leaves the site for Stripe, so only failures are returned. The
-// redirect sits outside the try because it works by throwing.
+// The client secret lets Stripe.js mount Checkout on the billing page.
 export const startPlanCheckout = async (
   plan: unknown,
-): Promise<ActionResult> => {
+): ReturnType<PlanCheckoutAction> => {
   const user = await requireUser(routes.portalBilling);
   const parsed = planCheckoutSchema.safeParse(plan);
   if (!parsed.success) return failure(unknownPlanMessage);
 
-  let checkoutUrl: string;
   try {
-    ({ url: checkoutUrl } = await getBillingService().startPlanCheckout({
+    const { clientSecret } = await getBillingService().startPlanCheckout({
       uid: user.uid,
       plan: parsed.data,
-    }));
+    });
+    return { status: "success", clientSecret };
   } catch (error) {
     return failureFor(error);
   }
-  redirect(checkoutUrl);
 };
 
 export const openCustomerPortal = async (): Promise<ActionResult> => {

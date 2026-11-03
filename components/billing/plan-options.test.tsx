@@ -1,9 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { PlanOptions } from "@/components/billing/plan-options";
-import type { ActionResult } from "@/lib/types/action-result";
+import type { PlanCheckoutAction } from "@/components/billing/plan-checkout-button";
 
-const checkout = async (): Promise<ActionResult> => ({ status: "success" });
+const checkout: PlanCheckoutAction = async () => ({
+  status: "success",
+  clientSecret: "cs_secret",
+});
 
 describe("PlanOptions", () => {
   it("lists each plan with its price and a subscribe button", () => {

@@ -35,7 +35,7 @@ const clientEnvSchema = z.object({
   NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: optionalString(),
   NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: optionalString(),
   NEXT_PUBLIC_FIREBASE_APP_ID: optionalString(),
-  // Unused until a page embeds Stripe.js; Checkout runs on Stripe's domain.
+  // Mounts embedded plan Checkout on the billing page.
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: optionalString(),
 });
 

@@ -28,11 +28,16 @@ export type StripeApi = {
 
 export type CheckoutLink = { id: string; url: string };
 
+// Mounted on our own page by Stripe.js instead of redirecting to Stripe.
+export type EmbeddedCheckout = { id: string; clientSecret: string };
+
 type ReturnUrls = { successUrl: string; cancelUrl: string };
 
 type NewCustomer = { uid: string; email: string; name: string | null };
 
-type SubscriptionCheckout = ReturnUrls & {
+type SubscriptionCheckout = {
+  // Embedded Checkout has no cancel URL: the client just closes it.
+  returnUrl: string;
   customerId: string;
   uid: string;
   plan: SubscriptionPlan;
@@ -89,6 +94,16 @@ const planCheckoutWindow = (now: Date) => {
     index,
     expiresAt: (index + 2) * planCheckoutWindowSeconds,
   };
+};
+
+const toEmbeddedCheckout = ({
+  id,
+  client_secret: clientSecret,
+}: Stripe.Checkout.Session): EmbeddedCheckout => {
+  if (!clientSecret) {
+    throw new Error(`Checkout Session ${id} has no client secret.`);
+  }
+  return { id, clientSecret };
 };
 
 const toCheckoutLink = ({ id, url }: Stripe.Checkout.Session): CheckoutLink => {
@@ -159,7 +174,13 @@ export const createStripeGateway = ({
       customer: customerId,
       status: "open",
     });
-    return openSessions.find((session) => session.metadata?.plan === plan);
+    // Hosted sessions from before the switch to embedded can't be mounted.
+    return openSessions.find(
+      (session) =>
+        session.metadata?.plan === plan &&
+        session.ui_mode === "embedded_page" &&
+        Boolean(session.client_secret),
+    );
   };
 
   // An unfinished Checkout for the same plan is reused, so a second tab can't
@@ -170,11 +191,10 @@ export const createStripeGateway = ({
     uid,
     plan,
     purchaseNumber,
-    successUrl,
-    cancelUrl,
-  }: SubscriptionCheckout): Promise<CheckoutLink> => {
+    returnUrl,
+  }: SubscriptionCheckout): Promise<EmbeddedCheckout> => {
     const openCheckout = await findOpenPlanCheckout(customerId, plan);
-    if (openCheckout) return toCheckoutLink(openCheckout);
+    if (openCheckout) return toEmbeddedCheckout(openCheckout);
 
     const priceIds = await findPriceIds(checkoutLookupKeysFor(plan));
     const metadata = { uid, plan };
@@ -183,20 +203,21 @@ export const createStripeGateway = ({
     const session = await stripe.checkout.sessions.create(
       {
         mode: "subscription",
+        ui_mode: "embedded_page",
         customer: customerId,
         client_reference_id: uid,
         line_items: priceIds.map((price) => ({ price, quantity: 1 })),
         metadata,
         subscription_data: { metadata },
-        success_url: successUrl,
-        cancel_url: cancelUrl,
+        return_url: returnUrl,
         expires_at: checkoutWindow.expiresAt,
       },
       {
-        idempotencyKey: `plan-checkout-${uid}-${plan}-${purchaseNumber}-${checkoutWindow.index}`,
+        // Prefixed so a replay never collides with an older hosted session.
+        idempotencyKey: `embedded-plan-checkout-${uid}-${plan}-${purchaseNumber}-${checkoutWindow.index}`,
       },
     );
-    return toCheckoutLink(session);
+    return toEmbeddedCheckout(session);
   };
 
   const createPaymentCheckout = async ({
