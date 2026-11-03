@@ -60,7 +60,7 @@ export const caseStudies: readonly CaseStudy[] = [
       "A team builder for soccer groups: players set their availability and profiles, admins build balanced teams. Web app plus native iOS and Android app.",
     screenshot: {
       src: soccervilleScreenshot,
-      alt: "Soccerville match page with players split into balanced teams",
+      alt: "Three Soccerville phone screens: sign-in, a match page with the RSVP headcount, and players split into balanced teams on a pitch",
     },
   },
   {
