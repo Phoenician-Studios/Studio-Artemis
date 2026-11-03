@@ -18,11 +18,14 @@ export const HeroSection = () => (
   <section
     id="top"
     aria-labelledby={headingIdFor("top")}
-    className="relative overflow-clip"
+    className="relative overflow-clip hero-scroll-timeline"
   >
     {/* The fade lets chips pass "behind" the headline instead of over it. */}
-    <HeroOrbit className="absolute -top-40 -right-72 hidden [mask-image:linear-gradient(to_right,transparent_15%,black_50%)] opacity-70 lg:block xl:-right-24" />
-    <Container className="relative flex flex-col gap-6 pt-10 pb-12 sm:gap-7 sm:pt-16 sm:pb-20 lg:pt-24 lg:pb-28">
+    <HeroOrbit className="absolute top-1/2 -right-32 hidden w-[620px] -translate-y-1/2 hero-scroll-orbit [mask-image:linear-gradient(to_right,transparent_10%,black_45%)] opacity-70 lg:block xl:right-6" />
+    <Container
+      data-hero-content=""
+      className="relative flex hero-scroll-content flex-col gap-6 pt-10 pb-12 sm:gap-7 sm:pt-16 sm:pb-20 lg:pt-24 lg:pb-28"
+    >
       <Eyebrow
         style={delayStyle(heroCopyDelay.eyebrow)}
         className="motion-safe:animate-hero-fade-up"

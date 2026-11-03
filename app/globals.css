@@ -158,6 +158,66 @@
   }
 }
 
+/*
+ * Scroll-driven hero exit. As the hero scrolls off the top, the copy drifts up
+ * and fades, the orbit swings toward the centre and its crescent turns. Only
+ * the crescent rotates, so the service chips stay upright. These run on
+ * the hero section's view timeline (--hero), so they need no JavaScript.
+ * Browsers without scroll timelines, and reduced-motion visitors, keep the
+ * static hero. Each goes on an element with no other animation, because a
+ * second `animation` would replace the load-in one.
+ */
+@keyframes hero-scroll-content {
+  to {
+    opacity: 0;
+    transform: translateY(-64px);
+  }
+}
+@keyframes hero-scroll-orbit {
+  to {
+    transform: translate(-12%, 14%) scale(1.15);
+  }
+}
+@keyframes hero-scroll-crescent {
+  to {
+    transform: rotate(70deg);
+  }
+}
+
+@utility hero-scroll-timeline {
+  view-timeline-name: --hero;
+}
+
+@utility hero-scroll-content {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: hero-scroll-content linear both;
+      animation-timeline: --hero;
+      animation-range: exit 0% exit 70%;
+    }
+  }
+}
+
+@utility hero-scroll-orbit {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: hero-scroll-orbit linear both;
+      animation-timeline: --hero;
+      animation-range: exit 0% exit 100%;
+    }
+  }
+}
+
+@utility hero-scroll-crescent {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: hero-scroll-crescent linear both;
+      animation-timeline: --hero;
+      animation-range: exit 0% exit 100%;
+    }
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
