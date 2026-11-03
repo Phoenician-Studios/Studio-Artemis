@@ -93,7 +93,9 @@ test.describe("hero scroll effect", () => {
     await page.setViewportSize({ width: 1280, height: 600 });
     await page.goto("/");
 
-    const cta = page.getByRole("link", { name: "Book a free discovery call" });
+    const cta = page
+      .locator("#top")
+      .getByRole("link", { name: "Book a free discovery call" });
     await cta.scrollIntoViewIfNeeded();
 
     await expect(cta).toBeVisible();

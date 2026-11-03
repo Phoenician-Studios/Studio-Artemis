@@ -33,6 +33,7 @@ export const blogPostHref = (slug: string) =>
 
 export const homeSectionIds = [
   "services",
+  "process",
   "help",
   "work",
   "industries",

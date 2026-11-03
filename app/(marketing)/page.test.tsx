@@ -19,6 +19,7 @@ describe("HomePage", () => {
     ).toEqual([
       "top",
       "services",
+      "process",
       "help",
       "work",
       "industries",
