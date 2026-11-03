@@ -50,6 +50,7 @@ const guestRequest: ProjectRequest = {
 };
 
 const checkoutLink = { id: "cs_1", url: "https://checkout.stripe.com/c/cs_1" };
+const embeddedCheckout = { id: "cs_1", clientSecret: "cs_1_secret" };
 
 const now = new Date("2026-11-01T12:00:00.000Z");
 
@@ -74,7 +75,7 @@ const setup = ({
   const stripe = {
     createCustomer: vi.fn().mockResolvedValue("cus_new"),
     createRequestCustomer: vi.fn().mockResolvedValue("cus_guest"),
-    createSubscriptionCheckout: vi.fn().mockResolvedValue(checkoutLink),
+    createSubscriptionCheckout: vi.fn().mockResolvedValue(embeddedCheckout),
     createPaymentCheckout: vi.fn().mockResolvedValue(checkoutLink),
     createPortalSession: vi
       .fn()
@@ -124,12 +125,12 @@ beforeEach(() => {
 
 describe("startPlanCheckout", () => {
   it("creates a Stripe customer on first checkout and saves its id", async () => {
-    const link = await context.service.startPlanCheckout({
+    const checkout = await context.service.startPlanCheckout({
       uid: "client-uid",
       plan: "care_pro",
     });
 
-    expect(link).toEqual(checkoutLink);
+    expect(checkout).toEqual(embeddedCheckout);
     expect(context.stripe.createCustomer).toHaveBeenCalledWith({
       uid: "client-uid",
       email: "ada@example.com",
@@ -144,8 +145,7 @@ describe("startPlanCheckout", () => {
       uid: "client-uid",
       plan: "care_pro",
       purchaseNumber: 1,
-      successUrl: urls.checkoutSuccess,
-      cancelUrl: urls.checkoutCancel,
+      returnUrl: urls.checkoutSuccess,
     });
   });
 
@@ -184,7 +184,7 @@ describe("startPlanCheckout", () => {
         uid: "client-uid",
         plan: "care_pro",
       }),
-    ).resolves.toEqual(checkoutLink);
+    ).resolves.toEqual(embeddedCheckout);
     // A new purchase number, so Stripe can't replay the earlier Checkout.
     expect(context.stripe.createSubscriptionCheckout).toHaveBeenCalledWith(
       expect.objectContaining({ purchaseNumber: 2 }),
@@ -199,7 +199,7 @@ describe("startPlanCheckout", () => {
         uid: "client-uid",
         plan: "ai_assistant",
       }),
-    ).resolves.toEqual(checkoutLink);
+    ).resolves.toEqual(embeddedCheckout);
   });
 
   it("fails clearly when the signed-in user has no profile", async () => {

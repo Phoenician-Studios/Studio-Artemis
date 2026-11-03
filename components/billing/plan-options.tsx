@@ -1,11 +1,13 @@
-import { BillingActionButton } from "@/components/billing/billing-action-button";
+import {
+  PlanCheckoutButton,
+  type PlanCheckoutAction,
+} from "@/components/billing/plan-checkout-button";
 import { Badge } from "@/components/ui/badge";
 import type { PlanOffer } from "@/lib/content/plan-offers";
-import type { ActionResult } from "@/lib/types/action-result";
 import type { SubscriptionPlan } from "@/lib/types/models";
 
 export type PlanOption = PlanOffer & {
-  checkout: () => Promise<ActionResult>;
+  checkout: PlanCheckoutAction;
 };
 
 type PlanOptionsProps = {
@@ -38,10 +40,10 @@ export const PlanOptions = ({
               Current plan
             </Badge>
           ) : (
-            <BillingActionButton action={checkout}>
+            <PlanCheckoutButton planName={name} checkout={checkout}>
               <span className="sr-only">Subscribe to {name}</span>
               <span aria-hidden>Subscribe</span>
-            </BillingActionButton>
+            </PlanCheckoutButton>
           )}
         </li>
       ))}

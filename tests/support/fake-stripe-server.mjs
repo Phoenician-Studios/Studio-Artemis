@@ -40,6 +40,7 @@ const routes = {
       id,
       object: "checkout.session",
       url: `https://checkout.stripe.com/c/pay/${id}`,
+      client_secret: `${id}_secret_e2e`,
     };
   },
 };

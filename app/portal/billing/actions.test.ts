@@ -35,15 +35,17 @@ beforeEach(() => {
 });
 
 describe("startPlanCheckout", () => {
-  it("sends the signed-in client to Stripe Checkout for the plan", async () => {
+  it("returns the client secret of an embedded Checkout for the plan", async () => {
     billing.startPlanCheckout.mockResolvedValue({
       id: "cs_1",
-      url: "https://checkout.stripe.com/c/cs_1",
+      clientSecret: "cs_1_secret",
     });
 
-    await expect(startPlanCheckout("care_pro")).rejects.toThrow(
-      "NEXT_REDIRECT https://checkout.stripe.com/c/cs_1",
-    );
+    expect(await startPlanCheckout("care_pro")).toEqual({
+      status: "success",
+      clientSecret: "cs_1_secret",
+    });
+    expect(redirect).not.toHaveBeenCalled();
     expect(billing.startPlanCheckout).toHaveBeenCalledWith({
       uid: "client-uid",
       plan: "care_pro",

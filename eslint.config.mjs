@@ -56,13 +56,19 @@ const eslintConfig = defineConfig([
               group: [
                 "@/lib/repositories/*",
                 "@/lib/firebase/*",
-                "@/lib/stripe/*",
                 "firebase",
                 "firebase/*",
                 "firebase-admin",
                 "firebase-admin/*",
-                "stripe",
               ],
+              message:
+                "Components must not touch repositories or SDKs. Call a service from a route or server action instead.",
+            },
+            {
+              // Anchored, unlike a gitignore-style "stripe" entry, which would
+              // match any "stripe" folder. Stripe.js runs in the browser by
+              // design, so its loader is the one module components may import.
+              regex: "^(stripe(/|$)|@/lib/stripe/(?!browser$))",
               message:
                 "Components must not touch repositories or SDKs. Call a service from a route or server action instead.",
             },

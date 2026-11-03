@@ -27,6 +27,7 @@ const fakeStripe = () => ({
       create: vi.fn().mockResolvedValue({
         id: "cs_test_1",
         url: "https://checkout.stripe.com/c/pay/cs_test_1",
+        client_secret: "cs_test_1_secret",
       }),
     },
   },
@@ -112,18 +113,20 @@ describe("endSubscriptionAt", () => {
 });
 
 describe("createSubscriptionCheckout", () => {
-  it("checks out the plan's prices, found by lookup key", async () => {
-    const link = await gateway.createSubscriptionCheckout({
-      customerId: "cus_1",
-      uid: "client-uid",
-      plan: "ai_assistant",
-      purchaseNumber: 1,
-      ...urls,
-    });
+  const planCheckout = {
+    customerId: "cus_1",
+    uid: "client-uid",
+    plan: "ai_assistant",
+    purchaseNumber: 1,
+    returnUrl: urls.successUrl,
+  } as const;
 
-    expect(link).toEqual({
+  it("starts an embedded Checkout for the plan's prices, found by lookup key", async () => {
+    const checkout = await gateway.createSubscriptionCheckout(planCheckout);
+
+    expect(checkout).toEqual({
       id: "cs_test_1",
-      url: "https://checkout.stripe.com/c/pay/cs_test_1",
+      clientSecret: "cs_test_1_secret",
     });
     expect(stripe.prices.list).toHaveBeenCalledWith({
       lookup_keys: ["ai_assistant"],
@@ -132,6 +135,7 @@ describe("createSubscriptionCheckout", () => {
     expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
       {
         mode: "subscription",
+        ui_mode: "embedded_page",
         customer: "cus_1",
         client_reference_id: "client-uid",
         line_items: [{ price: "price_ai", quantity: 1 }],
@@ -139,39 +143,43 @@ describe("createSubscriptionCheckout", () => {
         subscription_data: {
           metadata: { uid: "client-uid", plan: "ai_assistant" },
         },
-        success_url: urls.successUrl,
-        cancel_url: urls.cancelUrl,
+        return_url: urls.successUrl,
         expires_at: planCheckoutExpiresAt,
       },
-      { idempotencyKey: "plan-checkout-client-uid-ai_assistant-1-996408" },
+      {
+        idempotencyKey:
+          "embedded-plan-checkout-client-uid-ai_assistant-1-996408",
+      },
     );
   });
 
-  it("reuses the client's open Checkout for the same plan", async () => {
+  it("reuses the client's open embedded Checkout for the same plan", async () => {
     stripe.checkout.sessions.list.mockResolvedValue({
       data: [
         {
           id: "cs_other",
-          url: "https://x/other",
+          client_secret: "other_secret",
+          ui_mode: "embedded_page",
           metadata: { plan: "care_pro" },
         },
         {
+          id: "cs_hosted",
+          client_secret: null,
+          ui_mode: "hosted_page",
+          metadata: { plan: "ai_assistant" },
+        },
+        {
           id: "cs_open",
-          url: "https://x/open",
+          client_secret: "open_secret",
+          ui_mode: "embedded_page",
           metadata: { plan: "ai_assistant" },
         },
       ],
     });
 
-    const link = await gateway.createSubscriptionCheckout({
-      customerId: "cus_1",
-      uid: "client-uid",
-      plan: "ai_assistant",
-      purchaseNumber: 1,
-      ...urls,
-    });
+    const checkout = await gateway.createSubscriptionCheckout(planCheckout);
 
-    expect(link).toEqual({ id: "cs_open", url: "https://x/open" });
+    expect(checkout).toEqual({ id: "cs_open", clientSecret: "open_secret" });
     expect(stripe.checkout.sessions.list).toHaveBeenCalledWith({
       customer: "cus_1",
       status: "open",
@@ -181,15 +189,13 @@ describe("createSubscriptionCheckout", () => {
 
   it("uses a fresh key for the next purchase of a plan bought before", async () => {
     await gateway.createSubscriptionCheckout({
-      customerId: "cus_1",
-      uid: "client-uid",
+      ...planCheckout,
       plan: "care_pro",
       purchaseNumber: 2,
-      ...urls,
     });
 
     expect(stripe.checkout.sessions.create.mock.calls[0]?.[1]).toEqual({
-      idempotencyKey: "plan-checkout-client-uid-care_pro-2-996408",
+      idempotencyKey: "embedded-plan-checkout-client-uid-care_pro-2-996408",
     });
   });
 
@@ -197,13 +203,7 @@ describe("createSubscriptionCheckout", () => {
     stripe.prices.list.mockResolvedValue({ data: [] });
 
     await expect(
-      gateway.createSubscriptionCheckout({
-        customerId: "cus_1",
-        uid: "client-uid",
-        plan: "care_pro",
-        purchaseNumber: 1,
-        ...urls,
-      }),
+      gateway.createSubscriptionCheckout({ ...planCheckout, plan: "care_pro" }),
     ).rejects.toThrow(CatalogPriceMissingError);
   });
 });

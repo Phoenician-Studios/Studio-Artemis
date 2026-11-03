@@ -25,6 +25,7 @@ import { isTestModeSecretKey } from "@/lib/stripe/client";
 import {
   getStripeGateway,
   type CheckoutLink,
+  type EmbeddedCheckout,
   type StripeGateway,
 } from "@/lib/stripe/stripe-gateway";
 import type {
@@ -144,14 +145,15 @@ export const createBillingService = ({
 
   const startPlanCheckout = async (
     checkout: PlanCheckout,
-  ): Promise<CheckoutLink> => {
+  ): Promise<EmbeddedCheckout> => {
     const purchaseNumber = await nextPurchaseNumber(checkout);
     const customerId = await ensureCustomerId(checkout.uid);
     return stripe.createSubscriptionCheckout({
       ...checkout,
       purchaseNumber,
       customerId,
-      ...checkoutReturnUrls,
+      // Embedded Checkout has no cancel step; closing the dialog abandons it.
+      returnUrl: urls.checkoutSuccess,
     });
   };
 
