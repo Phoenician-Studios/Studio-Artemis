@@ -80,6 +80,84 @@
   --radius-2xl: calc(var(--radius) * 1.5);
 }
 
+/*
+ * Motion. One easing (--ease-settle) for everything that settles into place.
+ * The hero's durations are mirrored in components/marketing/hero-timeline.ts,
+ * which sequences them; change both together. Every animation is applied through
+ * `motion-safe:`, so reduced-motion visitors get the resting state at once.
+ * Animations only move transform and opacity, and use `both` fill so the
+ * element holds its start pose through any delay.
+ */
+@theme {
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-hero-rise: hero-rise 700ms var(--ease-settle) both;
+  --animate-hero-fade-up: hero-fade-up 600ms var(--ease-settle) both;
+  --animate-hero-draw: hero-draw 1200ms var(--ease-settle) both;
+  --animate-hero-arrow-x: hero-arrow-x 900ms linear both;
+  --animate-hero-arrow-y: hero-arrow-y 900ms var(--ease-settle) both;
+  --animate-hero-ripple: hero-ripple 900ms ease-out both;
+  --animate-orbit: orbit 60s linear infinite;
+  --animate-orbit-reverse: orbit 60s linear infinite reverse;
+
+  @keyframes hero-rise {
+    from {
+      transform: translateY(110%);
+    }
+  }
+  @keyframes hero-fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+  /* Paths drawn with this need pathLength="1" and stroke-dasharray: 1. */
+  @keyframes hero-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  /* The arrow's flight is two axes on nested elements: a steady horizontal
+     glide and an easing vertical climb, which together trace an arc. */
+  @keyframes hero-arrow-x {
+    from {
+      transform: translateX(-55vw);
+    }
+  }
+  @keyframes hero-arrow-y {
+    0% {
+      opacity: 0;
+      transform: translateY(32vh) rotate(-35deg);
+    }
+    15%,
+    85% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(0) rotate(0deg);
+    }
+  }
+  @keyframes hero-ripple {
+    0% {
+      opacity: 0.9;
+      transform: scale(0.2);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(3.2);
+    }
+  }
+  @keyframes orbit {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { HeroSection } from "@/components/marketing/hero-section";
+import { services } from "@/lib/content/services";
 
 describe("HeroSection", () => {
   it("renders the page heading", () => {
@@ -12,6 +13,16 @@ describe("HeroSection", () => {
         name: "We build software that hits the mark.",
       }),
     ).toBeInTheDocument();
+  });
+
+  it("orbits the services around the hero as decoration only", () => {
+    render(<HeroSection />);
+
+    for (const service of services) {
+      expect(
+        screen.getByText(service.title).closest('[aria-hidden="true"]'),
+      ).not.toBeNull();
+    }
   });
 
   it("links the primary CTA to the Start a project page", () => {
