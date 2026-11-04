@@ -70,7 +70,7 @@ export const caseStudies: readonly CaseStudy[] = [
       "Know whose night it is for bedtime reading. Families rotate reading nights, share a book library, log what they read and get calendar invites.",
     screenshot: {
       src: storyTurnScreenshot,
-      alt: "StoryTurn home page showing tonight's reader and the books lined up",
+      alt: "StoryTurn reading schedule split diagonally between its light and dark themes, showing Alex and Jordan alternating nights over the next two weeks",
     },
   },
   {
