@@ -1,4 +1,5 @@
 import type { StaticImageData } from "next/image";
+import cenkReklamScreenshot from "@/public/images/work/cenk-reklam.webp";
 import coffeeShopScreenshot from "@/public/images/work/coffee-shop.webp";
 import originSupplyPartnersScreenshot from "@/public/images/work/origin-supply-partners.webp";
 import soccervilleScreenshot from "@/public/images/work/soccerville.webp";
@@ -40,6 +41,16 @@ export const caseStudies: readonly CaseStudy[] = [
     screenshot: {
       src: originSupplyPartnersScreenshot,
       alt: "Origin Supply Partners home page with an illustrated factory line beside the headline",
+    },
+  },
+  {
+    title: "Cenk Reklam",
+    category: "Bilingual business website",
+    summary:
+      "A website for a sign workshop in İzmir: channel letters, illuminated signs, vehicle wraps and window graphics. Turkish and English, with light and dark themes.",
+    screenshot: {
+      src: cenkReklamScreenshot,
+      alt: "Cenk Reklam home page side by side: the Turkish site in the light theme and the English site in the dark theme, each with a glowing CENK channel-letter sign",
     },
   },
   {

@@ -33,6 +33,16 @@ describe("WorkSection", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows Cenk Reklam as a bilingual business website", () => {
+    render(<WorkSection />);
+
+    expect(
+      within(getCaseStudyArticle("Cenk Reklam")).getByText(
+        "Bilingual business website",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("renders every case study with its category and summary", () => {
     render(<WorkSection />);
 
