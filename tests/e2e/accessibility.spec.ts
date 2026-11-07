@@ -23,7 +23,6 @@ const publicPages = [
     path: "/ai-assistants",
     heading: "An assistant that answers when you can't",
   },
-  { path: "/pricing", heading: "Pricing you can plan around" },
   { path: "/start-project", heading: "What are we building?" },
   { path: "/privacy", heading: "Privacy Policy" },
   { path: "/terms", heading: "Terms of Service" },

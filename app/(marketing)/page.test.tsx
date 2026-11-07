@@ -24,7 +24,6 @@ describe("HomePage", () => {
       "work",
       "industries",
       "ai",
-      "pricing",
       "contact",
     ]);
   });

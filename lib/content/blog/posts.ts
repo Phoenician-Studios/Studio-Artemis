@@ -1,6 +1,4 @@
 import type { BlogPost } from "@/lib/content/blog/types";
-import { monthlyPriceOf } from "@/lib/content/plan-offers";
-import { tierPrice } from "@/lib/content/pricing";
 
 const landingPageOrWebsite: BlogPost = {
   slug: "landing-page-or-full-website",
@@ -175,7 +173,7 @@ const websiteCost: BlogPost = {
       blocks: [
         {
           kind: "paragraph",
-          text: `We publish our prices because small business owners shouldn't have to guess. A one-page site starts at ${tierPrice("Landing page")}, a full business site at ${tierPrice("Business site")}, and there is a pay-monthly option with nothing down. You own what we build.`,
+          text: "We give every project a fixed quote before work starts, so you know the cost up front. We build everything from a one-page site to a full business site, there is a pay-monthly option with nothing down, and you own what we build.",
         },
       ],
     },
@@ -338,7 +336,7 @@ const aiReceptionist: BlogPost = {
         },
         {
           kind: "paragraph",
-          text: `Our AI Assistant is ${monthlyPriceOf("ai_assistant")} with no setup fee. We set it up around your services and connect it to your calendar.`,
+          text: "Our AI Assistant has no setup fee. We set it up around your services and connect it to your calendar.",
         },
       ],
     },

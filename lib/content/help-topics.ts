@@ -12,7 +12,7 @@ export const helpTopics: readonly FeatureItem[] = [
   {
     title: "Your first website",
     description:
-      "Never had a site? Start with one clean page for $250 and add more as the business grows.",
+      "Never had a site? Start with one clean page and add more as the business grows.",
     icon: RocketLaunchIcon,
   },
   {

@@ -13,7 +13,6 @@ const expectedLinks = [
   ["Services", "/services"],
   ["Work", "/work"],
   ["AI assistants", "/ai-assistants"],
-  ["Pricing", "/pricing"],
   ["Blog", "/blog"],
   ["(256) 581-1214", "tel:+12565811214"],
   ["Sign in", "/sign-in"],
@@ -64,7 +63,7 @@ describe("SiteHeader", () => {
 
     await user.click(screen.getByRole("button", { name: "Open menu" }));
     const menu = screen.getByRole("dialog", { name: "Menu" });
-    await user.click(within(menu).getByRole("link", { name: "Pricing" }));
+    await user.click(within(menu).getByRole("link", { name: "Blog" }));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });

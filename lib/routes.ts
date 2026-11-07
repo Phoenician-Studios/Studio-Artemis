@@ -6,7 +6,6 @@ export const routes = {
   services: "/services",
   work: "/work",
   aiAssistants: "/ai-assistants",
-  pricing: "/pricing",
   startProject: "/start-project",
   privacy: "/privacy",
   terms: "/terms",
@@ -42,7 +41,6 @@ export const homeSectionIds = [
   "work",
   "industries",
   "ai",
-  "pricing",
 ] as const;
 
 export type HomeSectionId = (typeof homeSectionIds)[number];
