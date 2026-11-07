@@ -7,7 +7,7 @@ import {
 } from "@/lib/stripe/catalog";
 
 describe("catalog", () => {
-  it("prices the plans as the pricing section and Terms describe them", () => {
+  it("prices the plans as the Terms describe them", () => {
     const amounts = Object.fromEntries(
       catalogPrices.map(({ lookupKey, unitAmount }) => [lookupKey, unitAmount]),
     );

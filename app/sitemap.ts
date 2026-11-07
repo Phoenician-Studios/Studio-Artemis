@@ -8,7 +8,6 @@ const publicPaths = [
   routes.services,
   routes.work,
   routes.aiAssistants,
-  routes.pricing,
   routes.startProject,
   routes.privacy,
   routes.terms,

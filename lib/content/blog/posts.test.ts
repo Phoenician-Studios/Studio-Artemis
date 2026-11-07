@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { blogPosts, findBlogPost } from "@/lib/content/blog/posts";
+import { planOffers } from "@/lib/content/plan-offers";
+
+const retiredTierPrices = ["$250", "$750", "$2,500", "$7,500"];
 
 describe("blogPosts", () => {
   it("gives every post a unique, URL-safe slug", () => {
@@ -13,6 +16,13 @@ describe("blogPosts", () => {
     const dates = blogPosts.map(({ publishedOn }) => publishedOn);
 
     expect(dates).toEqual([...dates].sort().reverse());
+  });
+
+  it("never quotes the studio's own prices", () => {
+    const copy = JSON.stringify(blogPosts);
+
+    for (const { price } of planOffers) expect(copy).not.toContain(price);
+    for (const price of retiredTierPrices) expect(copy).not.toContain(price);
   });
 });
 

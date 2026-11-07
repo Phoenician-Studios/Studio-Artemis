@@ -17,6 +17,13 @@ test("the sitemap lists the public pages", async ({ request }) => {
     expect(sitemap).toContain(`${path}</loc>`);
   }
   expect(sitemap).not.toContain("/portal");
+  expect(sitemap).not.toContain("/pricing");
+});
+
+test("the retired pricing page redirects to services", async ({ page }) => {
+  await page.goto("/pricing");
+
+  await expect(page).toHaveURL(/\/services$/);
 });
 
 for (const path of ["/opengraph-image", "/icon", "/apple-icon"]) {
