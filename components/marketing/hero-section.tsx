@@ -41,9 +41,7 @@ export const HeroSection = () => (
           style={delayStyle(heroCopyDelay.description)}
           className="max-w-[640px] text-xl text-muted-foreground motion-safe:animate-hero-fade-up"
         >
-          Studio Artemis designs and develops custom websites, web apps and
-          mobile platforms, then connects them to AI phone and chat assistants
-          that answer your customers around the clock.
+          {heroContent.description}
         </p>
         <div
           style={delayStyle(heroCopyDelay.actions)}

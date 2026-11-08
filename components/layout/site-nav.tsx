@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { PhoneLink } from "@/components/layout/phone-link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { mainNavLinks, startProjectLink } from "@/lib/site-config";
+import { mainNavLinks, siteConfig, startProjectLink } from "@/lib/site-config";
+
+const callLabel = `Call ${siteConfig.phone.display}`;
 
 type SiteNavProps = {
   /** Sign in or Portal, depending on the session. */
@@ -32,8 +34,10 @@ export const SiteNav = ({
     <PhoneLink
       showIcon
       onClick={onNavigate}
-      // Desktop shows only the icon until there is room for the number.
-      numberClassName="lg:sr-only xl:not-sr-only"
+      aria-label={callLabel}
+      title={callLabel}
+      // The desktop bar shows only the icon; the mobile menu keeps the number.
+      numberClassName="lg:sr-only"
       className="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground"
     />
     {/* The link may be a server component, so the click is caught here. */}

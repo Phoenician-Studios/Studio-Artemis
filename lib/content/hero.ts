@@ -8,4 +8,6 @@ export const heroContent = {
   headlineLead,
   headlineAccent,
   headline: `${headlineLead} ${headlineAccent}`,
+  description:
+    "Custom software, built properly. Web apps, mobile apps and websites, designed and engineered to last.",
 } as const;
