@@ -15,6 +15,16 @@ describe("HeroSection", () => {
     ).toBeInTheDocument();
   });
 
+  it("describes the studio under the heading", () => {
+    render(<HeroSection />);
+
+    expect(
+      screen.getByText(
+        "Custom software, built properly. Web apps, mobile apps and websites, designed and engineered to last.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("orbits the services around the hero as decoration only", () => {
     render(<HeroSection />);
 

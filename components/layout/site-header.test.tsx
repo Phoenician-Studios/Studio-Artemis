@@ -15,7 +15,7 @@ const expectedLinks = [
   ["AI assistants", "/ai-assistants"],
   ["Pricing", "/pricing"],
   ["Blog", "/blog"],
-  ["(256) 581-1214", "tel:+12565811214"],
+  ["Call (256) 581-1214", "tel:+12565811214"],
   ["Sign in", "/sign-in"],
   ["Start a project", "/start-project"],
 ] as const;
