@@ -35,6 +35,23 @@ for (const path of ["/opengraph-image", "/icon", "/apple-icon"]) {
   });
 }
 
+test("/favicon.ico is served for crawlers that look for it", async ({
+  request,
+}) => {
+  const response = await request.get("/favicon.ico");
+
+  expect(response.ok()).toBe(true);
+  expect(response.headers()["content-type"]).toBe("image/x-icon");
+});
+
+test("the homepage links a favicon Google Search accepts", async ({ page }) => {
+  await page.goto("/");
+
+  await expect(
+    page.locator('link[rel="icon"][type="image/png"]'),
+  ).toHaveAttribute("sizes", "96x96");
+});
+
 for (const path of ["/", "/privacy", "/start-project"]) {
   test(`${path} has a canonical URL and a share image`, async ({ page }) => {
     await page.goto(path);
