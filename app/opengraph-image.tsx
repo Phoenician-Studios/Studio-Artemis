@@ -11,16 +11,19 @@ export const alt = shareImage.alt;
 export const size = { width: shareImage.width, height: shareImage.height };
 export const contentType = "image/png";
 
-// next/og reads woff but not woff2, and can't use next/font. Reading at module
-// load keeps the image static, so it's rendered once at build time.
-const spaceGroteskBold = await readFile(
-  join(
-    process.cwd(),
-    "node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff",
-  ),
-);
+// next/og reads woff but not woff2, and can't use next/font. The font is read
+// when the image renders (once, at build time), never at module load: Next.js
+// imports this module on every page render for its metadata, and Cloudflare
+// Workers have no project files to read.
+const readSpaceGroteskBold = () =>
+  readFile(
+    join(
+      process.cwd(),
+      "node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff",
+    ),
+  );
 
-const OpenGraphImage = () =>
+const OpenGraphImage = async () =>
   new ImageResponse(
     <div
       style={{
@@ -62,7 +65,7 @@ const OpenGraphImage = () =>
       fonts: [
         {
           name: "Space Grotesk",
-          data: spaceGroteskBold,
+          data: await readSpaceGroteskBold(),
           weight: 700,
         },
       ],

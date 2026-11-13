@@ -1,6 +1,6 @@
 # Studio Artemis
 
-Website, project intake, client portal and Stripe billing for Studio Artemis LLC. Next.js (App Router), Firebase (Auth + Firestore), Stripe, deployed on Vercel at [studioartemis.io](https://studioartemis.io).
+Website, project intake, client portal and Stripe billing for Studio Artemis LLC. Next.js (App Router), Firebase (Auth + Firestore), Stripe, deployed on Cloudflare Workers with OpenNext (see [docs/deploy.md](docs/deploy.md)) at [studioartemis.io](https://studioartemis.io).
 
 Architecture and decisions: [the feature plan](docs/features/studio-artemis-app-feature-plan.md). Coding conventions: [CLAUDE.md](CLAUDE.md). Designs: [docs/design](docs/design).
 
@@ -76,19 +76,21 @@ The webhook handles `checkout.session.completed`, `checkout.session.async_paymen
 | Script                         | What it does                                                           |
 | ------------------------------ | ---------------------------------------------------------------------- |
 | `npm run dev`                  | Next.js dev server                                                     |
-| `npm run build` / `npm start`  | Production build and server                                            |
+| `npm run build` / `npm start`  | Production build and server (Node)                                     |
+| `npm run build:worker`         | Cloudflare Worker build (OpenNext), `npm run preview` to run it        |
 | `npm run lint`                 | ESLint, then Prettier check (`npm run format` to fix)                  |
 | `npm run typecheck`            | Generates route types, then `tsc --noEmit`                             |
 | `npm test`                     | Vitest unit and component tests                                        |
 | `npm run test:rules`           | Firestore rules, repository, action and webhook tests on the emulators |
 | `npm run test:e2e`             | Playwright smoke suite on the emulators, desktop and mobile            |
+| `npm run test:e2e:worker`      | The same suite against the Worker build (`npm run build:worker` first) |
 | `npm run emulators`            | Firebase Auth and Firestore emulators                                  |
 | `npm run set-admin -- <email>` | Grants the `admin` claim (emulators or the real project)               |
 | `npm run stripe:seed`          | Creates the Stripe catalog (see above)                                 |
 
 The e2e suite in [`tests/e2e`](tests/e2e) starts the emulators, a Stripe stand-in ([`tests/support/fake-stripe-server.mjs`](tests/support/fake-stripe-server.mjs)) and a dev server, so it needs no accounts or network. It covers the homepage, legal pages, a wizard submission stored in Firestore, sign-up to the portal, plan Checkout, the admin payment link, SEO routes, and axe accessibility checks (serious and critical WCAG A/AA violations fail the run) on public, auth, portal and admin pages. Set `E2E_PORT=3100` when port 3000 is busy, since Playwright reuses whatever server is already there locally.
 
-CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs lint, typecheck, unit tests and build, the emulator tests, and the e2e suite on every PR and on `main`.
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs lint, typecheck, unit tests and build, the emulator tests, and the e2e suite on the dev server and on the Worker build on every PR and on `main`, then deploys to Cloudflare ([docs/deploy.md](docs/deploy.md)).
 
 ## Go live checklist
 
@@ -97,19 +99,21 @@ Production currently runs on Stripe test keys and shows a "Test mode" banner on 
 **Firebase**
 
 - [ ] Deploy Firestore rules and indexes: `npx firebase deploy --only firestore --project prod` (includes the request status and payment-by-request indexes added with the admin view).
-- [ ] In Firebase Auth, enable the Email/Password and Google providers, and add `studioartemis.io` (plus any Vercel preview hosts you sign in on) to Authorized domains.
-- [ ] Confirm Vercel has `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` and the `NEXT_PUBLIC_FIREBASE_*` values for Production. Sessions can't be created without the service account.
+- [ ] In Firebase Auth, enable the Email/Password and Google providers, and add `studioartemis.io` (plus the `workers.dev` host and any preview hosts you sign in on) to Authorized domains.
+- [ ] Set `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` and the `NEXT_PUBLIC_FIREBASE_*` values in GitHub for the Cloudflare deploy ([docs/deploy.md](docs/deploy.md#one-time-setup-owner)). Sessions can't be created without the service account.
 - [ ] Make yourself admin: put the three server Firebase values in `.env.local`, sign up on the live site once, run `npm run set-admin -- you@example.com`, then sign in again.
 
 **Stripe**
 
 - [ ] Configure the Customer Portal in the Stripe dashboard (Settings > Billing > Customer portal): which plan changes, cancellations and payment method updates clients may make.
-- [ ] Add a webhook endpoint at `https://studioartemis.io/api/stripe/webhook` on API version `2026-10-28.endive`, subscribed to the eight events listed under Stripe above. Set its signing secret as `STRIPE_WEBHOOK_SECRET` on Vercel (Production). Without it, payments and plans never update.
+- [ ] Add a webhook endpoint at `https://studioartemis.io/api/stripe/webhook` on API version `2026-10-28.endive`, subscribed to the eight events listed under Stripe above. Set its signing secret as the `STRIPE_WEBHOOK_SECRET` GitHub secret (uploaded to the Worker on deploy). Without it, payments and plans never update.
 - [ ] Test the full loop on test keys first: subscribe to a plan from `/portal/billing` with card `4242 4242 4242 4242`, then check the plan appears in the portal and the payment in `/admin`.
-- [ ] Switch to live: put the live secret key in `.env.local` and run `npm run stripe:seed -- --live`. Then set the live `STRIPE_SECRET_KEY` and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` on Vercel, create a second webhook endpoint in live mode (same URL and events) and replace `STRIPE_WEBHOOK_SECRET` with its secret. Repeat the Customer Portal setup in live mode. Redeploy; the Test mode banner disappears.
+- [ ] Switch to live: put the live secret key in `.env.local` and run `npm run stripe:seed -- --live`. Then set the live `STRIPE_SECRET_KEY` (GitHub secret) and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (GitHub variable), create a second webhook endpoint in live mode (same URL and events) and replace `STRIPE_WEBHOOK_SECRET` with its secret. Repeat the Customer Portal setup in live mode. Redeploy; the Test mode banner disappears.
 
-**Vercel and site**
+**Cloudflare and site**
 
-- [ ] Set `NEXT_PUBLIC_SITE_URL=https://studioartemis.io` for Production (already set; check it if the domain changes).
-- [ ] Set `NEXT_PUBLIC_BOOKING_URL` to your scheduler link (Cal.com, Calendly) to show "Book a call" after a project request.
+- [ ] Finish the one-time Cloudflare setup and move `studioartemis.io` off Vercel ([docs/deploy.md](docs/deploy.md)), then cancel Vercel Pro.
+
+- [ ] Set the `NEXT_PUBLIC_SITE_URL=https://studioartemis.io` GitHub variable (check it if the domain changes).
+- [ ] Set the `NEXT_PUBLIC_BOOKING_URL` GitHub variable to your scheduler link (Cal.com, Calendly) to show "Book a call" after a project request.
 - [ ] After deploying, check `https://studioartemis.io/robots.txt`, `/sitemap.xml` and a link preview of the homepage, and submit the sitemap in Google Search Console.

@@ -24,7 +24,7 @@ Next.js (App Router, TypeScript strict), Tailwind v4, shadcn/ui, Heroicons (`@he
 - **shadcn/ui:** `npx shadcn@latest add <name>` generates with Lucide icons. Swap them for Heroicons before committing (ESLint blocks `lucide-react`).
 - **Exports:** named exports and `const` arrow components everywhere. Exceptions: Next.js route files (`page`, `layout`, ...) and tool configs need default exports, and generated shadcn primitives in `components/ui/` keep their upstream `function` form so `shadcn add` updates stay clean. ESLint enforces both rules and their exceptions.
 - **Env:** client values via `clientEnv`; server values via `getServerEnv()`, which throws if called in the browser. Add new variables to the schema in `lib/env.ts` and to `.env.example`.
-- **Cache Components is on** (`next.config.ts`). Reading the clock or randomness during render needs `"use cache"`, `<Suspense>`, or `connection()`; see `components/layout/current-copyright-notice.tsx`. Nav tabs (Services, Work, AI assistants, Pricing) are their own pages that reuse the home sections plus a `MarketingPage` intro.
+- **Hosting is Cloudflare Workers via OpenNext** ([`docs/deploy.md`](docs/deploy.md)). Server code must run on workerd: no `firebase-admin` (use the REST clients from `lib/firebase/admin.ts`), no filesystem reads at request time or module load, async crypto only. Cache Components is off because it breaks on Workers. Run `npm run build:worker && npm run test:e2e:worker` for anything runtime-sensitive. Nav tabs (Services, Work, AI assistants, Pricing) are their own pages that reuse the home sections plus a `MarketingPage` intro.
 - **SEO:** public pages export `publicPageMetadata(...)` and auth, portal and admin pages `privatePageMetadata(title)` (noindex) from `lib/seo/page-metadata.ts`. Add new public routes to `app/sitemap.ts`. Generated images (`app/opengraph-image.tsx`, `app/icon.tsx`, `app/apple-icon.tsx`) take colors from `lib/brand-colors.ts`.
 - **Accessibility:** `tests/e2e/accessibility.spec.ts` runs axe on every page; add new pages there. Serious and critical violations fail CI.
 - **Auth:** the httpOnly `session` cookie (Firebase session cookie, set by `/api/auth/session`) is the only session; the client SDK keeps nothing. In server code use `getCurrentUser()` / `requireUser(path)` / `requireAdmin(path)` from `lib/auth/current-user.ts`, and call them in every protected page and server action: `proxy.ts` only checks the cookie exists, and layouts don't re-run on navigation. Grant admin with `npm run set-admin -- <email>`.
@@ -41,6 +41,7 @@ npm test             # Vitest
 npm run test:rules   # Firestore rules tests on the emulator
 npm run test:e2e     # Playwright on the emulators (E2E_PORT=3100 to avoid a busy :3000)
 npm run build
+npm run build:worker && npm run test:e2e:worker   # the e2e suite on the Cloudflare Worker build
 ```
 
 Before opening a PR: all of the above pass, then run the `hzblj-skills:clean-review` skill on your diff and fix what it finds.

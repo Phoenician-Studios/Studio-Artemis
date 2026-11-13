@@ -44,9 +44,10 @@ describe("users repository", () => {
   });
 
   it("rejects stored documents that no longer match the schema", async () => {
-    await getAdminFirestore()
-      .doc(`users/${ada.id}`)
-      .set({ email: "ada@example.com", role: "superuser" });
+    await getAdminFirestore().set("users", ada.id, {
+      email: "ada@example.com",
+      role: "superuser",
+    });
 
     await expect(users.findById(ada.id)).rejects.toThrow();
   });

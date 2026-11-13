@@ -316,13 +316,15 @@ describe("parseWebhookEvent", () => {
     data: { object: { id: "cus_1", object: "customer" } },
   });
 
-  it("verifies the signature and maps the event", () => {
+  it("verifies the signature and maps the event", async () => {
     const signature = realStripe.webhooks.generateTestHeaderString({
       payload,
       secret: webhookSecret,
     });
 
-    expect(gateway.parseWebhookEvent(payload, signature)).toEqual({
+    await expect(
+      gateway.parseWebhookEvent(payload, signature),
+    ).resolves.toEqual({
       id: "evt_1",
       type: "customer.created",
       createdAt: new Date(1_775_000_000 * 1000),
@@ -330,25 +332,56 @@ describe("parseWebhookEvent", () => {
     });
   });
 
-  it("rejects a payload signed with another secret", () => {
+  it("rejects a payload signed with another secret", async () => {
     const signature = realStripe.webhooks.generateTestHeaderString({
       payload,
       secret: "whsec_someone_else",
     });
 
-    expect(() => gateway.parseWebhookEvent(payload, signature)).toThrow(
-      WebhookSignatureError,
-    );
+    await expect(
+      gateway.parseWebhookEvent(payload, signature),
+    ).rejects.toBeInstanceOf(WebhookSignatureError);
   });
 
-  it("rejects a tampered payload", () => {
+  it("rejects a tampered payload", async () => {
     const signature = realStripe.webhooks.generateTestHeaderString({
       payload,
       secret: webhookSecret,
     });
 
-    expect(() =>
+    await expect(
       gateway.parseWebhookEvent(payload.replace("evt_1", "evt_2"), signature),
-    ).toThrow(WebhookSignatureError);
+    ).rejects.toBeInstanceOf(WebhookSignatureError);
+  });
+
+  // On Cloudflare Workers the SDK verifies with WebCrypto, which is async
+  // only: the synchronous constructEvent throws there.
+  it("verifies with the WebCrypto provider Workers use", async () => {
+    const signature = realStripe.webhooks.generateTestHeaderString({
+      payload,
+      secret: webhookSecret,
+    });
+    const subtleCrypto = Stripe.createSubtleCryptoProvider();
+    const workersGateway = createStripeGateway({
+      stripe: {
+        ...fakeStripe(),
+        webhooks: {
+          constructEventAsync: (body, header, secret) =>
+            realStripe.webhooks.constructEventAsync(
+              body,
+              header,
+              secret,
+              undefined,
+              subtleCrypto,
+            ),
+        },
+      },
+      webhookSecret: () => webhookSecret,
+      now: () => now,
+    });
+
+    await expect(
+      workersGateway.parseWebhookEvent(payload, signature),
+    ).resolves.toMatchObject({ id: "evt_1" });
   });
 });

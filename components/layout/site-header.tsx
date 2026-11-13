@@ -6,8 +6,7 @@ import { MobileNav } from "@/components/layout/mobile-nav";
 import { SessionAccountLink } from "@/components/layout/session-account-link";
 import { SiteNav } from "@/components/layout/site-nav";
 
-// Reading the cookie is dynamic, so it streams in behind a signed-out default
-// and the rest of the page stays prerendered.
+// Reading the cookie is dynamic, so it streams in behind a signed-out default.
 const accountLink = (
   <Suspense fallback={<AccountNavLink isSignedIn={false} />}>
     <SessionAccountLink />

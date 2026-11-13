@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { generateKeyPairSync } from "node:crypto";
-import { cert } from "firebase-admin/app";
+import { importPKCS8 } from "jose";
 import { describe, expect, it } from "vitest";
 import {
   normalizePrivateKey,
@@ -50,7 +50,7 @@ describe("resolveAdminCredential", () => {
     });
   });
 
-  it("resolves a service account the real Admin SDK accepts", () => {
+  it("resolves a private key WebCrypto can import", async () => {
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
     const credential = resolveAdminCredential({
@@ -62,7 +62,9 @@ describe("resolveAdminCredential", () => {
       throw new Error("Expected a service account credential.");
     }
 
-    expect(() => cert(credential)).not.toThrow();
+    await expect(
+      importPKCS8(credential.privateKey, "RS256"),
+    ).resolves.toBeDefined();
   });
 
   it("uses no credential when an emulator is configured", () => {
@@ -74,13 +76,13 @@ describe("resolveAdminCredential", () => {
     ).toEqual({ kind: "emulator" });
   });
 
-  it("falls back to application default credentials otherwise", () => {
-    expect(resolveAdminCredential({})).toEqual({ kind: "applicationDefault" });
+  it("reports a missing credential otherwise", () => {
+    expect(resolveAdminCredential({})).toEqual({ kind: "missing" });
   });
 
-  it("falls back when only one service account field is set", () => {
+  it("reports a missing credential when only one field is set", () => {
     expect(
       resolveAdminCredential({ FIREBASE_CLIENT_EMAIL: "sa@example.com" }),
-    ).toEqual({ kind: "applicationDefault" });
+    ).toEqual({ kind: "missing" });
   });
 });

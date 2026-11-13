@@ -1,5 +1,5 @@
 import "server-only";
-import type { Firestore } from "firebase-admin/firestore";
+import type { FirestoreClient } from "@/lib/firebase/firestore-rest";
 import { createEntityCollection } from "@/lib/repositories/entity-collection";
 import type { User, UserRole } from "@/lib/types/models";
 import {
@@ -9,30 +9,29 @@ import {
 } from "@/lib/validation/user";
 
 // Documents are keyed by the Firebase Auth uid.
-export const createUsersRepository = (db: Firestore) => {
+export const createUsersRepository = (db: FirestoreClient) => {
   const users = createEntityCollection(db, "users", userSchema);
-  const { collection } = users;
-
   const findByStripeCustomerId = async (
     customerId: string,
   ): Promise<User | undefined> => {
-    const [user] = await users.list(
-      collection.where("stripeCustomerId", "==", customerId).limit(1),
-    );
+    const [user] = await users.list({
+      where: [{ field: "stripeCustomerId", equals: customerId }],
+      limit: 1,
+    });
     return user;
   };
 
   // Field updates, so the auth flow (role) and billing (customer id) can't
-  // erase each other's writes. `update` skips the converter, so values are
+  // erase each other's writes. Field updates skip the schema, so values are
   // validated here instead.
   const setStripeCustomerId = async (uid: string, customerId: string) => {
-    await collection
-      .doc(uid)
-      .update({ stripeCustomerId: stripeCustomerIdSchema.parse(customerId) });
+    await users.updateFields(uid, {
+      stripeCustomerId: stripeCustomerIdSchema.parse(customerId),
+    });
   };
 
   const setRole = async (uid: string, role: UserRole) => {
-    await collection.doc(uid).update({ role: userRoleSchema.parse(role) });
+    await users.updateFields(uid, { role: userRoleSchema.parse(role) });
   };
 
   return {

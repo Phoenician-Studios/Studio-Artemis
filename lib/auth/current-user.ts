@@ -22,8 +22,7 @@ export const getCurrentUser = cache(
     if (!sessionCookie) {
       return undefined;
     }
-    // Verification reads the clock, which Cache Components only allows once
-    // the render is explicitly bound to the request.
+    // Verification depends on the clock, so the render must be per request.
     await connection();
     return getAuthService().findSessionUser(sessionCookie);
   },

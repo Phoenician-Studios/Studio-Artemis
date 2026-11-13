@@ -5,9 +5,8 @@ import { blogPosts, findBlogPost } from "@/lib/content/blog/posts";
 import { blogPostHref } from "@/lib/routes";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
 
-// Every post is prerendered, so waiting on params costs nothing, and blocking
-// keeps a real 404 status for unknown slugs instead of streaming one.
-export const instant = false;
+// Every post is prerendered; unknown slugs get a real 404 without rendering.
+export const dynamicParams = false;
 
 export const generateStaticParams = () =>
   blogPosts.map(({ slug }) => ({ slug }));

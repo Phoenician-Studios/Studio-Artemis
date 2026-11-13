@@ -41,7 +41,10 @@ test("/favicon.ico is served for crawlers that look for it", async ({
   const response = await request.get("/favicon.ico");
 
   expect(response.ok()).toBe(true);
-  expect(response.headers()["content-type"]).toBe("image/x-icon");
+  // Next.js serves image/x-icon, Cloudflare's asset server the IANA type.
+  expect(response.headers()["content-type"]).toMatch(
+    /^image\/(x-icon|vnd\.microsoft\.icon)$/,
+  );
 });
 
 test("the homepage links a favicon Google Search accepts", async ({ page }) => {

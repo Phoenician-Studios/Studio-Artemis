@@ -1,0 +1,19 @@
+// Cloudflare Workers (with static assets) config, built by OpenNext. See docs/deploy.md.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "studio-artemis",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-10-01",
+  // nodejs_compat runs Next.js and Stripe, and fills process.env from vars and secrets.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  // next/image optimisation (Cloudflare Images binding).
+  "images": { "binding": "IMAGES" },
+  // Free *.workers.dev URL until studioartemis.io is moved over.
+  "workers_dev": true,
+  "preview_urls": true,
+  "observability": { "enabled": true },
+}
