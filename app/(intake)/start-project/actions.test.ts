@@ -9,7 +9,7 @@ const getCurrentUser = vi.hoisted(() =>
 );
 
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7" }),
+  headers: async () => new Headers({ "cf-connecting-ip": "203.0.113.7" }),
 }));
 
 vi.mock("@/lib/auth/current-user", () => ({ getCurrentUser }));

@@ -8,6 +8,14 @@ const heroiconsOnly = {
   message: "Use Heroicons (@heroicons/react) instead.",
 };
 
+// firebase-admin's Firestore client generates code at runtime, which
+// Cloudflare Workers forbid. Server code uses the REST clients in lib/firebase.
+const firebaseAdminOnWorkers = {
+  group: ["firebase-admin", "firebase-admin/*"],
+  message:
+    "firebase-admin doesn't run on Cloudflare Workers. Use getAdminFirestore / getAdminAuth from @/lib/firebase/admin.",
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -17,7 +25,10 @@ const eslintConfig = defineConfig([
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/consistent-type-definitions": ["error", "type"],
       "import/no-default-export": "error",
-      "no-restricted-imports": ["error", { paths: [heroiconsOnly] }],
+      "no-restricted-imports": [
+        "error",
+        { paths: [heroiconsOnly], patterns: [firebaseAdminOnWorkers] },
+      ],
       "react/function-component-definition": [
         "error",
         {
@@ -25,6 +36,13 @@ const eslintConfig = defineConfig([
           unnamedComponents: "arrow-function",
         },
       ],
+    },
+  },
+  {
+    // Playwright seeds the emulators from Node, where firebase-admin is fine.
+    files: ["tests/e2e/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: [heroiconsOnly] }],
     },
   },
   {
@@ -79,6 +97,8 @@ const eslintConfig = defineConfig([
   },
   globalIgnores([
     ".next/**",
+    ".open-next/**",
+    ".wrangler/**",
     "out/**",
     "build/**",
     "coverage/**",

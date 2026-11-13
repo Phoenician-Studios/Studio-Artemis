@@ -4,6 +4,7 @@ import {
   createAdminAccount,
   seedGuestProjectRequest,
 } from "./support/emulators";
+import { stripeStandInTag } from "./support/stripe-stand-in";
 
 // Runs against the emulators; Stripe calls go to the stand-in started by
 // playwright.config.ts, which hands out fake Checkout links.
@@ -25,55 +26,61 @@ test("clients without the admin claim get a 404", async ({ page }) => {
 test.describe("an admin", () => {
   test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
-  test("changes a request's status and creates a payment link", async ({
-    page,
-  }) => {
-    const admin = newAccount("Studio Owner");
-    await createAdminAccount(admin);
-    const suffix = uniqueSuffix();
-    const client = {
-      id: `e2e-request-${suffix}`,
-      name: `Grace ${suffix}`,
-      email: `grace-${suffix}@example.com`,
-    };
-    await seedGuestProjectRequest(client);
+  test(
+    "changes a request's status and creates a payment link",
+    { tag: stripeStandInTag },
+    async ({ page }) => {
+      const admin = newAccount("Studio Owner");
+      await createAdminAccount(admin);
+      const suffix = uniqueSuffix();
+      const client = {
+        id: `e2e-request-${suffix}`,
+        name: `Grace ${suffix}`,
+        email: `grace-${suffix}@example.com`,
+      };
+      await seedGuestProjectRequest(client);
 
-    await signIn(page, admin, "/admin");
-    await expect(page).toHaveURL("/admin");
-    await page.getByRole("link", { name: "New", exact: true }).click();
-    await expect(page).toHaveURL("/admin?status=new");
-    await page.getByRole("link", { name: client.name }).click();
+      await signIn(page, admin, "/admin");
+      await expect(page).toHaveURL("/admin");
+      await page.getByRole("link", { name: "New", exact: true }).click();
+      await expect(page).toHaveURL("/admin?status=new");
+      await page.getByRole("link", { name: client.name }).click();
 
-    await expect(
-      page.getByRole("heading", { level: 1, name: client.name }),
-    ).toBeVisible();
-    await page.getByRole("combobox", { name: "Status" }).click();
-    await page.getByRole("option", { name: "Contacted" }).click();
-    await expect(page.getByRole("combobox", { name: "Status" })).toBeEnabled();
+      await expect(
+        page.getByRole("heading", { level: 1, name: client.name }),
+      ).toBeVisible();
+      await page.getByRole("combobox", { name: "Status" }).click();
+      await page.getByRole("option", { name: "Contacted" }).click();
+      await expect(
+        page.getByRole("combobox", { name: "Status" }),
+      ).toBeEnabled();
 
-    await page.reload();
-    await expect(page.getByRole("combobox", { name: "Status" })).toHaveText(
-      "Contacted",
-    );
+      await page.reload();
+      await expect(page.getByRole("combobox", { name: "Status" })).toHaveText(
+        "Contacted",
+      );
 
-    await page.getByRole("button", { name: "Request payment" }).click();
-    await page.getByLabel("Amount (USD)").fill("2,375");
-    await page.getByRole("button", { name: "Create link" }).click();
+      await page.getByRole("button", { name: "Request payment" }).click();
+      await page.getByLabel("Amount (USD)").fill("2,375");
+      await page.getByRole("button", { name: "Create link" }).click();
 
-    const link = page.getByLabel("Payment link");
-    await expect(link).toHaveValue(
-      /^https:\/\/checkout\.stripe\.com\/c\/pay\/cs_test_e2e_\d+$/,
-    );
-    await page.getByRole("button", { name: "Copy link" }).click();
-    await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
-    await page.getByRole("button", { name: "Done" }).click();
+      const link = page.getByLabel("Payment link");
+      await expect(link).toHaveValue(
+        /^https:\/\/checkout\.stripe\.com\/c\/pay\/cs_test_e2e_\d+$/,
+      );
+      await page.getByRole("button", { name: "Copy link" }).click();
+      await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+      await page.getByRole("button", { name: "Done" }).click();
 
-    const payment = page.getByRole("row", { name: /Project deposit \(50%\)/ });
-    await expect(payment).toContainText("$2,375");
-    await expect(payment).toContainText("Awaiting payment");
+      const payment = page.getByRole("row", {
+        name: /Project deposit \(50%\)/,
+      });
+      await expect(payment).toContainText("$2,375");
+      await expect(payment).toContainText("Awaiting payment");
 
-    await page.getByRole("link", { name: "All requests" }).click();
-    await page.getByRole("link", { name: "Contacted", exact: true }).click();
-    await expect(page.getByRole("link", { name: client.name })).toBeVisible();
-  });
+      await page.getByRole("link", { name: "All requests" }).click();
+      await page.getByRole("link", { name: "Contacted", exact: true }).click();
+      await expect(page.getByRole("link", { name: client.name })).toBeVisible();
+    },
+  );
 });

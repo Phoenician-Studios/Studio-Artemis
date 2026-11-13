@@ -8,7 +8,8 @@ export type AdminCredential =
       privateKey: string;
     }
   | { kind: "emulator" }
-  | { kind: "applicationDefault" };
+  // Workers have no application default credentials to fall back on.
+  | { kind: "missing" };
 
 type CredentialEnv = Partial<
   Pick<
@@ -23,7 +24,7 @@ type CredentialEnv = Partial<
 
 const wrappingQuotes = /^(["'])([\s\S]*)\1$/;
 
-// The key is pasted into Vercel by hand, so it may arrive quoted and with the
+// The key is pasted into a dashboard or `wrangler secret put` by hand, so it may arrive quoted and with the
 // literal "\n" escapes from the service account JSON instead of newlines.
 export const normalizePrivateKey = (rawKey: string): string => {
   const trimmed = rawKey.trim();
@@ -33,7 +34,6 @@ export const normalizePrivateKey = (rawKey: string): string => {
 };
 
 export const resolveAdminCredential = (env: CredentialEnv): AdminCredential => {
-  // cert() rejects a service account without its project id.
   if (
     env.FIREBASE_PROJECT_ID &&
     env.FIREBASE_CLIENT_EMAIL &&
@@ -51,5 +51,5 @@ export const resolveAdminCredential = (env: CredentialEnv): AdminCredential => {
     return { kind: "emulator" };
   }
 
-  return { kind: "applicationDefault" };
+  return { kind: "missing" };
 };

@@ -1,22 +1,15 @@
 // @vitest-environment node
-import type { DecodedIdToken } from "firebase-admin/auth";
+import type { DecodedToken } from "@/lib/firebase/auth-rest";
 import { describe, expect, it, vi } from "vitest";
 import { createSessionAuth, type AdminAuth } from "@/lib/firebase/session-auth";
 
-const decodedToken = (overrides: Partial<DecodedIdToken> = {}) =>
-  ({
-    aud: "demo-studio-artemis",
-    auth_time: 1_700_000_000,
-    exp: 1_700_003_600,
-    iat: 1_700_000_000,
-    iss: "https://securetoken.google.com/demo-studio-artemis",
-    sub: "uid-1",
-    uid: "uid-1",
-    email: "ada@example.com",
-    name: "Ada Lovelace",
-    firebase: { identities: {}, sign_in_provider: "password" },
-    ...overrides,
-  }) satisfies DecodedIdToken;
+const decodedToken = (overrides: Partial<DecodedToken> = {}): DecodedToken => ({
+  auth_time: 1_700_000_000,
+  uid: "uid-1",
+  email: "ada@example.com",
+  name: "Ada Lovelace",
+  ...overrides,
+});
 
 const authError = (code: string) =>
   Object.assign(new Error(code), { code: `auth/${code}` });

@@ -39,7 +39,7 @@ Each todo is one GitHub issue and one PR. Waves run in order; issues inside a wa
 
 ## Current state
 
-All ten issues are built. The marketing site, intake wizard, auth and portal, Stripe billing and admin view run on Vercel at studioartemis.io against the `studio-artemis-app` Firebase project and the Stripe sandbox (a Test mode banner shows on billing). Every public page has metadata, a canonical URL and a branded share image; `sitemap.xml` and `robots.txt` are generated. CI runs lint, typecheck, unit, emulator and Playwright e2e (with axe) on every PR. What's left is the owner's go-live checklist in the [README](../../README.md#go-live-checklist).
+All ten issues are built. The marketing site, intake wizard, auth and portal, Stripe billing and admin view run at studioartemis.io (moving from Vercel to Cloudflare Workers, see [deploy](../deploy.md)) against the `studio-artemis-app` Firebase project and the Stripe sandbox (a Test mode banner shows on billing). Every public page has metadata, a canonical URL and a branded share image; `sitemap.xml` and `robots.txt` are generated. CI runs lint, typecheck, unit, emulator and Playwright e2e (with axe) on every PR. What's left is the owner's go-live checklist in the [README](../../README.md#go-live-checklist).
 
 Designs live in [`docs/design/`](../design/) (`*.dc.html` artboards; open in a browser to read the markup, styles are inline). Brand tokens in [`docs/design/Brand.dc.html`](../design/Brand.dc.html).
 
@@ -123,7 +123,7 @@ Created per issue; see each issue's "Files" section.
 
 ### Blockers / risks
 
-- Payments and plans only update once the Stripe webhook endpoint and `STRIPE_WEBHOOK_SECRET` are configured on Vercel.
+- Payments and plans only update once the Stripe webhook endpoint and `STRIPE_WEBHOOK_SECRET` are configured for the Worker ([deploy](../deploy.md)).
 - Admin payment links are Checkout Sessions, which expire after 24 hours.
 
 ### Pointers for the next agent

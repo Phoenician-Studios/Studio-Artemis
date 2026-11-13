@@ -1,6 +1,6 @@
 import "server-only";
-import type { Auth, DecodedIdToken, UserRecord } from "firebase-admin/auth";
 import { getAdminAuth } from "@/lib/firebase/admin";
+import type { DecodedToken, RestAdminAuth } from "@/lib/firebase/auth-rest";
 
 export type VerifiedIdentity = {
   uid: string;
@@ -10,19 +10,8 @@ export type VerifiedIdentity = {
   authTime: Date;
 };
 
-// The slice of the Admin SDK this module needs, so tests can fake it.
-export type AdminAuth = Pick<
-  Auth,
-  | "verifyIdToken"
-  | "createSessionCookie"
-  | "verifySessionCookie"
-  | "revokeRefreshTokens"
-  | "setCustomUserClaims"
-> & {
-  getUserByEmail: (
-    email: string,
-  ) => Promise<Pick<UserRecord, "uid" | "customClaims">>;
-};
+// The admin auth operations this module needs, so tests can fake them.
+export type AdminAuth = RestAdminAuth;
 
 export type SessionAuth = ReturnType<typeof createSessionAuth>;
 
@@ -45,7 +34,7 @@ const isInvalidTokenError = (error: unknown): boolean =>
   typeof error.code === "string" &&
   invalidTokenCodes.has(error.code);
 
-const toIdentity = (token: DecodedIdToken): VerifiedIdentity => ({
+const toIdentity = (token: DecodedToken): VerifiedIdentity => ({
   uid: token.uid,
   email: token.email ?? null,
   name: typeof token.name === "string" ? token.name : null,
@@ -54,7 +43,7 @@ const toIdentity = (token: DecodedIdToken): VerifiedIdentity => ({
 });
 
 const verifyOrUndefined = async (
-  verify: () => Promise<DecodedIdToken>,
+  verify: () => Promise<DecodedToken>,
 ): Promise<VerifiedIdentity | undefined> => {
   try {
     return toIdentity(await verify());

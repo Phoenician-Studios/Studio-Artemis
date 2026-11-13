@@ -1,24 +1,25 @@
 import "server-only";
-import type { Firestore } from "firebase-admin/firestore";
+import type { FirestoreClient } from "@/lib/firebase/firestore-rest";
 import { createEntityCollection } from "@/lib/repositories/entity-collection";
 import { subscriptionSchema } from "@/lib/validation/subscription";
 
 // Keyed by the Stripe subscription id so every webhook updates one document.
-export const createSubscriptionsRepository = (db: Firestore) => {
+export const createSubscriptionsRepository = (db: FirestoreClient) => {
   const subscriptions = createEntityCollection(
     db,
     "subscriptions",
     subscriptionSchema,
   );
-  const { collection } = subscriptions;
-
   const listAll = () =>
-    subscriptions.list(collection.orderBy("currentPeriodEnd", "desc"));
+    subscriptions.list({
+      orderBy: { field: "currentPeriodEnd", direction: "desc" },
+    });
 
   const listByUid = (uid: string) =>
-    subscriptions.list(
-      collection.where("uid", "==", uid).orderBy("currentPeriodEnd", "desc"),
-    );
+    subscriptions.list({
+      where: [{ field: "uid", equals: uid }],
+      orderBy: { field: "currentPeriodEnd", direction: "desc" },
+    });
 
   return {
     findById: subscriptions.findById,

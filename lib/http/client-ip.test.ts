@@ -2,18 +2,19 @@ import { describe, expect, it } from "vitest";
 import { getClientIp } from "@/lib/http/client-ip";
 
 describe("getClientIp", () => {
-  it("takes the first address the proxy forwarded", () => {
+  it("trusts the address Cloudflare saw", () => {
     const headers = new Headers({
-      "x-forwarded-for": " 203.0.113.7 , 10.0.0.1",
+      "cf-connecting-ip": "203.0.113.7",
+      "x-forwarded-for": "198.51.100.9, 203.0.113.7",
     });
 
     expect(getClientIp(headers)).toBe("203.0.113.7");
   });
 
-  it("falls back to x-real-ip", () => {
-    const headers = new Headers({ "x-real-ip": "198.51.100.2" });
+  it("ignores x-forwarded-for, which a visitor can forge on Cloudflare", () => {
+    const headers = new Headers({ "x-forwarded-for": "198.51.100.9" });
 
-    expect(getClientIp(headers)).toBe("198.51.100.2");
+    expect(getClientIp(headers)).toBe("unknown");
   });
 
   it("groups requests without an address under one key", () => {

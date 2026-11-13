@@ -65,7 +65,7 @@ const setup = ({
   const processed = new Set<string>();
   const deps = {
     stripe: {
-      parseWebhookEvent: vi.fn(() => nextEvent),
+      parseWebhookEvent: vi.fn(async () => nextEvent),
       endSubscriptionAt: vi.fn(async () => undefined),
     },
     payments: inMemory(payments),

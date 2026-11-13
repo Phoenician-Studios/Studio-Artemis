@@ -162,7 +162,7 @@ export const createStripeWebhookService = ({
     payload: string,
     signature: string,
   ): Promise<WebhookOutcome> => {
-    const event = stripe.parseWebhookEvent(payload, signature);
+    const event = await stripe.parseWebhookEvent(payload, signature);
     if (await stripeEvents.hasProcessed(event.id)) {
       return { status: "duplicate" };
     }

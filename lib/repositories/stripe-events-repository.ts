@@ -1,11 +1,11 @@
 import "server-only";
-import type { Firestore } from "firebase-admin/firestore";
+import type { FirestoreClient } from "@/lib/firebase/firestore-rest";
 import { createEntityCollection } from "@/lib/repositories/entity-collection";
 import type { ProcessedStripeEvent } from "@/lib/types/models";
 import { stripeEventSchema } from "@/lib/validation/stripe-event";
 
 // Stripe delivers events at least once; recording the ids makes replays no-ops.
-export const createStripeEventsRepository = (db: Firestore) => {
+export const createStripeEventsRepository = (db: FirestoreClient) => {
   const stripeEvents = createEntityCollection(
     db,
     "stripeEvents",

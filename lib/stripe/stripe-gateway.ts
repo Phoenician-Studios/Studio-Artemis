@@ -23,7 +23,9 @@ export type StripeApi = {
   billingPortal: {
     sessions: Pick<Stripe["billingPortal"]["sessions"], "create">;
   };
-  webhooks: Pick<Stripe["webhooks"], "constructEvent">;
+  // Async only: on Cloudflare Workers the SDK verifies with WebCrypto, and
+  // the synchronous constructEvent throws there.
+  webhooks: Pick<Stripe["webhooks"], "constructEventAsync">;
 };
 
 export type CheckoutLink = { id: string; url: string };
@@ -280,9 +282,12 @@ export const createStripeGateway = ({
     );
   };
 
-  const verifyEvent = (payload: string, signature: string): Stripe.Event => {
+  const verifyEvent = async (
+    payload: string,
+    signature: string,
+  ): Promise<Stripe.Event> => {
     try {
-      return stripe.webhooks.constructEvent(
+      return await stripe.webhooks.constructEventAsync(
         payload,
         signature,
         webhookSecret(),
@@ -295,11 +300,11 @@ export const createStripeGateway = ({
     }
   };
 
-  const parseWebhookEvent = (
+  const parseWebhookEvent = async (
     payload: string,
     signature: string,
-  ): ParsedWebhookEvent => {
-    const event = verifyEvent(payload, signature);
+  ): Promise<ParsedWebhookEvent> => {
+    const event = await verifyEvent(payload, signature);
     return {
       id: event.id,
       type: event.type,

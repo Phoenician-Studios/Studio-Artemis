@@ -11,10 +11,17 @@ test-results/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
-.vercel
+
 *.tsbuildinfo
 next-env.d.ts
 /build
 *.pem
 /blob-report/
 /playwright/.cache/
+
+# Cloudflare (OpenNext + wrangler)
+.open-next
+.wrangler
+.dev.vars*
+!.dev.vars.example
+cloudflare-env.d.ts
