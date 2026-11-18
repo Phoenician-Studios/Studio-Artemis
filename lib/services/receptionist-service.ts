@@ -19,6 +19,7 @@ import {
   buildSummaryPrompt,
   receptionistGreeting,
 } from "@/lib/receptionist/knowledge";
+import { truncateText } from "@/lib/receptionist/sentences";
 import {
   parseToolCall,
   InvalidToolCallError,
@@ -48,6 +49,10 @@ import type {
   StartedCall,
   TranscriptEntry,
 } from "@/lib/types/models";
+import {
+  maxSummaryLength,
+  maxTranscriptTextLength,
+} from "@/lib/validation/receptionist";
 
 export const refusalReply =
   "Sorry, I can't help with that one. Is there anything about Studio Artemis I can help with?";
@@ -65,10 +70,13 @@ const callLimits = { maxTurns: 20, maxDurationMs: 5 * 60 * 1000 };
 
 // A reply rarely needs a tool and a follow-up; this only stops a runaway loop.
 const maxModelRoundsPerTurn = 3;
-const replyMaxTokens = 8000;
+// Replies are spoken, so they should be short. A token is about four
+// characters, so these leave headroom under the saved length without making
+// a cut likely; the text is still cut to fit, since tokens vary in length.
+const replyMaxTokens = 1000;
 // The summary is rewritten when a turn lands mid-summary; this bounds retries.
 const maxEndAttempts = 3;
-const summaryMaxTokens = 4000;
+const summaryMaxTokens = 500;
 
 type ReceptionistServiceDependencies = {
   calls: Pick<
@@ -189,13 +197,21 @@ const applyToolCalls = (
 
 // Joins the text of every model round into one reply, streaming it as it comes.
 // A round's deltas are kept verbatim, since one word can span several of them;
-// only a new round is set apart from the text before it.
+// only a new round is set apart from the text before it. A reply too long to
+// save is cut at the last clean break not yet streamed, or where streaming
+// stopped, so the caller hears exactly what the transcript keeps.
 const createReplyCollector = (onText: (delta: string) => void) => {
   let reply = "";
+  let isCut = false;
 
   const emit = (text: string) => {
-    reply += text;
-    onText(text);
+    if (isCut) return;
+    const fitted = truncateText(reply + text, maxTranscriptTextLength);
+    isCut = fitted.length < reply.length + text.length;
+    const kept = fitted.slice(reply.length);
+    if (!kept) return;
+    reply += kept;
+    onText(kept);
   };
 
   const startRound = () => {
@@ -400,7 +416,7 @@ export const createReceptionistService = ({
       });
       const summary =
         turn.stop_reason === "refusal" ? "" : textOf(turn.content);
-      return summary || unavailableSummary;
+      return truncateText(summary, maxSummaryLength) || unavailableSummary;
     } catch (error) {
       // The call still has to end when the model is down; the transcript stays.
       if (!isModelError(error)) throw error;

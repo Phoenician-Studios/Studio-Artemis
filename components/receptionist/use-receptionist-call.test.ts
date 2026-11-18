@@ -32,7 +32,7 @@ const openReply = () => {
   return { response: () => new Response(body), write, close };
 };
 
-type Route = (body: unknown) => Response;
+type Route = (body: unknown) => Response | Promise<Response>;
 
 const fakeApi = (routes: Record<string, Route>) =>
   vi.fn(async (url: string, init?: RequestInit) => {
@@ -167,6 +167,57 @@ describe("useReceptionistCall", () => {
     expect(result.current.endedCall?.summary).toBe(
       "A short chat about websites.",
     );
+  });
+
+  it("stops speaking and won't reopen the mic once the panel unmounts mid-reply", async () => {
+    const reply = openReply();
+    const { result, onSentence, onReplyComplete, unmount } = setup(
+      callRoutes({
+        [`/api/receptionist/calls/${callId}/turns`]: reply.response,
+      }),
+    );
+    await act(() => result.current.start());
+    let sending: Promise<void> = Promise.resolve();
+    act(() => {
+      sending = result.current.send("Do you build websites?");
+    });
+    reply.write({ type: "text", text: "We build websites. " });
+    await waitFor(() =>
+      expect(onSentence).toHaveBeenLastCalledWith("We build websites."),
+    );
+
+    unmount();
+    reply.write({ type: "text", text: "And apps too." });
+    reply.write({ type: "done", callEnded: false });
+    reply.close();
+    await sending;
+
+    expect(onSentence).not.toHaveBeenCalledWith("And apps too.");
+    // Only the greeting's completion.
+    expect(onReplyComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a call that connects after the panel unmounted", async () => {
+    let connect: (response: Response) => void = () => undefined;
+    const { result, onSentence, onReplyComplete, unmount } = setup(
+      callRoutes({
+        "/api/receptionist/calls": () =>
+          new Promise<Response>((resolve) => {
+            connect = resolve;
+          }),
+      }),
+    );
+    let starting: Promise<void> = Promise.resolve();
+    act(() => {
+      starting = result.current.start();
+    });
+
+    unmount();
+    connect(json({ callId, greeting }, 201));
+    await starting;
+
+    expect(onSentence).not.toHaveBeenCalled();
+    expect(onReplyComplete).not.toHaveBeenCalled();
   });
 
   it("hangs up by itself when the receptionist ends the call", async () => {

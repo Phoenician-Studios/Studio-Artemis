@@ -18,6 +18,11 @@ import {
 } from "@/lib/services/receptionist-service";
 import type { RateLimiter } from "@/lib/services/rate-limiter";
 import type { ReceptionistCall } from "@/lib/types/models";
+import {
+  maxSummaryLength,
+  maxTranscriptTextLength,
+  receptionistCallSchema,
+} from "@/lib/validation/receptionist";
 
 const startedAt = new Date("2026-11-18T10:00:00.000Z");
 const callId = "k".repeat(43);
@@ -229,6 +234,28 @@ describe("runTurn", () => {
     expect(calls.stored.get(callId)?.transcript.at(-1)?.text).toBe(
       "Let me note that. Done, the team will email you.",
     );
+  });
+
+  it("cuts a reply too long to save at a word, streaming only what is kept", async () => {
+    const sentence = "We build websites, apps and AI assistants. ";
+    const longReply = sentence.repeat(200);
+    const { calls, requests, service } = setup({
+      turns: [textTurn(longReply)],
+      deltas: new Map([[longReply, longReply.match(/\S+\s*/g) ?? []]]),
+    });
+    await startCall(service);
+    const onText = vi.fn();
+
+    await say(service, "What do you do?", onText);
+
+    const saved = calls.stored.get(callId);
+    const reply = saved?.transcript.at(-1)?.text ?? "";
+    expect(reply.length).toBeLessThanOrEqual(maxTranscriptTextLength);
+    expect(longReply.startsWith(reply)).toBe(true);
+    expect(longReply[reply.length]).toMatch(/\s/);
+    expect(onText.mock.calls.join("").trim()).toBe(reply);
+    expect(receptionistCallSchema.safeParse(saved).success).toBe(true);
+    expect(requests[0]?.maxTokens).toBeLessThan(maxTranscriptTextLength / 2);
   });
 
   it("keeps a turn the caller hung up during, and summarizes it", async () => {
@@ -589,6 +616,24 @@ describe("endCall", () => {
       lead: null,
     });
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it("cuts a summary too long to save", async () => {
+    const longSummary = "Grace wants a site. ".repeat(200);
+    const { calls, requests, service } = setup({
+      turns: [textTurn("Hi."), textTurn(longSummary)],
+    });
+    await startCall(service);
+    await say(service, "Hi.");
+
+    const ended = await end(service);
+
+    expect(ended.summary.length).toBeLessThanOrEqual(maxSummaryLength);
+    expect(ended.summary.endsWith("site.")).toBe(true);
+    expect(
+      receptionistCallSchema.safeParse(calls.stored.get(callId)).success,
+    ).toBe(true);
+    expect(requests[1]?.maxTokens).toBeLessThan(maxSummaryLength / 2);
   });
 
   it("falls back to a plain note when the summary is refused", async () => {

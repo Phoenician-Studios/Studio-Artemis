@@ -11,7 +11,9 @@ export const callLeadKinds = ["lead", "booking"] as const;
 // Long enough for a rambling caller, short enough to bound a turn's cost.
 export const maxUtteranceLength = 1000;
 
-const maxTranscriptTextLength = 4000;
+export const maxTranscriptTextLength = 4000;
+
+export const maxSummaryLength = 2000;
 
 // Room for the greeting plus two entries per turn at the per-call cap.
 const maxTranscriptEntries = 64;
@@ -77,7 +79,7 @@ export const receptionistCallSchema = z.object({
   transcript: z.array(transcriptEntrySchema).max(maxTranscriptEntries),
   turnCount: z.int().min(0),
   lead: callLeadSchema.optional(),
-  summary: requiredText(2000).optional(),
+  summary: requiredText(maxSummaryLength).optional(),
   status: z.enum(receptionistCallStatuses),
   startedAt: z.date(),
   endedAt: z.date().optional(),

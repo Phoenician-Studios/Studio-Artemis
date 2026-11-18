@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLatestRef } from "@/components/receptionist/use-latest-ref";
 import { callNotices } from "@/lib/content/receptionist-demo";
 import { takeCompleteSentences } from "@/lib/receptionist/sentences";
@@ -72,6 +72,17 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
   const isBusyRef = useRef(false);
   const pendingReplyRef = useRef<Promise<ReplyOutcome> | null>(null);
   const optionsRef = useLatestRef(options);
+  const isMountedRef = useRef(false);
+
+  // Leaving the page must not let a call still connecting, or a reply still
+  // streaming, speak or reopen the mic after the panel is gone.
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      callIdRef.current = null;
+    };
+  }, []);
 
   const speak = useCallback(
     (sentence: string) => optionsRef.current.onSentence?.(sentence),
@@ -96,6 +107,7 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
       const { callId, greeting } = startedCallSchema.parse(
         await response.json(),
       );
+      if (!isMountedRef.current) return;
       callIdRef.current = callId;
       setTranscript([{ role: "receptionist", text: greeting }]);
       setPhase("active");
