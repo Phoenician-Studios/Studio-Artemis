@@ -1,4 +1,5 @@
 import { formatDate } from "@/lib/format/date";
+import { demoMinutesLeft } from "@/lib/receptionist/demo-minutes";
 import { siteConfig } from "@/lib/site-config";
 import type {
   DemoAccessRequestStatus,
@@ -76,11 +77,8 @@ export const demoHub = {
     chat: "Chat demo",
     phone: "Phone demo",
   } satisfies Record<DemoChannel, string>,
-  comingSoon: {
-    chat: "The chat demo is coming in the next update. We'll email you when it's ready.",
-    phone:
-      "The phone demo is coming in a later update. We'll email you when it's ready.",
-  } satisfies Record<DemoChannel, string>,
+  phoneComingSoon:
+    "The phone demo is coming in a later update. We'll email you when it's ready.",
   notIncluded: "Not included in your access. Ask us if you'd like to try it.",
   unavailableTitle: "This demo link isn't available",
   unavailable:
@@ -91,10 +89,43 @@ export const demoHub = {
   emptyAction: "Request a demo",
 } as const;
 
-export const demoAccessSummary = (grant: DemoGrant) => {
-  const minutesLeft = Math.max(grant.minutesBudget - grant.minutesUsed, 0);
-  return `Available until ${formatDate(grant.expiresAt)} · ${minutesLeft} of ${grant.minutesBudget} minutes left`;
+// Whole minutes, rounded down, so the hub never promises time that isn't
+// there; a last fraction reads as "less than 1".
+const minutesLeftLabel = (grant: DemoGrant) => {
+  const left = demoMinutesLeft(grant);
+  return left > 0 && left < 1 ? "less than 1" : String(Math.floor(left));
 };
+
+export const demoAccessSummary = (grant: DemoGrant) =>
+  `Available until ${formatDate(grant.expiresAt)} · ${minutesLeftLabel(grant)} of ${grant.minutesBudget} minutes left`;
+
+export type ChatDemoStatus =
+  "idle" | "connecting" | "waiting" | "replying" | "ending" | "ended";
+
+export const chatDemo = {
+  title: "Studio Artemis assistant",
+  intro:
+    "Chat with the receptionist the way a visitor to your website would. Ask what we build, book a discovery call or leave your details.",
+  privacyNote:
+    "Chats are saved so our team can follow up, and the time you spend chatting counts toward your minutes.",
+  comingSoon:
+    "The chat demo is almost ready. We'll email you as soon as it's live.",
+  noMinutes:
+    "You've used all the minutes on this demo. Ask us if you'd like more time.",
+  start: "Start a chat",
+  end: "End chat",
+  again: "New chat",
+  transcriptLabel: "Chat transcript",
+  summaryTitle: "Chat summary",
+  statusLabels: {
+    idle: "Ready when you are",
+    connecting: "Connecting…",
+    waiting: "Online",
+    replying: "Typing…",
+    ending: "Wrapping up the chat…",
+    ended: "Chat ended",
+  } satisfies Record<ChatDemoStatus, string>,
+} as const;
 
 type DemoInvite = { name: string; email: string; url: string; expiresAt: Date };
 

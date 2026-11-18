@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DemoLinkPage, { metadata } from "@/app/(marketing)/demo/[token]/page";
 import { buildDemoGrant } from "@/tests/support/demo-access-fixtures";
@@ -6,6 +7,10 @@ import { buildDemoGrant } from "@/tests/support/demo-access-fixtures";
 const demoAccess = vi.hoisted(() => ({ resolveGrantByToken: vi.fn() }));
 
 vi.mock("next/server", () => ({ connection: async () => undefined }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/lib/services/receptionist-service", () => ({
+  isReceptionistDemoAvailable: () => true,
+}));
 vi.mock("@/lib/services/demo-access-service", () => ({
   getDemoAccessService: () => demoAccess,
 }));
@@ -36,6 +41,24 @@ describe("DemoLinkPage", () => {
       screen.getByRole("heading", { level: 1, name: "Your demos" }),
     ).toBeVisible();
     expect(screen.getByRole("region", { name: "Chat demo" })).toBeVisible();
+  });
+
+  it("chats under the link, sending its token in the request body", async () => {
+    const fetch = vi.fn(
+      async () => new Response(JSON.stringify({ error: "x" }), { status: 503 }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    await renderPage();
+
+    await userEvent.click(screen.getByRole("button", { name: "Start a chat" }));
+
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/receptionist/chats",
+        expect.objectContaining({ body: JSON.stringify({ token }) }),
+      ),
+    );
+    vi.unstubAllGlobals();
   });
 
   it("says kindly that an unknown, expired or revoked link isn't available", async () => {

@@ -22,4 +22,10 @@ describe("LiveTranscript", () => {
     expect(lines[0]).toHaveClass("self-end");
     expect(lines[1]).toHaveClass("self-start");
   });
+
+  it("takes a label for other kinds of conversation", () => {
+    render(<LiveTranscript entries={[]} label="Chat transcript" />);
+
+    expect(screen.getByRole("log", { name: "Chat transcript" })).toBeVisible();
+  });
 });

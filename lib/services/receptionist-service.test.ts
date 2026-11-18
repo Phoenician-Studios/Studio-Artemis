@@ -172,6 +172,87 @@ describe("startCall", () => {
     await expect(startCall(service)).rejects.toThrow(CallRateLimitError);
     expect(calls.create).not.toHaveBeenCalled();
   });
+
+  it("records the grant a gated call runs under", async () => {
+    const { calls, service } = setup();
+
+    await service.startCall({
+      channel: "chat",
+      grantId: "grant-1",
+      clientKey: "1.2.3.4",
+    });
+
+    expect(calls.stored.get(callId)).toMatchObject({
+      channel: "chat",
+      grantId: "grant-1",
+    });
+  });
+});
+
+describe("grant scoping", () => {
+  const startChat = (service: ReturnType<typeof setup>["service"]) =>
+    service.startCall({
+      channel: "chat",
+      grantId: "grant-1",
+      clientKey: "1.2.3.4",
+    });
+
+  it("keeps a gated call out of the public routes", async () => {
+    const { service } = setup();
+    await startChat(service);
+
+    await expect(say(service, "Hi")).rejects.toThrow(CallNotFoundError);
+    await expect(
+      service.endCall({ callId, clientKey: "1.2.3.4" }),
+    ).rejects.toThrow(CallNotFoundError);
+  });
+
+  it("refuses a gated call under another grant", async () => {
+    const { service } = setup();
+    await startChat(service);
+
+    await expect(
+      service.runTurn({
+        callId,
+        grantId: "grant-2",
+        utterance: "Hi",
+        clientKey: "1.2.3.4",
+        onText: () => undefined,
+      }),
+    ).rejects.toThrow(CallNotFoundError);
+  });
+
+  it("keeps a public call out of a grant's routes", async () => {
+    const { service } = setup();
+    await startCall(service);
+
+    await expect(
+      service.endCall({ callId, grantId: "grant-1", clientKey: "1.2.3.4" }),
+    ).rejects.toThrow(CallNotFoundError);
+  });
+
+  it("runs and ends a gated call under its own grant", async () => {
+    const { calls, service } = setup({
+      turns: [textTurn("We build websites."), textTurn("Asked what we build.")],
+    });
+    await startChat(service);
+
+    await service.runTurn({
+      callId,
+      grantId: "grant-1",
+      utterance: "What do you build?",
+      clientKey: "1.2.3.4",
+      onText: () => undefined,
+    });
+    const ended = await service.endCall({
+      callId,
+      grantId: "grant-1",
+      clientKey: "1.2.3.4",
+    });
+
+    expect(ended.summary).toBe("Asked what we build.");
+    expect(calls.stored.get(callId)?.turnCount).toBe(1);
+  });
 });
 
 describe("runTurn", () => {

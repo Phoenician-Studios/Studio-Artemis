@@ -54,6 +54,9 @@ export const CallsTable = ({ calls }: CallsTableProps) => (
             </TableCell>
             <TableCell className="hidden lg:table-cell">
               {channelLabel(call.channel)}
+              {call.grantId && (
+                <p className="text-subtle-foreground">Grant {call.grantId}</p>
+              )}
             </TableCell>
             <TableCell className="hidden sm:table-cell">
               {call.turnCount}

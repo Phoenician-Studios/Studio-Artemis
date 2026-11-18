@@ -5,6 +5,8 @@ import { takeCompleteSentences } from "@/lib/receptionist/sentences";
 import { readTurnEvents } from "@/lib/receptionist/turn-events";
 import {
   apiRoutes,
+  demoChatEndHref,
+  demoChatTurnsHref,
   receptionistCallEndHref,
   receptionistCallTurnsHref,
 } from "@/lib/routes";
@@ -21,7 +23,32 @@ export type LiveTranscriptEntry = { role: TranscriptRole; text: string };
 
 export type ReplyOutcome = TurnOutcome;
 
+// Where a call's requests go, and the credential each one carries.
+export type CallApi = {
+  start: string;
+  turns: (callId: string) => string;
+  end: (callId: string) => string;
+  credential?: { token?: string };
+};
+
+// The public browser call: no credential, the call id is all it holds.
+export const browserCallApi: CallApi = {
+  start: apiRoutes.receptionistCalls,
+  turns: receptionistCallTurnsHref,
+  end: receptionistCallEndHref,
+};
+
+// The gated chat demo. A private link's token rides in every body, never the
+// URL; without one the session cookie identifies the account.
+export const demoChatApi = (token?: string): CallApi => ({
+  start: apiRoutes.demoChats,
+  turns: demoChatTurnsHref,
+  end: demoChatEndHref,
+  credential: token === undefined ? {} : { token },
+});
+
 type ReceptionistCallOptions = {
+  api?: CallApi;
   // Each finished sentence of a reply, as soon as it arrives, for speaking.
   onSentence?: (sentence: string) => void;
   onReplyComplete?: (outcome: ReplyOutcome) => void;
@@ -61,7 +88,7 @@ const appendText = (
   return [...transcript.slice(0, -1), { ...last, text: last.text + text }];
 };
 
-/** Runs one browser call: start, streamed turns, hang up and summary. */
+/** Runs one call or chat: start, streamed turns, hang up and summary. */
 export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
   const [phase, setPhase] = useState<CallPhase>("idle");
   const [transcript, setTranscript] = useState<LiveTranscriptEntry[]>([]);
@@ -84,6 +111,16 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
     };
   }, []);
 
+  // Read through the ref, so a caller may build the api object every render.
+  const post = useCallback(
+    (url: (api: CallApi) => string, fields?: Record<string, string>) => {
+      const api = optionsRef.current.api ?? browserCallApi;
+      const body = api.credential && { ...fields, ...api.credential };
+      return postJson(url(api), body ?? fields);
+    },
+    [optionsRef],
+  );
+
   const speak = useCallback(
     (sentence: string) => optionsRef.current.onSentence?.(sentence),
     [optionsRef],
@@ -98,7 +135,7 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
     setNotice(null);
 
     try {
-      const response = await postJson(apiRoutes.receptionistCalls);
+      const response = await post((api) => api.start);
       if (!response.ok) {
         setNotice(await errorMessageOf(response, callNotices.startFailed));
         setPhase("idle");
@@ -119,7 +156,7 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
     } finally {
       isBusyRef.current = false;
     }
-  }, [optionsRef, speak]);
+  }, [optionsRef, post, speak]);
 
   const hangUp = useCallback(async () => {
     const callId = callIdRef.current;
@@ -131,7 +168,7 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
     await pendingReplyRef.current;
 
     try {
-      const response = await postJson(receptionistCallEndHref(callId));
+      const response = await post((api) => api.end(callId));
       if (response.ok) {
         setEndedCall(endedCallSchema.parse(await response.json()));
       } else {
@@ -141,7 +178,7 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
       setNotice(callNotices.endFailed);
     }
     setPhase("ended");
-  }, []);
+  }, [post]);
 
   // Shows and speaks the reply as it streams, until the caller hangs up;
   // resolves with how it ended.
@@ -189,7 +226,7 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
     async (callId: string, utterance: string): Promise<ReplyOutcome> => {
       const isCallLive = () => callIdRef.current === callId;
       try {
-        const response = await postJson(receptionistCallTurnsHref(callId), {
+        const response = await post((api) => api.turns(callId), {
           utterance,
         });
         if (response.ok && response.body) {
@@ -208,7 +245,7 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
         setIsReplying(false);
       }
     },
-    [readReply],
+    [post, readReply],
   );
 
   const send = useCallback(

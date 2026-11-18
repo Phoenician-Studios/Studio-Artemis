@@ -288,3 +288,23 @@ describe("payments requested for a guest's project request", () => {
     await assertSucceeds(asAdmin().doc("payments/cs_guest").get());
   });
 });
+
+// Only the server reads and writes what each chat has charged to its grant.
+describe("demoChatUsage", () => {
+  const usagePath = "demoChatUsage/call-1";
+
+  beforeEach(async () => {
+    await seed(usagePath, { grantId: "account", minutes: 1 });
+  });
+
+  it("hides usage from everyone, even admins", async () => {
+    await assertFails(asAdmin().doc(usagePath).get());
+    await assertFails(asOwner().doc(usagePath).get());
+    await assertFails(asAnonymous().collection("demoChatUsage").get());
+  });
+
+  it("denies all client writes", async () => {
+    await assertFails(asOwner().doc(usagePath).update({ minutes: 0 }));
+    await assertFails(asAdmin().doc(usagePath).delete());
+  });
+});

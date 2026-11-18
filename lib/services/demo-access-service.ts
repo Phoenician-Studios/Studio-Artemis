@@ -219,14 +219,17 @@ export const createDemoAccessService = ({
     };
   };
 
-  const resolveGrantForUser = async (
-    uid: string,
-  ): Promise<DemoGrant | undefined> => {
+  // Newest first.
+  const listActiveGrantsForUser = async (uid: string): Promise<DemoGrant[]> => {
     const at = now();
-    return (await grants.listByUid(uid)).find((grant) =>
+    return (await grants.listByUid(uid)).filter((grant) =>
       isGrantActive(grant, at),
     );
   };
+
+  const resolveGrantForUser = async (
+    uid: string,
+  ): Promise<DemoGrant | undefined> => (await listActiveGrantsForUser(uid))[0];
 
   const resolveGrantByToken = async (
     token: string,
@@ -257,6 +260,7 @@ export const createDemoAccessService = ({
     listRequests,
     grantToAccount,
     grantByLink,
+    listActiveGrantsForUser,
     resolveGrantForUser,
     resolveGrantByToken,
     decline,

@@ -93,6 +93,17 @@ export const callTurnInputSchema = z.object({
   utterance: requiredText(maxUtteranceLength),
 });
 
+// A chat request may carry the token from a private demo link. It travels in
+// the body, never the URL, so it stays out of logs and Referer headers. It is
+// only a lookup key; a malformed one resolves to no grant.
+const demoChatCredentialFields = { token: z.string().max(100).optional() };
+
+export const demoChatRequestSchema = z.object(demoChatCredentialFields);
+
+export const demoChatTurnInputSchema = callTurnInputSchema.extend(
+  demoChatCredentialFields,
+);
+
 // One line per event on the NDJSON stream a turn answers with.
 export const turnEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), text: z.string() }),

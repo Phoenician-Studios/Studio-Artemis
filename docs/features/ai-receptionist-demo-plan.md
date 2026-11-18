@@ -6,10 +6,10 @@ A live demo of the AI receptionist Studio Artemis sells, playing Studio Artemis 
 
 | Field | Value |
 |-------|-------|
-| Status | step 1 merged (#42); step 2 built, in review; steps 3 and 4 not started |
+| Status | steps 1 (#42) and 2 (#44) merged; step 3 built, in review; step 4 not started |
 | Owner session | Overnight orchestrator session, one PR per step |
 | Last updated | 2026-11-18 |
-| Related PR / branch | Step 1: #42 (merged). Step 2: `claude/receptionist-demo-access` (issue #43) |
+| Related PR / branch | Step 1: #42 (merged). Step 2: #44 (merged). Step 3: `claude/receptionist-chat-demo` |
 
 ## Goals
 
@@ -51,7 +51,16 @@ Each step is one PR on top of the previous one.
 
 ### Step 3: chat demo
 
-A gated `ChatDemo` on `DemoHub` that uses the same turn route with channel `chat`. The grant is checked server-side on every turn.
+A gated `ChatDemo` on `DemoHub`, on its own thin routes (`/api/receptionist/chats`, `.../[id]/turns`, `.../[id]/end`) that run the same receptionist service with channel `chat`. The grant is resolved and checked server-side on every request, and chat time is charged against the grant's minutes budget.
+
+#### Minutes budget rule
+
+- A chat costs its wall-clock time from start to its last message or its end, whichever is later and has happened, capped at the 5-minute call limit. Time is kept in fractions of a minute.
+- The time so far is charged on every message (before the reply, then again after it) and at the end. Each charge adds only what the call has cost since its last charge, in one Firestore transaction over the grant and a `demoChatUsage/{callId}` record, so retries and racing requests never double-charge.
+- A chat can start only while `minutesUsed < minutesBudget`. A message is refused (409, which ends the chat in the browser) once the charge before it reaches the budget, so at most one reply's worth of time per open chat can go over.
+- Ending a chat skips the budget check, so the chat that spends the last minute still gets its summary (one per call). It still needs an active grant with chat.
+- A chat abandoned without ending is charged up to its last message.
+- The hub shows whole minutes left, rounded down ("less than 1" for a last fraction), and refreshes after each chat.
 
 ### Step 4: phone demo
 
@@ -86,6 +95,7 @@ All three collections deny client writes; only admins can read them.
 | `receptionistCalls/{id}` | channel (`browser`/`phone`/`chat`), grantId?, transcript[{role (`caller`/`receptionist`), text, at}], turnCount, lead? {name, email?, phone?, need, preferredTime?, kind (`lead`/`booking`)}, summary?, status (`active`/`ended`), startedAt, endedAt? | server (step 1) |
 | `demoAccessRequests/{id}` | name, email, company?, channels[] (`phone`/`chat`), note?, uid?, callId?, status (`pending`/`granted`/`declined`), createdAt | server (step 2) |
 | `demoGrants/{id}` | requestId, channels[], mode (`account` + uid, or `link` + tokenHash), phoneCode? (6 digits), expiresAt, minutesBudget, minutesUsed, revokedAt?, createdAt | server (step 2) |
+| `demoChatUsage/{callId}` | grantId, minutes (charged so far) | server (step 3); no client access, even admins |
 
 Link tokens are 32 random bytes; only their SHA-256 hash is stored. A signed-in user can also read their own account grants (`uid` match); link grants and requests stay admin-only.
 
@@ -128,9 +138,20 @@ Built on `claude/receptionist-demo-access`: lint, typecheck, unit, rules, build 
 - **For the chat turn route (step 3):** the browser needs a credential per turn. On `/demo/[token]` that is the token (resolve with `resolveGrantByToken`); on `/portal/demos` it is the session (`resolveGrantForUser`). Set `grantId` on the call so admin can see which grant it ran under.
 - **For step 4:** `phoneCode` is generated when `phone` is in the channels; uniqueness across active grants is not checked yet, so the voice webhook must handle (or prevent) a collision. The hub doesn't show the code yet.
 
+### Step 3 handoff (for step 4)
+
+Built on `claude/receptionist-chat-demo`: lint, typecheck, unit, rules, build and the Playwright specs (`chat-demo.spec.ts`, plus `demo-access.spec.ts` and `receptionist.spec.ts` unchanged) pass on desktop and mobile. Screenshots: `docs/screenshots/ai-receptionist/chat-demo-*.png`, `admin-calls-chat.png`, `admin-call-chat-detail.png`.
+
+- **Grant scoping in the core:** `startCall`, `runTurn` and `endCall` take an optional `grantId`. A call stores it, and every later request must name the same grant: a call under another grant, or a gated call reached through the public browser routes (no grant), answers `CallNotFoundError`. The phone channel should pass the grant id the same way.
+- **Chat service:** `lib/services/demo-chat-service.ts` (`startChat`, `runChatTurn`, `endChat`) takes a `DemoCredential` (`{ kind: "account", uid }` or `{ kind: "link", token }`). A new chat runs under the grant the hub shows (`resolveGrantForUser` or `resolveGrantByToken`); a message or end resolves the grant the call was started under, which must still be one of the credential's active grants (`listActiveGrantsForUser`), so unlocking a newer grant doesn't break an open chat. It checks it has `chat` and minutes left, and charges time with `billableMinutes` through `lib/repositories/demo-chat-usage-repository.ts` (`chargeCall`, transactional and idempotent per call). Errors: `DemoChatAccessError` (403) and `DemoMinutesSpentError` (409) in `demo-access-errors.ts`, mapped in `lib/http/receptionist-error-response.ts`.
+- **Credential transport:** the link token travels in the JSON body of every chat request (`demoChatRequestSchema`, `demoChatTurnInputSchema`), never in a URL; without a token the session cookie is used (`lib/auth/demo-credential.ts`). The client never sends a grant id.
+- **Client:** `useReceptionistCall` takes an `api` (`browserCallApi` by default, `demoChatApi(token?)` for chat). `ChatDemo` reuses `LiveTranscript` (new `label` prop), `TypedTurnForm`, `CallStatus` and `CallSummaryCard` (new `title` prop), and calls `router.refresh()` after a chat so the hub's minutes left update. `DemoHub` now takes `chatAvailable` and `token`.
+- **Admin:** `/admin/calls` shows the grant id under the channel; `/admin/calls/[id]` adds a "Demo access" section (grant, access mode, minutes used, status) through `getAdminCallService().getCallGrant`.
+- **For step 4:** charge phone minutes with the same `chargeCall` (it only needs the call's `grantId` and `startedAt`/`endedAt`; `billableMinutes` caps at the call limit, which phone may want to raise). The status callback is the natural place for the final charge. Consider moving `billableMinutes` and the minutes check into a channel-neutral service when phone lands.
+
 ### Remaining work
 
-- Steps 3 and 4.
+- Step 4.
 - Mention call transcripts in the Privacy Policy before go-live.
 - Calls a visitor abandons (closed tab) stay `active` with no summary; step 4's status callback pattern or a sweep could close them.
 

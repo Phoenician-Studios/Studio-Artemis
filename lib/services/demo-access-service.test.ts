@@ -434,6 +434,31 @@ describe("resolveGrantForUser", () => {
   });
 });
 
+describe("listActiveGrantsForUser", () => {
+  it("lists every active grant on the account, newest first", async () => {
+    const request = await seedRequest(context);
+    const { grant: older } = await context.service.grantToAccount({
+      requestId: request.id,
+      options,
+    });
+    context.setNow(new Date("2026-11-19T10:00:00.000Z"));
+    const { grant: newer } = await context.service.grantToAccount({
+      requestId: request.id,
+      options,
+    });
+    const { grant: revoked } = await context.service.grantToAccount({
+      requestId: request.id,
+      options,
+    });
+    await context.service.revoke(revoked.id);
+
+    expect(await context.service.listActiveGrantsForUser("grace-uid")).toEqual([
+      newer,
+      older,
+    ]);
+  });
+});
+
 describe("decline", () => {
   it("declines a pending request", async () => {
     const request = await seedRequest(context);

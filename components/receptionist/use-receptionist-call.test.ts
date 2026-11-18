@@ -1,6 +1,9 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useReceptionistCall } from "@/components/receptionist/use-receptionist-call";
+import {
+  demoChatApi,
+  useReceptionistCall,
+} from "@/components/receptionist/use-receptionist-call";
 import { callNotices } from "@/lib/content/receptionist-demo";
 
 const callId = "r".repeat(43);
@@ -314,5 +317,60 @@ describe("useReceptionistCall", () => {
     expect(result.current.phase).toBe("idle");
     expect(result.current.transcript).toEqual([]);
     expect(result.current.endedCall).toBeNull();
+  });
+
+  it("runs a demo chat on the chat routes with the link token in every body", async () => {
+    const token = "t".repeat(43);
+    const fetch = fakeApi({
+      "/api/receptionist/chats": () => json({ callId, greeting }, 201),
+      [`/api/receptionist/chats/${callId}/turns`]: () =>
+        ndjson([
+          { type: "text", text: "We build websites." },
+          { type: "done", callEnded: false },
+        ]),
+      [`/api/receptionist/chats/${callId}/end`]: () =>
+        json({ summary: "A short chat about websites.", lead: null }),
+    });
+    vi.stubGlobal("fetch", fetch);
+    const { result } = renderHook(() =>
+      useReceptionistCall({ api: demoChatApi(token) }),
+    );
+
+    await act(() => result.current.start());
+    await act(() => result.current.send("What do you build?"));
+    await act(() => result.current.hangUp());
+
+    const bodies = fetch.mock.calls.map(([url, init]) => [
+      url,
+      JSON.parse(String(init?.body)),
+    ]);
+    expect(bodies).toEqual([
+      ["/api/receptionist/chats", { token }],
+      [
+        `/api/receptionist/chats/${callId}/turns`,
+        { utterance: "What do you build?", token },
+      ],
+      [`/api/receptionist/chats/${callId}/end`, { token }],
+    ]);
+    expect(result.current.endedCall?.summary).toBe(
+      "A short chat about websites.",
+    );
+  });
+
+  it("sends an empty body on a signed-in demo chat", async () => {
+    const fetch = fakeApi({
+      "/api/receptionist/chats": () => json({ callId, greeting }, 201),
+    });
+    vi.stubGlobal("fetch", fetch);
+    const { result } = renderHook(() =>
+      useReceptionistCall({ api: demoChatApi() }),
+    );
+
+    await act(() => result.current.start());
+
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/receptionist/chats",
+      expect.objectContaining({ body: "{}" }),
+    );
   });
 });

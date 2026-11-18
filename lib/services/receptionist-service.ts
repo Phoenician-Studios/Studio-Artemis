@@ -67,7 +67,7 @@ const unavailableSummary =
 // The Messages API expects the conversation to open with the caller.
 const callConnectedNote = "(The caller has joined the call.)";
 
-const callLimits = { maxTurns: 20, maxDurationMs: 5 * 60 * 1000 };
+export const callLimits = { maxTurns: 20, maxDurationMs: 5 * 60 * 1000 };
 
 // A reply rarely needs a tool and a follow-up; this only stops a runaway loop.
 const maxModelRoundsPerTurn = 3;
@@ -104,9 +104,17 @@ type ReceptionistServiceDependencies = {
   demoRequests: DemoRequests;
 };
 
-type StartCall = { channel: ReceptionistChannel; clientKey: string };
+// A gated channel's calls carry the grant they run under. Every later request
+// must name the same grant, and a public request (no grant) only reaches
+// public calls, so the open browser routes can't drive a gated call.
+type CallAccess = { grantId?: string };
 
-type RunTurn = {
+type StartCall = CallAccess & {
+  channel: ReceptionistChannel;
+  clientKey: string;
+};
+
+type RunTurn = CallAccess & {
   callId: string;
   utterance: string;
   // Identifies the sender for rate limiting, usually the client IP.
@@ -114,7 +122,7 @@ type RunTurn = {
   onText: (delta: string) => void;
 };
 
-type EndCall = { callId: string; clientKey: string };
+type EndCall = CallAccess & { callId: string; clientKey: string };
 
 export type TurnOutcome = { callEnded: boolean };
 
@@ -275,6 +283,17 @@ export const createReceptionistService = ({
     return call;
   };
 
+  // A call under another grant answers like a missing one, so its id gives
+  // nothing away.
+  const findAccessibleCall = async (
+    callId: string,
+    { grantId }: CallAccess,
+  ) => {
+    const call = await findCall(callId);
+    if (call.grantId !== grantId) throw new CallNotFoundError();
+    return call;
+  };
+
   const assertCanTakeTurn = (call: ReceptionistCall) => {
     if (call.status !== "active") throw new CallNotActiveError();
     const elapsed = now().getTime() - call.startedAt.getTime();
@@ -365,6 +384,7 @@ export const createReceptionistService = ({
 
   const startCall = async ({
     channel,
+    grantId,
     clientKey,
   }: StartCall): Promise<StartedCall> => {
     await consume(rateLimits.start, clientKey);
@@ -373,6 +393,7 @@ export const createReceptionistService = ({
     const call: ReceptionistCall = {
       id: generateCallId(),
       channel,
+      grantId,
       transcript: [
         { role: "receptionist", text: receptionistGreeting, at: startedAt },
       ],
@@ -433,12 +454,13 @@ export const createReceptionistService = ({
 
   const runTurn = async ({
     callId,
+    grantId,
     utterance,
     clientKey,
     onText,
   }: RunTurn): Promise<TurnOutcome> => {
     await consume(rateLimits.turn, clientKey);
-    const call = await findCall(callId);
+    const call = await findAccessibleCall(callId, { grantId });
     assertCanTakeTurn(call);
 
     const heardAt = now();
@@ -516,9 +538,11 @@ export const createReceptionistService = ({
 
   const endCall = async ({
     callId,
+    grantId,
     clientKey,
   }: EndCall): Promise<EndedCall> => {
     await consume(rateLimits.end, clientKey);
+    await findAccessibleCall(callId, { grantId });
 
     // A turn that lands while the summary is being written changes the call,
     // so the summary is written again from the new transcript.

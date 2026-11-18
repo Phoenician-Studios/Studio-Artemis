@@ -2,9 +2,13 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminCallPage from "@/app/admin/calls/[id]/page";
 import { CallNotFoundError } from "@/lib/services/receptionist-errors";
+import { buildDemoGrant } from "@/tests/support/demo-access-fixtures";
 import { buildReceptionistCall } from "@/tests/support/receptionist-fixtures";
 
-const adminCalls = vi.hoisted(() => ({ getCall: vi.fn() }));
+const adminCalls = vi.hoisted(() => ({
+  getCall: vi.fn(),
+  getCallGrant: vi.fn(),
+}));
 const requireAdmin = vi.hoisted(() => vi.fn());
 const notFound = vi.hoisted(() =>
   vi.fn(() => {
@@ -32,7 +36,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   requireAdmin.mockResolvedValue({ uid: "admin-uid", isAdmin: true });
   adminCalls.getCall.mockResolvedValue(buildReceptionistCall());
+  adminCalls.getCallGrant.mockResolvedValue(undefined);
 });
+
+const term = (name: string) =>
+  screen.getByText(name, { selector: "dt" }).nextElementSibling;
 
 describe("AdminCallPage", () => {
   it("lets only admins in, before reading the call", async () => {
@@ -58,6 +66,38 @@ describe("AdminCallPage", () => {
     expect(
       screen.getByRole("log", { name: "Call transcript" }),
     ).toHaveTextContent("I'd like to book a call about a mobile app.");
+  });
+
+  it("shows the channel and the grant a chat ran under", async () => {
+    adminCalls.getCall.mockResolvedValue(
+      buildReceptionistCall({ channel: "chat", grantId: "grant-1" }),
+    );
+    adminCalls.getCallGrant.mockResolvedValue(
+      buildDemoGrant({
+        mode: "link",
+        uid: undefined,
+        tokenHash: "a".repeat(64),
+        minutesUsed: 2.25,
+        expiresAt: new Date("2099-01-01T00:00:00.000Z"),
+      }),
+    );
+
+    await renderPage();
+
+    expect(screen.getByText(/^Chat, /)).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Demo access" })).toBeVisible();
+    expect(term("Grant")).toHaveTextContent("grant-1");
+    expect(term("Access")).toHaveTextContent("Private link");
+    expect(term("Minutes used")).toHaveTextContent("2.3 of 30");
+    expect(term("Status")).toHaveTextContent("Active");
+  });
+
+  it("leaves out demo access for a public browser call", async () => {
+    await renderPage();
+
+    expect(
+      screen.queryByRole("heading", { name: "Demo access" }),
+    ).not.toBeInTheDocument();
   });
 
   it("explains a call that never got a summary", async () => {
