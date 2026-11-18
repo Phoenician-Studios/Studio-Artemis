@@ -70,6 +70,7 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
   const [notice, setNotice] = useState<string | null>(null);
   const callIdRef = useRef<string | null>(null);
   const isBusyRef = useRef(false);
+  const pendingReplyRef = useRef<Promise<ReplyOutcome> | null>(null);
   const optionsRef = useLatestRef(options);
 
   const speak = useCallback(
@@ -113,6 +114,9 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
     if (!callId) return;
     callIdRef.current = null;
     setPhase("ending");
+    // The server saves a reply in flight even after a hang-up; waiting for it
+    // lets the summary include that turn.
+    await pendingReplyRef.current;
 
     try {
       const response = await postJson(receptionistCallEndHref(callId));
@@ -127,14 +131,19 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
     setPhase("ended");
   }, []);
 
-  // Shows and speaks the reply as it streams; resolves with how it ended.
+  // Shows and speaks the reply as it streams, until the caller hangs up;
+  // resolves with how it ended.
   const readReply = useCallback(
-    async (body: ReadableStream<Uint8Array>): Promise<ReplyOutcome> => {
+    async (
+      body: ReadableStream<Uint8Array>,
+      isCallLive: () => boolean,
+    ): Promise<ReplyOutcome> => {
       let unspoken = "";
       let startsReply = true;
       let callEnded = false;
 
       await readTurnEvents(body, (event) => {
+        if (!isCallLive()) return;
         switch (event.type) {
           case "text": {
             const isFirst = startsReply;
@@ -158,10 +167,36 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
         }
       });
 
-      if (unspoken.trim()) speak(unspoken.trim());
+      if (isCallLive() && unspoken.trim()) speak(unspoken.trim());
       return { callEnded };
     },
     [speak],
+  );
+
+  const requestReply = useCallback(
+    async (callId: string, utterance: string): Promise<ReplyOutcome> => {
+      const isCallLive = () => callIdRef.current === callId;
+      try {
+        const response = await postJson(receptionistCallTurnsHref(callId), {
+          utterance,
+        });
+        if (response.ok && response.body) {
+          return await readReply(response.body, isCallLive);
+        }
+        if (isCallLive()) {
+          setNotice(await errorMessageOf(response, callNotices.turnFailed));
+        }
+        // A call past its limits can't take another turn, so it ends here.
+        return { callEnded: response.status === 409 };
+      } catch {
+        if (isCallLive()) setNotice(callNotices.turnFailed);
+        return { callEnded: false };
+      } finally {
+        isBusyRef.current = false;
+        setIsReplying(false);
+      }
+    },
+    [readReply],
   );
 
   const send = useCallback(
@@ -175,29 +210,17 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
       setNotice(null);
       setTranscript((current) => [...current, { role: "caller", text }]);
 
-      let outcome: ReplyOutcome = { callEnded: false };
-      try {
-        const response = await postJson(receptionistCallTurnsHref(callId), {
-          utterance: text,
-        });
-        if (response.ok && response.body) {
-          outcome = await readReply(response.body);
-        } else {
-          setNotice(await errorMessageOf(response, callNotices.turnFailed));
-          // A call past its limits can't take another turn, so it ends here.
-          outcome = { callEnded: response.status === 409 };
-        }
-      } catch {
-        setNotice(callNotices.turnFailed);
-      } finally {
-        isBusyRef.current = false;
-        setIsReplying(false);
-      }
+      const reply = requestReply(callId, text);
+      pendingReplyRef.current = reply;
+      const outcome = await reply;
+      pendingReplyRef.current = null;
 
+      // After a hang-up the reply is moot; acting on it could reopen the mic.
+      if (callIdRef.current !== callId) return;
       optionsRef.current.onReplyComplete?.(outcome);
       if (outcome.callEnded) await hangUp();
     },
-    [hangUp, optionsRef, readReply],
+    [hangUp, optionsRef, requestReply],
   );
 
   const reset = useCallback(() => {

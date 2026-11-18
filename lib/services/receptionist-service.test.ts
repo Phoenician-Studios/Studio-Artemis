@@ -39,16 +39,31 @@ const toolTurn = (
   ],
 });
 
-// Plays back scripted replies, streaming each text block as one delta.
-const scriptedModel = (turns: ModelTurn[]) => {
+// Splits a text block into the deltas the model streams it in.
+type StreamedDeltas = Map<string, readonly string[]>;
+
+// Runs while a scripted reply is being written, before it is returned.
+type DuringReply = (requestIndex: number) => Promise<void>;
+
+// Plays back scripted replies, streaming each text block as one delta unless
+// `deltas` splits it.
+const scriptedModel = (
+  turns: ModelTurn[],
+  deltas: StreamedDeltas = new Map(),
+  duringReply: DuringReply = async () => undefined,
+) => {
   const requests: ModelTurnRequest[] = [];
   const run = vi.fn(async (request: ModelTurnRequest) => {
     requests.push(structuredClone({ ...request, onText: undefined }));
     const turn = turns.shift();
     if (!turn) throw new Error("The script ran out of turns.");
     for (const block of turn.content) {
-      if (block.type === "text") request.onText?.(block.text);
+      if (block.type !== "text") continue;
+      for (const delta of deltas.get(block.text) ?? [block.text]) {
+        request.onText?.(delta);
+      }
     }
+    await duringReply(requests.length - 1);
     return turn;
   });
   const model: ConversationModel = { run };
@@ -87,15 +102,19 @@ const denyAll: RateLimiter = { tryConsume: async () => false };
 
 const setup = ({
   turns = [],
+  deltas,
+  duringReply,
   now = () => startedAt,
   rateLimiter = allowAll,
 }: {
   turns?: ModelTurn[];
+  deltas?: StreamedDeltas;
+  duringReply?: DuringReply;
   now?: () => Date;
   rateLimiter?: RateLimiter;
 } = {}) => {
   const calls = inMemoryCalls();
-  const { model, run, requests } = scriptedModel(turns);
+  const { model, run, requests } = scriptedModel(turns, deltas, duringReply);
   const service = createReceptionistService({
     calls,
     model,
@@ -170,6 +189,90 @@ describe("runTurn", () => {
     expect(requests[0]?.system).toBe(
       "You are the Studio Artemis receptionist.",
     );
+  });
+
+  it("streams a reply split across deltas verbatim", async () => {
+    const { calls, service } = setup({
+      turns: [textTurn("We build websites.")],
+      deltas: new Map([["We build websites.", ["We build web", "sites", "."]]]),
+    });
+    await startCall(service);
+    const onText = vi.fn();
+
+    await say(service, "What do you do?", onText);
+
+    expect(onText.mock.calls).toEqual([["We build web"], ["sites"], ["."]]);
+    expect(calls.stored.get(callId)?.transcript.at(-1)?.text).toBe(
+      "We build websites.",
+    );
+  });
+
+  it("separates the text of two model rounds with a space", async () => {
+    const { calls, service } = setup({
+      turns: [
+        toolTurn(
+          "capture_lead",
+          { name: "Grace", email: "grace@example.com", need: "A site" },
+          "Let me note that.",
+        ),
+        textTurn("Done, the team will email you."),
+      ],
+    });
+    await startCall(service);
+    const onText = vi.fn();
+
+    await say(service, "I'm Grace and I need a site.", onText);
+
+    expect(onText.mock.calls.join("")).toBe(
+      "Let me note that. Done, the team will email you.",
+    );
+    expect(calls.stored.get(callId)?.transcript.at(-1)?.text).toBe(
+      "Let me note that. Done, the team will email you.",
+    );
+  });
+
+  it("keeps a turn the caller hung up during, and summarizes it", async () => {
+    const services: ReturnType<typeof setup>["service"][] = [];
+    const endedCalls: unknown[] = [];
+    const { calls, service } = setup({
+      turns: [
+        toolTurn("capture_lead", {
+          name: "Grace",
+          email: "grace@example.com",
+          need: "A site",
+        }),
+        textTurn("Thanks Grace."),
+        textTurn("Grace wants a site; email her."),
+      ],
+      // The caller hangs up while the first reply is still being written.
+      duringReply: async (requestIndex) => {
+        if (requestIndex !== 0) return;
+        const [current] = services;
+        if (!current) throw new Error("The service is not ready.");
+        endedCalls.push(
+          await current.endCall({ callId, clientKey: "1.2.3.4" }),
+        );
+      },
+    });
+    services.push(service);
+    await startCall(service);
+
+    const result = await say(service, "I'm Grace and I need a site.");
+
+    expect(endedCalls).toEqual([
+      { summary: "The caller hung up before saying anything.", lead: null },
+    ]);
+    expect(result).toEqual({ callEnded: true });
+    expect(calls.stored.get(callId)).toMatchObject({
+      status: "ended",
+      turnCount: 1,
+      summary: "Grace wants a site; email her.",
+      lead: { name: "Grace", email: "grace@example.com", kind: "lead" },
+    });
+    expect(calls.stored.get(callId)?.transcript.slice(1)).toEqual([
+      { role: "caller", text: "I'm Grace and I need a site.", at: startedAt },
+      { role: "receptionist", text: "Thanks Grace.", at: startedAt },
+    ]);
   });
 
   it("replays the stored history, never anything the client sends", async () => {
@@ -500,6 +603,42 @@ describe("endCall", () => {
     expect(ended.summary).toBe(
       "No summary could be written for this call; read the transcript.",
     );
+  });
+
+  it("summarizes again when a turn lands while it was summarizing", async () => {
+    const { calls, service } = setup({
+      turns: [
+        textTurn("Hi."),
+        textTurn("Said hi."),
+        textTurn("Said hi twice."),
+      ],
+    });
+    await startCall(service);
+    await say(service, "Hi.");
+    calls.saveIfUnchanged.mockImplementationOnce(async (call) => {
+      // Another turn is saved between reading the call and saving its summary.
+      calls.stored.set(callId, {
+        ...call,
+        summary: undefined,
+        status: "active",
+        turnCount: call.turnCount + 1,
+        transcript: [
+          ...call.transcript,
+          { role: "caller", text: "Hi again.", at: startedAt },
+          { role: "receptionist", text: "Hello again.", at: startedAt },
+        ],
+      });
+      return false;
+    });
+
+    const ended = await end(service);
+
+    expect(ended.summary).toBe("Said hi twice.");
+    expect(calls.stored.get(callId)).toMatchObject({
+      status: "ended",
+      turnCount: 2,
+      summary: "Said hi twice.",
+    });
   });
 
   it("fails for an unknown call", async () => {

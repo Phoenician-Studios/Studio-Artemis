@@ -141,6 +141,45 @@ describe("useVoiceCall", () => {
     expect(result.current.notice).toBe(callNotices.microphoneBlocked);
   });
 
+  it("neither speaks nor listens again when hung up mid-reply", async () => {
+    vi.stubGlobal("SpeechRecognition", FakeRecognition);
+    const turnsUrl = `/api/receptionist/calls/${callId}/turns`;
+    const defaultTurn = routes[turnsUrl];
+    const encoder = new TextEncoder();
+    let reply: ReadableStreamDefaultController<Uint8Array> | undefined;
+    routes[turnsUrl] = () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start: (controller) => {
+            reply = controller;
+          },
+        }),
+      );
+    const { result } = renderHook(() => useVoiceCall());
+    await act(() => result.current.start());
+    act(() => finishSpeaking());
+
+    await act(async () => {
+      void result.current.send("Do you build apps?");
+    });
+    await vi.waitFor(() => expect(reply).toBeDefined());
+    if (defaultTurn) routes[turnsUrl] = defaultTurn;
+    act(() => result.current.hangUp());
+    const recognizersAtHangUp = recognizers.length;
+    await act(async () => {
+      reply?.enqueue(
+        encoder.encode(
+          '{"type":"text","text":"We build apps."}\n{"type":"done","callEnded":false}\n',
+        ),
+      );
+      reply?.close();
+    });
+
+    await vi.waitFor(() => expect(result.current.status).toBe("ended"));
+    expect(spoken).toEqual([]);
+    expect(recognizers).toHaveLength(recognizersAtHangUp);
+  });
+
   it("stops talking and listening on hang up, then shows the summary", async () => {
     vi.stubGlobal("SpeechRecognition", FakeRecognition);
     const { result } = renderHook(() => useVoiceCall());

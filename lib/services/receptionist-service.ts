@@ -66,6 +66,8 @@ const callLimits = { maxTurns: 20, maxDurationMs: 5 * 60 * 1000 };
 // A reply rarely needs a tool and a follow-up; this only stops a runaway loop.
 const maxModelRoundsPerTurn = 3;
 const replyMaxTokens = 8000;
+// The summary is rewritten when a turn lands mid-summary; this bounds retries.
+const maxEndAttempts = 3;
 const summaryMaxTokens = 4000;
 
 type ReceptionistServiceDependencies = {
@@ -186,21 +188,34 @@ const applyToolCalls = (
 };
 
 // Joins the text of every model round into one reply, streaming it as it comes.
+// A round's deltas are kept verbatim, since one word can span several of them;
+// only a new round is set apart from the text before it.
 const createReplyCollector = (onText: (delta: string) => void) => {
   let reply = "";
 
-  const push = (delta: string) => {
-    const separator =
-      reply && !/\s$/.test(reply) && !/^\s/.test(delta) ? " " : "";
-    reply += separator + delta;
-    onText(separator + delta);
+  const emit = (text: string) => {
+    reply += text;
+    onText(text);
+  };
+
+  const startRound = () => {
+    let isRoundStart = true;
+    return (delta: string) => {
+      if (!delta) return;
+      const separator =
+        isRoundStart && reply && !/\s$/.test(reply) && !/^\s/.test(delta)
+          ? " "
+          : "";
+      isRoundStart = false;
+      emit(separator + delta);
+    };
   };
 
   const sayIfSilent = (line: string) => {
-    if (!reply.trim()) push(line);
+    if (!reply.trim()) emit(line);
   };
 
-  return { push, sayIfSilent, text: () => reply.trim() };
+  return { startRound, sayIfSilent, text: () => reply.trim() };
 };
 
 const describeLead = (lead: CallLead | undefined) =>
@@ -294,7 +309,7 @@ export const createReceptionistService = ({
         messages,
         tools: receptionistTools,
         maxTokens: replyMaxTokens,
-        onText: reply.push,
+        onText: reply.startRound(),
       });
 
       if (turn.stop_reason === "refusal") {
@@ -338,21 +353,40 @@ export const createReceptionistService = ({
     );
     const repliedAt = now();
 
-    await saveOrThrow(
-      {
-        ...call,
-        transcript: [
-          ...call.transcript,
-          { role: "caller", text: utterance, at: heardAt },
-          { role: "receptionist", text: replyText, at: repliedAt },
-        ],
-        turnCount: call.turnCount + 1,
-        lead,
-        ...(callEnded && { status: "ended", endedAt: repliedAt }),
-      },
-      call,
-    );
-    return { callEnded };
+    const withTurn = (base: ReceptionistCall): ReceptionistCall => ({
+      ...base,
+      transcript: [
+        ...base.transcript,
+        { role: "caller", text: utterance, at: heardAt },
+        { role: "receptionist", text: replyText, at: repliedAt },
+      ],
+      turnCount: base.turnCount + 1,
+      lead,
+      ...(callEnded && { status: "ended", endedAt: repliedAt }),
+    });
+
+    if (await calls.saveIfUnchanged(withTurn(call), call)) {
+      return { callEnded };
+    }
+    await saveTurnAfterHangUp(call, withTurn);
+    return { callEnded: true };
+  };
+
+  // The caller can hang up while a reply is still being written. That turn
+  // still belongs in the record, so it is added to the ended call and the
+  // summary is written again to include it. Any other change means a second
+  // turn raced this one, and the later one loses.
+  const saveTurnAfterHangUp = async (
+    turnStartedFrom: ReceptionistCall,
+    withTurn: (base: ReceptionistCall) => ReceptionistCall,
+  ) => {
+    const latest = await findCall(turnStartedFrom.id);
+    const onlyHungUp =
+      latest.status === "ended" &&
+      latest.turnCount === turnStartedFrom.turnCount;
+    if (!onlyHungUp) throw new CallBusyError();
+
+    await saveOrThrow(await withSummary(withTurn(latest)), latest);
   };
 
   const summarize = async (call: ReceptionistCall): Promise<string> => {
@@ -375,25 +409,34 @@ export const createReceptionistService = ({
     }
   };
 
+  const withSummary = async (
+    call: ReceptionistCall,
+  ): Promise<ReceptionistCall & { summary: string }> => ({
+    ...call,
+    summary: await summarize(call),
+    status: "ended",
+    endedAt: call.endedAt ?? now(),
+  });
+
   const endCall = async ({
     callId,
     clientKey,
   }: EndCall): Promise<EndedCall> => {
     await consume(rateLimits.end, clientKey);
-    const call = await findCall(callId);
-    if (call.summary) return { summary: call.summary, lead: call.lead ?? null };
 
-    const summary = await summarize(call);
-    await saveOrThrow(
-      {
-        ...call,
-        summary,
-        status: "ended",
-        endedAt: call.endedAt ?? now(),
-      },
-      call,
-    );
-    return { summary, lead: call.lead ?? null };
+    // A turn that lands while the summary is being written changes the call,
+    // so the summary is written again from the new transcript.
+    for (let attempt = 0; attempt < maxEndAttempts; attempt += 1) {
+      const call = await findCall(callId);
+      if (call.summary) {
+        return { summary: call.summary, lead: call.lead ?? null };
+      }
+      const ended = await withSummary(call);
+      if (await calls.saveIfUnchanged(ended, call)) {
+        return { summary: ended.summary, lead: call.lead ?? null };
+      }
+    }
+    throw new CallBusyError();
   };
 
   return { startCall, runTurn, endCall };

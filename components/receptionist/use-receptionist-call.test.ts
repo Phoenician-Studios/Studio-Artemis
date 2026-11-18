@@ -17,6 +17,21 @@ const ndjson = (events: readonly unknown[]) =>
     headers: { "Content-Type": "application/x-ndjson" },
   });
 
+// A reply stream the test writes to, to act while a reply is coming.
+const openReply = () => {
+  const encoder = new TextEncoder();
+  let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+  const body = new ReadableStream<Uint8Array>({
+    start: (streamController) => {
+      controller = streamController;
+    },
+  });
+  const write = (event: unknown) =>
+    controller?.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+  const close = () => controller?.close();
+  return { response: () => new Response(body), write, close };
+};
+
 type Route = (body: unknown) => Response;
 
 const fakeApi = (routes: Record<string, Route>) =>
@@ -110,6 +125,48 @@ describe("useReceptionistCall", () => {
       summary: "A short chat about websites.",
       lead: null,
     });
+  });
+
+  it("waits for a reply in flight before hanging up, and drops the rest of it", async () => {
+    const reply = openReply();
+    const { result, fetch, onSentence, onReplyComplete } = setup(
+      callRoutes({
+        [`/api/receptionist/calls/${callId}/turns`]: reply.response,
+      }),
+    );
+    await act(() => result.current.start());
+    let sending: Promise<void> = Promise.resolve();
+    act(() => {
+      sending = result.current.send("Do you build websites?");
+    });
+    reply.write({ type: "text", text: "We build websites. " });
+    await waitFor(() =>
+      expect(onSentence).toHaveBeenLastCalledWith("We build websites."),
+    );
+
+    let hangingUp: Promise<void> = Promise.resolve();
+    act(() => {
+      hangingUp = result.current.hangUp();
+    });
+    reply.write({ type: "text", text: "And apps too." });
+    reply.write({ type: "done", callEnded: false });
+    expect(fetch.mock.calls.some(([url]) => url.endsWith("/end"))).toBe(false);
+    reply.close();
+    await act(async () => {
+      await sending;
+      await hangingUp;
+    });
+
+    expect(onSentence).not.toHaveBeenCalledWith("And apps too.");
+    // Only the greeting's completion; the cut-off reply must not reopen the mic.
+    expect(onReplyComplete).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls.at(-1)?.[0]).toBe(
+      `/api/receptionist/calls/${callId}/end`,
+    );
+    expect(result.current.phase).toBe("ended");
+    expect(result.current.endedCall?.summary).toBe(
+      "A short chat about websites.",
+    );
   });
 
   it("hangs up by itself when the receptionist ends the call", async () => {
