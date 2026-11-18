@@ -46,7 +46,15 @@ export type PhoneVoiceUrl = (step: PhoneVoiceStep) => string;
 
 type DemoPhoneServiceDependencies = {
   grants: Pick<DemoAccessService, "resolveGrantByPhoneCode">;
-  phoneCalls: Pick<DemoPhoneCallsRepository, "findByCallSid" | "save">;
+  phoneCalls: Pick<
+    DemoPhoneCallsRepository,
+    | "findByCallSid"
+    | "createIfMissing"
+    | "updateCounts"
+    | "attachCall"
+    | "markHungUp"
+    | "markFinalized"
+  >;
   receptionist: Pick<ReceptionistService, "startCall" | "runTurn" | "endCall">;
   usage: Pick<DemoChatUsageRepository, "chargeCall">;
   // Keyed by the caller's number, so one caller can't guess codes for long.
@@ -109,14 +117,37 @@ export const createDemoPhoneService = ({
     createdAt: now(),
   });
 
-  const findOrCreate = async (callSid: string) =>
-    (await phoneCalls.findByCallSid(callSid)) ?? newPhoneCall(callSid);
+  const findOrCreate = async (callSid: string): Promise<DemoPhoneCall> => {
+    const stored = await phoneCalls.findByCallSid(callSid);
+    if (stored) return stored;
+    const created = newPhoneCall(callSid);
+    await phoneCalls.createIfMissing(created);
+    return created;
+  };
 
   const answer = async ({ callSid }: CallRef): Promise<TwimlVerb[]> => {
-    if (!(await phoneCalls.findByCallSid(callSid))) {
-      await phoneCalls.save(newPhoneCall(callSid));
-    }
+    await phoneCalls.createIfMissing(newPhoneCall(callSid));
     return askForCode(phoneDemoScript.welcome);
+  };
+
+  // Adds the call's time so far to its grant and reads the grant back, so
+  // every turn sees whether the demo is still on and has minutes left.
+  const charge = (callId: string, grantId: string) =>
+    usage.chargeCall({
+      callId,
+      grantId,
+      billableMinutes: billableMinutes(now()),
+    });
+
+  // Ending and charging are both idempotent, so the code step and the status
+  // callback may both close a call that raced a hang-up.
+  const closeCall = async (
+    callId: string,
+    grantId: string,
+    callSid: string,
+  ) => {
+    await receptionist.endCall({ callId, grantId, clientKey: callSid });
+    await charge(callId, grantId);
   };
 
   // Expired, revoked and phone-less grants answer like a wrong code, so a
@@ -153,7 +184,15 @@ export const createDemoPhoneService = ({
         grantId: grant.id,
         clientKey: callerKey,
       });
-      await phoneCalls.save({ ...phoneCall, grantId: grant.id, callId });
+      const { hungUp } = await phoneCalls.attachCall(phoneCall.id, {
+        grantId: grant.id,
+        callId,
+      });
+      // The status callback already ran and found no call to end.
+      if (hungUp) {
+        await closeCall(callId, grant.id, phoneCall.id);
+        return [{ verb: "hangup" }];
+      }
       return [{ verb: "say", text: greeting }, listen()];
     } catch (error) {
       if (error instanceof CallRateLimitError) {
@@ -175,21 +214,14 @@ export const createDemoPhoneService = ({
     }
 
     const phoneCall = { ...stored, codeAttempts: stored.codeAttempts + 1 };
-    await phoneCalls.save(phoneCall);
+    await phoneCalls.updateCounts(callSid, {
+      codeAttempts: phoneCall.codeAttempts,
+    });
     const grant = await resolvePhoneGrant(digits);
     return grant
       ? startPhoneCall(phoneCall, grant, callerKey)
       : refuseCode(phoneCall, digits);
   };
-
-  // Adds the call's time so far to its grant and reads the grant back, so
-  // every turn sees whether the demo is still on and has minutes left.
-  const charge = (callId: string, grantId: string) =>
-    usage.chargeCall({
-      callId,
-      grantId,
-      billableMinutes: billableMinutes(now()),
-    });
 
   const checkBeforeTurn = async (
     callId: string,
@@ -212,7 +244,7 @@ export const createDemoPhoneService = ({
     if (silences >= maxSilences) {
       return sayAndHangUp(phoneDemoScript.stillSilent);
     }
-    await phoneCalls.save({ ...phoneCall, silences });
+    await phoneCalls.updateCounts(phoneCall.id, { silences });
     return [{ verb: "say", text: phoneDemoScript.notHeard }, listen()];
   };
 
@@ -267,25 +299,24 @@ export const createDemoPhoneService = ({
     if (!callId || !grantId) return askForCode(phoneDemoScript.welcome);
     if (speech === undefined) return hearNothing(phoneCall);
     if (phoneCall.silences > 0) {
-      await phoneCalls.save({ ...phoneCall, silences: 0 });
+      await phoneCalls.updateCounts(callSid, { silences: 0 });
     }
 
     const stop = await checkBeforeTurn(callId, grantId);
     return stop ?? runTurn(callId, grantId, speech, callerKey);
   };
 
-  // Called once Twilio reports the call over. Ending and charging are both
-  // idempotent, so a retried callback before `finalizedAt` lands is harmless.
+  // Called once Twilio reports the call over. The hang-up is recorded first,
+  // in the same transaction that reads the call, so a call the code step
+  // attaches afterwards is closed there instead. A retried callback before
+  // `finalizedAt` lands closes the call again, which changes nothing.
   const finish = async ({ callSid }: CallRef): Promise<void> => {
-    const phoneCall = await phoneCalls.findByCallSid(callSid);
+    const phoneCall = await phoneCalls.markHungUp(callSid, now());
     if (!phoneCall || phoneCall.finalizedAt) return;
 
     const { callId, grantId } = phoneCall;
-    if (callId && grantId) {
-      await receptionist.endCall({ callId, grantId, clientKey: callSid });
-      await charge(callId, grantId);
-    }
-    await phoneCalls.save({ ...phoneCall, finalizedAt: now() });
+    if (callId && grantId) await closeCall(callId, grantId, callSid);
+    await phoneCalls.markFinalized(callSid, now());
   };
 
   return { answer, enterCode, converse, finish };

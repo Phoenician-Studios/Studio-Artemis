@@ -73,7 +73,7 @@ Twilio posts every step to the voice webhook; the step rides in the query string
 1. **Answer:** a `demoPhoneCalls/{CallSid}` record is created and the caller is asked for the code (`<Gather input="dtmf" numDigits="6">`, the prompt inside so they can type over it).
 2. **Code:** the digits resolve to an active grant holding that code (`resolveGrantByPhoneCode`). A wrong, expired, revoked or phone-less code all get the same "that code didn't work" (no hint about other people's codes); the third failure hangs up politely. Code attempts are also limited to 15 an hour per caller number, in memory. A grant with no minutes left hears so and the call ends. Otherwise a receptionist call starts with `channel: "phone"` and the grant id, and the record maps the `CallSid` to it.
 3. **Speech:** each `<Gather input="speech">` result runs one `runTurn`; the reply text is collected (TwiML can't stream) and spoken with `<Say voice="Polly.Joanna">`. Before the turn the call's time is charged and the grant re-read: revoked, expired or out of minutes ends the call. Silence asks once more, then hangs up. The call ends after the receptionist's goodbye (`end_call`), at the per-call limit (20 turns or 5 minutes, "we've reached the time limit"), or when the caller hangs up.
-4. **Status callback:** on `completed`, `busy`, `no-answer`, `failed` or `canceled`, the receptionist call is ended (summary) and its time charged with `chargeCall`, then the record is marked finalized. Both steps are idempotent, so a retried callback changes nothing.
+4. **Status callback:** on `completed`, `busy`, `no-answer`, `failed` or `canceled`, the receptionist call is ended (summary) and its time charged with `chargeCall`, then the record is marked finalized. Both steps are idempotent, so a retried callback changes nothing. The callback first records `hungUpAt` in a transaction, and the code step attaches its new call in one too, so a caller who hangs up while their call is still starting has it closed by whichever runs second. Each webhook writes only its own fields, so neither undoes the other.
 
 The `CallSid` is the only key; nothing the caller sends besides digits and speech is trusted. The signature is checked against `NEXT_PUBLIC_SITE_URL` plus the request's path and query, never the Host header.
 
@@ -108,7 +108,7 @@ All three collections deny client writes; only admins can read them.
 | `demoGrants/{id}` | requestId, channels[], mode (`account` + uid, or `link` + tokenHash), phoneCode? (6 digits), expiresAt, minutesBudget, minutesUsed, revokedAt?, createdAt | server (step 2) |
 | `demoChatUsage/{callId}` | grantId, minutes (charged so far), for chat and phone calls | server (step 3); no client access, even admins |
 | `phoneCodes/{code}` | grantId (the grant the code was last handed to) | server (step 4); no client access |
-| `demoPhoneCalls/{CallSid}` | grantId?, callId?, codeAttempts, silences, createdAt, finalizedAt? | server (step 4); no client access |
+| `demoPhoneCalls/{CallSid}` | grantId?, callId?, codeAttempts, silences, createdAt, hungUpAt?, finalizedAt? | server (step 4); no client access |
 
 Link tokens are 32 random bytes; only their SHA-256 hash is stored. A signed-in user can also read their own account grants (`uid` match); link grants and requests stay admin-only.
 

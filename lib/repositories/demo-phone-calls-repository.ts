@@ -1,16 +1,87 @@
 import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
+import { z } from "zod";
 import { createEntityCollection } from "@/lib/repositories/entity-collection";
+import type { DemoPhoneCall } from "@/lib/types/models";
 import { demoPhoneCallSchema } from "@/lib/validation/demo-phone";
 
-// Twilio sends one webhook at a time per call, so plain overwrites are safe.
+type Counts = Partial<Pick<DemoPhoneCall, "codeAttempts" | "silences">>;
+
+type AttachedCall = Required<Pick<DemoPhoneCall, "grantId" | "callId">>;
+
+const countsSchema = demoPhoneCallSchema
+  .pick({ codeAttempts: true, silences: true })
+  .partial();
+
+const attachedCallSchema = demoPhoneCallSchema
+  .pick({ grantId: true, callId: true })
+  .required();
+
+// The voice webhook and the status callback can run at once when a caller
+// hangs up mid-step, so each writes only its own fields, and the two
+// hand-offs between them (attaching the call, hanging up) are transactions.
+// `update` skips the converter, so values are validated here instead.
 export const createDemoPhoneCallsRepository = (db: Firestore) => {
   const phoneCalls = createEntityCollection(
     db,
     "demoPhoneCalls",
     demoPhoneCallSchema,
   );
-  return { findByCallSid: phoneCalls.findById, save: phoneCalls.save };
+  const { collection } = phoneCalls;
+
+  // Keeps a call already on record, so a repeated webhook resets nothing.
+  const createIfMissing = (phoneCall: DemoPhoneCall): Promise<void> =>
+    db.runTransaction(async (transaction) => {
+      const document = collection.doc(phoneCall.id);
+      if ((await transaction.get(document)).exists) return;
+      transaction.set(document, phoneCall);
+    });
+
+  const updateCounts = async (callSid: string, counts: Counts) => {
+    await collection.doc(callSid).update(countsSchema.parse(counts));
+  };
+
+  // Answers whether the caller had already hung up, in which case nobody
+  // else will end the call.
+  const attachCall = (
+    callSid: string,
+    attached: AttachedCall,
+  ): Promise<{ hungUp: boolean }> =>
+    db.runTransaction(async (transaction) => {
+      const document = collection.doc(callSid);
+      const stored = (await transaction.get(document)).data();
+      transaction.update(document, attachedCallSchema.parse(attached));
+      return { hungUp: stored?.hungUpAt !== undefined };
+    });
+
+  // Records the hang-up once and answers the call as it then stands, so a
+  // call attached before it is ended here and one attached after it is ended
+  // by the code step.
+  const markHungUp = (
+    callSid: string,
+    at: Date,
+  ): Promise<DemoPhoneCall | undefined> =>
+    db.runTransaction(async (transaction) => {
+      const document = collection.doc(callSid);
+      const stored = (await transaction.get(document)).data();
+      if (!stored || stored.hungUpAt) return stored;
+      const hungUpAt = z.date().parse(at);
+      transaction.update(document, { hungUpAt });
+      return { ...stored, hungUpAt };
+    });
+
+  const markFinalized = async (callSid: string, at: Date) => {
+    await collection.doc(callSid).update({ finalizedAt: z.date().parse(at) });
+  };
+
+  return {
+    findByCallSid: phoneCalls.findById,
+    createIfMissing,
+    updateCounts,
+    attachCall,
+    markHungUp,
+    markFinalized,
+  };
 };
 
 export type DemoPhoneCallsRepository = ReturnType<

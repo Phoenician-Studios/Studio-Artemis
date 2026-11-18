@@ -54,6 +54,9 @@ export const demoPhoneCallSchema = z.object({
   // Speech gathers in a row that heard nothing.
   silences: z.int().min(0),
   createdAt: z.date(),
+  // Set by the status callback before it ends the call, so a call still
+  // being started learns the caller has gone.
+  hungUpAt: z.date().optional(),
   // Set once the status callback has summarized and charged the call.
   finalizedAt: z.date().optional(),
 });

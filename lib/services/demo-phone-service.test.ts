@@ -73,10 +73,41 @@ const setup = ({
   const sessions = new Map<string, DemoPhoneCall>(
     session ? [[session.id, session]] : [],
   );
+  const patch = (id: string, fields: Partial<DemoPhoneCall>) => {
+    const stored = sessions.get(id);
+    if (!stored) throw new Error(`No phone call ${id}`);
+    sessions.set(id, { ...stored, ...fields });
+    return stored;
+  };
+  // Like the repository: field-level writes, and the two hand-offs between
+  // the voice webhook and the status callback.
   const phoneCalls = {
     findByCallSid: vi.fn(async (id: string) => sessions.get(id)),
-    save: vi.fn(async (phoneCall: DemoPhoneCall) => {
-      sessions.set(phoneCall.id, phoneCall);
+    createIfMissing: vi.fn(async (phoneCall: DemoPhoneCall) => {
+      if (!sessions.has(phoneCall.id)) sessions.set(phoneCall.id, phoneCall);
+    }),
+    updateCounts: vi.fn(
+      async (
+        id: string,
+        counts: Partial<Pick<DemoPhoneCall, "codeAttempts" | "silences">>,
+      ) => {
+        patch(id, counts);
+      },
+    ),
+    attachCall: vi.fn(
+      async (id: string, attached: { grantId: string; callId: string }) => {
+        const stored = patch(id, attached);
+        return { hungUp: stored.hungUpAt !== undefined };
+      },
+    ),
+    markHungUp: vi.fn(async (id: string, at: Date) => {
+      const stored = sessions.get(id);
+      if (!stored || stored.hungUpAt) return stored;
+      patch(id, { hungUpAt: at });
+      return sessions.get(id);
+    }),
+    markFinalized: vi.fn(async (id: string, at: Date) => {
+      patch(id, { finalizedAt: at });
     }),
   };
   // Like the real lookup: only an active grant holding the code resolves.
@@ -132,11 +163,13 @@ describe("answer", () => {
   });
 
   it("keeps a call it already knows", async () => {
-    const { service, phoneCalls } = setup({ session: inCall() });
+    const { service, sessions } = setup({
+      session: inCall({ codeAttempts: 2 }),
+    });
 
     await service.answer({ callSid });
 
-    expect(phoneCalls.save).not.toHaveBeenCalled();
+    expect(sessions.get(callSid)).toEqual(inCall({ codeAttempts: 2 }));
   });
 });
 
@@ -225,6 +258,33 @@ describe("enterCode", () => {
     expect(
       await service.enterCode({ callSid, digits: code, callerKey }),
     ).toEqual(sayAndHangUp(phoneDemoScript.tooManyCalls));
+  });
+
+  it("closes a call the caller hung up on while it was starting", async () => {
+    const { service, sessions, receptionist, usage } = setup();
+    await service.answer({ callSid });
+    // The status callback runs while the receptionist call is being created.
+    receptionist.startCall.mockImplementationOnce(async () => {
+      await service.finish({ callSid });
+      return { callId, greeting };
+    });
+
+    expect(
+      await service.enterCode({ callSid, digits: code, callerKey }),
+    ).toEqual([{ verb: "hangup" }]);
+    expect(receptionist.endCall).toHaveBeenCalledWith({
+      callId,
+      grantId: "grant-1",
+      clientKey: callSid,
+    });
+    expect(usage.chargeCall).toHaveBeenCalledWith(
+      expect.objectContaining({ callId, grantId: "grant-1" }),
+    );
+    expect(sessions.get(callSid)).toMatchObject({
+      callId,
+      hungUpAt: now,
+      finalizedAt: now,
+    });
   });
 
   it("just listens when the call is already under way", async () => {
@@ -412,10 +472,24 @@ describe("finish", () => {
   });
 
   it("ignores a call it never answered", async () => {
-    const { service, phoneCalls } = setup();
+    const { service, phoneCalls, receptionist } = setup();
 
     await service.finish({ callSid });
 
-    expect(phoneCalls.save).not.toHaveBeenCalled();
+    expect(phoneCalls.markFinalized).not.toHaveBeenCalled();
+    expect(receptionist.endCall).not.toHaveBeenCalled();
+  });
+
+  it("keeps the record of a hang-up when a silence lands after it", async () => {
+    const { service, sessions } = setup({ session: inCall() });
+
+    await service.finish({ callSid });
+    await service.converse({ callSid, speech: undefined, callerKey });
+
+    expect(sessions.get(callSid)).toMatchObject({
+      hungUpAt: now,
+      finalizedAt: now,
+      silences: 1,
+    });
   });
 });
