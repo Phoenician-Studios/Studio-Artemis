@@ -5,6 +5,14 @@ import type {
   projectRequestSchema,
   projectRequestSubmissionSchema,
 } from "@/lib/validation/project-request";
+import type {
+  callLeadSchema,
+  endedCallSchema,
+  receptionistCallSchema,
+  startedCallSchema,
+  transcriptEntrySchema,
+  turnEventSchema,
+} from "@/lib/validation/receptionist";
 import type { stripeEventSchema } from "@/lib/validation/stripe-event";
 import type { subscriptionSchema } from "@/lib/validation/subscription";
 import type { userSchema } from "@/lib/validation/user";
@@ -36,3 +44,14 @@ export type SubscriptionPlan = SubscriptionData["plan"];
 export type SubscriptionStatus = SubscriptionData["status"];
 
 export type ProcessedStripeEvent = WithId<z.infer<typeof stripeEventSchema>>;
+
+export type ReceptionistCallData = z.infer<typeof receptionistCallSchema>;
+export type ReceptionistCall = WithId<ReceptionistCallData>;
+export type ReceptionistChannel = ReceptionistCallData["channel"];
+export type ReceptionistCallStatus = ReceptionistCallData["status"];
+export type TranscriptEntry = z.infer<typeof transcriptEntrySchema>;
+export type TranscriptRole = TranscriptEntry["role"];
+export type CallLead = z.infer<typeof callLeadSchema>;
+export type TurnEvent = z.infer<typeof turnEventSchema>;
+export type StartedCall = z.infer<typeof startedCallSchema>;
+export type EndedCall = z.infer<typeof endedCallSchema>;

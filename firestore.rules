@@ -32,5 +32,11 @@ service cloud.firestore {
     match /subscriptions/{subscriptionId} {
       allow read: if isAdmin() || ownsDocument();
     }
+
+    // Receptionist demo calls hold strangers' transcripts and contact details,
+    // so only the owner can read them.
+    match /receptionistCalls/{callId} {
+      allow read: if isAdmin();
+    }
   }
 }
