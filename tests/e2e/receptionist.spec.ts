@@ -7,6 +7,15 @@ import { say, stubSpeech } from "./support/speech";
 // The model behind the receptionist is the stand-in started by
 // playwright.config.ts; it books a discovery call for whoever "book ... for
 // <name>" names.
+// Every test runs against one dev server from one address, so each gets its
+// own client IP to stay under the per-IP call limit.
+test.beforeEach(async ({ page }) => {
+  const octet = () => Math.floor(Math.random() * 254) + 1;
+  await page.setExtraHTTPHeaders({
+    "x-forwarded-for": `10.${octet()}.${octet()}.${octet()}`,
+  });
+});
+
 const transcriptOf = (page: Page) =>
   page.getByRole("log", { name: "Call transcript" });
 
