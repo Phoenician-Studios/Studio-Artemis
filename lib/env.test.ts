@@ -157,3 +157,31 @@ describe("Stripe env", () => {
     expect(clientEnv.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY).toBe("pk_test_123");
   });
 });
+
+describe("Anthropic env", () => {
+  it("is optional so builds and CI need no Anthropic key", () => {
+    const serverEnv = parseServerEnv({ ANTHROPIC_API_KEY: "" });
+
+    expect(serverEnv.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(serverEnv.ANTHROPIC_API_URL).toBeUndefined();
+  });
+
+  it("defaults the receptionist model", () => {
+    expect(parseServerEnv({}).RECEPTIONIST_MODEL).toBe("claude-opus-5-5");
+    expect(parseServerEnv({ RECEPTIONIST_MODEL: "" }).RECEPTIONIST_MODEL).toBe(
+      "claude-opus-5-5",
+    );
+  });
+
+  it("reads a configured key, model and stand-in API", () => {
+    const serverEnv = parseServerEnv({
+      ANTHROPIC_API_KEY: "sk-ant-test",
+      RECEPTIONIST_MODEL: "claude-sonnet-5-5",
+      ANTHROPIC_API_URL: "http://127.0.0.1:12112",
+    });
+
+    expect(serverEnv.ANTHROPIC_API_KEY).toBe("sk-ant-test");
+    expect(serverEnv.RECEPTIONIST_MODEL).toBe("claude-sonnet-5-5");
+    expect(serverEnv.ANTHROPIC_API_URL).toBe("http://127.0.0.1:12112");
+  });
+});

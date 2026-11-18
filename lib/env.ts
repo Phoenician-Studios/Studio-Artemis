@@ -57,6 +57,12 @@ const serverEnvSchema = z.object({
   STRIPE_WEBHOOK_SECRET: optionalString(),
   // Test-only stand-in for api.stripe.com (Playwright); ignored in production.
   STRIPE_API_URL: optionalUrl(),
+  // Optional so builds and CI run without Anthropic; the receptionist demo
+  // shows "coming soon" while the key is unset.
+  ANTHROPIC_API_KEY: optionalString(),
+  RECEPTIONIST_MODEL: stringWithDefault("claude-opus-5-5"),
+  // Test-only stand-in for api.anthropic.com (Playwright); ignored in production.
+  ANTHROPIC_API_URL: optionalUrl(),
 });
 
 export type ClientEnv = z.infer<typeof clientEnvSchema>;
