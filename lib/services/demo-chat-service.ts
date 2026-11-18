@@ -6,6 +6,10 @@ import {
   type DemoChatUsageRepository,
 } from "@/lib/repositories/demo-chat-usage-repository";
 import {
+  createReceptionistCallsRepository,
+  type ReceptionistCallsRepository,
+} from "@/lib/repositories/receptionist-calls-repository";
+import {
   DemoChatAccessError,
   DemoMinutesSpentError,
 } from "@/lib/services/demo-access-errors";
@@ -35,8 +39,9 @@ export type DemoCredential =
 type DemoChatServiceDependencies = {
   grants: Pick<
     DemoAccessService,
-    "resolveGrantForUser" | "resolveGrantByToken"
+    "resolveGrantForUser" | "listActiveGrantsForUser" | "resolveGrantByToken"
   >;
+  calls: Pick<ReceptionistCallsRepository, "findById">;
   receptionist: Pick<ReceptionistService, "startCall" | "runTurn" | "endCall">;
   usage: Pick<DemoChatUsageRepository, "chargeCall">;
   now: () => Date;
@@ -74,6 +79,7 @@ export const billableMinutes =
  */
 export const createDemoChatService = ({
   grants,
+  calls,
   receptionist,
   usage,
   now,
@@ -83,11 +89,36 @@ export const createDemoChatService = ({
       ? grants.resolveGrantForUser(credential.uid)
       : grants.resolveGrantByToken(credential.token);
 
-  // Only active grants resolve, so expired and revoked ones land here too.
-  const resolveChatGrant = async (credential: DemoCredential) => {
-    const grant = await resolveGrant(credential);
+  const assertChat = (grant: DemoGrant | undefined): DemoGrant => {
     if (!grant?.channels.includes("chat")) throw new DemoChatAccessError();
     return grant;
+  };
+
+  // A new chat runs under the grant the hub shows. Only active grants
+  // resolve, so expired and revoked ones land here too.
+  const resolveChatGrant = async (credential: DemoCredential) =>
+    assertChat(await resolveGrant(credential));
+
+  const activeGrantsFor = async (
+    credential: DemoCredential,
+  ): Promise<DemoGrant[]> => {
+    if (credential.kind === "account") {
+      return grants.listActiveGrantsForUser(credential.uid);
+    }
+    const grant = await grants.resolveGrantByToken(credential.token);
+    return grant ? [grant] : [];
+  };
+
+  // An open chat stays on the grant it started under, even after a newer one
+  // is unlocked on the account, as long as the credential still holds it.
+  const resolveCallGrant = async (
+    credential: DemoCredential,
+    callId: string,
+  ) => {
+    const call = await calls.findById(callId);
+    if (!call) throw new CallNotFoundError();
+    const active = await activeGrantsFor(credential);
+    return assertChat(active.find(({ id }) => id === call.grantId));
   };
 
   const assertMinutesLeft = (grant: DemoGrant) => {
@@ -125,7 +156,7 @@ export const createDemoChatService = ({
     callId,
     ...turn
   }: ChatTurn): Promise<TurnOutcome> => {
-    const grant = await resolveChatGrant(credential);
+    const grant = await resolveCallGrant(credential, callId);
     assertMinutesLeft(await charge(callId, grant));
     const outcome = await receptionist.runTurn({
       ...turn,
@@ -143,7 +174,7 @@ export const createDemoChatService = ({
     callId,
     clientKey,
   }: EndChat): Promise<EndedCall> => {
-    const grant = await resolveChatGrant(credential);
+    const grant = await resolveCallGrant(credential, callId);
     const ended = await receptionist.endCall({
       callId,
       grantId: grant.id,
@@ -162,10 +193,13 @@ let demoChatService: DemoChatService | undefined;
 
 // Throws AnthropicNotConfiguredError while ANTHROPIC_API_KEY is unset.
 export const getDemoChatService = (): DemoChatService => {
-  demoChatService ??= createDemoChatService({
+  if (demoChatService) return demoChatService;
+  const db = getAdminFirestore();
+  demoChatService = createDemoChatService({
     grants: getDemoAccessService(),
+    calls: createReceptionistCallsRepository(db),
     receptionist: getReceptionistService(),
-    usage: createDemoChatUsageRepository(getAdminFirestore()),
+    usage: createDemoChatUsageRepository(db),
     now: () => new Date(),
   });
   return demoChatService;

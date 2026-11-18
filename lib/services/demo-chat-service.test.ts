@@ -25,6 +25,10 @@ type ChargeCall = (charge: {
 
 const setup = ({
   accountGrant = buildDemoGrant() as DemoGrant | null,
+  // Older active grants on the account, after the newest one.
+  olderAccountGrants = [] as DemoGrant[],
+  // The grant the chat call was started under; null for a missing call.
+  callGrantId = "grant-1" as string | null,
   linkGrant = buildDemoGrant({
     id: "link-grant",
     mode: "link",
@@ -35,7 +39,27 @@ const setup = ({
 } = {}) => {
   const grants = {
     resolveGrantForUser: vi.fn(async () => accountGrant ?? undefined),
+    listActiveGrantsForUser: vi.fn(async () => [
+      ...(accountGrant ? [accountGrant] : []),
+      ...olderAccountGrants,
+    ]),
     resolveGrantByToken: vi.fn(async () => linkGrant ?? undefined),
+  };
+  const calls = {
+    findById: vi.fn(
+      async (id: string): Promise<ReceptionistCall | undefined> =>
+        callGrantId === null
+          ? undefined
+          : {
+              id,
+              channel: "chat",
+              grantId: callGrantId,
+              transcript: [],
+              turnCount: 0,
+              status: "active",
+              startedAt: now,
+            },
+    ),
   };
   const receptionist = {
     startCall: vi.fn(async () => ({ callId, greeting: "Hi there." })),
@@ -47,12 +71,15 @@ const setup = ({
   };
   const usage = {
     chargeCall: vi.fn<ChargeCall>(async ({ grantId }) => {
-      const grant = grantId === linkGrant?.id ? linkGrant : accountGrant;
+      const grant = [linkGrant, accountGrant, ...olderAccountGrants].find(
+        (candidate) => candidate?.id === grantId,
+      );
       return grant ? chargedGrant(grant) : undefined;
     }),
   };
   const service = createDemoChatService({
     grants,
+    calls,
     receptionist,
     usage,
     now: () => now,
@@ -187,6 +214,57 @@ describe("runChatTurn", () => {
     expect(receptionist.runTurn).not.toHaveBeenCalled();
   });
 
+  it("keeps an open chat on its own grant after a newer one is unlocked", async () => {
+    const { receptionist, usage, service } = setup({
+      accountGrant: buildDemoGrant({ id: "grant-2" }),
+      olderAccountGrants: [buildDemoGrant({ id: "grant-1" })],
+    });
+
+    await service.runChatTurn(turn());
+    await service.endChat({ credential: account, callId, clientKey: "1" });
+
+    expect(receptionist.runTurn).toHaveBeenCalledWith(
+      expect.objectContaining({ grantId: "grant-1" }),
+    );
+    expect(receptionist.endCall).toHaveBeenCalledWith(
+      expect.objectContaining({ grantId: "grant-1" }),
+    );
+    expect(usage.chargeCall).toHaveBeenCalledWith(
+      expect.objectContaining({ grantId: "grant-1" }),
+    );
+  });
+
+  it("refuses a chat whose own grant was revoked, even with another grant active", async () => {
+    const { receptionist, service } = setup({
+      accountGrant: buildDemoGrant({ id: "grant-2" }),
+    });
+
+    await expect(service.runChatTurn(turn())).rejects.toThrow(
+      DemoChatAccessError,
+    );
+    expect(receptionist.runTurn).not.toHaveBeenCalled();
+  });
+
+  it("refuses a chat whose grant no longer includes chat", async () => {
+    const { receptionist, service } = setup({
+      accountGrant: buildDemoGrant({ channels: ["phone"] }),
+    });
+
+    await expect(service.runChatTurn(turn())).rejects.toThrow(
+      DemoChatAccessError,
+    );
+    expect(receptionist.runTurn).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unknown call", async () => {
+    const { receptionist, service } = setup({ callGrantId: null });
+
+    await expect(service.runChatTurn(turn())).rejects.toThrow(
+      CallNotFoundError,
+    );
+    expect(receptionist.runTurn).not.toHaveBeenCalled();
+  });
+
   it("refuses another user's chat, which runs under their own grant", async () => {
     const { receptionist, service } = setup({
       accountGrant: buildDemoGrant({ id: "grant-other", uid: "other-uid" }),
@@ -194,7 +272,7 @@ describe("runChatTurn", () => {
     });
 
     await expect(service.runChatTurn(turn())).rejects.toThrow(
-      CallNotFoundError,
+      DemoChatAccessError,
     );
     expect(receptionist.runTurn).not.toHaveBeenCalled();
   });
@@ -202,7 +280,9 @@ describe("runChatTurn", () => {
 
 describe("endChat", () => {
   it("ends the chat and charges its time", async () => {
-    const { receptionist, usage, service } = setup();
+    const { receptionist, usage, service } = setup({
+      callGrantId: "link-grant",
+    });
 
     const ended = await service.endChat({
       credential: link,
