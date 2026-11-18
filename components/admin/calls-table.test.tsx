@@ -30,4 +30,16 @@ describe("CallsTable", () => {
     expect(row).toHaveTextContent("No details taken");
     expect(row).toHaveTextContent("In progress");
   });
+
+  it("names the grant a chat ran under", () => {
+    render(
+      <CallsTable
+        calls={[buildReceptionistCall({ channel: "chat", grantId: "grant-1" })]}
+      />,
+    );
+
+    const row = screen.getByRole("row", { name: /Grace Hopper/ });
+    expect(row).toHaveTextContent("Chat");
+    expect(row).toHaveTextContent("Grant grant-1");
+  });
 });

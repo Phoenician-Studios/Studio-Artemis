@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth/current-user";
 import { routes } from "@/lib/routes";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import { getDemoAccessService } from "@/lib/services/demo-access-service";
+import { isReceptionistDemoAvailable } from "@/lib/services/receptionist-service";
 
 export const metadata = privatePageMetadata("Demos");
 
@@ -17,7 +18,11 @@ const PortalDemosPage = async () => {
       title="Demos"
       description="The AI receptionist demos unlocked on your account."
     >
-      {grant ? <DemoHub grant={grant} /> : <NoDemoAccess />}
+      {grant ? (
+        <DemoHub grant={grant} chatAvailable={isReceptionistDemoAvailable()} />
+      ) : (
+        <NoDemoAccess />
+      )}
     </PortalPage>
   );
 };

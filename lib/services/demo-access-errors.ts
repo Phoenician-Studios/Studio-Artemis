@@ -32,3 +32,20 @@ export class DemoRequestRateLimitError extends Error {
     this.name = "DemoRequestRateLimitError";
   }
 }
+
+// Missing, expired or revoked access, or access without the chat demo.
+export class DemoChatAccessError extends Error {
+  constructor() {
+    super(
+      "This chat demo isn't available. It may have expired or been switched off.",
+    );
+    this.name = "DemoChatAccessError";
+  }
+}
+
+export class DemoMinutesSpentError extends Error {
+  constructor() {
+    super("This demo has used all its minutes. Ask us for more time.");
+    this.name = "DemoMinutesSpentError";
+  }
+}

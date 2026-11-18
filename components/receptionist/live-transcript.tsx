@@ -5,6 +5,7 @@ import type { TranscriptRole } from "@/lib/types/models";
 
 type LiveTranscriptProps = Omit<ComponentProps<"div">, "children"> & {
   entries: readonly { role: TranscriptRole; text: string }[];
+  label?: string;
 };
 
 const senderFor: Record<TranscriptRole, ChatMessage["sender"]> = {
@@ -18,8 +19,12 @@ const speakerLabel: Record<TranscriptRole, string> = {
 };
 
 /** A call's transcript as chat bubbles; new lines are announced politely. */
-export const LiveTranscript = ({ entries, ...props }: LiveTranscriptProps) => (
-  <div role="log" aria-label="Call transcript" {...props}>
+export const LiveTranscript = ({
+  entries,
+  label = "Call transcript",
+  ...props
+}: LiveTranscriptProps) => (
+  <div role="log" aria-label={label} {...props}>
     <ol className="flex flex-col gap-3.5 text-[15px]">
       {entries.map((entry, index) => (
         // Append-only, so the position is a stable key.

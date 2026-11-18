@@ -179,23 +179,61 @@ export const seedDemoAccessRequest = async ({
   return document.id;
 };
 
-// An active link grant for the chat demo; the page only ever sees `token`.
-export const seedDemoLinkGrant = async (token: string) => {
+type SeededGrant = { minutesBudget?: number; minutesUsed?: number };
+
+const seedChatGrant = async (
+  access:
+    { mode: "link"; tokenHash: string } | { mode: "account"; uid: string },
+  { minutesBudget = 30, minutesUsed = 0 }: SeededGrant = {},
+): Promise<string> => {
   const requestId = await seedDemoAccessRequest({
-    name: "Link Holder",
-    email: `link-${uniqueSuffix()}@example.com`,
+    name: "Demo Holder",
+    email: `demo-${uniqueSuffix()}@example.com`,
   });
   const createdAt = new Date();
-  await db()
+  const document = await db()
     .collection("demoGrants")
     .add({
       requestId,
       channels: ["chat"],
-      mode: "link",
-      tokenHash: createHash("sha256").update(token).digest("hex"),
+      ...access,
       expiresAt: new Date(createdAt.getTime() + 7 * 24 * 60 * 60 * 1000),
-      minutesBudget: 30,
-      minutesUsed: 0,
+      minutesBudget,
+      minutesUsed,
       createdAt,
     });
+  return document.id;
+};
+
+// An active link grant for the chat demo; the page only ever sees `token`.
+export const seedDemoLinkGrant = (token: string, grant?: SeededGrant) =>
+  seedChatGrant(
+    {
+      mode: "link",
+      tokenHash: createHash("sha256").update(token).digest("hex"),
+    },
+    grant,
+  );
+
+// An active chat grant unlocked on the account that signs in with `email`.
+export const seedDemoAccountGrant = async (
+  email: string,
+  grant?: SeededGrant,
+) => {
+  const { uid } = await auth().getUserByEmail(email);
+  return seedChatGrant({ mode: "account", uid }, grant);
+};
+
+export const revokeDemoGrant = async (grantId: string) => {
+  await db()
+    .collection("demoGrants")
+    .doc(grantId)
+    .update({ revokedAt: new Date() });
+};
+
+export const findDemoGrantMinutesUsed = async (
+  grantId: string,
+): Promise<number> => {
+  const snapshot = await db().collection("demoGrants").doc(grantId).get();
+  return Number(snapshot.get("minutesUsed"));
 };

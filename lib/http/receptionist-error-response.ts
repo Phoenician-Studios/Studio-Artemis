@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { AnthropicNotConfiguredError } from "@/lib/anthropic/errors";
 import { isModelError } from "@/lib/anthropic/conversation-model";
 import {
+  DemoChatAccessError,
+  DemoMinutesSpentError,
+} from "@/lib/services/demo-access-errors";
+import {
   CallBusyError,
   CallLimitReachedError,
   CallNotActiveError,
@@ -15,7 +19,9 @@ export const jsonError = (status: number, message: string) =>
 const statusFor = (error: Error): number | undefined => {
   if (error instanceof CallRateLimitError) return 429;
   if (error instanceof CallNotFoundError) return 404;
+  if (error instanceof DemoChatAccessError) return 403;
   if (
+    error instanceof DemoMinutesSpentError ||
     error instanceof CallNotActiveError ||
     error instanceof CallLimitReachedError ||
     error instanceof CallBusyError

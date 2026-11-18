@@ -115,6 +115,12 @@ export const demoGrantSchema = z
     { error: "An account grant needs a uid; a link grant needs a token hash." },
   );
 
+// What one chat call has charged to its grant so far, keyed by the call id.
+export const demoChatUsageSchema = z.object({
+  grantId: z.string().min(1),
+  minutes: z.number().min(0),
+});
+
 const wholeNumberText = (min: number, max: number, error: string) =>
   z
     .union([z.number(), z.string().trim().regex(/^\d+$/, { error })])

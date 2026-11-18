@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminSection } from "@/components/admin/admin-section";
+import { CallGrantDetails } from "@/components/admin/call-grant-details";
 import { CallStatusBadge } from "@/components/admin/status-badges";
 import { CallLeadDetails } from "@/components/receptionist/call-lead-details";
 import { LiveTranscript } from "@/components/receptionist/live-transcript";
@@ -40,6 +41,7 @@ const AdminCallPage = async ({ params }: PageProps<"/admin/calls/[id]">) => {
   const { id } = await params;
   await requireAdmin(adminCallHref(id));
   const call = await findCall(id);
+  const grant = await getAdminCallService().getCallGrant(call);
 
   return (
     <AdminPage
@@ -62,6 +64,15 @@ const AdminCallPage = async ({ params }: PageProps<"/admin/calls/[id]">) => {
           </p>
         )}
       </AdminSection>
+      {call.grantId && (
+        <AdminSection title="Demo access">
+          <CallGrantDetails
+            grantId={call.grantId}
+            grant={grant}
+            now={new Date()}
+          />
+        </AdminSection>
+      )}
       <AdminSection title="Transcript">
         <LiveTranscript entries={call.transcript} />
       </AdminSection>

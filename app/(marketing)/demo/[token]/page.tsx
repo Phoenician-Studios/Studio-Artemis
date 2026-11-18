@@ -7,6 +7,7 @@ import { DemoLinkUnavailable } from "@/components/receptionist/no-demo-access";
 import { demoHub } from "@/lib/content/demo-access";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import { getDemoAccessService } from "@/lib/services/demo-access-service";
+import { isReceptionistDemoAvailable } from "@/lib/services/receptionist-service";
 
 // The token in the path is the visitor's only credential, so it must not
 // travel to other sites in the Referer header.
@@ -28,7 +29,15 @@ const DemoLinkPage = async ({ params }: PageProps<"/demo/[token]">) => {
         heading={demoHub.title}
         description={demoHub.description}
       />
-      {grant ? <DemoHub grant={grant} /> : <DemoLinkUnavailable />}
+      {grant ? (
+        <DemoHub
+          grant={grant}
+          chatAvailable={isReceptionistDemoAvailable()}
+          token={token}
+        />
+      ) : (
+        <DemoLinkUnavailable />
+      )}
     </Container>
   );
 };

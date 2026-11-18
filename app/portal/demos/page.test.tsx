@@ -7,6 +7,10 @@ const demoAccess = vi.hoisted(() => ({ resolveGrantForUser: vi.fn() }));
 const requireUser = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/auth/current-user", () => ({ requireUser }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/lib/services/receptionist-service", () => ({
+  isReceptionistDemoAvailable: () => true,
+}));
 vi.mock("@/lib/services/demo-access-service", () => ({
   getDemoAccessService: () => demoAccess,
 }));

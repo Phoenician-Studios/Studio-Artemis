@@ -45,6 +45,7 @@ export const apiRoutes = {
   session: `${apiBasePath}/auth/session`,
   stripeWebhook: `${apiBasePath}/stripe/webhook`,
   receptionistCalls: `${apiBasePath}/receptionist/calls`,
+  demoChats: `${apiBasePath}/receptionist/chats`,
 } as const;
 
 const receptionistCallHref = (callId: string) =>
@@ -55,6 +56,15 @@ export const receptionistCallTurnsHref = (callId: string) =>
 
 export const receptionistCallEndHref = (callId: string) =>
   `${receptionistCallHref(callId)}/end`;
+
+const demoChatHref = (callId: string) =>
+  `${apiRoutes.demoChats}/${encodeURIComponent(callId)}`;
+
+export const demoChatTurnsHref = (callId: string) =>
+  `${demoChatHref(callId)}/turns`;
+
+export const demoChatEndHref = (callId: string) =>
+  `${demoChatHref(callId)}/end`;
 
 export const blogPostHref = (slug: string) =>
   `${routes.blog}/${encodeURIComponent(slug)}`;

@@ -40,4 +40,15 @@ describe("CallSummaryCard", () => {
 
     expect(screen.queryByText("Outcome")).not.toBeInTheDocument();
   });
+
+  it("takes a title for other kinds of conversation", () => {
+    render(
+      <CallSummaryCard
+        title="Chat summary"
+        endedCall={{ summary: "Asked about apps.", lead: null }}
+      />,
+    );
+
+    expect(screen.getByRole("region", { name: "Chat summary" })).toBeVisible();
+  });
 });
