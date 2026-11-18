@@ -1,5 +1,6 @@
 import type { BetaTool } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { z } from "zod";
+import { requestFullDemoInputSchema } from "@/lib/validation/demo-access";
 import {
   bookDiscoveryCallInputSchema,
   captureLeadInputSchema,
@@ -22,6 +23,10 @@ export type ReceptionistToolCall =
       name: "book_discovery_call";
       input: z.output<typeof bookDiscoveryCallInputSchema>;
     }
+  | {
+      name: "request_full_demo";
+      input: z.output<typeof requestFullDemoInputSchema>;
+    }
   | { name: "end_call"; input: z.output<typeof endCallInputSchema> };
 
 type ToolName = ReceptionistToolCall["name"];
@@ -36,6 +41,11 @@ const toolDefinitions = {
     schema: bookDiscoveryCallInputSchema,
     description:
       "Request a free discovery call with the Studio Artemis team at the time the caller prefers. It records a request only; the team confirms the time with the caller directly. Use it once you have their name, what they need, a preferred time, and an email or phone number.",
+  },
+  request_full_demo: {
+    schema: requestFullDemoInputSchema,
+    description:
+      "Ask the Studio Artemis team for access to the full demo: the AI receptionist on a real phone number, as a text chat, or both. Use it once you have the caller's name, email address and which demos they want. The team reviews each request and sends access by email.",
   },
   end_call: {
     schema: endCallInputSchema,
@@ -90,6 +100,11 @@ export const parseToolCall = (
       return {
         name,
         input: validate(name, bookDiscoveryCallInputSchema, input),
+      };
+    case "request_full_demo":
+      return {
+        name,
+        input: validate(name, requestFullDemoInputSchema, input),
       };
     case "end_call":
       return { name, input: validate(name, endCallInputSchema, input) };

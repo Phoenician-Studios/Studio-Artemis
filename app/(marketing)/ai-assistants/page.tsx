@@ -1,3 +1,4 @@
+import { submitDemoAccessRequest } from "@/app/(marketing)/ai-assistants/actions";
 import { AiAssistantSection } from "@/components/marketing/ai-assistant-section";
 import { MarketingPage } from "@/components/marketing/marketing-page";
 import { ReceptionistDemoSection } from "@/components/receptionist/receptionist-demo-section";
@@ -9,7 +10,7 @@ export const metadata = publicPageMetadata(aiAssistantsPage);
 const AiAssistantsPage = () => (
   <MarketingPage content={aiAssistantsPage}>
     <AiAssistantSection />
-    <ReceptionistDemoSection />
+    <ReceptionistDemoSection onRequestDemo={submitDemoAccessRequest} />
   </MarketingPage>
 );
 

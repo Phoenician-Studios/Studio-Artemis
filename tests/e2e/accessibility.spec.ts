@@ -10,6 +10,8 @@ import { randomBytes } from "node:crypto";
 import {
   createAdminAccount,
   seedClient,
+  seedDemoAccessRequest,
+  seedDemoLinkGrant,
   seedGuestProjectRequest,
   seedReceptionistCall,
 } from "./support/emulators";
@@ -80,6 +82,7 @@ test("the client portal has no serious accessibility violations", async ({
     "/portal/requests",
     `/portal/requests/${client.requestId}`,
     "/portal/billing",
+    "/portal/demos",
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -136,6 +139,47 @@ test("the admin call pages have no serious accessibility violations", async ({
   await page.goto(`/admin/calls/${callId}`);
   await expect(
     page.getByRole("heading", { level: 1, name: callerName }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolations(page, testInfo);
+});
+
+test("the demo access admin page has no serious accessibility violations", async ({
+  page,
+}, testInfo) => {
+  const admin = newAccount("Studio Owner");
+  await createAdminAccount(admin);
+  const name = `Grace ${uniqueSuffix()}`;
+  await seedDemoAccessRequest({
+    name,
+    email: `grace-${uniqueSuffix()}@example.com`,
+  });
+  await signIn(page, admin, "/admin/demo-access");
+  await expect(page).toHaveURL("/admin/demo-access");
+
+  await expect(page.getByRole("article", { name })).toBeVisible();
+  await expectNoBlockingA11yViolations(page, testInfo);
+
+  await page
+    .getByRole("article", { name })
+    .getByRole("button", { name: "Create link" })
+    .click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectNoBlockingA11yViolations(page, testInfo);
+});
+
+test("private demo links have no serious accessibility violations", async ({
+  page,
+}, testInfo) => {
+  const token = randomBytes(32).toString("base64url");
+  await seedDemoLinkGrant(token);
+
+  await page.goto(`/demo/${token}`);
+  await expect(page.getByRole("region", { name: "Chat demo" })).toBeVisible();
+  await expectNoBlockingA11yViolations(page, testInfo);
+
+  await page.goto(`/demo/${randomBytes(32).toString("base64url")}`);
+  await expect(
+    page.getByRole("heading", { name: "This demo link isn't available" }),
   ).toBeVisible();
   await expectNoBlockingA11yViolations(page, testInfo);
 });

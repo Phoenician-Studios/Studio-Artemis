@@ -43,6 +43,18 @@ describe("AdminNav on the calls pages", () => {
   });
 });
 
+describe("AdminNav on the demo access page", () => {
+  it("marks Demo access current", () => {
+    pathname.current = "/admin/demo-access";
+    render(<AdminNav />);
+
+    expect(screen.getByRole("link", { name: "Demo access" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+});
+
 describe("AdminNavLinks", () => {
   it("marks nothing current while the path is unknown", () => {
     render(<AdminNavLinks />);

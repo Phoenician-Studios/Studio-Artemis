@@ -2,7 +2,9 @@ import {
   ArrowTopRightOnSquareIcon,
   CreditCardIcon,
   InboxStackIcon,
+  KeyIcon,
   PhoneIcon,
+  PlayCircleIcon,
   Squares2X2Icon,
 } from "@heroicons/react/24/outline";
 import type { IconComponent } from "@/lib/content/types";
@@ -54,6 +56,7 @@ export type AppNavLink = NavLink & {
 export const portalNavLinks: readonly AppNavLink[] = [
   { label: "Overview", href: routes.portal, icon: Squares2X2Icon, exact: true },
   { label: "Requests", href: routes.portalRequests, icon: InboxStackIcon },
+  { label: "Demos", href: routes.portalDemos, icon: PlayCircleIcon },
   { label: "Billing", href: routes.portalBilling, icon: CreditCardIcon },
 ];
 
@@ -67,6 +70,7 @@ export const adminNavLinks: readonly AppNavLink[] = [
     currentUnder: routes.adminRequests,
   },
   { label: "Calls", href: routes.adminCalls, icon: PhoneIcon },
+  { label: "Demo access", href: routes.adminDemoAccess, icon: KeyIcon },
   {
     label: "Client portal",
     href: routes.portal,

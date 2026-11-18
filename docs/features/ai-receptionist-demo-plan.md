@@ -6,10 +6,10 @@ A live demo of the AI receptionist Studio Artemis sells, playing Studio Artemis 
 
 | Field | Value |
 |-------|-------|
-| Status | step 1 built, in review; steps 2 to 4 not started |
+| Status | step 1 merged (#42); step 2 built, in review; steps 3 and 4 not started |
 | Owner session | Overnight orchestrator session, one PR per step |
 | Last updated | 2026-11-18 |
-| Related PR / branch | Step 1: `orkun/intelligent-mccarthy-q1x14j` |
+| Related PR / branch | Step 1: #42 (merged). Step 2: `claude/receptionist-demo-access` (issue #43) |
 
 ## Goals
 
@@ -85,9 +85,9 @@ All three collections deny client writes; only admins can read them.
 |---|---|---|
 | `receptionistCalls/{id}` | channel (`browser`/`phone`/`chat`), grantId?, transcript[{role (`caller`/`receptionist`), text, at}], turnCount, lead? {name, email?, phone?, need, preferredTime?, kind (`lead`/`booking`)}, summary?, status (`active`/`ended`), startedAt, endedAt? | server (step 1) |
 | `demoAccessRequests/{id}` | name, email, company?, channels[] (`phone`/`chat`), note?, uid?, callId?, status (`pending`/`granted`/`declined`), createdAt | server (step 2) |
-| `demoGrants/{id}` | requestId, channels[], mode (`account` + uid, or `link` + tokenHash), phoneCode? (6 digits), expiresAt, minutesBudget, minutesUsed, revokedAt? | server (step 2) |
+| `demoGrants/{id}` | requestId, channels[], mode (`account` + uid, or `link` + tokenHash), phoneCode? (6 digits), expiresAt, minutesBudget, minutesUsed, revokedAt?, createdAt | server (step 2) |
 
-Link tokens are 32 random bytes; only their SHA-256 hash is stored.
+Link tokens are 32 random bytes; only their SHA-256 hash is stored. A signed-in user can also read their own account grants (`uid` match); link grants and requests stay admin-only.
 
 ### Env
 
@@ -117,9 +117,20 @@ Server-only and optional, so CI and builds run without them: `ANTHROPIC_API_KEY`
 - Step 1 is built on `orkun/intelligent-mccarthy-q1x14j`: lint, typecheck, unit, rules and build pass; the receptionist, accessibility and admin Playwright specs pass. Screenshots are in [`docs/screenshots/ai-receptionist/`](../screenshots/ai-receptionist/).
 - `/ai-assistants` keeps a prerendered shell; the demo panel checks `ANTHROPIC_API_KEY` per request behind Suspense, so adding the key at runtime turns the demo on without a rebuild.
 
+### Step 2 handoff (for step 3)
+
+Built on `claude/receptionist-demo-access`: lint, typecheck, unit, rules, build and the new Playwright specs (`demo-access.spec.ts`, accessibility additions) pass on desktop and mobile. Screenshots: `docs/screenshots/ai-receptionist/demo-request-form-*.png`, `admin-demo-access.png`, `admin-demo-link-dialog.png`, `portal-demos.png`, `demo-link-hub-*.png`, `demo-link-unavailable-*.png`.
+
+- **Service:** `lib/services/demo-access-service.ts` (`requestAccess` for the form, rate limited 5 per 10 minutes per IP with a honeypot; `requestAccessFromCall` for the `request_full_demo` tool, one request per call; `listRequests`, `grantToAccount`, `grantByLink`, `resolveGrantForUser`, `resolveGrantByToken`, `decline`, `revoke`). Errors in `demo-access-errors.ts`.
+- **Active grant:** not revoked and `expiresAt` in the future (`isGrantActive`). The minutes budget is shown but **not enforced yet**: step 3 must check `minutesUsed < minutesBudget` and add usage on every chat turn. `resolveGrantForUser` returns the newest active account grant.
+- **Unlock on account** uses the request's `uid` when the requester was signed in, else the `users` profile whose email matches (emails are lowercased on input). With no match the admin sees "No account uses ... yet".
+- **Hub:** `components/receptionist/demo-hub.tsx` takes a `DemoGrant` and renders a card per channel (`demoChannels`), with placeholder copy in `lib/content/demo-access.ts` (`demoHub.comingSoon`). Step 3 replaces the chat placeholder with `ChatDemo`; the hub is rendered by `/portal/demos` (session) and `/demo/[token]` (token in the path, `referrer: no-referrer`, disallowed in robots.txt).
+- **For the chat turn route (step 3):** the browser needs a credential per turn. On `/demo/[token]` that is the token (resolve with `resolveGrantByToken`); on `/portal/demos` it is the session (`resolveGrantForUser`). Set `grantId` on the call so admin can see which grant it ran under.
+- **For step 4:** `phoneCode` is generated when `phone` is in the channels; uniqueness across active grants is not checked yet, so the voice webhook must handle (or prevent) a collision. The hub doesn't show the code yet.
+
 ### Remaining work
 
-- Steps 2 to 4.
+- Steps 3 and 4.
 - Mention call transcripts in the Privacy Policy before go-live.
 - Calls a visitor abandons (closed tab) stay `active` with no summary; step 4's status callback pattern or a sweep could close them.
 

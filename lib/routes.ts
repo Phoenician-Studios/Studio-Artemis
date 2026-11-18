@@ -15,9 +15,12 @@ export const routes = {
   portal: "/portal",
   portalRequests: "/portal/requests",
   portalBilling: "/portal/billing",
+  portalDemos: "/portal/demos",
   admin: "/admin",
   adminRequests: "/admin/requests",
   adminCalls: "/admin/calls",
+  adminDemoAccess: "/admin/demo-access",
+  demo: "/demo",
 } as const;
 
 export const adminRequestsHref = (status?: ProjectRequestStatus) =>
@@ -28,6 +31,13 @@ export const adminRequestHref = (requestId: string) =>
 
 export const adminCallHref = (callId: string) =>
   `${routes.adminCalls}/${encodeURIComponent(callId)}`;
+
+// A private demo link; the token is the only credential its holder has.
+export const demoHref = (token: string) =>
+  `${routes.demo}/${encodeURIComponent(token)}`;
+
+// Where the request form sits, beside the voice demo.
+export const demoRequestHref = `${routes.aiAssistants}#demo`;
 
 export const apiBasePath = "/api";
 

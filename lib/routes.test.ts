@@ -6,6 +6,7 @@ import {
   checkoutReturnHref,
   portalRequestHref,
   blogPostHref,
+  demoHref,
   receptionistCallEndHref,
   receptionistCallTurnsHref,
   signInHref,
@@ -15,6 +16,12 @@ import {
 describe("blogPostHref", () => {
   it("links to a post under the blog", () => {
     expect(blogPostHref("first-website")).toBe("/blog/first-website");
+  });
+});
+
+describe("demoHref", () => {
+  it("links to a private demo by its token", () => {
+    expect(demoHref("abc_DEF-123")).toBe("/demo/abc_DEF-123");
   });
 });
 

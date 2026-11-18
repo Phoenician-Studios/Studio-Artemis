@@ -183,6 +183,83 @@ describe("receptionistCalls", () => {
   });
 });
 
+describe("demoAccessRequests", () => {
+  const requestPath = "demoAccessRequests/request-1";
+
+  beforeEach(async () => {
+    await seed(requestPath, { uid: ownerUid, status: "pending" });
+  });
+
+  it("lets an admin read and list requests", async () => {
+    await assertSucceeds(asAdmin().doc(requestPath).get());
+    await assertSucceeds(asAdmin().collection("demoAccessRequests").get());
+  });
+
+  it("hides requests from everyone else, even the requester", async () => {
+    await assertFails(asOwner().doc(requestPath).get());
+    await assertFails(
+      asOwner()
+        .collection("demoAccessRequests")
+        .where("uid", "==", ownerUid)
+        .get(),
+    );
+    await assertFails(asAnonymous().doc(requestPath).get());
+  });
+
+  it("denies all client writes, even for admins", async () => {
+    await assertFails(
+      asAnonymous().doc("demoAccessRequests/new").set({ status: "pending" }),
+    );
+    await assertFails(asOwner().doc(requestPath).update({ status: "granted" }));
+    await assertFails(asAdmin().doc(requestPath).update({ status: "granted" }));
+    await assertFails(asAdmin().doc(requestPath).delete());
+  });
+});
+
+describe("demoGrants", () => {
+  const accountGrantPath = "demoGrants/account";
+  const linkGrantPath = "demoGrants/link";
+
+  beforeEach(async () => {
+    await seed(accountGrantPath, { mode: "account", uid: ownerUid });
+    await seed(linkGrantPath, { mode: "link", tokenHash: "a".repeat(64) });
+  });
+
+  it("lets a user read their own account grants", async () => {
+    await assertSucceeds(asOwner().doc(accountGrantPath).get());
+    await assertSucceeds(
+      asOwner().collection("demoGrants").where("uid", "==", ownerUid).get(),
+    );
+  });
+
+  it("hides other grants, including every link grant", async () => {
+    await assertFails(asOtherUser().doc(accountGrantPath).get());
+    await assertFails(asOwner().doc(linkGrantPath).get());
+    await assertFails(asOwner().collection("demoGrants").get());
+    await assertFails(asAnonymous().doc(linkGrantPath).get());
+    await assertFails(
+      asAnonymous()
+        .collection("demoGrants")
+        .where("tokenHash", "==", "a".repeat(64))
+        .get(),
+    );
+  });
+
+  it("lets an admin read and list every grant", async () => {
+    await assertSucceeds(asAdmin().doc(linkGrantPath).get());
+    await assertSucceeds(asAdmin().collection("demoGrants").get());
+  });
+
+  it("denies all client writes, even for the grantee and admins", async () => {
+    await assertFails(
+      asOwner().doc(accountGrantPath).update({ minutesBudget: 999 }),
+    );
+    await assertFails(asOwner().doc("demoGrants/new").set({ uid: ownerUid }));
+    await assertFails(asAdmin().doc(linkGrantPath).update({ revokedAt: null }));
+    await assertFails(asAdmin().doc(accountGrantPath).delete());
+  });
+});
+
 describe("unclaimed project requests", () => {
   it("are readable only by admins", async () => {
     await seed("projectRequests/guest", { uid: null });

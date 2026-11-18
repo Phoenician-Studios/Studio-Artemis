@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
@@ -152,5 +153,49 @@ export const seedReceptionistCall = async ({ id, callerName }: SeededCall) => {
       status: "ended",
       startedAt,
       endedAt: startedAt,
+    });
+};
+
+type SeededDemoRequest = {
+  name: string;
+  email: string;
+  channels?: readonly ("phone" | "chat")[];
+};
+
+// A pending request for the phone and chat demo, as the form saves it.
+export const seedDemoAccessRequest = async ({
+  name,
+  email,
+  channels = ["chat"],
+}: SeededDemoRequest): Promise<string> => {
+  const document = db().collection("demoAccessRequests").doc();
+  await document.set({
+    name,
+    email,
+    channels,
+    status: "pending",
+    createdAt: new Date(),
+  });
+  return document.id;
+};
+
+// An active link grant for the chat demo; the page only ever sees `token`.
+export const seedDemoLinkGrant = async (token: string) => {
+  const requestId = await seedDemoAccessRequest({
+    name: "Link Holder",
+    email: `link-${uniqueSuffix()}@example.com`,
+  });
+  const createdAt = new Date();
+  await db()
+    .collection("demoGrants")
+    .add({
+      requestId,
+      channels: ["chat"],
+      mode: "link",
+      tokenHash: createHash("sha256").update(token).digest("hex"),
+      expiresAt: new Date(createdAt.getTime() + 7 * 24 * 60 * 60 * 1000),
+      minutesBudget: 30,
+      minutesUsed: 0,
+      createdAt,
     });
 };

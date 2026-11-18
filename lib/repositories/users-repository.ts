@@ -22,6 +22,14 @@ export const createUsersRepository = (db: Firestore) => {
     return user;
   };
 
+  // Profiles store the email Firebase Auth verified, which it keeps lowercase.
+  const findByEmail = async (email: string): Promise<User | undefined> => {
+    const [user] = await users.list(
+      collection.where("email", "==", email).limit(1),
+    );
+    return user;
+  };
+
   // Field updates, so the auth flow (role) and billing (customer id) can't
   // erase each other's writes. `update` skips the converter, so values are
   // validated here instead.
@@ -39,6 +47,7 @@ export const createUsersRepository = (db: Firestore) => {
     findById: users.findById,
     save: users.save,
     findByStripeCustomerId,
+    findByEmail,
     setStripeCustomerId,
     setRole,
   };

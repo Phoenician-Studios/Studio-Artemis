@@ -1,4 +1,8 @@
 import type { z } from "zod";
+import type {
+  demoAccessRequestSchema,
+  demoGrantSchema,
+} from "@/lib/validation/demo-access";
 import type { paymentSchema } from "@/lib/validation/payment";
 import type {
   projectRequestInputSchema,
@@ -55,3 +59,16 @@ export type CallLead = z.infer<typeof callLeadSchema>;
 export type TurnEvent = z.infer<typeof turnEventSchema>;
 export type StartedCall = z.infer<typeof startedCallSchema>;
 export type EndedCall = z.infer<typeof endedCallSchema>;
+
+export type DemoAccessRequestData = z.infer<typeof demoAccessRequestSchema>;
+export type DemoAccessRequest = WithId<DemoAccessRequestData>;
+export type DemoAccessRequestStatus = DemoAccessRequestData["status"];
+export type DemoChannel = DemoAccessRequestData["channels"][number];
+export type DemoGrantData = z.infer<typeof demoGrantSchema>;
+export type DemoGrant = WithId<DemoGrantData>;
+
+// What an admin sees after granting a demo: whose account it was unlocked on,
+// or the private link, shown only this once.
+export type DemoGrantOutcome =
+  | { kind: "account"; email: string }
+  | { kind: "link"; url: string; mailtoHref: string };
