@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  adminCallHref,
   adminRequestHref,
   adminRequestsHref,
   checkoutReturnHref,
   portalRequestHref,
   blogPostHref,
+  receptionistCallEndHref,
+  receptionistCallTurnsHref,
   signInHref,
   withReturnTo,
 } from "@/lib/routes";
@@ -67,5 +70,22 @@ describe("adminRequestHref", () => {
 describe("portalRequestHref", () => {
   it("points at one request's detail page", () => {
     expect(portalRequestHref("req 1")).toBe("/portal/requests/req%201");
+  });
+});
+
+describe("adminCallHref", () => {
+  it("links to one receptionist call in the admin", () => {
+    expect(adminCallHref("abc_-1")).toBe("/admin/calls/abc_-1");
+  });
+});
+
+describe("receptionist call API paths", () => {
+  it("nest turns and the end of a call under the call", () => {
+    expect(receptionistCallTurnsHref("abc")).toBe(
+      "/api/receptionist/calls/abc/turns",
+    );
+    expect(receptionistCallEndHref("abc")).toBe(
+      "/api/receptionist/calls/abc/end",
+    );
   });
 });
