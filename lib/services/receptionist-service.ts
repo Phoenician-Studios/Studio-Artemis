@@ -1,0 +1,405 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import type {
+  BetaContentBlock,
+  BetaMessageParam,
+  BetaToolResultBlockParam,
+  BetaToolUseBlock,
+} from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import {
+  getConversationModel,
+  isModelError,
+  type ConversationModel,
+} from "@/lib/anthropic/conversation-model";
+import { clientEnv } from "@/lib/env";
+import { getAdminFirestore } from "@/lib/firebase/admin";
+import {
+  buildReceptionistSystemPrompt,
+  buildSummaryPrompt,
+  receptionistGreeting,
+} from "@/lib/receptionist/knowledge";
+import {
+  parseToolCall,
+  InvalidToolCallError,
+  receptionistTools,
+  type ReceptionistToolCall,
+} from "@/lib/receptionist/tools";
+import {
+  createReceptionistCallsRepository,
+  type ReceptionistCallsRepository,
+} from "@/lib/repositories/receptionist-calls-repository";
+import {
+  createInMemoryRateLimiter,
+  type RateLimiter,
+} from "@/lib/services/rate-limiter";
+import {
+  CallBusyError,
+  CallLimitReachedError,
+  CallNotActiveError,
+  CallNotFoundError,
+  CallRateLimitError,
+} from "@/lib/services/receptionist-errors";
+import type {
+  CallLead,
+  EndedCall,
+  ReceptionistCall,
+  ReceptionistChannel,
+  StartedCall,
+  TranscriptEntry,
+} from "@/lib/types/models";
+
+export const refusalReply =
+  "Sorry, I can't help with that one. Is there anything about Studio Artemis I can help with?";
+
+const emptyReply = "Sorry, could you say that again?";
+const goodbyeReply = "Thanks for calling Studio Artemis. Goodbye!";
+const silentCallSummary = "The caller hung up before saying anything.";
+const unavailableSummary =
+  "No summary could be written for this call; read the transcript.";
+
+// The Messages API expects the conversation to open with the caller.
+const callConnectedNote = "(The caller has joined the call.)";
+
+export const callLimits = { maxTurns: 20, maxDurationMs: 5 * 60 * 1000 };
+
+// A reply rarely needs a tool and a follow-up; this only stops a runaway loop.
+const maxModelRoundsPerTurn = 3;
+const replyMaxTokens = 8000;
+const summaryMaxTokens = 4000;
+
+type ReceptionistServiceDependencies = {
+  calls: Pick<
+    ReceptionistCallsRepository,
+    "create" | "findById" | "saveIfUnchanged"
+  >;
+  model: ConversationModel;
+  systemPrompt: string;
+  rateLimits: { start: RateLimiter; turn: RateLimiter; end: RateLimiter };
+  now: () => Date;
+  generateCallId: () => string;
+};
+
+type StartCall = { channel: ReceptionistChannel; clientKey: string };
+
+type RunTurn = {
+  callId: string;
+  utterance: string;
+  // Identifies the sender for rate limiting, usually the client IP.
+  clientKey: string;
+  onText: (delta: string) => void;
+};
+
+type EndCall = { callId: string; clientKey: string };
+
+export type TurnOutcome = { callEnded: boolean };
+
+const toModelMessages = (
+  transcript: readonly TranscriptEntry[],
+): BetaMessageParam[] => {
+  const messages = transcript.map(({ role, text }): BetaMessageParam => ({
+    role: role === "caller" ? "user" : "assistant",
+    content: text,
+  }));
+  return messages[0]?.role === "assistant"
+    ? [{ role: "user", content: callConnectedNote }, ...messages]
+    : messages;
+};
+
+const textOf = (content: readonly BetaContentBlock[]) =>
+  content
+    .flatMap((block) => (block.type === "text" ? [block.text] : []))
+    .join("")
+    .trim();
+
+const toolUsesIn = (content: readonly BetaContentBlock[]) =>
+  content.filter(
+    (block): block is BetaToolUseBlock => block.type === "tool_use",
+  );
+
+// A booking stays a booking, and keeps its details, when the caller adds more
+// afterwards.
+const mergeLead = (
+  lead: CallLead | undefined,
+  call: Exclude<ReceptionistToolCall, { name: "end_call" }>,
+): CallLead => {
+  const isBooking = call.name === "book_discovery_call";
+  return {
+    name: call.input.name,
+    need: call.input.need,
+    email: call.input.email ?? lead?.email,
+    phone: call.input.phone ?? lead?.phone,
+    preferredTime: isBooking ? call.input.preferredTime : lead?.preferredTime,
+    kind: isBooking || lead?.kind === "booking" ? "booking" : "lead",
+  };
+};
+
+const toolResultFor = (call: ReceptionistToolCall): string => {
+  switch (call.name) {
+    case "capture_lead":
+      return "Saved. Tell the caller the team will follow up.";
+    case "book_discovery_call":
+      return "Booking request recorded. Tell the caller the team will confirm the time with them.";
+    case "end_call":
+      return "Call ended.";
+  }
+};
+
+// Joins the text of every model round into one reply, streaming it as it comes.
+const createReplyCollector = (onText: (delta: string) => void) => {
+  let reply = "";
+
+  const push = (delta: string) => {
+    const separator =
+      reply && !/\s$/.test(reply) && !/^\s/.test(delta) ? " " : "";
+    reply += separator + delta;
+    onText(separator + delta);
+  };
+
+  const sayIfSilent = (line: string) => {
+    if (!reply.trim()) push(line);
+  };
+
+  return { push, sayIfSilent, text: () => reply.trim() };
+};
+
+const describeLead = (lead: CallLead | undefined) =>
+  lead ? `\n\nDetails recorded (${lead.kind}): ${JSON.stringify(lead)}` : "";
+
+const transcriptForSummary = (call: ReceptionistCall) =>
+  call.transcript
+    .map(
+      ({ role, text }) =>
+        `${role === "caller" ? "Caller" : "Receptionist"}: ${text}`,
+    )
+    .join("\n") + describeLead(call.lead);
+
+export const createReceptionistService = ({
+  calls,
+  model,
+  systemPrompt,
+  rateLimits,
+  now,
+  generateCallId,
+}: ReceptionistServiceDependencies) => {
+  const consume = async (limiter: RateLimiter, clientKey: string) => {
+    if (!(await limiter.tryConsume(clientKey))) throw new CallRateLimitError();
+  };
+
+  const findCall = async (callId: string) => {
+    const call = await calls.findById(callId);
+    if (!call) throw new CallNotFoundError();
+    return call;
+  };
+
+  const assertCanTakeTurn = (call: ReceptionistCall) => {
+    if (call.status !== "active") throw new CallNotActiveError();
+    const elapsed = now().getTime() - call.startedAt.getTime();
+    if (
+      call.turnCount >= callLimits.maxTurns ||
+      elapsed > callLimits.maxDurationMs
+    ) {
+      throw new CallLimitReachedError();
+    }
+  };
+
+  const saveOrThrow = async (
+    updated: ReceptionistCall,
+    previous: ReceptionistCall,
+  ) => {
+    if (!(await calls.saveIfUnchanged(updated, previous))) {
+      throw new CallBusyError();
+    }
+  };
+
+  const startCall = async ({
+    channel,
+    clientKey,
+  }: StartCall): Promise<StartedCall> => {
+    await consume(rateLimits.start, clientKey);
+
+    const startedAt = now();
+    const call: ReceptionistCall = {
+      id: generateCallId(),
+      channel,
+      transcript: [
+        { role: "receptionist", text: receptionistGreeting, at: startedAt },
+      ],
+      turnCount: 0,
+      status: "active",
+      startedAt,
+    };
+    await calls.create(call);
+    return { callId: call.id, greeting: receptionistGreeting };
+  };
+
+  // Runs the model until it has a reply for the caller, applying any tool
+  // calls to the lead on the way.
+  const converse = async (
+    call: ReceptionistCall,
+    utterance: string,
+    onText: (delta: string) => void,
+  ) => {
+    const messages = [
+      ...toModelMessages(call.transcript),
+      { role: "user", content: utterance } satisfies BetaMessageParam,
+    ];
+    const reply = createReplyCollector(onText);
+    let lead = call.lead;
+    let callEnded = false;
+
+    for (let round = 0; round < maxModelRoundsPerTurn; round += 1) {
+      const turn = await model.run({
+        system: systemPrompt,
+        messages,
+        tools: receptionistTools,
+        maxTokens: replyMaxTokens,
+        onText: reply.push,
+      });
+
+      if (turn.stop_reason === "refusal") {
+        reply.sayIfSilent(refusalReply);
+        break;
+      }
+      // A reply cut off by the token limit may hold a half-written tool call.
+      if (turn.stop_reason !== "tool_use") break;
+
+      const results: BetaToolResultBlockParam[] = [];
+      for (const toolUse of toolUsesIn(turn.content)) {
+        try {
+          const toolCall = parseToolCall(toolUse.name, toolUse.input);
+          if (toolCall.name === "end_call") callEnded = true;
+          else lead = mergeLead(lead, toolCall);
+          results.push({
+            type: "tool_result",
+            tool_use_id: toolUse.id,
+            content: toolResultFor(toolCall),
+          });
+        } catch (error) {
+          if (!(error instanceof InvalidToolCallError)) throw error;
+          results.push({
+            type: "tool_result",
+            tool_use_id: toolUse.id,
+            content: error.message,
+            is_error: true,
+          });
+        }
+      }
+      // After a goodbye there is nothing left to say.
+      if (callEnded) break;
+
+      messages.push(
+        { role: "assistant", content: turn.content },
+        { role: "user", content: results },
+      );
+    }
+
+    reply.sayIfSilent(callEnded ? goodbyeReply : emptyReply);
+    return { replyText: reply.text(), lead, callEnded };
+  };
+
+  const runTurn = async ({
+    callId,
+    utterance,
+    clientKey,
+    onText,
+  }: RunTurn): Promise<TurnOutcome> => {
+    await consume(rateLimits.turn, clientKey);
+    const call = await findCall(callId);
+    assertCanTakeTurn(call);
+
+    const heardAt = now();
+    const { replyText, lead, callEnded } = await converse(
+      call,
+      utterance,
+      onText,
+    );
+    const repliedAt = now();
+
+    await saveOrThrow(
+      {
+        ...call,
+        transcript: [
+          ...call.transcript,
+          { role: "caller", text: utterance, at: heardAt },
+          { role: "receptionist", text: replyText, at: repliedAt },
+        ],
+        turnCount: call.turnCount + 1,
+        lead,
+        ...(callEnded && { status: "ended", endedAt: repliedAt }),
+      },
+      call,
+    );
+    return { callEnded };
+  };
+
+  const summarize = async (call: ReceptionistCall): Promise<string> => {
+    if (call.turnCount === 0) return silentCallSummary;
+
+    try {
+      const turn = await model.run({
+        system: buildSummaryPrompt(),
+        messages: [{ role: "user", content: transcriptForSummary(call) }],
+        maxTokens: summaryMaxTokens,
+      });
+      const summary =
+        turn.stop_reason === "refusal" ? "" : textOf(turn.content);
+      return summary || unavailableSummary;
+    } catch (error) {
+      // The call still has to end when the model is down; the transcript stays.
+      if (!isModelError(error)) throw error;
+      console.error("Summarizing a receptionist call failed.", error);
+      return unavailableSummary;
+    }
+  };
+
+  const endCall = async ({
+    callId,
+    clientKey,
+  }: EndCall): Promise<EndedCall> => {
+    await consume(rateLimits.end, clientKey);
+    const call = await findCall(callId);
+    if (call.summary) return { summary: call.summary, lead: call.lead ?? null };
+
+    const summary = await summarize(call);
+    await saveOrThrow(
+      {
+        ...call,
+        summary,
+        status: "ended",
+        endedAt: call.endedAt ?? now(),
+      },
+      call,
+    );
+    return { summary, lead: call.lead ?? null };
+  };
+
+  return { startCall, runTurn, endCall };
+};
+
+export type ReceptionistService = ReturnType<typeof createReceptionistService>;
+
+const generateCallId = () => randomBytes(32).toString("base64url");
+
+const tenMinutes = 10 * 60 * 1000;
+const fiveMinutes = 5 * 60 * 1000;
+
+let receptionistService: ReceptionistService | undefined;
+
+// Throws AnthropicNotConfiguredError while ANTHROPIC_API_KEY is unset.
+export const getReceptionistService = (): ReceptionistService => {
+  receptionistService ??= createReceptionistService({
+    calls: createReceptionistCallsRepository(getAdminFirestore()),
+    model: getConversationModel(),
+    systemPrompt: buildReceptionistSystemPrompt({
+      bookingUrl: clientEnv.NEXT_PUBLIC_BOOKING_URL,
+    }),
+    rateLimits: {
+      start: createInMemoryRateLimiter({ limit: 5, windowMs: tenMinutes }),
+      turn: createInMemoryRateLimiter({ limit: 40, windowMs: fiveMinutes }),
+      end: createInMemoryRateLimiter({ limit: 10, windowMs: fiveMinutes }),
+    },
+    now: () => new Date(),
+    generateCallId,
+  });
+  return receptionistService;
+};

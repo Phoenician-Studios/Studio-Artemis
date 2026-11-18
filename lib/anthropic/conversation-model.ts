@@ -1,4 +1,5 @@
 import "server-only";
+import { AnthropicError } from "@anthropic-ai/sdk";
 import type {
   BetaMessage,
   BetaMessageParam,
@@ -79,3 +80,7 @@ export const getConversationModel = (): ConversationModel =>
     messages: getAnthropic().beta.messages,
     model: getReceptionistModelId(),
   });
+
+// Any failure from the SDK: API errors, timeouts and dropped connections.
+export const isModelError = (error: unknown): boolean =>
+  error instanceof AnthropicError;

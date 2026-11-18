@@ -1,0 +1,510 @@
+import { describe, expect, it, vi } from "vitest";
+import type {
+  ConversationModel,
+  ModelTurn,
+  ModelTurnRequest,
+} from "@/lib/anthropic/conversation-model";
+import { receptionistGreeting } from "@/lib/receptionist/knowledge";
+import {
+  CallBusyError,
+  CallLimitReachedError,
+  CallNotActiveError,
+  CallNotFoundError,
+  CallRateLimitError,
+} from "@/lib/services/receptionist-errors";
+import {
+  createReceptionistService,
+  refusalReply,
+} from "@/lib/services/receptionist-service";
+import type { RateLimiter } from "@/lib/services/rate-limiter";
+import type { ReceptionistCall } from "@/lib/types/models";
+
+const startedAt = new Date("2026-11-18T10:00:00.000Z");
+const callId = "k".repeat(43);
+
+const textTurn = (text: string): ModelTurn => ({
+  stop_reason: "end_turn",
+  content: [{ type: "text", text, citations: null }],
+});
+
+const toolTurn = (
+  name: string,
+  input: Record<string, unknown>,
+  text = "",
+): ModelTurn => ({
+  stop_reason: "tool_use",
+  content: [
+    ...(text ? [{ type: "text" as const, text, citations: null }] : []),
+    { type: "tool_use", id: `toolu_${name}`, name, input },
+  ],
+});
+
+// Plays back scripted replies, streaming each text block as one delta.
+const scriptedModel = (turns: ModelTurn[]) => {
+  const requests: ModelTurnRequest[] = [];
+  const run = vi.fn(async (request: ModelTurnRequest) => {
+    requests.push(structuredClone({ ...request, onText: undefined }));
+    const turn = turns.shift();
+    if (!turn) throw new Error("The script ran out of turns.");
+    for (const block of turn.content) {
+      if (block.type === "text") request.onText?.(block.text);
+    }
+    return turn;
+  });
+  const model: ConversationModel = { run };
+  return { model, run, requests };
+};
+
+const inMemoryCalls = () => {
+  const stored = new Map<string, ReceptionistCall>();
+  return {
+    stored,
+    create: vi.fn(async (call: ReceptionistCall) => {
+      stored.set(call.id, structuredClone(call));
+    }),
+    findById: vi.fn(async (id: string) => {
+      const call = stored.get(id);
+      return call && structuredClone(call);
+    }),
+    saveIfUnchanged: vi.fn(
+      async (call: ReceptionistCall, previous: ReceptionistCall) => {
+        const current = stored.get(call.id);
+        if (
+          current?.turnCount !== previous.turnCount ||
+          current.status !== previous.status
+        ) {
+          return false;
+        }
+        stored.set(call.id, structuredClone(call));
+        return true;
+      },
+    ),
+  };
+};
+
+const allowAll: RateLimiter = { tryConsume: async () => true };
+const denyAll: RateLimiter = { tryConsume: async () => false };
+
+const setup = ({
+  turns = [],
+  now = () => startedAt,
+  rateLimiter = allowAll,
+}: {
+  turns?: ModelTurn[];
+  now?: () => Date;
+  rateLimiter?: RateLimiter;
+} = {}) => {
+  const calls = inMemoryCalls();
+  const { model, run, requests } = scriptedModel(turns);
+  const service = createReceptionistService({
+    calls,
+    model,
+    systemPrompt: "You are the Studio Artemis receptionist.",
+    rateLimits: { start: rateLimiter, turn: rateLimiter, end: rateLimiter },
+    now,
+    generateCallId: () => callId,
+  });
+  return { calls, run, requests, service };
+};
+
+const startCall = async (service: ReturnType<typeof setup>["service"]) =>
+  service.startCall({ channel: "browser", clientKey: "1.2.3.4" });
+
+const say = (
+  service: ReturnType<typeof setup>["service"],
+  utterance: string,
+  onText: (delta: string) => void = () => undefined,
+) => service.runTurn({ callId, utterance, clientKey: "1.2.3.4", onText });
+
+describe("startCall", () => {
+  it("opens a call with the greeting and returns its id", async () => {
+    const { calls, service } = setup();
+
+    const started = await startCall(service);
+
+    expect(started).toEqual({ callId, greeting: receptionistGreeting });
+    expect(calls.stored.get(callId)).toEqual({
+      id: callId,
+      channel: "browser",
+      transcript: [
+        { role: "receptionist", text: receptionistGreeting, at: startedAt },
+      ],
+      turnCount: 0,
+      status: "active",
+      startedAt,
+    });
+  });
+
+  it("rate limits by client before creating anything", async () => {
+    const { calls, service } = setup({ rateLimiter: denyAll });
+
+    await expect(startCall(service)).rejects.toThrow(CallRateLimitError);
+    expect(calls.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("runTurn", () => {
+  it("streams the reply and saves both sides of the turn", async () => {
+    const { calls, requests, service } = setup({
+      turns: [textTurn("We build websites, apps and AI assistants.")],
+    });
+    await startCall(service);
+    const onText = vi.fn();
+
+    const result = await say(service, "What do you do?", onText);
+
+    expect(result).toEqual({ callEnded: false });
+    expect(onText).toHaveBeenCalledWith(
+      "We build websites, apps and AI assistants.",
+    );
+    const call = calls.stored.get(callId);
+    expect(call?.turnCount).toBe(1);
+    expect(call?.transcript.slice(1)).toEqual([
+      { role: "caller", text: "What do you do?", at: startedAt },
+      {
+        role: "receptionist",
+        text: "We build websites, apps and AI assistants.",
+        at: startedAt,
+      },
+    ]);
+    expect(requests[0]?.system).toBe(
+      "You are the Studio Artemis receptionist.",
+    );
+  });
+
+  it("replays the stored history, never anything the client sends", async () => {
+    const { requests, service } = setup({
+      turns: [textTurn("Hi Grace."), textTurn("Sure.")],
+    });
+    await startCall(service);
+    await say(service, "I'm Grace.");
+
+    await say(service, "Can you help?");
+
+    expect(requests[1]?.messages).toEqual([
+      { role: "user", content: "(The caller has joined the call.)" },
+      { role: "assistant", content: receptionistGreeting },
+      { role: "user", content: "I'm Grace." },
+      { role: "assistant", content: "Hi Grace." },
+      { role: "user", content: "Can you help?" },
+    ]);
+  });
+
+  it("saves a lead the receptionist captures, then finishes its reply", async () => {
+    const { calls, requests, service } = setup({
+      turns: [
+        toolTurn("capture_lead", {
+          name: "Grace Hopper",
+          email: "grace@example.com",
+          need: "A booking site",
+        }),
+        textTurn("Thanks Grace, the team will be in touch."),
+      ],
+    });
+    await startCall(service);
+
+    await say(service, "Grace Hopper, grace@example.com, I need a site.");
+
+    expect(calls.stored.get(callId)?.lead).toEqual({
+      name: "Grace Hopper",
+      email: "grace@example.com",
+      need: "A booking site",
+      kind: "lead",
+    });
+    expect(requests[1]?.messages.at(-1)).toEqual({
+      role: "user",
+      content: [
+        expect.objectContaining({
+          type: "tool_result",
+          tool_use_id: "toolu_capture_lead",
+        }),
+      ],
+    });
+    expect(calls.stored.get(callId)?.transcript.at(-1)?.text).toBe(
+      "Thanks Grace, the team will be in touch.",
+    );
+  });
+
+  it("records a discovery call as a requested booking", async () => {
+    const { calls, service } = setup({
+      turns: [
+        toolTurn("book_discovery_call", {
+          name: "Grace Hopper",
+          phone: "555-0100",
+          need: "A mobile app",
+          preferredTime: "Friday morning",
+        }),
+        textTurn("You're down for Friday morning."),
+      ],
+    });
+    await startCall(service);
+
+    await say(service, "Book me for Friday morning.");
+
+    expect(calls.stored.get(callId)?.lead).toEqual({
+      name: "Grace Hopper",
+      phone: "555-0100",
+      need: "A mobile app",
+      preferredTime: "Friday morning",
+      kind: "booking",
+    });
+  });
+
+  it("keeps a booking a booking when more details arrive later", async () => {
+    const { calls, service } = setup({
+      turns: [
+        toolTurn("book_discovery_call", {
+          name: "Grace",
+          phone: "555-0100",
+          need: "An app",
+          preferredTime: "Friday",
+        }),
+        textTurn("Booked."),
+        toolTurn("capture_lead", {
+          name: "Grace",
+          email: "grace@example.com",
+          need: "An app",
+        }),
+        textTurn("Got your email."),
+      ],
+    });
+    await startCall(service);
+    await say(service, "Book Friday.");
+
+    await say(service, "My email is grace@example.com.");
+
+    expect(calls.stored.get(callId)?.lead).toEqual({
+      name: "Grace",
+      phone: "555-0100",
+      email: "grace@example.com",
+      need: "An app",
+      preferredTime: "Friday",
+      kind: "booking",
+    });
+  });
+
+  it("tells the model when a tool input is invalid instead of saving it", async () => {
+    const { calls, requests, service } = setup({
+      turns: [
+        toolTurn("capture_lead", { name: "Grace", email: "not-an-email" }),
+        textTurn("Could you spell your email?"),
+      ],
+    });
+    await startCall(service);
+
+    await say(service, "I'm Grace.");
+
+    expect(calls.stored.get(callId)?.lead).toBeUndefined();
+    expect(requests[1]?.messages.at(-1)).toEqual({
+      role: "user",
+      content: [
+        expect.objectContaining({
+          type: "tool_result",
+          tool_use_id: "toolu_capture_lead",
+          is_error: true,
+        }),
+      ],
+    });
+  });
+
+  it("ends the call when the receptionist hangs up", async () => {
+    const { calls, run, service } = setup({
+      turns: [toolTurn("end_call", {}, "Thanks for calling. Goodbye!")],
+    });
+    await startCall(service);
+
+    const result = await say(service, "That's all, bye.");
+
+    expect(result).toEqual({ callEnded: true });
+    // Nothing is left to say after a goodbye, so no follow-up request.
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(calls.stored.get(callId)).toMatchObject({
+      status: "ended",
+      endedAt: startedAt,
+    });
+  });
+
+  it("says a canned line when the model refuses", async () => {
+    const { calls, service } = setup({
+      turns: [{ stop_reason: "refusal", content: [] }],
+    });
+    await startCall(service);
+    const onText = vi.fn();
+
+    await say(service, "Something off-limits.", onText);
+
+    expect(onText).toHaveBeenCalledWith(refusalReply);
+    expect(calls.stored.get(callId)?.transcript.at(-1)?.text).toBe(
+      refusalReply,
+    );
+  });
+
+  it("never runs a tool call cut off by the token limit", async () => {
+    const { calls, run, service } = setup({
+      turns: [
+        {
+          stop_reason: "max_tokens",
+          content: [
+            { type: "text", text: "Let me save that.", citations: null },
+            {
+              type: "tool_use",
+              id: "toolu_cut",
+              name: "capture_lead",
+              input: { name: "Gra" },
+            },
+          ],
+        },
+      ],
+    });
+    await startCall(service);
+
+    await say(service, "I'm Grace.");
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(calls.stored.get(callId)?.lead).toBeUndefined();
+    expect(calls.stored.get(callId)?.transcript.at(-1)?.text).toBe(
+      "Let me save that.",
+    );
+  });
+
+  it("stops a call after 20 turns", async () => {
+    const { calls, run, service } = setup();
+    await startCall(service);
+    const call = calls.stored.get(callId);
+    if (!call) throw new Error("The call was not created.");
+    calls.stored.set(callId, { ...call, turnCount: 20 });
+
+    await expect(say(service, "One more thing.")).rejects.toThrow(
+      CallLimitReachedError,
+    );
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("stops a call after 5 minutes", async () => {
+    let currentTime = startedAt;
+    const { run, service } = setup({ now: () => currentTime });
+    await startCall(service);
+    currentTime = new Date(startedAt.getTime() + 5 * 60 * 1000 + 1);
+
+    await expect(say(service, "Still there?")).rejects.toThrow(
+      CallLimitReachedError,
+    );
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("refuses turns on an unknown or ended call", async () => {
+    const { calls, service } = setup();
+
+    await expect(say(service, "Hello?")).rejects.toThrow(CallNotFoundError);
+
+    await startCall(service);
+    const call = calls.stored.get(callId);
+    if (!call) throw new Error("The call was not created.");
+    calls.stored.set(callId, { ...call, status: "ended" });
+    await expect(say(service, "Hello?")).rejects.toThrow(CallNotActiveError);
+  });
+
+  it("rejects a turn that raced another one on the same call", async () => {
+    const { calls, service } = setup({ turns: [textTurn("Hi.")] });
+    await startCall(service);
+    calls.saveIfUnchanged.mockResolvedValueOnce(false);
+
+    await expect(say(service, "Hello?")).rejects.toThrow(CallBusyError);
+  });
+
+  it("rate limits turns by client", async () => {
+    const { run, service } = setup({ rateLimiter: denyAll });
+
+    await expect(say(service, "Hello?")).rejects.toThrow(CallRateLimitError);
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("endCall", () => {
+  const end = (service: ReturnType<typeof setup>["service"]) =>
+    service.endCall({ callId, clientKey: "1.2.3.4" });
+
+  it("summarizes the call, ends it and returns the lead", async () => {
+    const { calls, requests, service } = setup({
+      turns: [
+        toolTurn("capture_lead", {
+          name: "Grace",
+          email: "grace@example.com",
+          need: "A site",
+        }),
+        textTurn("Thanks Grace."),
+        textTurn("Grace wants a site; email her."),
+      ],
+    });
+    await startCall(service);
+    await say(service, "I'm Grace and I need a site.");
+
+    const ended = await end(service);
+
+    expect(ended).toEqual({
+      summary: "Grace wants a site; email her.",
+      lead: {
+        name: "Grace",
+        email: "grace@example.com",
+        need: "A site",
+        kind: "lead",
+      },
+    });
+    expect(calls.stored.get(callId)).toMatchObject({
+      status: "ended",
+      summary: "Grace wants a site; email her.",
+      endedAt: startedAt,
+    });
+    expect(requests[2]?.tools).toBeUndefined();
+    expect(requests[2]?.messages[0]?.content).toContain(
+      "Caller: I'm Grace and I need a site.",
+    );
+  });
+
+  it("returns the stored summary when the call already has one", async () => {
+    const { run, service } = setup({
+      turns: [textTurn("Hi."), textTurn("A short chat.")],
+    });
+    await startCall(service);
+    await say(service, "Hi.");
+    await end(service);
+
+    const again = await end(service);
+
+    expect(again.summary).toBe("A short chat.");
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips the model when the caller never spoke", async () => {
+    const { run, service } = setup();
+    await startCall(service);
+
+    const ended = await end(service);
+
+    expect(ended).toEqual({
+      summary: "The caller hung up before saying anything.",
+      lead: null,
+    });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("falls back to a plain note when the summary is refused", async () => {
+    const { service } = setup({
+      turns: [textTurn("Hi."), { stop_reason: "refusal", content: [] }],
+    });
+    await startCall(service);
+    await say(service, "Hi.");
+
+    const ended = await end(service);
+
+    expect(ended.summary).toBe(
+      "No summary could be written for this call; read the transcript.",
+    );
+  });
+
+  it("fails for an unknown call", async () => {
+    const { service } = setup();
+
+    await expect(end(service)).rejects.toThrow(CallNotFoundError);
+  });
+});
