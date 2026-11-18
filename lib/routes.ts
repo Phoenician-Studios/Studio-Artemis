@@ -46,7 +46,14 @@ export const apiRoutes = {
   stripeWebhook: `${apiBasePath}/stripe/webhook`,
   receptionistCalls: `${apiBasePath}/receptionist/calls`,
   demoChats: `${apiBasePath}/receptionist/chats`,
+  // Twilio's webhooks for the phone demo, set on the number at go-live.
+  twilioVoice: `${apiBasePath}/receptionist/twilio/voice`,
+  twilioStatus: `${apiBasePath}/receptionist/twilio/status`,
 } as const;
+
+// Each step of a phone call posts back to the voice webhook.
+export const twilioVoiceHref = (step: string) =>
+  `${apiRoutes.twilioVoice}?${new URLSearchParams({ step })}`;
 
 const receptionistCallHref = (callId: string) =>
   `${apiRoutes.receptionistCalls}/${encodeURIComponent(callId)}`;

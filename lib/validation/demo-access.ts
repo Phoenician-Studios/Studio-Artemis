@@ -85,6 +85,8 @@ export const demoAccessRequestSchema = demoAccessRequestInputSchema.extend({
 // 32 random bytes, base64url, like a call id.
 export const demoTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
+export const phoneCodeSchema = z.string().regex(/^\d{6}$/);
+
 const sha256HexSchema = z.string().regex(/^[a-f0-9]{64}$/);
 
 // An account grant names its user; a link grant holds only the hash of the
@@ -96,11 +98,8 @@ export const demoGrantSchema = z
     mode: z.enum(demoGrantModes),
     uid: z.string().min(1).optional(),
     tokenHash: sha256HexSchema.optional(),
-    // Callers enter it on the phone demo (step 4) to prove they hold a grant.
-    phoneCode: z
-      .string()
-      .regex(/^\d{6}$/)
-      .optional(),
+    // Callers key it in on the phone demo to prove they hold a grant.
+    phoneCode: phoneCodeSchema.optional(),
     expiresAt: z.date(),
     minutesBudget: z.int().min(1),
     minutesUsed: z.number().min(0),
@@ -114,6 +113,9 @@ export const demoGrantSchema = z
         : tokenHash !== undefined && uid === undefined,
     { error: "An account grant needs a uid; a link grant needs a token hash." },
   );
+
+// `phoneCodes/{code}`: the grant a phone code was last handed to.
+export const phoneCodeIndexSchema = z.object({ grantId: z.string().min(1) });
 
 // What one chat call has charged to its grant so far, keyed by the call id.
 export const demoChatUsageSchema = z.object({

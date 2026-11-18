@@ -34,9 +34,28 @@ describe("DemoHub", () => {
     expect(
       within(chat).getByRole("button", { name: "Start a chat" }),
     ).toBeVisible();
+  });
+
+  it("shows the number and the grant's code when the phone demo is unlocked", () => {
+    renderHub({
+      grant: buildDemoGrant({ channels: ["phone"], phoneCode: "042137" }),
+      phoneNumber: "+15550102030",
+    });
+
+    const phone = card("Phone demo");
+    expect(within(phone).getByText("Unlocked")).toBeVisible();
     expect(
-      within(card("Phone demo")).getByText(/coming in a later update/),
-    ).toBeVisible();
+      within(phone).getByRole("link", { name: /\+1 \(555\) 010-2030/ }),
+    ).toHaveAttribute("href", "tel:+15550102030");
+    expect(within(phone).getByText("042137")).toBeVisible();
+  });
+
+  it("says the phone demo is coming soon until the number is live", () => {
+    renderHub({
+      grant: buildDemoGrant({ channels: ["phone"], phoneCode: "042137" }),
+    });
+
+    expect(within(card("Phone demo")).getByText(/almost ready/)).toBeVisible();
   });
 
   it("blocks a new chat once the minutes are spent", () => {

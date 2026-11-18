@@ -77,8 +77,6 @@ export const demoHub = {
     chat: "Chat demo",
     phone: "Phone demo",
   } satisfies Record<DemoChannel, string>,
-  phoneComingSoon:
-    "The phone demo is coming in a later update. We'll email you when it's ready.",
   notIncluded: "Not included in your access. Ask us if you'd like to try it.",
   unavailableTitle: "This demo link isn't available",
   unavailable:
@@ -91,7 +89,7 @@ export const demoHub = {
 
 // Whole minutes, rounded down, so the hub never promises time that isn't
 // there; a last fraction reads as "less than 1".
-const minutesLeftLabel = (grant: DemoGrant) => {
+export const minutesLeftLabel = (grant: DemoGrant) => {
   const left = demoMinutesLeft(grant);
   return left > 0 && left < 1 ? "less than 1" : String(Math.floor(left));
 };

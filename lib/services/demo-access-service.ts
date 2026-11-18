@@ -35,6 +35,7 @@ import type {
 } from "@/lib/types/models";
 import {
   demoTokenSchema,
+  phoneCodeSchema,
   type demoAccessRequestSubmissionSchema,
   type DemoGrantOptions,
   type requestFullDemoInputSchema,
@@ -53,6 +54,8 @@ type DemoAccessServiceDependencies = {
     | "listByUid"
     | "listByRequestIds"
     | "revoke"
+    | "createWithPhoneCode"
+    | "listByPhoneCode"
   >;
   users: Pick<UsersRepository, "findByEmail">;
   rateLimiter: RateLimiter;
@@ -170,18 +173,26 @@ export const createDemoAccessService = ({
     return {
       requestId: request.id,
       channels: request.channels,
-      phoneCode: request.channels.includes("phone")
-        ? generatePhoneCode()
-        : undefined,
       expiresAt: new Date(createdAt.getTime() + expiresInDays * dayMs),
       minutesBudget,
       minutesUsed: 0,
       createdAt,
-    } satisfies Omit<DemoGrantData, "mode">;
+    } satisfies Omit<DemoGrantData, "mode" | "phoneCode">;
   };
 
-  const saveGrant = async (data: DemoGrantData) => {
-    const grant = await grants.create(data);
+  // A phone grant gets a code no active grant holds, so a code always leads
+  // to one demo. Codes of expired or revoked grants are handed out again.
+  const createGrant = (data: Omit<DemoGrantData, "phoneCode">) => {
+    if (!data.channels.includes("phone")) return grants.create(data);
+    const at = now();
+    return grants.createWithPhoneCode(data, {
+      generatePhoneCode,
+      isCodeFree: (holder) => !holder || !isGrantActive(holder, at),
+    });
+  };
+
+  const saveGrant = async (data: Omit<DemoGrantData, "phoneCode">) => {
+    const grant = await createGrant(data);
     await requests.updateStatus(data.requestId, "granted");
     return grant;
   };
@@ -239,6 +250,19 @@ export const createDemoAccessService = ({
     return grant && isGrantActive(grant, now()) ? grant : undefined;
   };
 
+  // Codes are unique among active grants; two active grants share one only if
+  // they predate that rule, and then neither is trusted.
+  const resolveGrantByPhoneCode = async (
+    code: string,
+  ): Promise<DemoGrant | undefined> => {
+    if (!phoneCodeSchema.safeParse(code).success) return undefined;
+    const at = now();
+    const active = (await grants.listByPhoneCode(code)).filter((grant) =>
+      isGrantActive(grant, at),
+    );
+    return active.length === 1 ? active[0] : undefined;
+  };
+
   const decline = async (requestId: string) => {
     const request = await findRequest(requestId);
     if (request.status !== "pending") {
@@ -263,6 +287,7 @@ export const createDemoAccessService = ({
     listActiveGrantsForUser,
     resolveGrantForUser,
     resolveGrantByToken,
+    resolveGrantByPhoneCode,
     decline,
     revoke,
   };

@@ -7,6 +7,7 @@ import { DemoLinkUnavailable } from "@/components/receptionist/no-demo-access";
 import { demoHub } from "@/lib/content/demo-access";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import { getDemoAccessService } from "@/lib/services/demo-access-service";
+import { getAvailableDemoPhoneNumber } from "@/lib/services/demo-phone-service";
 import { isReceptionistDemoAvailable } from "@/lib/services/receptionist-service";
 
 // The token in the path is the visitor's only credential, so it must not
@@ -33,6 +34,7 @@ const DemoLinkPage = async ({ params }: PageProps<"/demo/[token]">) => {
         <DemoHub
           grant={grant}
           chatAvailable={isReceptionistDemoAvailable()}
+          phoneNumber={getAvailableDemoPhoneNumber()}
           token={token}
         />
       ) : (
