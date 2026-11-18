@@ -43,12 +43,21 @@ describe("demo access requests repository", () => {
     expect(await requests.findById(created.id)).toEqual(created);
   });
 
-  it("finds the request a call made", async () => {
-    await requests.create(buildRequest());
-    const fromCall = await requests.create(buildRequest({ callId: "call-1" }));
+  it("keeps the first request a call makes, even when two land at once", async () => {
+    const [first, second] = await Promise.all([
+      requests.createForCall(
+        "call-1",
+        buildRequest({ callId: "call-1", channels: ["chat"] }),
+      ),
+      requests.createForCall(
+        "call-1",
+        buildRequest({ callId: "call-1", channels: ["phone"] }),
+      ),
+    ]);
 
-    expect(await requests.findByCallId("call-1")).toEqual(fromCall);
-    expect(await requests.findByCallId("call-2")).toBeUndefined();
+    expect(second).toEqual(first);
+    expect(first.id).toBe("call-1");
+    expect(await requests.listRecent()).toEqual([first]);
   });
 
   it("lists requests newest first", async () => {

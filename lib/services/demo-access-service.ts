@@ -43,7 +43,7 @@ import {
 type DemoAccessServiceDependencies = {
   requests: Pick<
     DemoAccessRequestsRepository,
-    "create" | "findById" | "findByCallId" | "listRecent" | "updateStatus"
+    "create" | "createForCall" | "findById" | "listRecent" | "updateStatus"
   >;
   grants: Pick<
     DemoGrantsRepository,
@@ -144,8 +144,12 @@ export const createDemoAccessService = ({
     input,
     callId,
   }: RequestAccessFromCall): Promise<DemoAccessRequest> =>
-    (await requests.findByCallId(callId)) ??
-    createPendingRequest({ ...input, callId });
+    requests.createForCall(callId, {
+      ...input,
+      callId,
+      status: "pending",
+      createdAt: now(),
+    });
 
   const listRequests = async (): Promise<DemoAccessRequestWithGrants[]> => {
     const recent = await requests.listRecent();

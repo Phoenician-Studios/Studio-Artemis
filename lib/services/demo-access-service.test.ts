@@ -41,8 +41,15 @@ const inMemoryRequests = () => {
       return request;
     }),
     findById: vi.fn(async (id: string) => stored.get(id)),
-    findByCallId: vi.fn(async (callId: string) =>
-      [...stored.values()].find((request) => request.callId === callId),
+    // Keyed by the call; the first request for a call wins.
+    createForCall: vi.fn(
+      async (callId: string, data: z.input<typeof demoAccessRequestSchema>) => {
+        const existing = stored.get(callId);
+        if (existing) return existing;
+        const request = { ...demoAccessRequestSchema.parse(data), id: callId };
+        stored.set(callId, request);
+        return request;
+      },
     ),
     listRecent: vi.fn(async () => [...stored.values()].reverse()),
     updateStatus: vi.fn(
@@ -235,7 +242,7 @@ describe("requestAccessFromCall", () => {
     });
 
     expect(second).toEqual(first);
-    expect(context.requests.create).toHaveBeenCalledTimes(1);
+    expect(context.requests.stored.size).toBe(1);
   });
 });
 
