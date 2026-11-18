@@ -1,19 +1,14 @@
 import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import AiAssistantsPage, {
   metadata,
 } from "@/app/(marketing)/ai-assistants/page";
 import { receptionistDemo } from "@/lib/content/receptionist-demo";
 
-const isReceptionistDemoAvailable = vi.hoisted(() => vi.fn(() => true));
-
-vi.mock("@/lib/services/receptionist-service", () => ({
-  isReceptionistDemoAvailable,
+// The real panel waits for a request, which only exists on the server.
+vi.mock("@/components/receptionist/receptionist-demo-panel", () => ({
+  ReceptionistDemoPanel: () => <p>Live panel</p>,
 }));
-
-beforeEach(() => {
-  isReceptionistDemoAvailable.mockReturnValue(true);
-});
 
 describe("AiAssistantsPage", () => {
   it("has exactly one h1", () => {
@@ -32,20 +27,13 @@ describe("AiAssistantsPage", () => {
     ).toEqual(["ai", "demo", "contact"]);
   });
 
-  it("offers a live call once the receptionist is configured", () => {
+  it("shows the demo heading with the request-time panel", () => {
     render(<AiAssistantsPage />);
 
     expect(
       screen.getByRole("heading", { name: receptionistDemo.heading }),
     ).toBeVisible();
-    expect(screen.getByRole("button", { name: "Start a call" })).toBeVisible();
-  });
-
-  it("says the demo is coming soon until then", () => {
-    isReceptionistDemoAvailable.mockReturnValue(false);
-    render(<AiAssistantsPage />);
-
-    expect(screen.getByText(receptionistDemo.comingSoon)).toBeVisible();
+    expect(screen.getByText("Live panel")).toBeVisible();
   });
 
   it("is a public, canonical page", () => {

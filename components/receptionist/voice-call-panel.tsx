@@ -14,6 +14,7 @@ import { LiveTranscript } from "@/components/receptionist/live-transcript";
 import { TypedTurnForm } from "@/components/receptionist/typed-turn-form";
 import { useVoiceCall } from "@/components/receptionist/use-voice-call";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   receptionistDemo,
   typingTurnLabel,
@@ -41,6 +42,22 @@ const ComingSoon = () => (
   <PanelFrame>
     <PanelTitle />
     <p className="text-muted-foreground">{receptionistDemo.comingSoon}</p>
+  </PanelFrame>
+);
+
+// Mirrors the idle call panel (status badge, call button, two notes) so the
+// request-time panel swaps in without moving the page.
+export const VoiceCallPanelSkeleton = () => (
+  <PanelFrame>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <PanelTitle />
+      <Skeleton aria-hidden="true" className="h-5 w-24 rounded-full" />
+    </div>
+    <Skeleton aria-hidden="true" className="h-12 w-40 rounded-full" />
+    <div aria-hidden="true" className="flex flex-col gap-1">
+      <Skeleton className="h-5 w-full" />
+      <Skeleton className="h-5 w-3/4" />
+    </div>
   </PanelFrame>
 );
 

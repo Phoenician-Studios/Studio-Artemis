@@ -1,7 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { VoiceCallPanel } from "@/components/receptionist/voice-call-panel";
+import {
+  VoiceCallPanel,
+  VoiceCallPanelSkeleton,
+} from "@/components/receptionist/voice-call-panel";
 import { receptionistDemo } from "@/lib/content/receptionist-demo";
 
 const callId = "p".repeat(43);
@@ -52,6 +55,18 @@ describe("VoiceCallPanel", () => {
     expect(screen.getByText(receptionistDemo.comingSoon)).toBeVisible();
     expect(
       screen.queryByRole("button", { name: "Start a call" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("holds the panel's place without promising or ruling out a call", () => {
+    render(<VoiceCallPanelSkeleton />);
+
+    expect(
+      screen.getByRole("heading", { name: receptionistDemo.panelTitle }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(receptionistDemo.comingSoon),
     ).not.toBeInTheDocument();
   });
 

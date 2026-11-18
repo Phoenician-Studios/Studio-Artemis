@@ -115,7 +115,7 @@ Server-only and optional, so CI and builds run without them: `ANTHROPIC_API_KEY`
 ### Done so far
 
 - Step 1 is built on `orkun/intelligent-mccarthy-q1x14j`: lint, typecheck, unit, rules and build pass; the receptionist, accessibility and admin Playwright specs pass. Screenshots are in [`docs/screenshots/ai-receptionist/`](../screenshots/ai-receptionist/).
-- `/ai-assistants` is prerendered, so whether the demo is live is decided at build time: redeploy after adding `ANTHROPIC_API_KEY`.
+- `/ai-assistants` keeps a prerendered shell; the demo panel checks `ANTHROPIC_API_KEY` per request behind Suspense, so adding the key at runtime turns the demo on without a rebuild.
 
 ### Remaining work
 
