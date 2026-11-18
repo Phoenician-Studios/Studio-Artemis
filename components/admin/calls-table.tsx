@@ -8,7 +8,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { channelLabel, leadKindLabel } from "@/lib/content/receptionist-demo";
+import {
+  anonymousCallerName,
+  channelLabel,
+  leadKindLabel,
+} from "@/lib/content/receptionist-demo";
 import { formatDateTime } from "@/lib/format/date";
 import { adminCallHref } from "@/lib/routes";
 import type { ReceptionistCall } from "@/lib/types/models";
@@ -16,8 +20,6 @@ import type { ReceptionistCall } from "@/lib/types/models";
 type CallsTableProps = {
   calls: readonly ReceptionistCall[];
 };
-
-export const anonymousCallerName = "Anonymous caller";
 
 // Secondary columns drop away on narrow screens so the table rarely scrolls.
 export const CallsTable = ({ calls }: CallsTableProps) => (

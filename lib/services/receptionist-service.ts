@@ -61,7 +61,7 @@ const unavailableSummary =
 // The Messages API expects the conversation to open with the caller.
 const callConnectedNote = "(The caller has joined the call.)";
 
-export const callLimits = { maxTurns: 20, maxDurationMs: 5 * 60 * 1000 };
+const callLimits = { maxTurns: 20, maxDurationMs: 5 * 60 * 1000 };
 
 // A reply rarely needs a tool and a follow-up; this only stops a runaway loop.
 const maxModelRoundsPerTurn = 3;
@@ -143,6 +143,46 @@ const toolResultFor = (call: ReceptionistToolCall): string => {
     case "end_call":
       return "Call ended.";
   }
+};
+
+const runToolCall = (toolUse: BetaToolUseBlock, lead: CallLead | undefined) => {
+  try {
+    const toolCall = parseToolCall(toolUse.name, toolUse.input);
+    const result: BetaToolResultBlockParam = {
+      type: "tool_result",
+      tool_use_id: toolUse.id,
+      content: toolResultFor(toolCall),
+    };
+    return toolCall.name === "end_call"
+      ? { result, lead, endsCall: true }
+      : { result, lead: mergeLead(lead, toolCall), endsCall: false };
+  } catch (error) {
+    if (!(error instanceof InvalidToolCallError)) throw error;
+    // Told to the model, so it can ask the caller again.
+    const result: BetaToolResultBlockParam = {
+      type: "tool_result",
+      tool_use_id: toolUse.id,
+      content: error.message,
+      is_error: true,
+    };
+    return { result, lead, endsCall: false };
+  }
+};
+
+// Runs every tool call in a reply, in order, against the call's lead.
+const applyToolCalls = (
+  content: readonly BetaContentBlock[],
+  lead: CallLead | undefined,
+) => {
+  const results: BetaToolResultBlockParam[] = [];
+  let callEnded = false;
+  for (const toolUse of toolUsesIn(content)) {
+    const outcome = runToolCall(toolUse, lead);
+    results.push(outcome.result);
+    lead = outcome.lead;
+    callEnded ||= outcome.endsCall;
+  }
+  return { results, lead, callEnded };
 };
 
 // Joins the text of every model round into one reply, streaming it as it comes.
@@ -264,33 +304,15 @@ export const createReceptionistService = ({
       // A reply cut off by the token limit may hold a half-written tool call.
       if (turn.stop_reason !== "tool_use") break;
 
-      const results: BetaToolResultBlockParam[] = [];
-      for (const toolUse of toolUsesIn(turn.content)) {
-        try {
-          const toolCall = parseToolCall(toolUse.name, toolUse.input);
-          if (toolCall.name === "end_call") callEnded = true;
-          else lead = mergeLead(lead, toolCall);
-          results.push({
-            type: "tool_result",
-            tool_use_id: toolUse.id,
-            content: toolResultFor(toolCall),
-          });
-        } catch (error) {
-          if (!(error instanceof InvalidToolCallError)) throw error;
-          results.push({
-            type: "tool_result",
-            tool_use_id: toolUse.id,
-            content: error.message,
-            is_error: true,
-          });
-        }
-      }
+      const applied = applyToolCalls(turn.content, lead);
+      lead = applied.lead;
+      callEnded = applied.callEnded;
       // After a goodbye there is nothing left to say.
       if (callEnded) break;
 
       messages.push(
         { role: "assistant", content: turn.content },
-        { role: "user", content: results },
+        { role: "user", content: applied.results },
       );
     }
 

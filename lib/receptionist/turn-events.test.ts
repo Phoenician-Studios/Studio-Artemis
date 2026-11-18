@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { readTurnEvents } from "@/lib/receptionist/turn-events";
+import type { TurnEvent } from "@/lib/types/models";
 
 const streamOf = (chunks: readonly string[]) => {
   const encoder = new TextEncoder();
@@ -13,10 +14,8 @@ const streamOf = (chunks: readonly string[]) => {
 };
 
 const collect = async (chunks: readonly string[]) => {
-  const events = [];
-  for await (const event of readTurnEvents(streamOf(chunks))) {
-    events.push(event);
-  }
+  const events: TurnEvent[] = [];
+  await readTurnEvents(streamOf(chunks), (event) => events.push(event));
   return events;
 };
 

@@ -8,6 +8,7 @@ import {
   receptionistCallEndHref,
   receptionistCallTurnsHref,
 } from "@/lib/routes";
+import type { TurnOutcome } from "@/lib/services/receptionist-service";
 import type { EndedCall, TranscriptRole } from "@/lib/types/models";
 import {
   endedCallSchema,
@@ -18,7 +19,7 @@ export type CallPhase = "idle" | "connecting" | "active" | "ending" | "ended";
 
 export type LiveTranscriptEntry = { role: TranscriptRole; text: string };
 
-export type ReplyOutcome = { callEnded: boolean };
+export type ReplyOutcome = TurnOutcome;
 
 type ReceptionistCallOptions = {
   // Each finished sentence of a reply, as soon as it arrives, for speaking.
@@ -133,7 +134,7 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
       let startsReply = true;
       let callEnded = false;
 
-      for await (const event of readTurnEvents(body)) {
+      await readTurnEvents(body, (event) => {
         switch (event.type) {
           case "text": {
             const isFirst = startsReply;
@@ -155,7 +156,7 @@ export const useReceptionistCall = (options: ReceptionistCallOptions = {}) => {
             setNotice(event.message);
             break;
         }
-      }
+      });
 
       if (unspoken.trim()) speak(unspoken.trim());
       return { callEnded };

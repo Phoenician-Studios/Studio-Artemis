@@ -74,3 +74,6 @@ const channelLabels: Record<ReceptionistChannel, string> = {
 
 export const channelLabel = (channel: ReceptionistChannel) =>
   channelLabels[channel];
+
+// Shown in the admin for a caller who left no name.
+export const anonymousCallerName = "Anonymous caller";

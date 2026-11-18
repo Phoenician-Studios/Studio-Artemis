@@ -1,5 +1,8 @@
-import { useCallback, useRef, useState } from "react";
-import { useReceptionistCall } from "@/components/receptionist/use-receptionist-call";
+import { useRef, useState } from "react";
+import {
+  useReceptionistCall,
+  type CallPhase,
+} from "@/components/receptionist/use-receptionist-call";
 import {
   useSpeechRecognition,
   type SpeechRecognitionFailure,
@@ -9,6 +12,27 @@ import {
   callNotices,
   type VoiceCallStatus,
 } from "@/lib/content/receptionist-demo";
+
+type CallActivity = {
+  phase: CallPhase;
+  isListening: boolean;
+  isReplying: boolean;
+  isSpeaking: boolean;
+};
+
+// During a call, whose turn it is decides what the panel says.
+const voiceCallStatus = ({
+  phase,
+  isListening,
+  isReplying,
+  isSpeaking,
+}: CallActivity): VoiceCallStatus => {
+  if (phase !== "active") return phase;
+  if (isListening) return "listening";
+  if (isReplying) return "thinking";
+  if (isSpeaking) return "speaking";
+  return "waiting";
+};
 
 /**
  * A browser voice call: the receptionist's replies are spoken, and the caller
@@ -55,23 +79,19 @@ export const useVoiceCall = () => {
     },
   });
 
-  const { hangUp: endCall } = call;
-  const { cancel: stopListening } = recognition;
-  const { cancel: stopSpeaking } = synthesis;
-  const hangUp = useCallback(() => {
+  const hangUp = () => {
     listenAfterSpeechRef.current = false;
-    stopListening();
-    stopSpeaking();
-    void endCall();
-  }, [endCall, stopListening, stopSpeaking]);
+    recognition.cancel();
+    synthesis.cancel();
+    void call.hangUp();
+  };
 
-  const status = ((): VoiceCallStatus => {
-    if (call.phase !== "active") return call.phase;
-    if (recognition.isListening) return "listening";
-    if (call.isReplying) return "thinking";
-    if (synthesis.isSpeaking) return "speaking";
-    return "waiting";
-  })();
+  const status = voiceCallStatus({
+    phase: call.phase,
+    isListening: recognition.isListening,
+    isReplying: call.isReplying,
+    isSpeaking: synthesis.isSpeaking,
+  });
 
   return {
     status,

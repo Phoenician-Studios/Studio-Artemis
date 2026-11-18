@@ -1,12 +1,14 @@
 import { notFound } from "next/navigation";
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminSection } from "@/components/admin/admin-section";
-import { anonymousCallerName } from "@/components/admin/calls-table";
 import { CallStatusBadge } from "@/components/admin/status-badges";
 import { CallLeadDetails } from "@/components/receptionist/call-lead-details";
 import { LiveTranscript } from "@/components/receptionist/live-transcript";
 import { requireAdmin } from "@/lib/auth/current-user";
-import { channelLabel } from "@/lib/content/receptionist-demo";
+import {
+  anonymousCallerName,
+  channelLabel,
+} from "@/lib/content/receptionist-demo";
 import { formatDateTime } from "@/lib/format/date";
 import { adminCallHref, routes } from "@/lib/routes";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";

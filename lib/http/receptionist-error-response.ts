@@ -22,7 +22,6 @@ const statusFor = (error: Error): number | undefined => {
   ) {
     return 409;
   }
-  if (error instanceof AnthropicNotConfiguredError) return 503;
   return undefined;
 };
 
@@ -30,11 +29,12 @@ const statusFor = (error: Error): number | undefined => {
 // and is rethrown so it surfaces as a 500.
 export const receptionistErrorResponse = (error: unknown): NextResponse => {
   if (!(error instanceof Error)) throw error;
-
-  const status = statusFor(error);
-  if (status === 503) {
+  // The key's name stays on the server; visitors only learn it isn't live.
+  if (error instanceof AnthropicNotConfiguredError) {
     return jsonError(503, "The AI receptionist demo isn't available yet.");
   }
+
+  const status = statusFor(error);
   if (status) return jsonError(status, error.message);
   if (isModelError(error)) {
     console.error("The receptionist model request failed.", error);
