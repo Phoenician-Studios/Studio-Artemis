@@ -40,7 +40,7 @@ describe("demo phone calls repository", () => {
 
     expect(
       await phoneCalls.attachCall(callSid, { grantId: "grant-1", callId }),
-    ).toEqual({ hungUp: false });
+    ).toEqual({ attached: true, hungUp: false });
     expect(await phoneCalls.findByCallSid(callSid)).toMatchObject({
       grantId: "grant-1",
       callId,
@@ -56,7 +56,20 @@ describe("demo phone calls repository", () => {
 
     expect(
       await phoneCalls.attachCall(callSid, { grantId: "grant-1", callId }),
-    ).toEqual({ hungUp: true });
+    ).toEqual({ attached: true, hungUp: true });
+  });
+
+  it("keeps the first call when a second one tries to attach", async () => {
+    await phoneCalls.createIfMissing(answered);
+    await phoneCalls.attachCall(callSid, { grantId: "grant-1", callId });
+
+    expect(
+      await phoneCalls.attachCall(callSid, {
+        grantId: "grant-1",
+        callId: "d".repeat(43),
+      }),
+    ).toEqual({ attached: false, hungUp: false });
+    expect((await phoneCalls.findByCallSid(callSid))?.callId).toBe(callId);
   });
 
   it("records the hang-up once and answers the call as it stands", async () => {

@@ -41,17 +41,20 @@ export const createDemoPhoneCallsRepository = (db: Firestore) => {
     await collection.doc(callSid).update(countsSchema.parse(counts));
   };
 
-  // Answers whether the caller had already hung up, in which case nobody
-  // else will end the call.
+  // The first call attached stays: a call that loses a race with an
+  // overlapping delivery is not attached, and nobody else will end it. Nor
+  // will anyone end one attached after the caller hung up.
   const attachCall = (
     callSid: string,
     attached: AttachedCall,
-  ): Promise<{ hungUp: boolean }> =>
+  ): Promise<{ attached: boolean; hungUp: boolean }> =>
     db.runTransaction(async (transaction) => {
       const document = collection.doc(callSid);
       const stored = (await transaction.get(document)).data();
+      const hungUp = stored?.hungUpAt !== undefined;
+      if (stored?.callId) return { attached: false, hungUp };
       transaction.update(document, attachedCallSchema.parse(attached));
-      return { hungUp: stored?.hungUpAt !== undefined };
+      return { attached: true, hungUp };
     });
 
   // Records the hang-up once and answers the call as it then stands, so a

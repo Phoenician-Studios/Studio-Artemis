@@ -184,15 +184,17 @@ export const createDemoPhoneService = ({
         grantId: grant.id,
         clientKey: callerKey,
       });
-      const { hungUp } = await phoneCalls.attachCall(phoneCall.id, {
+      const { attached, hungUp } = await phoneCalls.attachCall(phoneCall.id, {
         grantId: grant.id,
         callId,
       });
-      // The status callback already ran and found no call to end.
-      if (hungUp) {
+      // Either an overlapping delivery attached its call first, or the status
+      // callback already ran without a call to end: this one is closed here.
+      if (!attached || hungUp) {
         await closeCall(callId, grant.id, phoneCall.id);
-        return [{ verb: "hangup" }];
       }
+      if (hungUp) return [{ verb: "hangup" }];
+      if (!attached) return [listen()];
       return [{ verb: "say", text: greeting }, listen()];
     } catch (error) {
       if (error instanceof CallRateLimitError) {

@@ -95,9 +95,12 @@ const setup = ({
       },
     ),
     attachCall: vi.fn(
-      async (id: string, attached: { grantId: string; callId: string }) => {
-        const stored = patch(id, attached);
-        return { hungUp: stored.hungUpAt !== undefined };
+      async (id: string, call: { grantId: string; callId: string }) => {
+        const stored = sessions.get(id);
+        const hungUp = stored?.hungUpAt !== undefined;
+        if (stored?.callId) return { attached: false, hungUp };
+        patch(id, call);
+        return { attached: true, hungUp };
       },
     ),
     markHungUp: vi.fn(async (id: string, at: Date) => {
@@ -285,6 +288,30 @@ describe("enterCode", () => {
       hungUpAt: now,
       finalizedAt: now,
     });
+  });
+
+  it("keeps the first call when two code deliveries overlap", async () => {
+    const { service, sessions, receptionist } = setup();
+    await service.answer({ callSid });
+    const secondCallId = "d".repeat(43);
+    // The other delivery attaches its call while this one is starting.
+    receptionist.startCall.mockImplementationOnce(async () => {
+      await service.enterCode({ callSid, digits: code, callerKey });
+      return { callId: secondCallId, greeting };
+    });
+
+    expect(
+      await service.enterCode({ callSid, digits: code, callerKey }),
+    ).toEqual([listen]);
+    expect(sessions.get(callSid)?.callId).toBe(callId);
+    expect(receptionist.endCall).toHaveBeenCalledWith({
+      callId: secondCallId,
+      grantId: "grant-1",
+      clientKey: callSid,
+    });
+    expect(receptionist.endCall).not.toHaveBeenCalledWith(
+      expect.objectContaining({ callId }),
+    );
   });
 
   it("just listens when the call is already under way", async () => {
