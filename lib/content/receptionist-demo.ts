@@ -1,4 +1,8 @@
-import type { CallLead, ReceptionistCallStatus } from "@/lib/types/models";
+import type {
+  CallLead,
+  ReceptionistCallStatus,
+  ReceptionistChannel,
+} from "@/lib/types/models";
 
 export const receptionistDemo = {
   eyebrow: "Live demo",
@@ -61,3 +65,12 @@ const callStatusLabels: Record<ReceptionistCallStatus, string> = {
 
 export const callStatusLabel = (status: ReceptionistCallStatus) =>
   callStatusLabels[status];
+
+const channelLabels: Record<ReceptionistChannel, string> = {
+  browser: "Browser call",
+  phone: "Phone call",
+  chat: "Chat",
+};
+
+export const channelLabel = (channel: ReceptionistChannel) =>
+  channelLabels[channel];

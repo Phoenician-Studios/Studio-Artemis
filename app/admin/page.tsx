@@ -1,3 +1,4 @@
+import { AdminEmptyMessage } from "@/components/admin/admin-empty-message";
 import { AdminPage } from "@/components/admin/admin-page";
 import { RequestStatusFilter } from "@/components/admin/request-status-filter";
 import { RequestsTable } from "@/components/admin/requests-table";
@@ -30,9 +31,7 @@ const AdminRequestsPage = async ({ searchParams }: PageProps<"/admin">) => {
       {requests.length > 0 ? (
         <RequestsTable requests={requests} />
       ) : (
-        <p className="rounded-2xl border border-dashed border-input bg-card px-6 py-12 text-center text-muted-foreground sm:py-16">
-          {emptyMessage(status)}
-        </p>
+        <AdminEmptyMessage>{emptyMessage(status)}</AdminEmptyMessage>
       )}
     </AdminPage>
   );
