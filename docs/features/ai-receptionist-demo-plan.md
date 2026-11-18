@@ -6,7 +6,7 @@ A live demo of the AI receptionist Studio Artemis sells, playing Studio Artemis 
 
 | Field | Value |
 |-------|-------|
-| Status | in progress (step 1 of 4) |
+| Status | step 1 built, in review; steps 2 to 4 not started |
 | Owner session | Overnight orchestrator session, one PR per step |
 | Last updated | 2026-11-18 |
 | Related PR / branch | Step 1: `orkun/intelligent-mccarthy-q1x14j` |
@@ -103,18 +103,19 @@ Server-only and optional, so CI and builds run without them: `ANTHROPIC_API_KEY`
 
 ## Acceptance criteria (step 1)
 
-- [ ] A visitor on `/ai-assistants` can call, talk (or type), see the live transcript, hang up and see a summary.
-- [ ] A lead or booking taken on the call is saved on the call document.
-- [ ] Per-call caps and per-IP rate limits hold; the client cannot inject assistant turns.
-- [ ] The demo shows "coming soon" when `ANTHROPIC_API_KEY` is unset.
-- [ ] Admins see every call at `/admin/calls` with transcript, lead and summary; nobody else can read them.
-- [ ] Unit, rules, repository and Playwright (with a fake Anthropic server) tests pass; axe is clean on the new pages.
+- [x] A visitor on `/ai-assistants` can call, talk (or type), see the live transcript, hang up and see a summary.
+- [x] A lead or booking taken on the call is saved on the call document.
+- [x] Per-call caps and per-IP rate limits hold; the client cannot inject assistant turns.
+- [x] The demo shows "coming soon" when `ANTHROPIC_API_KEY` is unset.
+- [x] Admins see every call at `/admin/calls` with transcript, lead and summary; nobody else can read them.
+- [x] Unit, rules, repository and Playwright (with a fake Anthropic server) tests pass; axe is clean on the new pages.
 
 ## Handoff
 
 ### Done so far
 
-- Step 1 is in progress on `orkun/intelligent-mccarthy-q1x14j`.
+- Step 1 is built on `orkun/intelligent-mccarthy-q1x14j`: lint, typecheck, unit, rules and build pass; the receptionist, accessibility and admin Playwright specs pass. Screenshots are in [`docs/screenshots/ai-receptionist/`](../screenshots/ai-receptionist/).
+- `/ai-assistants` is prerendered, so whether the demo is live is decided at build time: redeploy after adding `ANTHROPIC_API_KEY`.
 
 ### Remaining work
 
