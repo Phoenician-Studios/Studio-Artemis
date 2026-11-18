@@ -2,6 +2,7 @@ import {
   ArrowTopRightOnSquareIcon,
   CreditCardIcon,
   InboxStackIcon,
+  PhoneIcon,
   Squares2X2Icon,
 } from "@heroicons/react/24/outline";
 import type { IconComponent } from "@/lib/content/types";
@@ -43,9 +44,11 @@ export const legalNavLinks: readonly NavLink[] = [
 
 // Sidebar links in the portal and admin. A link stays current on the pages
 // nested under it unless it is `exact`, like an overview that parents them all.
+// `currentUnder` keeps an exact link current on pages under another path.
 export type AppNavLink = NavLink & {
   icon: IconComponent;
   exact?: boolean;
+  currentUnder?: string;
 };
 
 export const portalNavLinks: readonly AppNavLink[] = [
@@ -55,7 +58,15 @@ export const portalNavLinks: readonly AppNavLink[] = [
 ];
 
 export const adminNavLinks: readonly AppNavLink[] = [
-  { label: "Requests", href: routes.admin, icon: InboxStackIcon },
+  // The request list is the admin home, so it can't parent the other pages.
+  {
+    label: "Requests",
+    href: routes.admin,
+    icon: InboxStackIcon,
+    exact: true,
+    currentUnder: routes.adminRequests,
+  },
+  { label: "Calls", href: routes.adminCalls, icon: PhoneIcon },
   {
     label: "Client portal",
     href: routes.portal,

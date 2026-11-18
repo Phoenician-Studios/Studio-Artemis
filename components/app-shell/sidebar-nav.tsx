@@ -6,8 +6,16 @@ import { useCloseSidebar } from "@/components/app-shell/use-app-sidebar";
 import type { AppNavLink } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 
-const isCurrentLink = (pathname: string, { href, exact }: AppNavLink) =>
-  pathname === href || (!exact && pathname.startsWith(`${href}/`));
+const isUnder = (pathname: string, path: string) =>
+  pathname.startsWith(`${path}/`);
+
+const isCurrentLink = (
+  pathname: string,
+  { href, exact, currentUnder }: AppNavLink,
+) =>
+  pathname === href ||
+  (!exact && isUnder(pathname, href)) ||
+  (currentUnder !== undefined && isUnder(pathname, currentUnder));
 
 // The links fade in one after another as the mobile sidebar slides open,
 // and all leave together so closing feels quick.

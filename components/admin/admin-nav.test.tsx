@@ -1,10 +1,16 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminNav, AdminNavLinks } from "@/components/admin/admin-nav";
 
+const pathname = vi.hoisted(() => ({ current: "/admin/requests/req_1" }));
+
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/admin/requests/req_1",
+  usePathname: () => pathname.current,
 }));
+
+beforeEach(() => {
+  pathname.current = "/admin/requests/req_1";
+});
 
 describe("AdminNav", () => {
   it("keeps Requests current on a request's page", () => {
@@ -18,6 +24,21 @@ describe("AdminNav", () => {
     expect(screen.getByRole("link", { name: "Client portal" })).toHaveAttribute(
       "href",
       "/portal",
+    );
+  });
+});
+
+describe("AdminNav on the calls pages", () => {
+  it("marks Calls current, not Requests", () => {
+    pathname.current = "/admin/calls/call_1";
+    render(<AdminNav />);
+
+    expect(screen.getByRole("link", { name: "Calls" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Requests" })).not.toHaveAttribute(
+      "aria-current",
     );
   });
 });
