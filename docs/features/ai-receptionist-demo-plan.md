@@ -1,0 +1,129 @@
+# AI receptionist demo
+
+A live demo of the AI receptionist Studio Artemis sells, playing Studio Artemis itself. It answers questions about the studio, takes discovery-call bookings, captures leads, shows a live transcript and ends each call with a summary. Visitors try it in the browser on `/ai-assistants`; the owner reviews every call in `/admin` and can unlock the phone and chat channels for people who ask.
+
+## Status
+
+| Field | Value |
+|-------|-------|
+| Status | step 1 built, in review; steps 2 to 4 not started |
+| Owner session | Overnight orchestrator session, one PR per step |
+| Last updated | 2026-11-18 |
+| Related PR / branch | Step 1: `orkun/intelligent-mccarthy-q1x14j` |
+
+## Goals
+
+- **One receptionist core** shared by every channel: a system prompt built from the site's own content, tools for leads and bookings, and a channel-agnostic service (`startCall`, `runTurn`, `endCall`).
+- **Stays on topic.** It talks only about Studio Artemis, never quotes a price that isn't in `lib/content/plan-offers.ts`, and says project pricing comes after a discovery call.
+- **Bookings are requests.** A discovery call is recorded as requested; nothing is written to a calendar. When `NEXT_PUBLIC_BOOKING_URL` is set, the receptionist also points callers to it.
+- **Three channels:**
+  1. Browser voice call, public, on `/ai-assistants` (Web Speech API for speech in and out, typed fallback). Visitors can also ask for the full demo from there.
+  2. A real phone number (Twilio), gated.
+  3. Text chat, gated.
+- **Owner control.** The owner reviews demo access requests in `/admin` and grants access either by unlocking it on the requester's account (`/portal/demos`) or by sending a private link (`/demo/<token>`, no account needed).
+- **Out of scope:** writing to a real calendar, CRM sync, SMS follow-up, voice cloning, a production phone number (the owner buys it at go-live).
+
+## Steps
+
+Each step is one PR on top of the previous one.
+
+| Step | Scope | Depends on |
+|------|-------|-----------|
+| 1 | Receptionist core + public browser voice demo + read-only `/admin/calls` | none |
+| 2 | Full-demo requests and grants: `request_full_demo` tool and request form, `/admin/demo-access`, `/portal/demos`, `/demo/[token]` with a shared `DemoHub` | 1 |
+| 3 | Gated text chat on `DemoHub`, same turn route with channel `chat`, grant checked every turn | 2 |
+| 4 | Twilio phone demo: number + 6-digit code on `DemoHub`, signed voice webhook, speech loop, status callback, README go-live steps | 2 |
+
+### Step 1: core and browser demo
+
+- `lib/anthropic/`: SDK wrapper like `lib/stripe/client.ts` (lazy singleton, `AnthropicNotConfiguredError` while `ANTHROPIC_API_KEY` is unset, test-only `ANTHROPIC_API_URL` ignored in production) and a small gateway that streams one model turn.
+- `lib/receptionist/knowledge.ts` builds the system prompt from `lib/site-config.ts`, `lib/content/services.ts`, `lib/content/ai-assistant.ts` and `lib/content/plan-offers.ts`.
+- `lib/receptionist/tools.ts`: `capture_lead`, `book_discovery_call`, `end_call`. Inputs are zod schemas in `lib/validation/receptionist.ts`, converted to JSON Schema for the API and validated again on the way back.
+- `lib/services/receptionist-service.ts`: `startCall`, `runTurn` (streams reply text, runs tools, enforces per-call caps), `endCall` (summary). Dependencies are injected so it is unit tested with fakes.
+- `lib/repositories/receptionist-calls-repository.ts` on `createEntityCollection`.
+- Routes: `POST /api/receptionist/calls`, `POST /api/receptionist/calls/[id]/turns` (NDJSON stream), `POST /api/receptionist/calls/[id]/end`. Same-origin only, zod-validated, rate limited per IP.
+- UI in `components/receptionist/`: `VoiceCallPanel`, `LiveTranscript` (on a `ChatBubble` shared with the home page chat preview), `CallSummaryCard`, and the `useSpeechRecognition`, `useSpeechSynthesis`, `useReceptionistCall` hooks. "Coming soon" while the key is unset.
+- `/admin/calls` and `/admin/calls/[id]`: read-only list and detail.
+
+### Step 2: access requests and grants
+
+`request_full_demo` tool and a request form (server action, zod, rate limit) creating `demoAccessRequests`. `/admin/demo-access` lists them with Unlock on account, Create link (`CopyLinkButton` + mailto), Decline and Revoke, plus expiry and a minutes budget. `/portal/demos` and `/demo/[token]` render a shared `DemoHub`.
+
+### Step 3: chat demo
+
+A gated `ChatDemo` on `DemoHub` that uses the same turn route with channel `chat`. The grant is checked server-side on every turn.
+
+### Step 4: phone demo
+
+`DemoHub` shows the number and a 6-digit code. `/api/receptionist/twilio/voice` verifies `X-Twilio-Signature`, gathers the code by DTMF, then loops speech `Gather` -> `runTurn` -> `Say`. A status callback finalizes the call, the minutes used and the summary. The README gets the go-live steps.
+
+## Design
+
+### Call flow (browser, step 1)
+
+1. The visitor presses Call. The client posts to `/api/receptionist/calls`; the server creates a call with an unguessable id (32 random bytes, base64url) and a fixed greeting, and returns both.
+2. The browser speaks the greeting, then listens. Each final utterance goes to `/turns` as `{ utterance }`. The server loads the history from Firestore, so a client can never inject assistant turns; it only ever sends the call id (in the path) and what the caller said.
+3. The reply streams back as NDJSON (`text` deltas, then `done` with whether the receptionist ended the call). The browser speaks it sentence by sentence as it arrives.
+4. Tools run on the server inside the turn. A lead or booking is merged onto the call document; `end_call` ends the call after the goodbye.
+5. Hanging up (or the receptionist ending the call) posts to `/end`, which writes a short summary and returns it with the lead.
+
+### Limits
+
+- Per call: 20 turns and 5 minutes. After that the turn route answers 409 and the client ends the call.
+- Per IP (in-memory, per server instance): 5 new calls per 10 minutes, 40 turns and 10 summaries per 5 minutes.
+- Replies are capped at a few sentences by the prompt; the model runs at `effort: "low"` for voice latency.
+
+### Model settings
+
+`RECEPTIONIST_MODEL` (default `claude-opus-5-5`), streaming, `output_config: { effort: "low" }`, the stable system prompt marked with `cache_control`, and server-side refusal fallback (`betas: ["server-side-fallback-2026-07-01"]`, `fallbacks: "default"`, through `client.beta.messages`). Every response's `stop_reason` is checked before its content is used: a refusal gets a polite canned reply, and `max_tokens` never runs a half-written tool call. Tool inputs are validated with zod before they touch the call.
+
+### Data model (Firestore)
+
+All three collections deny client writes; only admins can read them.
+
+| Collection | Fields | Writer |
+|---|---|---|
+| `receptionistCalls/{id}` | channel (`browser`/`phone`/`chat`), grantId?, transcript[{role (`caller`/`receptionist`), text, at}], turnCount, lead? {name, email?, phone?, need, preferredTime?, kind (`lead`/`booking`)}, summary?, status (`active`/`ended`), startedAt, endedAt? | server (step 1) |
+| `demoAccessRequests/{id}` | name, email, company?, channels[] (`phone`/`chat`), note?, uid?, callId?, status (`pending`/`granted`/`declined`), createdAt | server (step 2) |
+| `demoGrants/{id}` | requestId, channels[], mode (`account` + uid, or `link` + tokenHash), phoneCode? (6 digits), expiresAt, minutesBudget, minutesUsed, revokedAt? | server (step 2) |
+
+Link tokens are 32 random bytes; only their SHA-256 hash is stored.
+
+### Env
+
+Server-only and optional, so CI and builds run without them: `ANTHROPIC_API_KEY` (the demo shows "coming soon" while unset), `RECEPTIONIST_MODEL`, `ANTHROPIC_API_URL` (test-only stand-in, ignored in production). Step 4 adds `TWILIO_AUTH_TOKEN` and `TWILIO_PHONE_NUMBER`.
+
+## Critical decisions
+
+- **Transcripts are stored.** This reverses the v1 "no message history" rule for this one feature: the owner needs the transcript to follow up on a lead. The panel tells callers that calls are transcribed and saved.
+- **History lives on the server.** The client never sends prior turns, so it can't rewrite what the receptionist said.
+- **Plain-text history.** Only what the caller and receptionist said is stored and replayed; tool calls show up through their effect (the lead on the call).
+- **Buffered tool input.** `eager_input_streaming` stays off: the tool inputs are a few short fields, and server-side JSON validation means a malformed input can never force a re-issue after text has already been spoken.
+- **Availability is decided on the server** and passed to the panel as a boolean, so no key or env detail reaches the browser.
+
+## Acceptance criteria (step 1)
+
+- [x] A visitor on `/ai-assistants` can call, talk (or type), see the live transcript, hang up and see a summary.
+- [x] A lead or booking taken on the call is saved on the call document.
+- [x] Per-call caps and per-IP rate limits hold; the client cannot inject assistant turns.
+- [x] The demo shows "coming soon" when `ANTHROPIC_API_KEY` is unset.
+- [x] Admins see every call at `/admin/calls` with transcript, lead and summary; nobody else can read them.
+- [x] Unit, rules, repository and Playwright (with a fake Anthropic server) tests pass; axe is clean on the new pages.
+
+## Handoff
+
+### Done so far
+
+- Step 1 is built on `orkun/intelligent-mccarthy-q1x14j`: lint, typecheck, unit, rules and build pass; the receptionist, accessibility and admin Playwright specs pass. Screenshots are in [`docs/screenshots/ai-receptionist/`](../screenshots/ai-receptionist/).
+- `/ai-assistants` keeps a prerendered shell; the demo panel checks `ANTHROPIC_API_KEY` per request behind Suspense, so adding the key at runtime turns the demo on without a rebuild.
+
+### Remaining work
+
+- Steps 2 to 4.
+- Mention call transcripts in the Privacy Policy before go-live.
+- Calls a visitor abandons (closed tab) stay `active` with no summary; step 4's status callback pattern or a sweep could close them.
+
+### Pointers for the next agent
+
+- Start at `lib/services/receptionist-service.ts`; every channel goes through `runTurn`.
+- The fake Anthropic API for Playwright is `tests/support/fake-anthropic-server.mjs`.

@@ -153,6 +153,36 @@ describe("stripeEvents", () => {
   });
 });
 
+describe("receptionistCalls", () => {
+  const callPath = "receptionistCalls/call-1";
+
+  beforeEach(async () => {
+    await seed(callPath, { channel: "browser", status: "active" });
+  });
+
+  it("lets an admin read and list calls", async () => {
+    await assertSucceeds(asAdmin().doc(callPath).get());
+    await assertSucceeds(asAdmin().collection("receptionistCalls").get());
+  });
+
+  it("hides calls from signed-in clients and anonymous visitors", async () => {
+    await assertFails(asOwner().doc(callPath).get());
+    await assertFails(asOwner().collection("receptionistCalls").get());
+    await assertFails(asAnonymous().doc(callPath).get());
+  });
+
+  it("denies all client writes, even for admins", async () => {
+    await assertFails(
+      asAnonymous().doc("receptionistCalls/new").set({ status: "active" }),
+    );
+    await assertFails(asAnonymous().doc(callPath).update({ turnCount: 99 }));
+    await assertFails(
+      asAdmin().doc("receptionistCalls/new").set({ status: "active" }),
+    );
+    await assertFails(asAdmin().doc(callPath).delete());
+  });
+});
+
 describe("unclaimed project requests", () => {
   it("are readable only by admins", async () => {
     await seed("projectRequests/guest", { uid: null });

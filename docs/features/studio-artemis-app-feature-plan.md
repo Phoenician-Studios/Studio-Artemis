@@ -8,7 +8,7 @@ Marketing site, project intake, client accounts, and Stripe billing for Studio A
 |-------|-------|
 | Status | shipped (v1 complete, awaiting go-live) |
 | Owner session | Overnight orchestrator session, one session per GitHub issue |
-| Last updated | 2026-11-01 |
+| Last updated | 2026-11-18 |
 | Related PR / branch | #11 to #19, plus the SEO, accessibility and e2e PR for #10 |
 
 ## Goals (v1)
@@ -18,7 +18,8 @@ Marketing site, project intake, client accounts, and Stripe billing for Studio A
 - **Client accounts** with Firebase Auth (email/password + Google) and a `/portal` showing the client's requests, payments, and plan.
 - **Payments** with Stripe: one-time Checkout for project deposits (50% per Terms, or paid in full up to $1,000) and invoices, plus monthly subscriptions (Care Essential $29, Care Pro $99, AI Assistant $99, Pay-monthly website $79 for 12 months). Prices live in `lib/stripe/catalog.ts`.
 - **Admin view** for the owner to see requests and send a client a payment link.
-- **Out of scope for v1:** AI phone/chat assistant itself, CMS for case studies, marketing email, analytics dashboards, production deploy (needs real keys).
+- **Out of scope for v1:** CMS for case studies, marketing email, analytics dashboards, production deploy (needs real keys).
+- **AI receptionist demo (wave F):** no longer out of scope. A live demo of the AI receptionist playing Studio Artemis, planned in [`ai-receptionist-demo-plan.md`](ai-receptionist-demo-plan.md).
 
 ## Todos
 
@@ -36,6 +37,10 @@ Each todo is one GitHub issue and one PR. Waves run in order; issues inside a wa
 | D2 | Client portal dashboard | Stripe, wizard |
 | D2 | Admin view | Stripe, wizard |
 | E | SEO, accessibility, and end-to-end smoke suite | all |
+| F1 | AI receptionist core + public browser voice demo + `/admin/calls` | E |
+| F2 | Full-demo access requests and grants (`/admin/demo-access`, `/portal/demos`, `/demo/[token]`) | F1 |
+| F3 | Gated text chat demo | F2 |
+| F4 | Gated Twilio phone demo | F2 |
 
 ## Current state
 
@@ -70,8 +75,9 @@ Dependency direction: `app` -> `components` / `lib/services` -> `lib/repositorie
 | `projectRequests/{id}` | uid \| null, name, email, company, website?, problem, services[], budget, timeline, status (`new`/`contacted`/`quoted`/`won`/`lost`), stripeCustomerId? (guest requests an admin billed), createdAt | server action, admin |
 | `payments/{id}` | uid \| null (null for a guest's request), projectRequestId?, checkoutSessionId \| null, invoiceId \| null, paymentIntentId, amount, currency, description, status, createdAt | admin (pending link only), then Stripe webhook |
 | `subscriptions/{id}` | uid, stripeSubscriptionId, plan (`care_essential`/`care_pro`/`ai_assistant`), status, currentPeriodEnd | Stripe webhook |
+| `receptionistCalls/{id}` | channel, grantId?, transcript[{role, text, at}], turnCount, lead?, summary?, status (`active`/`ended`), startedAt, endedAt? | server (receptionist service) |
 
-Rules: deny by default; a signed-in user reads their own `users`, `projectRequests`, `payments`, `subscriptions` docs; admins read all; no client-side writes (all writes go through the Admin SDK).
+Rules: deny by default; a signed-in user reads their own `users`, `projectRequests`, `payments`, `subscriptions` docs; admins read all, including `receptionistCalls`; no client-side writes (all writes go through the Admin SDK). Wave F adds `demoAccessRequests` and `demoGrants` (see the receptionist plan).
 
 ### Auth
 
@@ -90,7 +96,7 @@ Firebase Emulator Suite (auth, firestore) for dev and tests. Stripe calls are be
 - Firebase over Supabase (owner's preference, Google integration).
 - No real credentials overnight: everything runs on emulators and Stripe fixtures. The owner adds a real Firebase project and Stripe test keys later.
 - Payment and subscription state comes only from Stripe webhooks, never from redirect query params.
-- Store only what's needed: no card data, no analytics events, no message history.
+- Store only what's needed: no card data, no analytics events, no message history. Exception: receptionist demo calls keep their transcript so the owner can follow up on leads (wave F).
 
 ## Files to touch
 
@@ -117,6 +123,8 @@ Created per issue; see each issue's "Files" section.
 - Axe reports zero serious or critical WCAG A/AA violations on public, auth, portal and admin pages.
 
 ### Remaining work
+
+- Wave F, the AI receptionist demo: see [`ai-receptionist-demo-plan.md`](ai-receptionist-demo-plan.md).
 
 - The owner's [go-live checklist](../../README.md#go-live-checklist): Firestore rules and indexes deploy, Auth providers and domains, admin claim, Customer Portal config, webhook endpoint and `STRIPE_WEBHOOK_SECRET`, live Stripe keys and `stripe:seed -- --live`, booking URL.
 - Nice to have: a "Pay" button in the portal for outstanding admin payment links (payments don't store the Checkout URL today), and query limits on the portal overview (it loads all records, then slices).

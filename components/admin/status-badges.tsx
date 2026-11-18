@@ -1,9 +1,14 @@
 import { Badge } from "@/components/ui/badge";
+import { callStatusLabel } from "@/lib/content/receptionist-demo";
 import {
   paymentStatusLabel,
   requestStatusLabel,
 } from "@/lib/content/request-statuses";
-import type { PaymentStatus, ProjectRequestStatus } from "@/lib/types/models";
+import type {
+  PaymentStatus,
+  ProjectRequestStatus,
+  ReceptionistCallStatus,
+} from "@/lib/types/models";
 
 type BadgeVariant = "default" | "secondary" | "destructive" | "outline";
 
@@ -37,4 +42,17 @@ export const PaymentStatusBadge = ({ status }: { status: PaymentStatus }) => (
   <Badge variant={paymentStatusVariants[status]}>
     {paymentStatusLabel(status)}
   </Badge>
+);
+
+const callStatusVariants: Record<ReceptionistCallStatus, BadgeVariant> = {
+  active: "default",
+  ended: "outline",
+};
+
+export const CallStatusBadge = ({
+  status,
+}: {
+  status: ReceptionistCallStatus;
+}) => (
+  <Badge variant={callStatusVariants[status]}>{callStatusLabel(status)}</Badge>
 );

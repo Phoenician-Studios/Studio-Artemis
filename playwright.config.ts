@@ -5,6 +5,8 @@ const port = Number(process.env.E2E_PORT ?? 3000);
 const baseURL = `http://localhost:${port}`;
 const fakeStripePort = Number(process.env.FAKE_STRIPE_PORT ?? 12111);
 const fakeStripeUrl = `http://127.0.0.1:${fakeStripePort}`;
+const fakeAnthropicPort = Number(process.env.FAKE_ANTHROPIC_PORT ?? 12112);
+const fakeAnthropicUrl = `http://127.0.0.1:${fakeAnthropicPort}`;
 
 const inheritedEnv = Object.fromEntries(
   Object.entries(process.env).filter(
@@ -33,15 +35,27 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
+      command: "node tests/support/fake-anthropic-server.mjs",
+      url: `${fakeAnthropicUrl}/health`,
+      env: {
+        ...inheritedEnv,
+        FAKE_ANTHROPIC_PORT: String(fakeAnthropicPort),
+      },
+      reuseExistingServer: !process.env.CI,
+    },
+    {
       command: `npm run dev -- --port ${port}`,
       url: baseURL,
-      // Stripe calls go to the stand-in above, never to a real account. A
-      // reused dev server must have been started with the same variables.
+      // Stripe and Anthropic calls go to the stand-ins above, never to a real
+      // account. A reused dev server must have been started with the same
+      // variables.
       env: {
         ...inheritedEnv,
         STRIPE_SECRET_KEY: "sk_test_e2e",
         NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_e2e",
         STRIPE_API_URL: fakeStripeUrl,
+        ANTHROPIC_API_KEY: "sk-ant-e2e",
+        ANTHROPIC_API_URL: fakeAnthropicUrl,
       },
       reuseExistingServer: !process.env.CI,
     },

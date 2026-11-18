@@ -12,21 +12,44 @@ import type { WithId } from "@/lib/types/models";
 
 type EntitySchema = z.ZodObject;
 
-// Firestore returns Timestamps where we wrote Dates; the schemas expect Dates.
-// Top-level fields only: no schema nests dates.
-const timestampsToDates = (data: DocumentData): DocumentData =>
+const isPlainObject = (value: unknown): value is DocumentData =>
+  typeof value === "object" &&
+  value !== null &&
+  Object.getPrototypeOf(value) === Object.prototype;
+
+const mapFields = (
+  data: DocumentData,
+  mapValue: (value: unknown) => unknown,
+): DocumentData =>
   Object.fromEntries(
-    Object.entries(data).map(([field, value]) => [
-      field,
-      value instanceof Timestamp ? value.toDate() : value,
-    ]),
+    Object.entries(data).map(([field, value]) => [field, mapValue(value)]),
   );
 
-// Firestore rejects `undefined`, so absent optional fields are left out.
+// Firestore returns Timestamps where we wrote Dates; the schemas expect Dates.
+// Walks nested objects and arrays, like a call's transcript entries.
+const timestampToDate = (value: unknown): unknown => {
+  if (value instanceof Timestamp) return value.toDate();
+  if (Array.isArray(value)) return value.map(timestampToDate);
+  return isPlainObject(value) ? mapFields(value, timestampToDate) : value;
+};
+
+const timestampsToDates = (data: DocumentData): DocumentData =>
+  mapFields(data, timestampToDate);
+
+// Firestore rejects `undefined`, so absent optional fields are left out, at
+// any depth.
 const withoutUndefinedFields = (data: DocumentData): DocumentData =>
-  Object.fromEntries(
-    Object.entries(data).filter(([, value]) => value !== undefined),
+  mapFields(
+    Object.fromEntries(
+      Object.entries(data).filter(([, value]) => value !== undefined),
+    ),
+    withoutUndefinedNested,
   );
+
+const withoutUndefinedNested = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(withoutUndefinedNested);
+  return isPlainObject(value) ? withoutUndefinedFields(value) : value;
+};
 
 // Validates on both sides so bad data never lands in, or leaks out of, the
 // database. Parsing also drops `id`, which lives in the document path.

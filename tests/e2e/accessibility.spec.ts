@@ -6,10 +6,12 @@ import {
   testPassword,
   uniqueSuffix,
 } from "./support/accounts";
+import { randomBytes } from "node:crypto";
 import {
   createAdminAccount,
   seedClient,
   seedGuestProjectRequest,
+  seedReceptionistCall,
 } from "./support/emulators";
 
 const publicPages = [
@@ -112,5 +114,28 @@ test("the admin view has no serious accessibility violations", async ({
 
   await page.getByRole("button", { name: "Request payment" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await expectNoBlockingA11yViolations(page, testInfo);
+});
+
+test("the admin call pages have no serious accessibility violations", async ({
+  page,
+}, testInfo) => {
+  const admin = newAccount("Studio Owner");
+  await createAdminAccount(admin);
+  const callId = randomBytes(32).toString("base64url");
+  const callerName = `Grace ${uniqueSuffix()}`;
+  await seedReceptionistCall({ id: callId, callerName });
+  await signIn(page, admin, "/admin/calls");
+  await expect(page).toHaveURL("/admin/calls");
+
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Receptionist calls" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolations(page, testInfo);
+
+  await page.goto(`/admin/calls/${callId}`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: callerName }),
+  ).toBeVisible();
   await expectNoBlockingA11yViolations(page, testInfo);
 });

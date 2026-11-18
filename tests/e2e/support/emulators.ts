@@ -116,3 +116,41 @@ export const seedClient = async (name: string): Promise<SeededClient> => {
 
   return { uid, requestId, email, company, paymentDescription };
 };
+
+type SeededCall = { id: string; callerName: string };
+
+// An ended browser call with a booking, as the receptionist would save it.
+export const seedReceptionistCall = async ({ id, callerName }: SeededCall) => {
+  const startedAt = new Date();
+  await db()
+    .collection("receptionistCalls")
+    .doc(id)
+    .set({
+      channel: "browser",
+      transcript: [
+        {
+          role: "receptionist",
+          text: "Hi, thanks for calling Studio Artemis.",
+          at: startedAt,
+        },
+        { role: "caller", text: "Can I book a discovery call?", at: startedAt },
+        {
+          role: "receptionist",
+          text: "You're all set for Friday morning.",
+          at: startedAt,
+        },
+      ],
+      turnCount: 1,
+      lead: {
+        name: callerName,
+        email: "caller@example.com",
+        need: "A booking website",
+        preferredTime: "Friday morning",
+        kind: "booking",
+      },
+      summary: `${callerName} booked a discovery call about a booking website.`,
+      status: "ended",
+      startedAt,
+      endedAt: startedAt,
+    });
+};

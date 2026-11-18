@@ -16,20 +16,35 @@ export const routes = {
   portalRequests: "/portal/requests",
   portalBilling: "/portal/billing",
   admin: "/admin",
+  adminRequests: "/admin/requests",
+  adminCalls: "/admin/calls",
 } as const;
 
 export const adminRequestsHref = (status?: ProjectRequestStatus) =>
   status ? `${routes.admin}?${new URLSearchParams({ status })}` : routes.admin;
 
 export const adminRequestHref = (requestId: string) =>
-  `${routes.admin}/requests/${encodeURIComponent(requestId)}`;
+  `${routes.adminRequests}/${encodeURIComponent(requestId)}`;
+
+export const adminCallHref = (callId: string) =>
+  `${routes.adminCalls}/${encodeURIComponent(callId)}`;
 
 export const apiBasePath = "/api";
 
 export const apiRoutes = {
   session: `${apiBasePath}/auth/session`,
   stripeWebhook: `${apiBasePath}/stripe/webhook`,
+  receptionistCalls: `${apiBasePath}/receptionist/calls`,
 } as const;
+
+const receptionistCallHref = (callId: string) =>
+  `${apiRoutes.receptionistCalls}/${encodeURIComponent(callId)}`;
+
+export const receptionistCallTurnsHref = (callId: string) =>
+  `${receptionistCallHref(callId)}/turns`;
+
+export const receptionistCallEndHref = (callId: string) =>
+  `${receptionistCallHref(callId)}/end`;
 
 export const blogPostHref = (slug: string) =>
   `${routes.blog}/${encodeURIComponent(slug)}`;

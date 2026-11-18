@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Detail } from "@/components/content/detail";
 import {
   budgetLabel,
   describeServices,
@@ -6,13 +6,6 @@ import {
 } from "@/lib/content/project-request-options";
 import { formatDate } from "@/lib/format/date";
 import type { ProjectRequest } from "@/lib/types/models";
-
-const Detail = ({ term, children }: { term: string; children: ReactNode }) => (
-  <div className="flex flex-col gap-1">
-    <dt className="text-sm text-subtle-foreground">{term}</dt>
-    <dd className="break-words">{children}</dd>
-  </div>
-);
 
 const linkClassName = "text-primary hover:text-primary-hover";
 

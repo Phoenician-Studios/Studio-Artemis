@@ -1,8 +1,14 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import AiAssistantsPage, {
   metadata,
 } from "@/app/(marketing)/ai-assistants/page";
+import { receptionistDemo } from "@/lib/content/receptionist-demo";
+
+// The real panel waits for a request, which only exists on the server.
+vi.mock("@/components/receptionist/receptionist-demo-panel", () => ({
+  ReceptionistDemoPanel: () => <p>Live panel</p>,
+}));
 
 describe("AiAssistantsPage", () => {
   it("has exactly one h1", () => {
@@ -15,10 +21,19 @@ describe("AiAssistantsPage", () => {
     const { container } = render(<AiAssistantsPage />);
 
     expect(
-      Array.from(container.querySelectorAll("section")).map(
+      Array.from(container.querySelectorAll("section[id]")).map(
         (section) => section.id,
       ),
-    ).toEqual(["ai", "contact"]);
+    ).toEqual(["ai", "demo", "contact"]);
+  });
+
+  it("shows the demo heading with the request-time panel", () => {
+    render(<AiAssistantsPage />);
+
+    expect(
+      screen.getByRole("heading", { name: receptionistDemo.heading }),
+    ).toBeVisible();
+    expect(screen.getByText("Live panel")).toBeVisible();
   });
 
   it("is a public, canonical page", () => {
