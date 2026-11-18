@@ -20,6 +20,33 @@ type CallActivity = {
   isSpeaking: boolean;
 };
 
+type InputMode = "voice" | "typing";
+
+type FailureResponse = {
+  inputMode: InputMode;
+  notice: string;
+};
+
+// Only a retry can fix a missed utterance; a blocked or missing microphone
+// will fail every time, so those move the caller to typing.
+const respondToFailure = (
+  failure: SpeechRecognitionFailure,
+): FailureResponse => {
+  switch (failure) {
+    case "blocked":
+      return { inputMode: "typing", notice: callNotices.microphoneBlocked };
+    case "no-microphone":
+      return { inputMode: "typing", notice: callNotices.microphoneMissing };
+    case "no-speech":
+    case "failed":
+      return { inputMode: "voice", notice: callNotices.notHeard };
+    default: {
+      const unhandled: never = failure;
+      throw new Error(`Unhandled recognition failure: ${String(unhandled)}`);
+    }
+  }
+};
+
 // During a call, whose turn it is decides what the panel says.
 const voiceCallStatus = ({
   phase,
@@ -36,12 +63,11 @@ const voiceCallStatus = ({
 
 /**
  * A browser voice call: the receptionist's replies are spoken, and the caller
- * is listened to whenever it's their turn. Typing works when there is no
- * microphone or speech recognition.
+ * is listened to whenever it's their turn. Typing takes over when there is no
+ * usable microphone or speech recognition, or when the caller chooses it.
  */
 export const useVoiceCall = () => {
-  const [microphoneFailure, setMicrophoneFailure] =
-    useState<SpeechRecognitionFailure | null>(null);
+  const [inputMode, setInputMode] = useState<InputMode>("voice");
   // Set when it's the caller's turn but the receptionist is still talking.
   const listenAfterSpeechRef = useRef(false);
 
@@ -55,20 +81,16 @@ export const useVoiceCall = () => {
 
   const recognition = useSpeechRecognition({
     onResult: (transcript) => {
-      setMicrophoneFailure(null);
       void call.send(transcript);
     },
     onFailure: (failure) => {
-      setMicrophoneFailure(failure);
-      call.setNotice(
-        failure === "blocked"
-          ? callNotices.microphoneBlocked
-          : callNotices.notHeard,
-      );
+      const response = respondToFailure(failure);
+      setInputMode(response.inputMode);
+      call.setNotice(response.notice);
     },
   });
 
-  const canTalk = recognition.isSupported && microphoneFailure !== "blocked";
+  const canTalk = recognition.isSupported && inputMode === "voice";
 
   const call = useReceptionistCall({
     onSentence: synthesis.speak,
@@ -84,6 +106,12 @@ export const useVoiceCall = () => {
     recognition.cancel();
     synthesis.cancel();
     void call.hangUp();
+  };
+
+  const typeInstead = () => {
+    listenAfterSpeechRef.current = false;
+    recognition.cancel();
+    setInputMode("typing");
   };
 
   const status = voiceCallStatus({
@@ -103,6 +131,7 @@ export const useVoiceCall = () => {
     start: call.start,
     send: call.send,
     talk: recognition.start,
+    typeInstead,
     hangUp,
     reset: call.reset,
   };

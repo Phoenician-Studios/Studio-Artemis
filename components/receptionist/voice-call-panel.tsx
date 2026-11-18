@@ -3,6 +3,7 @@
 import {
   ArrowPathIcon,
   MicrophoneIcon,
+  PencilSquareIcon,
   PhoneIcon,
   PhoneXMarkIcon,
 } from "@heroicons/react/24/outline";
@@ -109,6 +110,16 @@ const VoiceCall = () => {
           >
             <MicrophoneIcon aria-hidden="true" />
             Talk
+          </Button>
+        )}
+        {isInCall && call.canTalk && (
+          <Button
+            variant="outline"
+            onClick={call.typeInstead}
+            disabled={call.status === "ending"}
+          >
+            <PencilSquareIcon aria-hidden="true" />
+            Type instead
           </Button>
         )}
         {isInCall && (

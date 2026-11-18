@@ -105,6 +105,20 @@ describe("useSpeechRecognition", () => {
     expect(result.current.isListening).toBe(false);
   });
 
+  it.each([
+    ["audio-capture", "no-microphone"],
+    ["no-speech", "no-speech"],
+    ["network", "failed"],
+  ])("reports a %s error as %s", (error, failure) => {
+    vi.stubGlobal("SpeechRecognition", FakeRecognition);
+    const { result, onFailure } = setup();
+    act(() => result.current.start());
+
+    act(() => latestRecognition().fail(error));
+
+    expect(onFailure).toHaveBeenCalledWith(failure);
+  });
+
   it("cancels without reporting a failure or a result", () => {
     vi.stubGlobal("SpeechRecognition", FakeRecognition);
     const { result, onResult, onFailure } = setup();

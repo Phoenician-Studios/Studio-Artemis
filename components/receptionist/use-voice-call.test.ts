@@ -141,6 +141,56 @@ describe("useVoiceCall", () => {
     expect(result.current.notice).toBe(callNotices.microphoneBlocked);
   });
 
+  it("switches to typing when there is no usable microphone", async () => {
+    vi.stubGlobal("SpeechRecognition", FakeRecognition);
+    const { result } = renderHook(() => useVoiceCall());
+    await act(() => result.current.start());
+    act(() => finishSpeaking());
+
+    act(() => {
+      latestRecognizer().onerror?.({ error: "audio-capture" });
+      latestRecognizer().onend?.();
+    });
+
+    expect(result.current.canTalk).toBe(false);
+    expect(result.current.notice).toBe(callNotices.microphoneMissing);
+  });
+
+  it("keeps talking available after nothing was heard", async () => {
+    vi.stubGlobal("SpeechRecognition", FakeRecognition);
+    const { result } = renderHook(() => useVoiceCall());
+    await act(() => result.current.start());
+    act(() => finishSpeaking());
+
+    act(() => {
+      latestRecognizer().onerror?.({ error: "no-speech" });
+      latestRecognizer().onend?.();
+    });
+
+    expect(result.current.canTalk).toBe(true);
+    expect(result.current.notice).toBe(callNotices.notHeard);
+  });
+
+  it("lets the caller type instead and stops listening", async () => {
+    vi.stubGlobal("SpeechRecognition", FakeRecognition);
+    const { result } = renderHook(() => useVoiceCall());
+    await act(() => result.current.start());
+    act(() => finishSpeaking());
+
+    act(() => result.current.typeInstead());
+
+    expect(result.current.canTalk).toBe(false);
+    expect(latestRecognizer().abort).toHaveBeenCalled();
+    await act(async () => {
+      void result.current.send("Do you build apps?");
+    });
+    await vi.waitFor(() =>
+      expect(result.current.transcript.at(-1)?.text).toBe("We build apps."),
+    );
+    act(() => finishSpeaking());
+    expect(recognizers).toHaveLength(1);
+  });
+
   it("neither speaks nor listens again when hung up mid-reply", async () => {
     vi.stubGlobal("SpeechRecognition", FakeRecognition);
     const turnsUrl = `/api/receptionist/calls/${callId}/turns`;

@@ -48,6 +48,8 @@ export const callNotices = {
   endFailed: "The call ended, but its summary didn't load.",
   microphoneBlocked:
     "The microphone is blocked, so type your messages instead.",
+  microphoneMissing:
+    "We couldn't find a working microphone, so type your messages instead.",
   notHeard: "Sorry, I didn't catch that. Press Talk and try again.",
 } as const;
 

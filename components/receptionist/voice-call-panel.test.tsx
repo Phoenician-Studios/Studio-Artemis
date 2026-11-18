@@ -85,4 +85,28 @@ describe("VoiceCallPanel", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Call ended");
     expect(screen.getByRole("button", { name: "Call again" })).toBeVisible();
   });
+
+  it("offers typing instead of talking", async () => {
+    vi.stubGlobal(
+      "SpeechRecognition",
+      class {
+        start = vi.fn();
+        abort = vi.fn();
+      },
+    );
+    const user = userEvent.setup();
+    render(<VoiceCallPanel available />);
+    await user.click(screen.getByRole("button", { name: "Start a call" }));
+    expect(
+      await screen.findByRole("button", { name: "Talk" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Your message")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Type instead" }));
+
+    expect(screen.getByLabelText("Your message")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Talk" }),
+    ).not.toBeInTheDocument();
+  });
 });

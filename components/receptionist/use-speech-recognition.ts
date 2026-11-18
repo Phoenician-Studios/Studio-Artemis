@@ -13,7 +13,8 @@ import {
 } from "@/components/receptionist/speech-api";
 import { useLatestRef } from "@/components/receptionist/use-latest-ref";
 
-export type SpeechRecognitionFailure = "blocked" | "no-speech" | "failed";
+export type SpeechRecognitionFailure =
+  "blocked" | "no-microphone" | "no-speech" | "failed";
 
 type SpeechRecognitionOptions = {
   onResult: (transcript: string) => void;
@@ -24,6 +25,7 @@ const toFailure = (error: string): SpeechRecognitionFailure => {
   if (error === "not-allowed" || error === "service-not-allowed") {
     return "blocked";
   }
+  if (error === "audio-capture") return "no-microphone";
   return error === "no-speech" ? "no-speech" : "failed";
 };
 
