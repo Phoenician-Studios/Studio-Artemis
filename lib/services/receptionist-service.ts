@@ -6,6 +6,7 @@ import type {
   BetaToolResultBlockParam,
   BetaToolUseBlock,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import { isAnthropicConfigured } from "@/lib/anthropic/client";
 import {
   getConversationModel,
   isModelError,
@@ -382,6 +383,10 @@ const generateCallId = () => randomBytes(32).toString("base64url");
 
 const tenMinutes = 10 * 60 * 1000;
 const fiveMinutes = 5 * 60 * 1000;
+
+// The public demo shows "coming soon" until the owner adds an Anthropic key.
+export const isReceptionistDemoAvailable = (): boolean =>
+  isAnthropicConfigured();
 
 let receptionistService: ReceptionistService | undefined;
 

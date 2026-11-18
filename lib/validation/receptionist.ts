@@ -16,7 +16,8 @@ const maxTranscriptTextLength = 4000;
 // Room for the greeting plus two entries per turn at the per-call cap.
 const maxTranscriptEntries = 64;
 
-const requiredText = (maxLength: number) => z.string().trim().min(1).max(maxLength);
+const requiredText = (maxLength: number) =>
+  z.string().trim().min(1).max(maxLength);
 
 const optionalText = (maxLength: number) =>
   z.preprocess(

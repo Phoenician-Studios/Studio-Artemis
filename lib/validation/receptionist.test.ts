@@ -112,9 +112,10 @@ describe("turnEventSchema", () => {
       type: "text",
       text: "Hi",
     });
-    expect(
-      turnEventSchema.parse({ type: "done", callEnded: true }),
-    ).toEqual({ type: "done", callEnded: true });
+    expect(turnEventSchema.parse({ type: "done", callEnded: true })).toEqual({
+      type: "done",
+      callEnded: true,
+    });
     expect(turnEventSchema.safeParse({ type: "tool" }).success).toBe(false);
   });
 });

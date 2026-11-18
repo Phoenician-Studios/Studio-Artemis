@@ -3,7 +3,7 @@ import { Container } from "@/components/layout/container";
 import type { HomeSectionId } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
-type SectionId = HomeSectionId | "top" | "contact";
+type SectionId = HomeSectionId | "top" | "contact" | "demo";
 
 type SectionProps = {
   id: SectionId;
