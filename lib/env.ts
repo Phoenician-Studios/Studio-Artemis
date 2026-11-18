@@ -39,6 +39,22 @@ const clientEnvSchema = z.object({
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: optionalString(),
 });
 
+// Dashboards often show numbers spaced out, so spacing and punctuation are
+// dropped before the E.164 check.
+const optionalE164PhoneNumber = () =>
+  z.preprocess(
+    (value) =>
+      typeof value === "string" && value !== ""
+        ? value.replace(/[\s().-]/g, "")
+        : undefined,
+    z
+      .string()
+      .regex(/^\+[1-9]\d{6,14}$/, {
+        error: "Use the E.164 form, like +15550102030.",
+      })
+      .optional(),
+  );
+
 const serverEnvSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
@@ -63,6 +79,11 @@ const serverEnvSchema = z.object({
   RECEPTIONIST_MODEL: stringWithDefault("claude-opus-5-5"),
   // Test-only stand-in for api.anthropic.com (Playwright); ignored in production.
   ANTHROPIC_API_URL: optionalUrl(),
+  // Optional so builds and CI run without Twilio; the phone demo shows "coming
+  // soon" until both are set. The token verifies Twilio's webhook signatures.
+  TWILIO_AUTH_TOKEN: optionalString(),
+  // The demo number callers dial, in E.164 form.
+  TWILIO_PHONE_NUMBER: optionalE164PhoneNumber(),
 });
 
 export type ClientEnv = z.infer<typeof clientEnvSchema>;

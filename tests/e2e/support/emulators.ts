@@ -179,12 +179,23 @@ export const seedDemoAccessRequest = async ({
   return document.id;
 };
 
-type SeededGrant = { minutesBudget?: number; minutesUsed?: number };
+type SeededGrant = {
+  minutesBudget?: number;
+  minutesUsed?: number;
+  channels?: readonly ("phone" | "chat")[];
+  // Only for grants with the phone demo.
+  phoneCode?: string;
+};
 
-const seedChatGrant = async (
+const seedGrant = async (
   access:
     { mode: "link"; tokenHash: string } | { mode: "account"; uid: string },
-  { minutesBudget = 30, minutesUsed = 0 }: SeededGrant = {},
+  {
+    minutesBudget = 30,
+    minutesUsed = 0,
+    channels = ["chat"],
+    phoneCode,
+  }: SeededGrant = {},
 ): Promise<string> => {
   const requestId = await seedDemoAccessRequest({
     name: "Demo Holder",
@@ -195,7 +206,8 @@ const seedChatGrant = async (
     .collection("demoGrants")
     .add({
       requestId,
-      channels: ["chat"],
+      channels,
+      ...(phoneCode && { phoneCode }),
       ...access,
       expiresAt: new Date(createdAt.getTime() + 7 * 24 * 60 * 60 * 1000),
       minutesBudget,
@@ -205,9 +217,10 @@ const seedChatGrant = async (
   return document.id;
 };
 
-// An active link grant for the chat demo; the page only ever sees `token`.
+// An active link grant, for the chat demo unless `grant` says otherwise; the
+// page only ever sees `token`.
 export const seedDemoLinkGrant = (token: string, grant?: SeededGrant) =>
-  seedChatGrant(
+  seedGrant(
     {
       mode: "link",
       tokenHash: createHash("sha256").update(token).digest("hex"),
@@ -215,13 +228,13 @@ export const seedDemoLinkGrant = (token: string, grant?: SeededGrant) =>
     grant,
   );
 
-// An active chat grant unlocked on the account that signs in with `email`.
+// An active grant unlocked on the account that signs in with `email`.
 export const seedDemoAccountGrant = async (
   email: string,
   grant?: SeededGrant,
 ) => {
   const { uid } = await auth().getUserByEmail(email);
-  return seedChatGrant({ mode: "account", uid }, grant);
+  return seedGrant({ mode: "account", uid }, grant);
 };
 
 export const revokeDemoGrant = async (grantId: string) => {
@@ -236,4 +249,22 @@ export const findDemoGrantMinutesUsed = async (
 ): Promise<number> => {
   const snapshot = await db().collection("demoGrants").doc(grantId).get();
   return Number(snapshot.get("minutesUsed"));
+};
+
+type GrantCall = {
+  channel: string;
+  status: string;
+  summary?: string;
+  transcript: { role: string; text: string }[];
+};
+
+// The receptionist calls made under a grant, as stored.
+export const findReceptionistCallsForGrant = async (
+  grantId: string,
+): Promise<GrantCall[]> => {
+  const snapshot = await db()
+    .collection("receptionistCalls")
+    .where("grantId", "==", grantId)
+    .get();
+  return snapshot.docs.map((document) => document.data() as GrantCall);
 };

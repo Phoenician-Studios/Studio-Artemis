@@ -6,10 +6,10 @@ A live demo of the AI receptionist Studio Artemis sells, playing Studio Artemis 
 
 | Field | Value |
 |-------|-------|
-| Status | steps 1 (#42) and 2 (#44) merged; step 3 built, in review; step 4 not started |
+| Status | Steps 1 (#42), 2 (#44) and 3 (#46) merged; step 4 built, in review. The plan is complete once step 4 merges; go-live needs the owner's Twilio number (README checklist). |
 | Owner session | Overnight orchestrator session, one PR per step |
 | Last updated | 2026-11-18 |
-| Related PR / branch | Step 1: #42 (merged). Step 2: #44 (merged). Step 3: `claude/receptionist-chat-demo` |
+| Related PR / branch | Step 1: #42, step 2: #44, step 3: #46 (all merged). Step 4: `claude/receptionist-phone-demo` |
 
 ## Goals
 
@@ -66,6 +66,17 @@ A gated `ChatDemo` on `DemoHub`, on its own thin routes (`/api/receptionist/chat
 
 `DemoHub` shows the number and a 6-digit code. `/api/receptionist/twilio/voice` verifies `X-Twilio-Signature`, gathers the code by DTMF, then loops speech `Gather` -> `runTurn` -> `Say`. A status callback finalizes the call, the minutes used and the summary. The README gets the go-live steps.
 
+#### Phone call flow
+
+Twilio posts every step to the voice webhook; the step rides in the query string (`?step=code`, `?step=speech`; none for the number's own webhook). Each response is TwiML built from typed verbs (`lib/twilio/twiml.ts`), with every piece of text XML-escaped.
+
+1. **Answer:** a `demoPhoneCalls/{CallSid}` record is created and the caller is asked for the code (`<Gather input="dtmf" numDigits="6">`, the prompt inside so they can type over it).
+2. **Code:** the digits resolve to an active grant holding that code (`resolveGrantByPhoneCode`). A wrong, expired, revoked or phone-less code all get the same "that code didn't work" (no hint about other people's codes); the third failure hangs up politely. Code attempts are also limited to 15 an hour per caller number, in memory. A grant with no minutes left hears so and the call ends. Otherwise a receptionist call starts with `channel: "phone"` and the grant id, and the record maps the `CallSid` to it.
+3. **Speech:** each `<Gather input="speech">` result runs one `runTurn`; the reply text is collected (TwiML can't stream) and spoken with `<Say voice="Polly.Joanna">`. Before the turn the call's time is charged and the grant re-read: revoked, expired or out of minutes ends the call. Silence asks once more, then hangs up. The call ends after the receptionist's goodbye (`end_call`), at the per-call limit (20 turns or 5 minutes, "we've reached the time limit"), or when the caller hangs up.
+4. **Status callback:** on `completed`, `busy`, `no-answer`, `failed` or `canceled`, the receptionist call is ended (summary) and its time charged with `chargeCall`, then the record is marked finalized. Both steps are idempotent, so a retried callback changes nothing.
+
+The `CallSid` is the only key; nothing the caller sends besides digits and speech is trusted. The signature is checked against `NEXT_PUBLIC_SITE_URL` plus the request's path and query, never the Host header.
+
 ## Design
 
 ### Call flow (browser, step 1)
@@ -95,13 +106,15 @@ All three collections deny client writes; only admins can read them.
 | `receptionistCalls/{id}` | channel (`browser`/`phone`/`chat`), grantId?, transcript[{role (`caller`/`receptionist`), text, at}], turnCount, lead? {name, email?, phone?, need, preferredTime?, kind (`lead`/`booking`)}, summary?, status (`active`/`ended`), startedAt, endedAt? | server (step 1) |
 | `demoAccessRequests/{id}` | name, email, company?, channels[] (`phone`/`chat`), note?, uid?, callId?, status (`pending`/`granted`/`declined`), createdAt | server (step 2) |
 | `demoGrants/{id}` | requestId, channels[], mode (`account` + uid, or `link` + tokenHash), phoneCode? (6 digits), expiresAt, minutesBudget, minutesUsed, revokedAt?, createdAt | server (step 2) |
-| `demoChatUsage/{callId}` | grantId, minutes (charged so far) | server (step 3); no client access, even admins |
+| `demoChatUsage/{callId}` | grantId, minutes (charged so far), for chat and phone calls | server (step 3); no client access, even admins |
+| `phoneCodes/{code}` | grantId (the grant the code was last handed to) | server (step 4); no client access |
+| `demoPhoneCalls/{CallSid}` | grantId?, callId?, codeAttempts, silences, createdAt, finalizedAt? | server (step 4); no client access |
 
 Link tokens are 32 random bytes; only their SHA-256 hash is stored. A signed-in user can also read their own account grants (`uid` match); link grants and requests stay admin-only.
 
 ### Env
 
-Server-only and optional, so CI and builds run without them: `ANTHROPIC_API_KEY` (the demo shows "coming soon" while unset), `RECEPTIONIST_MODEL`, `ANTHROPIC_API_URL` (test-only stand-in, ignored in production). Step 4 adds `TWILIO_AUTH_TOKEN` and `TWILIO_PHONE_NUMBER`.
+Server-only and optional, so CI and builds run without them: `ANTHROPIC_API_KEY` (the demo shows "coming soon" while unset), `RECEPTIONIST_MODEL`, `ANTHROPIC_API_URL` (test-only stand-in, ignored in production). Step 4 adds `TWILIO_AUTH_TOKEN` (verifies webhook signatures; nothing calls Twilio's API) and `TWILIO_PHONE_NUMBER` (E.164, shown on the hub). The phone card shows "coming soon" until both and the Anthropic key are set.
 
 ## Critical decisions
 
@@ -110,6 +123,10 @@ Server-only and optional, so CI and builds run without them: `ANTHROPIC_API_KEY`
 - **Plain-text history.** Only what the caller and receptionist said is stored and replayed; tool calls show up through their effect (the lead on the call).
 - **Buffered tool input.** `eager_input_streaming` stays off: the tool inputs are a few short fields, and server-side JSON validation means a malformed input can never force a re-issue after text has already been spoken.
 - **Availability is decided on the server** and passed to the panel as a boolean, so no key or env detail reaches the browser.
+- **Phone keeps the 5-minute per-call cap.** Same limits as every channel, enforced by `runTurn`; the demo is a taste, and a raise would need per-channel limits in the core. The budget is enforced mid-call by charging before every turn, so at most one reply's worth of time can go over, as with chat.
+- **Caller numbers are never stored or logged.** Twilio's `From` is used only as an in-memory rate limit key. `/admin/calls` shows the channel and grant; follow-up details come from what the caller tells the receptionist (`capture_lead` can record a phone number they say).
+- **Phone codes are unique among active grants.** A grant with the phone demo reserves `phoneCodes/{code}` in the same transaction that saves it, drawing again while an active grant holds the code; a code from an expired or revoked grant can be handed out again. Lookups query `demoGrants` by `phoneCode` and trust a code only when exactly one active grant holds it, which also covers grants made before this rule.
+- **Signature validation without the `twilio` package.** HMAC-SHA1 per Twilio's documented scheme in `lib/twilio/signature.ts`, tested against vectors from the official library (including the docs example).
 
 ## Acceptance criteria (step 1)
 
@@ -149,11 +166,22 @@ Built on `claude/receptionist-chat-demo`: lint, typecheck, unit, rules, build an
 - **Admin:** `/admin/calls` shows the grant id under the channel; `/admin/calls/[id]` adds a "Demo access" section (grant, access mode, minutes used, status) through `getAdminCallService().getCallGrant`.
 - **For step 4:** charge phone minutes with the same `chargeCall` (it only needs the call's `grantId` and `startedAt`/`endedAt`; `billableMinutes` caps at the call limit, which phone may want to raise). The status callback is the natural place for the final charge. Consider moving `billableMinutes` and the minutes check into a channel-neutral service when phone lands.
 
-### Remaining work
+### Step 4 handoff
 
-- Step 4.
-- Mention call transcripts in the Privacy Policy before go-live.
-- Calls a visitor abandons (closed tab) stay `active` with no summary; step 4's status callback pattern or a sweep could close them.
+Built on `claude/receptionist-phone-demo`: lint, typecheck, unit, rules, build and the Playwright specs (`phone-demo.spec.ts` drives the real webhooks with signed requests and the fake model, plus the existing specs) pass. Screenshots: `docs/screenshots/ai-receptionist/phone-demo-*.png`.
+
+- **Twilio wrapper:** `lib/twilio/` (`signature.ts`, `twiml.ts`, `config.ts`, `errors.ts`), shared route helpers in `lib/http/twilio-webhook.ts`.
+- **Service:** `lib/services/demo-phone-service.ts` (`answer`, `enterCode`, `converse`, `finish`), unit tested as a state machine with fakes. `billableMinutes` moved to the channel-neutral `lib/services/demo-usage.ts`.
+- **Routes:** `app/api/receptionist/twilio/voice/route.ts` and `.../status/route.ts`. Unsigned requests get 403; while `TWILIO_AUTH_TOKEN` is unset, 503. A verified voice request always gets TwiML, even on failure, so the caller hears an apology instead of Twilio's error message.
+- **Hub:** `PhoneDemo` shows the tap-to-call number, the code and the minutes left; `DemoHub` takes `phoneNumber` from `getAvailableDemoPhoneNumber()`.
+
+### What's left
+
+- **Go-live (owner):** buy the Twilio number and set the env and webhooks, following the README's "AI receptionist demo" checklist. Nothing was tested against a live Twilio account; the first real call is the end-to-end check.
+- Mention call and chat transcripts in the Privacy Policy before go-live.
+- Browser calls a visitor abandons (closed tab) stay `active` with no summary; a scheduled sweep could close them. Phone calls are always closed by the status callback.
+- Rate limits are in memory per server instance (as for the other channels); a shared store would make them global.
+- Optional: per-channel call limits if the owner wants phone calls longer than 5 minutes.
 
 ### Pointers for the next agent
 

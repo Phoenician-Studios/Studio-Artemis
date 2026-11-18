@@ -5,6 +5,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { useId, type ReactNode } from "react";
 import { ChatDemo } from "@/components/receptionist/chat-demo";
+import { PhoneDemo } from "@/components/receptionist/phone-demo";
 import { Badge } from "@/components/ui/badge";
 import { demoAccessSummary, demoHub } from "@/lib/content/demo-access";
 import type { IconComponent } from "@/lib/content/types";
@@ -63,11 +64,17 @@ type DemoHubProps = {
   chatAvailable: boolean;
   // Set on a private demo link, whose token the chat sends with each request.
   token?: string;
+  // The demo number in E.164 form; unset while the phone demo is off.
+  phoneNumber?: string;
 };
 
 /** What a demo grant unlocks, shared by the portal and private demo links. */
-export const DemoHub = ({ grant, chatAvailable, token }: DemoHubProps) => {
-  // Step 4 puts the phone demo where its placeholder is.
+export const DemoHub = ({
+  grant,
+  chatAvailable,
+  token,
+  phoneNumber,
+}: DemoHubProps) => {
   const demos: Record<DemoChannel, ReactNode> = {
     chat: (
       <ChatDemo
@@ -76,7 +83,7 @@ export const DemoHub = ({ grant, chatAvailable, token }: DemoHubProps) => {
         token={token}
       />
     ),
-    phone: <p className="text-muted-foreground">{demoHub.phoneComingSoon}</p>,
+    phone: <PhoneDemo grant={grant} phoneNumber={phoneNumber} />,
   };
 
   return (

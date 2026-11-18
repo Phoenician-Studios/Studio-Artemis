@@ -308,3 +308,29 @@ describe("demoChatUsage", () => {
     await assertFails(asAdmin().doc(usagePath).delete());
   });
 });
+
+// Phone demo state: which grant holds each code, and each Twilio call's
+// progress. Only the server reads or writes them.
+describe.each([
+  ["phoneCodes", "phoneCodes/123456", { grantId: "account" }],
+  [
+    "demoPhoneCalls",
+    `demoPhoneCalls/CA${"0".repeat(32)}`,
+    { grantId: "account", callId: "call-1", codeAttempts: 1, silences: 0 },
+  ],
+])("%s", (collection, path, data) => {
+  beforeEach(async () => {
+    await seed(path, data);
+  });
+
+  it("hides every document from everyone, even admins", async () => {
+    await assertFails(asAdmin().doc(path).get());
+    await assertFails(asOwner().doc(path).get());
+    await assertFails(asAnonymous().collection(collection).get());
+  });
+
+  it("denies all client writes", async () => {
+    await assertFails(asOwner().doc(path).set({ grantId: "mine" }));
+    await assertFails(asAdmin().doc(path).delete());
+  });
+});

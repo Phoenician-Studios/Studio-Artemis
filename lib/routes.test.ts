@@ -10,6 +10,7 @@ import {
   receptionistCallEndHref,
   receptionistCallTurnsHref,
   signInHref,
+  twilioVoiceHref,
   withReturnTo,
 } from "@/lib/routes";
 
@@ -93,6 +94,14 @@ describe("receptionist call API paths", () => {
     );
     expect(receptionistCallEndHref("abc")).toBe(
       "/api/receptionist/calls/abc/end",
+    );
+  });
+});
+
+describe("twilioVoiceHref", () => {
+  it("names the step of the call in the query", () => {
+    expect(twilioVoiceHref("code")).toBe(
+      "/api/receptionist/twilio/voice?step=code",
     );
   });
 });

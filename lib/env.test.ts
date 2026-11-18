@@ -185,3 +185,31 @@ describe("Anthropic env", () => {
     expect(serverEnv.ANTHROPIC_API_URL).toBe("http://127.0.0.1:12112");
   });
 });
+
+describe("Twilio env", () => {
+  it("is optional so builds and CI need no Twilio account", () => {
+    const serverEnv = parseServerEnv({
+      TWILIO_AUTH_TOKEN: "",
+      TWILIO_PHONE_NUMBER: "",
+    });
+
+    expect(serverEnv.TWILIO_AUTH_TOKEN).toBeUndefined();
+    expect(serverEnv.TWILIO_PHONE_NUMBER).toBeUndefined();
+  });
+
+  it("reads the auth token and an E.164 number, ignoring spacing", () => {
+    const serverEnv = parseServerEnv({
+      TWILIO_AUTH_TOKEN: "twilio-token",
+      TWILIO_PHONE_NUMBER: "+1 (555) 010-2030",
+    });
+
+    expect(serverEnv.TWILIO_AUTH_TOKEN).toBe("twilio-token");
+    expect(serverEnv.TWILIO_PHONE_NUMBER).toBe("+15550102030");
+  });
+
+  it("rejects a number that is not in E.164 form", () => {
+    expect(() =>
+      parseServerEnv({ TWILIO_PHONE_NUMBER: "555 010 2030" }),
+    ).toThrow();
+  });
+});

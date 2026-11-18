@@ -8,6 +8,7 @@ import {
   DemoRequestNotPendingError,
   DemoRequestRateLimitError,
 } from "@/lib/services/demo-access-errors";
+import type { PhoneCodeAllocation } from "@/lib/repositories/demo-grants-repository";
 import { createDemoAccessService } from "@/lib/services/demo-access-service";
 import type { RateLimiter } from "@/lib/services/rate-limiter";
 import type {
@@ -85,6 +86,28 @@ const inMemoryGrants = () => {
       const grant = stored.get(id);
       if (grant) stored.set(id, { ...grant, revokedAt });
     }),
+    // Like the Firestore transaction: draws codes until one is free.
+    createWithPhoneCode: vi.fn(
+      async (
+        data: Omit<DemoGrantData, "phoneCode">,
+        { generatePhoneCode, isCodeFree }: PhoneCodeAllocation,
+      ) => {
+        const holderOf = (code: string) =>
+          [...stored.values()].find((grant) => grant.phoneCode === code);
+        let phoneCode = generatePhoneCode();
+        while (!isCodeFree(holderOf(phoneCode)))
+          phoneCode = generatePhoneCode();
+        const grant = {
+          ...demoGrantSchema.parse({ ...data, phoneCode }),
+          id: `grant-${nextId++}`,
+        };
+        stored.set(grant.id, grant);
+        return grant;
+      },
+    ),
+    listByPhoneCode: vi.fn(async (code: string) =>
+      [...stored.values()].filter((grant) => grant.phoneCode === code),
+    ),
   };
 };
 
@@ -100,7 +123,10 @@ const grace: User = {
 const allowAll: RateLimiter = { tryConsume: async () => true };
 const denyAll: RateLimiter = { tryConsume: async () => false };
 
-const setup = ({ rateLimiter = allowAll } = {}) => {
+const setup = ({
+  rateLimiter = allowAll,
+  phoneCodes = ["042137"],
+}: { rateLimiter?: RateLimiter; phoneCodes?: string[] } = {}) => {
   const requests = inMemoryRequests();
   const grants = inMemoryGrants();
   const users = {
@@ -109,6 +135,7 @@ const setup = ({ rateLimiter = allowAll } = {}) => {
     ),
   };
   let clock = now;
+  let nextPhoneCode = 500_000;
   const service = createDemoAccessService({
     requests,
     grants,
@@ -116,7 +143,8 @@ const setup = ({ rateLimiter = allowAll } = {}) => {
     rateLimiter,
     now: () => clock,
     generateToken: () => token,
-    generatePhoneCode: () => "042137",
+    generatePhoneCode: () =>
+      phoneCodes.shift() ?? String(nextPhoneCode++).padStart(6, "0"),
     siteUrl: "https://studioartemis.io",
   });
   const setNow = (date: Date) => {
@@ -315,6 +343,46 @@ describe("grantToAccount", () => {
     expect(grant.phoneCode).toBeUndefined();
   });
 
+  it("draws a new code while the code is held by an active grant", async () => {
+    context = setup({ phoneCodes: ["111111", "111111", "222222"] });
+    const first = await seedRequest(context);
+    const second = await seedRequest(context);
+
+    await context.service.grantToAccount({ requestId: first.id, options });
+    const { grant } = await context.service.grantToAccount({
+      requestId: second.id,
+      options,
+    });
+
+    expect(grant.phoneCode).toBe("222222");
+  });
+
+  it("reuses a code whose grant has expired or been revoked", async () => {
+    context = setup({ phoneCodes: ["111111", "111111", "111111"] });
+    const requests = [
+      await seedRequest(context),
+      await seedRequest(context),
+      await seedRequest(context),
+    ];
+
+    const { grant: revoked } = await context.service.grantToAccount({
+      requestId: requests[0]!.id,
+      options,
+    });
+    await context.service.revoke(revoked.id);
+    const { grant: expiring } = await context.service.grantToAccount({
+      requestId: requests[1]!.id,
+      options: { ...options, expiresInDays: 1 },
+    });
+    context.setNow(new Date(expiring.expiresAt.getTime() + 1));
+    const { grant } = await context.service.grantToAccount({
+      requestId: requests[2]!.id,
+      options,
+    });
+
+    expect(grant.phoneCode).toBe("111111");
+  });
+
   it("explains when no account uses the email", async () => {
     const request = await seedRequest(context, { email: "ada@example.com" });
 
@@ -353,6 +421,60 @@ describe("grantByLink", () => {
       token,
     );
     expect(context.requests.stored.get(request.id)?.status).toBe("granted");
+  });
+});
+
+describe("resolveGrantByPhoneCode", () => {
+  const grantPhone = async () => {
+    const request = await seedRequest(context, { channels: ["phone"] });
+    return (
+      await context.service.grantToAccount({ requestId: request.id, options })
+    ).grant;
+  };
+
+  it("finds the active grant holding the code", async () => {
+    const grant = await grantPhone();
+
+    expect(await context.service.resolveGrantByPhoneCode("042137")).toEqual(
+      grant,
+    );
+  });
+
+  it("finds nothing for an unknown or malformed code", async () => {
+    await grantPhone();
+
+    expect(
+      await context.service.resolveGrantByPhoneCode("000000"),
+    ).toBeUndefined();
+    expect(
+      await context.service.resolveGrantByPhoneCode("4213"),
+    ).toBeUndefined();
+    expect(context.grants.listByPhoneCode).toHaveBeenCalledTimes(1);
+  });
+
+  it("finds nothing once the grant has expired or been revoked", async () => {
+    const grant = await grantPhone();
+
+    context.setNow(grant.expiresAt);
+    expect(
+      await context.service.resolveGrantByPhoneCode("042137"),
+    ).toBeUndefined();
+
+    context.setNow(now);
+    await context.service.revoke(grant.id);
+    expect(
+      await context.service.resolveGrantByPhoneCode("042137"),
+    ).toBeUndefined();
+  });
+
+  it("trusts no code that two active grants share", async () => {
+    const grant = await grantPhone();
+    // Only grants from before codes were made unique could share one.
+    context.grants.stored.set("legacy", { ...grant, id: "legacy" });
+
+    expect(
+      await context.service.resolveGrantByPhoneCode("042137"),
+    ).toBeUndefined();
   });
 });
 

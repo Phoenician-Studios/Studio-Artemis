@@ -1,4 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import {
+  e2eTwilioAuthToken,
+  e2eTwilioPhoneNumber,
+} from "./tests/e2e/support/twilio";
 
 // E2E_PORT lets parallel worktrees run their own dev server side by side.
 const port = Number(process.env.E2E_PORT ?? 3000);
@@ -56,6 +60,9 @@ export default defineConfig({
         STRIPE_API_URL: fakeStripeUrl,
         ANTHROPIC_API_KEY: "sk-ant-e2e",
         ANTHROPIC_API_URL: fakeAnthropicUrl,
+        // Turns the phone demo on; specs sign webhooks with the same token.
+        TWILIO_AUTH_TOKEN: e2eTwilioAuthToken,
+        TWILIO_PHONE_NUMBER: e2eTwilioPhoneNumber,
       },
       reuseExistingServer: !process.env.CI,
     },

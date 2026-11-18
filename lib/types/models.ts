@@ -3,6 +3,7 @@ import type {
   demoAccessRequestSchema,
   demoGrantSchema,
 } from "@/lib/validation/demo-access";
+import type { demoPhoneCallSchema } from "@/lib/validation/demo-phone";
 import type { paymentSchema } from "@/lib/validation/payment";
 import type {
   projectRequestInputSchema,
@@ -72,3 +73,7 @@ export type DemoGrant = WithId<DemoGrantData>;
 export type DemoGrantOutcome =
   | { kind: "account"; email: string }
   | { kind: "link"; url: string; mailtoHref: string };
+
+export type DemoPhoneCallData = z.infer<typeof demoPhoneCallSchema>;
+// Keyed by the Twilio call SID.
+export type DemoPhoneCall = WithId<DemoPhoneCallData>;

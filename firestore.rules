@@ -50,5 +50,8 @@ service cloud.firestore {
     match /demoGrants/{grantId} {
       allow read: if isAdmin() || ownsDocument();
     }
+
+    // demoChatUsage, phoneCodes and demoPhoneCalls have no rules: only the
+    // server reads or writes them.
   }
 }

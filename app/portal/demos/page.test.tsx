@@ -14,6 +14,9 @@ vi.mock("@/lib/services/receptionist-service", () => ({
 vi.mock("@/lib/services/demo-access-service", () => ({
   getDemoAccessService: () => demoAccess,
 }));
+vi.mock("@/lib/services/demo-phone-service", () => ({
+  getAvailableDemoPhoneNumber: () => "+15550102030",
+}));
 
 const renderPage = async () => render(await PortalDemosPage());
 
@@ -40,6 +43,17 @@ describe("PortalDemosPage", () => {
       screen.getByRole("heading", { level: 1, name: "Demos" }),
     ).toBeVisible();
     expect(screen.getByRole("region", { name: "Chat demo" })).toBeVisible();
+  });
+
+  it("shows the phone number and the grant's code", async () => {
+    demoAccess.resolveGrantForUser.mockResolvedValue(
+      buildDemoGrant({ channels: ["phone"], phoneCode: "042137" }),
+    );
+    await renderPage();
+
+    const phone = screen.getByRole("region", { name: "Phone demo" });
+    expect(phone).toHaveTextContent("+1 (555) 010-2030");
+    expect(phone).toHaveTextContent("042137");
   });
 
   it("points to the request form while nothing is unlocked", async () => {

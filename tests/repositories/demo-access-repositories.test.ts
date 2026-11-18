@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { createDemoAccessRequestsRepository } from "@/lib/repositories/demo-access-requests-repository";
-import { createDemoGrantsRepository } from "@/lib/repositories/demo-grants-repository";
+import {
+  createDemoGrantsRepository,
+  PhoneCodeUnavailableError,
+} from "@/lib/repositories/demo-grants-repository";
 import { createUsersRepository } from "@/lib/repositories/users-repository";
 import type { DemoAccessRequestData, DemoGrantData } from "@/lib/types/models";
 import { clearFirestore } from "@/tests/support/emulator";
@@ -166,5 +169,84 @@ describe("users repository", () => {
 
     expect(await users.findByEmail("grace@example.com")).toEqual(user);
     expect(await users.findByEmail("ada@example.com")).toBeUndefined();
+  });
+});
+
+describe("demo grants with phone codes", () => {
+  const phoneGrant = () => buildGrant({ channels: ["phone"] });
+  const codes =
+    (...values: string[]) =>
+    () =>
+      values.shift() ?? "999999";
+  const anyFree = () => true;
+
+  it("saves the grant and reserves its code", async () => {
+    const grant = await grants.createWithPhoneCode(phoneGrant(), {
+      generatePhoneCode: codes("123456"),
+      isCodeFree: anyFree,
+    });
+
+    expect(grant.phoneCode).toBe("123456");
+    expect(await grants.findById(grant.id)).toEqual(grant);
+    expect(await grants.listByPhoneCode("123456")).toEqual([grant]);
+    const reserved = await db.doc("phoneCodes/123456").get();
+    expect(reserved.get("grantId")).toBe(grant.id);
+  });
+
+  it("draws again while the code's holder keeps it", async () => {
+    const holder = await grants.createWithPhoneCode(phoneGrant(), {
+      generatePhoneCode: codes("123456"),
+      isCodeFree: anyFree,
+    });
+
+    const grant = await grants.createWithPhoneCode(phoneGrant(), {
+      generatePhoneCode: codes("123456", "654321"),
+      isCodeFree: (current) => current?.id !== holder.id,
+    });
+
+    expect(grant.phoneCode).toBe("654321");
+  });
+
+  it("hands a code on when its holder no longer needs it", async () => {
+    await grants.createWithPhoneCode(phoneGrant(), {
+      generatePhoneCode: codes("123456"),
+      isCodeFree: anyFree,
+    });
+
+    const grant = await grants.createWithPhoneCode(phoneGrant(), {
+      generatePhoneCode: codes("123456"),
+      isCodeFree: anyFree,
+    });
+
+    expect(grant.phoneCode).toBe("123456");
+    const reserved = await db.doc("phoneCodes/123456").get();
+    expect(reserved.get("grantId")).toBe(grant.id);
+  });
+
+  it("never gives two grants created at once the same code", async () => {
+    const created = await Promise.all(
+      [1, 2].map(() =>
+        grants.createWithPhoneCode(phoneGrant(), {
+          generatePhoneCode: codes("123456", "654321"),
+          isCodeFree: (holder) => holder === undefined,
+        }),
+      ),
+    );
+
+    expect(new Set(created.map(({ phoneCode }) => phoneCode)).size).toBe(2);
+  });
+
+  it("gives up when no free code turns up", async () => {
+    await grants.createWithPhoneCode(phoneGrant(), {
+      generatePhoneCode: codes("123456"),
+      isCodeFree: anyFree,
+    });
+
+    await expect(
+      grants.createWithPhoneCode(phoneGrant(), {
+        generatePhoneCode: () => "123456",
+        isCodeFree: () => false,
+      }),
+    ).rejects.toThrow(PhoneCodeUnavailableError);
   });
 });

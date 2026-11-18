@@ -17,19 +17,14 @@ import {
   getDemoAccessService,
   type DemoAccessService,
 } from "@/lib/services/demo-access-service";
+import { billableMinutes } from "@/lib/services/demo-usage";
 import { CallNotFoundError } from "@/lib/services/receptionist-errors";
 import {
-  callLimits,
   getReceptionistService,
   type ReceptionistService,
   type TurnOutcome,
 } from "@/lib/services/receptionist-service";
-import type {
-  DemoGrant,
-  EndedCall,
-  ReceptionistCall,
-  StartedCall,
-} from "@/lib/types/models";
+import type { DemoGrant, EndedCall, StartedCall } from "@/lib/types/models";
 
 // What a chat request proves it holds: a signed-in account, or the token from
 // a private demo link. The grant is always looked up from it on the server.
@@ -56,21 +51,6 @@ type ChatTurn = ChatRequest & {
 };
 
 type EndChat = ChatRequest & { callId: string };
-
-const minuteMs = 60 * 1000;
-
-// A chat costs the wall-clock time from its start to `until`, or to its end if
-// sooner, never more than the longest call allowed.
-export const billableMinutes =
-  (until: Date) =>
-  (call: ReceptionistCall): number => {
-    const stoppedAt = Math.min(
-      until.getTime(),
-      call.endedAt?.getTime() ?? Number.POSITIVE_INFINITY,
-    );
-    const elapsed = stoppedAt - call.startedAt.getTime();
-    return Math.min(Math.max(elapsed, 0), callLimits.maxDurationMs) / minuteMs;
-  };
 
 /**
  * The gated text chat demo. Every request resolves its grant from the
