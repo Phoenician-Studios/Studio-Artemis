@@ -1,10 +1,16 @@
 import { Badge } from "@/components/ui/badge";
+import {
+  demoGrantStateLabel,
+  demoRequestStatusLabel,
+  type DemoGrantState,
+} from "@/lib/content/demo-access";
 import { callStatusLabel } from "@/lib/content/receptionist-demo";
 import {
   paymentStatusLabel,
   requestStatusLabel,
 } from "@/lib/content/request-statuses";
 import type {
+  DemoAccessRequestStatus,
   PaymentStatus,
   ProjectRequestStatus,
   ReceptionistCallStatus,
@@ -55,4 +61,33 @@ export const CallStatusBadge = ({
   status: ReceptionistCallStatus;
 }) => (
   <Badge variant={callStatusVariants[status]}>{callStatusLabel(status)}</Badge>
+);
+
+const demoRequestStatusVariants: Record<DemoAccessRequestStatus, BadgeVariant> =
+  {
+    pending: "default",
+    granted: "secondary",
+    declined: "outline",
+  };
+
+export const DemoRequestStatusBadge = ({
+  status,
+}: {
+  status: DemoAccessRequestStatus;
+}) => (
+  <Badge variant={demoRequestStatusVariants[status]}>
+    {demoRequestStatusLabel(status)}
+  </Badge>
+);
+
+const demoGrantStateVariants: Record<DemoGrantState, BadgeVariant> = {
+  active: "default",
+  expired: "outline",
+  revoked: "outline",
+};
+
+export const DemoGrantStateBadge = ({ state }: { state: DemoGrantState }) => (
+  <Badge variant={demoGrantStateVariants[state]}>
+    {demoGrantStateLabel(state)}
+  </Badge>
 );

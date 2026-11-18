@@ -7,6 +7,7 @@ import {
   buildSummaryPrompt,
   receptionistGreeting,
 } from "@/lib/receptionist/knowledge";
+import { receptionistTools } from "@/lib/receptionist/tools";
 import { siteConfig } from "@/lib/site-config";
 
 describe("buildReceptionistSystemPrompt", () => {
@@ -48,6 +49,12 @@ describe("buildReceptionistSystemPrompt", () => {
       bookingUrl: "https://cal.example/studio",
     });
     expect(withLink).toContain("https://cal.example/studio");
+  });
+
+  it("names every tool the receptionist can use", () => {
+    for (const tool of receptionistTools) {
+      expect(prompt).toContain(tool.name);
+    }
   });
 
   it("is identical on every call, so the prompt cache can reuse it", () => {

@@ -25,6 +25,10 @@ describe("PortalNav", () => {
       "href",
       "/portal/requests",
     );
+    expect(screen.getByRole("link", { name: "Demos" })).toHaveAttribute(
+      "href",
+      "/portal/demos",
+    );
     expect(screen.getByRole("link", { name: "Billing" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -52,7 +56,7 @@ describe("PortalNavLinks", () => {
   it("renders the links with none current while the path is unknown", () => {
     render(<PortalNavLinks />);
 
-    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(screen.getAllByRole("link")).toHaveLength(4);
     expect(
       screen.queryByRole("link", { current: "page" }),
     ).not.toBeInTheDocument();

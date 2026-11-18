@@ -30,6 +30,7 @@ import {
   createReceptionistCallsRepository,
   type ReceptionistCallsRepository,
 } from "@/lib/repositories/receptionist-calls-repository";
+import { getDemoAccessService } from "@/lib/services/demo-access-service";
 import {
   createInMemoryRateLimiter,
   type RateLimiter,
@@ -78,6 +79,18 @@ const replyMaxTokens = 1000;
 const maxEndAttempts = 3;
 const summaryMaxTokens = 500;
 
+// What the receptionist service needs from demo access, so a caller can ask
+// for the full demo during a call.
+type DemoRequests = {
+  requestAccessFromCall: (request: {
+    input: Extract<
+      ReceptionistToolCall,
+      { name: "request_full_demo" }
+    >["input"];
+    callId: string;
+  }) => Promise<unknown>;
+};
+
 type ReceptionistServiceDependencies = {
   calls: Pick<
     ReceptionistCallsRepository,
@@ -88,6 +101,7 @@ type ReceptionistServiceDependencies = {
   rateLimits: { start: RateLimiter; turn: RateLimiter; end: RateLimiter };
   now: () => Date;
   generateCallId: () => string;
+  demoRequests: DemoRequests;
 };
 
 type StartCall = { channel: ReceptionistChannel; clientKey: string };
@@ -127,11 +141,16 @@ const toolUsesIn = (content: readonly BetaContentBlock[]) =>
     (block): block is BetaToolUseBlock => block.type === "tool_use",
   );
 
+type LeadToolCall = Extract<
+  ReceptionistToolCall,
+  { name: "capture_lead" | "book_discovery_call" }
+>;
+
 // A booking stays a booking, and keeps its details, when the caller adds more
 // afterwards.
 const mergeLead = (
   lead: CallLead | undefined,
-  call: Exclude<ReceptionistToolCall, { name: "end_call" }>,
+  call: LeadToolCall,
 ): CallLead => {
   const isBooking = call.name === "book_discovery_call";
   return {
@@ -150,49 +169,41 @@ const toolResultFor = (call: ReceptionistToolCall): string => {
       return "Saved. Tell the caller the team will follow up.";
     case "book_discovery_call":
       return "Booking request recorded. Tell the caller the team will confirm the time with them.";
+    case "request_full_demo":
+      return "Demo request sent. Tell the caller the team reviews requests and will email them access.";
     case "end_call":
       return "Call ended.";
   }
 };
 
-const runToolCall = (toolUse: BetaToolUseBlock, lead: CallLead | undefined) => {
+const demoRequestFailedResult =
+  "The demo request couldn't be saved. Apologize and suggest the request form next to the call on the AI assistants page.";
+
+type ToolOutcome = {
+  result: BetaToolResultBlockParam;
+  lead: CallLead | undefined;
+  endsCall: boolean;
+};
+
+const toolResult = (
+  toolUse: BetaToolUseBlock,
+  content: string,
+  isError = false,
+): BetaToolResultBlockParam => ({
+  type: "tool_result",
+  tool_use_id: toolUse.id,
+  content,
+  ...(isError && { is_error: true }),
+});
+
+const parseToolUse = (toolUse: BetaToolUseBlock) => {
   try {
-    const toolCall = parseToolCall(toolUse.name, toolUse.input);
-    const result: BetaToolResultBlockParam = {
-      type: "tool_result",
-      tool_use_id: toolUse.id,
-      content: toolResultFor(toolCall),
-    };
-    return toolCall.name === "end_call"
-      ? { result, lead, endsCall: true }
-      : { result, lead: mergeLead(lead, toolCall), endsCall: false };
+    return parseToolCall(toolUse.name, toolUse.input);
   } catch (error) {
     if (!(error instanceof InvalidToolCallError)) throw error;
     // Told to the model, so it can ask the caller again.
-    const result: BetaToolResultBlockParam = {
-      type: "tool_result",
-      tool_use_id: toolUse.id,
-      content: error.message,
-      is_error: true,
-    };
-    return { result, lead, endsCall: false };
+    return error;
   }
-};
-
-// Runs every tool call in a reply, in order, against the call's lead.
-const applyToolCalls = (
-  content: readonly BetaContentBlock[],
-  lead: CallLead | undefined,
-) => {
-  const results: BetaToolResultBlockParam[] = [];
-  let callEnded = false;
-  for (const toolUse of toolUsesIn(content)) {
-    const outcome = runToolCall(toolUse, lead);
-    results.push(outcome.result);
-    lead = outcome.lead;
-    callEnded ||= outcome.endsCall;
-  }
-  return { results, lead, callEnded };
 };
 
 // Joins the text of every model round into one reply, streaming it as it comes.
@@ -252,6 +263,7 @@ export const createReceptionistService = ({
   rateLimits,
   now,
   generateCallId,
+  demoRequests,
 }: ReceptionistServiceDependencies) => {
   const consume = async (limiter: RateLimiter, clientKey: string) => {
     if (!(await limiter.tryConsume(clientKey))) throw new CallRateLimitError();
@@ -281,6 +293,74 @@ export const createReceptionistService = ({
     if (!(await calls.saveIfUnchanged(updated, previous))) {
       throw new CallBusyError();
     }
+  };
+
+  // A failed save is told to the model rather than failing the turn, so the
+  // caller still hears a reply.
+  const requestFullDemo = async (
+    toolUse: BetaToolUseBlock,
+    call: Extract<ReceptionistToolCall, { name: "request_full_demo" }>,
+    callId: string,
+  ) => {
+    try {
+      await demoRequests.requestAccessFromCall({ input: call.input, callId });
+      return toolResult(toolUse, toolResultFor(call));
+    } catch (error) {
+      console.error("Saving a demo request from a call failed.", error);
+      return toolResult(toolUse, demoRequestFailedResult, true);
+    }
+  };
+
+  const runToolCall = async (
+    toolUse: BetaToolUseBlock,
+    lead: CallLead | undefined,
+    callId: string,
+  ): Promise<ToolOutcome> => {
+    const toolCall = parseToolUse(toolUse);
+    if (toolCall instanceof InvalidToolCallError) {
+      return {
+        result: toolResult(toolUse, toolCall.message, true),
+        lead,
+        endsCall: false,
+      };
+    }
+    switch (toolCall.name) {
+      case "end_call":
+        return {
+          result: toolResult(toolUse, toolResultFor(toolCall)),
+          lead,
+          endsCall: true,
+        };
+      case "request_full_demo":
+        return {
+          result: await requestFullDemo(toolUse, toolCall, callId),
+          lead,
+          endsCall: false,
+        };
+      default:
+        return {
+          result: toolResult(toolUse, toolResultFor(toolCall)),
+          lead: mergeLead(lead, toolCall),
+          endsCall: false,
+        };
+    }
+  };
+
+  // Runs every tool call in a reply, in order, against the call's lead.
+  const applyToolCalls = async (
+    content: readonly BetaContentBlock[],
+    lead: CallLead | undefined,
+    callId: string,
+  ) => {
+    const results: BetaToolResultBlockParam[] = [];
+    let callEnded = false;
+    for (const toolUse of toolUsesIn(content)) {
+      const outcome = await runToolCall(toolUse, lead, callId);
+      results.push(outcome.result);
+      lead = outcome.lead;
+      callEnded ||= outcome.endsCall;
+    }
+    return { results, lead, callEnded };
   };
 
   const startCall = async ({
@@ -335,7 +415,7 @@ export const createReceptionistService = ({
       // A reply cut off by the token limit may hold a half-written tool call.
       if (turn.stop_reason !== "tool_use") break;
 
-      const applied = applyToolCalls(turn.content, lead);
+      const applied = await applyToolCalls(turn.content, lead, call.id);
       lead = applied.lead;
       callEnded = applied.callEnded;
       // After a goodbye there is nothing left to say.
@@ -486,6 +566,7 @@ export const getReceptionistService = (): ReceptionistService => {
     },
     now: () => new Date(),
     generateCallId,
+    demoRequests: getDemoAccessService(),
   });
   return receptionistService;
 };

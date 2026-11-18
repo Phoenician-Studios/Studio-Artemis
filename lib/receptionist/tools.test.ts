@@ -6,10 +6,11 @@ import {
 } from "@/lib/receptionist/tools";
 
 describe("receptionistTools", () => {
-  it("offers lead capture, booking and hanging up", () => {
+  it("offers lead capture, booking, demo requests and hanging up", () => {
     expect(receptionistTools.map(({ name }) => name)).toEqual([
       "capture_lead",
       "book_discovery_call",
+      "request_full_demo",
       "end_call",
     ]);
   });
@@ -56,6 +57,31 @@ describe("parseToolCall", () => {
     ).toEqual({
       name: "book_discovery_call",
       input: { name: "Grace", need: "An app", preferredTime: "Friday morning" },
+    });
+  });
+
+  it("requires a name, email and the demos for a demo request", () => {
+    const requestFullDemo = receptionistTools.find(
+      ({ name }) => name === "request_full_demo",
+    );
+
+    expect(requestFullDemo?.input_schema.required).toEqual([
+      "name",
+      "email",
+      "channels",
+    ]);
+  });
+
+  it("validates a demo request", () => {
+    expect(
+      parseToolCall("request_full_demo", {
+        name: "Grace",
+        email: "Grace@Example.com",
+        channels: ["phone"],
+      }),
+    ).toEqual({
+      name: "request_full_demo",
+      input: { name: "Grace", email: "grace@example.com", channels: ["phone"] },
     });
   });
 

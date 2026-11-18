@@ -1,0 +1,58 @@
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import DemoLinkPage, { metadata } from "@/app/(marketing)/demo/[token]/page";
+import { buildDemoGrant } from "@/tests/support/demo-access-fixtures";
+
+const demoAccess = vi.hoisted(() => ({ resolveGrantByToken: vi.fn() }));
+
+vi.mock("next/server", () => ({ connection: async () => undefined }));
+vi.mock("@/lib/services/demo-access-service", () => ({
+  getDemoAccessService: () => demoAccess,
+}));
+
+const token = "T".repeat(43);
+
+const renderPage = async () =>
+  render(
+    await DemoLinkPage({
+      params: Promise.resolve({ token }),
+      searchParams: Promise.resolve({}),
+    }),
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  demoAccess.resolveGrantByToken.mockResolvedValue(
+    buildDemoGrant({ mode: "link", uid: undefined, tokenHash: "a".repeat(64) }),
+  );
+});
+
+describe("DemoLinkPage", () => {
+  it("opens the demos the link unlocks", async () => {
+    await renderPage();
+
+    expect(demoAccess.resolveGrantByToken).toHaveBeenCalledWith(token);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Your demos" }),
+    ).toBeVisible();
+    expect(screen.getByRole("region", { name: "Chat demo" })).toBeVisible();
+  });
+
+  it("says kindly that an unknown, expired or revoked link isn't available", async () => {
+    demoAccess.resolveGrantByToken.mockResolvedValue(undefined);
+
+    await renderPage();
+
+    expect(
+      screen.getByRole("heading", { name: "This demo link isn't available" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("region", { name: "Chat demo" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("stays out of search results and never leaks the token as a referrer", () => {
+    expect(metadata.robots).toEqual({ index: false, follow: false });
+    expect(metadata.referrer).toBe("no-referrer");
+  });
+});

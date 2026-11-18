@@ -38,5 +38,17 @@ service cloud.firestore {
     match /receptionistCalls/{callId} {
       allow read: if isAdmin();
     }
+
+    // Requests hold the requester's contact details and note; the owner
+    // reviews them in the admin.
+    match /demoAccessRequests/{requestId} {
+      allow read: if isAdmin();
+    }
+
+    // A user may read the grants unlocked on their account. Link grants have
+    // no uid, so only admins can read them.
+    match /demoGrants/{grantId} {
+      allow read: if isAdmin() || ownsDocument();
+    }
   }
 }

@@ -102,6 +102,10 @@ const inMemoryCalls = () => {
   };
 };
 
+const fakeDemoRequests = () => ({
+  requestAccessFromCall: vi.fn(async () => ({ id: "demo-request-1" })),
+});
+
 const allowAll: RateLimiter = { tryConsume: async () => true };
 const denyAll: RateLimiter = { tryConsume: async () => false };
 
@@ -111,12 +115,14 @@ const setup = ({
   duringReply,
   now = () => startedAt,
   rateLimiter = allowAll,
+  demoRequests = fakeDemoRequests(),
 }: {
   turns?: ModelTurn[];
   deltas?: StreamedDeltas;
   duringReply?: DuringReply;
   now?: () => Date;
   rateLimiter?: RateLimiter;
+  demoRequests?: ReturnType<typeof fakeDemoRequests>;
 } = {}) => {
   const calls = inMemoryCalls();
   const { model, run, requests } = scriptedModel(turns, deltas, duringReply);
@@ -127,8 +133,9 @@ const setup = ({
     rateLimits: { start: rateLimiter, turn: rateLimiter, end: rateLimiter },
     now,
     generateCallId: () => callId,
+    demoRequests,
   });
-  return { calls, run, requests, service };
+  return { calls, run, requests, service, demoRequests };
 };
 
 const startCall = async (service: ReturnType<typeof setup>["service"]) =>
@@ -411,6 +418,69 @@ describe("runTurn", () => {
       preferredTime: "Friday",
       kind: "booking",
     });
+  });
+
+  it("sends a full demo request tied to the call", async () => {
+    const { demoRequests, requests, service } = setup({
+      turns: [
+        toolTurn("request_full_demo", {
+          name: "Grace Hopper",
+          email: "grace@example.com",
+          channels: ["phone", "chat"],
+        }),
+        textTurn("Done. The team will email you access."),
+      ],
+    });
+    await startCall(service);
+
+    await say(service, "Can I try the phone and chat demos?");
+
+    expect(demoRequests.requestAccessFromCall).toHaveBeenCalledWith({
+      input: {
+        name: "Grace Hopper",
+        email: "grace@example.com",
+        channels: ["phone", "chat"],
+      },
+      callId,
+    });
+    expect(requests[1]?.messages.at(-1)).toEqual({
+      role: "user",
+      content: [
+        expect.objectContaining({
+          type: "tool_result",
+          tool_use_id: "toolu_request_full_demo",
+          content: expect.stringMatching(/team/),
+        }),
+      ],
+    });
+  });
+
+  it("tells the model when a demo request can't be saved", async () => {
+    const demoRequests = fakeDemoRequests();
+    demoRequests.requestAccessFromCall.mockRejectedValue(
+      new Error("UNAVAILABLE"),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { calls, requests, service } = setup({
+      demoRequests,
+      turns: [
+        toolTurn("request_full_demo", {
+          name: "Grace",
+          email: "grace@example.com",
+          channels: ["chat"],
+        }),
+        textTurn("Sorry, please use the form on the page."),
+      ],
+    });
+    await startCall(service);
+
+    await say(service, "I want the chat demo.");
+
+    expect(requests[1]?.messages.at(-1)).toEqual({
+      role: "user",
+      content: [expect.objectContaining({ is_error: true })],
+    });
+    expect(calls.stored.get(callId)?.turnCount).toBe(1);
   });
 
   it("tells the model when a tool input is invalid instead of saving it", async () => {

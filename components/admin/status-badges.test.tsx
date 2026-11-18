@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
+  DemoGrantStateBadge,
+  DemoRequestStatusBadge,
   PaymentStatusBadge,
   RequestStatusBadge,
 } from "@/components/admin/status-badges";
@@ -16,5 +18,17 @@ describe("status badges", () => {
     render(<PaymentStatusBadge status="pending" />);
 
     expect(screen.getByText("Awaiting payment")).toBeInTheDocument();
+  });
+
+  it("labels a demo request status", () => {
+    render(<DemoRequestStatusBadge status="pending" />);
+
+    expect(screen.getByText("Pending")).toBeInTheDocument();
+  });
+
+  it("labels a demo grant state", () => {
+    render(<DemoGrantStateBadge state="revoked" />);
+
+    expect(screen.getByText("Revoked")).toBeInTheDocument();
   });
 });

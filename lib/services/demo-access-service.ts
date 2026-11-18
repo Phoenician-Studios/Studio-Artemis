@@ -1,0 +1,275 @@
+import "server-only";
+import { createHash, randomBytes, randomInt } from "node:crypto";
+import type { z } from "zod";
+import { clientEnv } from "@/lib/env";
+import { getAdminFirestore } from "@/lib/firebase/admin";
+import {
+  createDemoAccessRequestsRepository,
+  type DemoAccessRequestsRepository,
+} from "@/lib/repositories/demo-access-requests-repository";
+import {
+  createDemoGrantsRepository,
+  type DemoGrantsRepository,
+} from "@/lib/repositories/demo-grants-repository";
+import {
+  createUsersRepository,
+  type UsersRepository,
+} from "@/lib/repositories/users-repository";
+import { demoHref } from "@/lib/routes";
+import {
+  DemoAccountNotFoundError,
+  DemoGrantNotFoundError,
+  DemoRequestNotFoundError,
+  DemoRequestNotPendingError,
+  DemoRequestRateLimitError,
+} from "@/lib/services/demo-access-errors";
+import {
+  createInMemoryRateLimiter,
+  type RateLimiter,
+} from "@/lib/services/rate-limiter";
+import type {
+  DemoAccessRequest,
+  DemoAccessRequestData,
+  DemoGrant,
+  DemoGrantData,
+} from "@/lib/types/models";
+import {
+  demoTokenSchema,
+  type demoAccessRequestSubmissionSchema,
+  type DemoGrantOptions,
+  type requestFullDemoInputSchema,
+} from "@/lib/validation/demo-access";
+
+type DemoAccessServiceDependencies = {
+  requests: Pick<
+    DemoAccessRequestsRepository,
+    "create" | "findById" | "findByCallId" | "listRecent" | "updateStatus"
+  >;
+  grants: Pick<
+    DemoGrantsRepository,
+    | "create"
+    | "findById"
+    | "findByTokenHash"
+    | "listByUid"
+    | "listByRequestIds"
+    | "revoke"
+  >;
+  users: Pick<UsersRepository, "findByEmail">;
+  rateLimiter: RateLimiter;
+  now: () => Date;
+  generateToken: () => string;
+  generatePhoneCode: () => string;
+  siteUrl: string;
+};
+
+type RequestAccess = {
+  submission: z.output<typeof demoAccessRequestSubmissionSchema>;
+  uid?: string;
+  // Identifies the sender for rate limiting, usually the client IP.
+  clientKey: string;
+};
+
+type RequestAccessFromCall = {
+  input: z.output<typeof requestFullDemoInputSchema>;
+  callId: string;
+};
+
+type Grant = { requestId: string; options: DemoGrantOptions };
+
+export type DemoAccessRequestWithGrants = {
+  request: DemoAccessRequest;
+  grants: DemoGrant[];
+};
+
+const dayMs = 24 * 60 * 60 * 1000;
+
+// Only the hash is stored, so a database read never yields a working link.
+export const hashDemoToken = (token: string) =>
+  createHash("sha256").update(token).digest("hex");
+
+export const isGrantActive = (grant: DemoGrant, at: Date) =>
+  !grant.revokedAt && grant.expiresAt.getTime() > at.getTime();
+
+export const createDemoAccessService = ({
+  requests,
+  grants,
+  users,
+  rateLimiter,
+  now,
+  generateToken,
+  generatePhoneCode,
+  siteUrl,
+}: DemoAccessServiceDependencies) => {
+  const findRequest = async (requestId: string) => {
+    const request = await requests.findById(requestId);
+    if (!request) throw new DemoRequestNotFoundError(requestId);
+    return request;
+  };
+
+  const createPendingRequest = (
+    fields: Omit<DemoAccessRequestData, "status" | "createdAt">,
+  ) => requests.create({ ...fields, status: "pending", createdAt: now() });
+
+  const requestAccess = async ({
+    submission,
+    uid,
+    clientKey,
+  }: RequestAccess) => {
+    if (!(await rateLimiter.tryConsume(clientKey))) {
+      throw new DemoRequestRateLimitError();
+    }
+    const { honeypot, ...input } = submission;
+    // Bots get the same success response as people, so they learn nothing.
+    if (honeypot !== "") return;
+
+    await createPendingRequest({ ...input, uid });
+  };
+
+  // The receptionist may ask more than once on a call; the first request
+  // stands, so a chatty call can't flood the admin.
+  const requestAccessFromCall = async ({
+    input,
+    callId,
+  }: RequestAccessFromCall): Promise<DemoAccessRequest> =>
+    (await requests.findByCallId(callId)) ??
+    createPendingRequest({ ...input, callId });
+
+  const listRequests = async (): Promise<DemoAccessRequestWithGrants[]> => {
+    const recent = await requests.listRecent();
+    const requestGrants = await grants.listByRequestIds(
+      recent.map(({ id }) => id),
+    );
+    return recent.map((request) => ({
+      request,
+      grants: requestGrants.filter(({ requestId }) => requestId === request.id),
+    }));
+  };
+
+  const grantFields = (
+    request: DemoAccessRequest,
+    { expiresInDays, minutesBudget }: DemoGrantOptions,
+  ) => {
+    const createdAt = now();
+    return {
+      requestId: request.id,
+      channels: request.channels,
+      phoneCode: request.channels.includes("phone")
+        ? generatePhoneCode()
+        : undefined,
+      expiresAt: new Date(createdAt.getTime() + expiresInDays * dayMs),
+      minutesBudget,
+      minutesUsed: 0,
+      createdAt,
+    } satisfies Omit<DemoGrantData, "mode">;
+  };
+
+  const saveGrant = async (data: DemoGrantData) => {
+    const grant = await grants.create(data);
+    await requests.updateStatus(data.requestId, "granted");
+    return grant;
+  };
+
+  const findAccountUid = async (request: DemoAccessRequest) => {
+    if (request.uid) return request.uid;
+    const user = await users.findByEmail(request.email);
+    if (!user) throw new DemoAccountNotFoundError(request.email);
+    return user.id;
+  };
+
+  const grantToAccount = async ({ requestId, options }: Grant) => {
+    const request = await findRequest(requestId);
+    const uid = await findAccountUid(request);
+    const grant = await saveGrant({
+      ...grantFields(request, options),
+      mode: "account",
+      uid,
+    });
+    return { grant, request };
+  };
+
+  const grantByLink = async ({ requestId, options }: Grant) => {
+    const request = await findRequest(requestId);
+    const token = generateToken();
+    const grant = await saveGrant({
+      ...grantFields(request, options),
+      mode: "link",
+      tokenHash: hashDemoToken(token),
+    });
+    return {
+      grant,
+      request,
+      url: new URL(demoHref(token), siteUrl).toString(),
+    };
+  };
+
+  const resolveGrantForUser = async (
+    uid: string,
+  ): Promise<DemoGrant | undefined> => {
+    const at = now();
+    return (await grants.listByUid(uid)).find((grant) =>
+      isGrantActive(grant, at),
+    );
+  };
+
+  const resolveGrantByToken = async (
+    token: string,
+  ): Promise<DemoGrant | undefined> => {
+    if (!demoTokenSchema.safeParse(token).success) return undefined;
+    const grant = await grants.findByTokenHash(hashDemoToken(token));
+    return grant && isGrantActive(grant, now()) ? grant : undefined;
+  };
+
+  const decline = async (requestId: string) => {
+    const request = await findRequest(requestId);
+    if (request.status !== "pending") {
+      throw new DemoRequestNotPendingError(requestId);
+    }
+    await requests.updateStatus(requestId, "declined");
+  };
+
+  const revoke = async (grantId: string) => {
+    const grant = await grants.findById(grantId);
+    if (!grant) throw new DemoGrantNotFoundError(grantId);
+    if (grant.revokedAt) return;
+    await grants.revoke(grantId, now());
+  };
+
+  return {
+    requestAccess,
+    requestAccessFromCall,
+    listRequests,
+    grantToAccount,
+    grantByLink,
+    resolveGrantForUser,
+    resolveGrantByToken,
+    decline,
+    revoke,
+  };
+};
+
+export type DemoAccessService = ReturnType<typeof createDemoAccessService>;
+
+const requestsPerClient = { limit: 5, windowMs: 10 * 60 * 1000 };
+
+const generateToken = () => randomBytes(32).toString("base64url");
+
+const generatePhoneCode = () =>
+  randomInt(0, 1_000_000).toString().padStart(6, "0");
+
+let demoAccessService: DemoAccessService | undefined;
+
+export const getDemoAccessService = (): DemoAccessService => {
+  if (demoAccessService) return demoAccessService;
+  const db = getAdminFirestore();
+  demoAccessService = createDemoAccessService({
+    requests: createDemoAccessRequestsRepository(db),
+    grants: createDemoGrantsRepository(db),
+    users: createUsersRepository(db),
+    rateLimiter: createInMemoryRateLimiter(requestsPerClient),
+    now: () => new Date(),
+    generateToken,
+    generatePhoneCode,
+    siteUrl: clientEnv.NEXT_PUBLIC_SITE_URL,
+  });
+  return demoAccessService;
+};
