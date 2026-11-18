@@ -64,7 +64,8 @@ type DemoAccessServiceDependencies = {
 
 type RequestAccess = {
   submission: z.output<typeof demoAccessRequestSubmissionSchema>;
-  uid?: string;
+  // The signed-in requester, if any.
+  account?: { uid: string; email: string };
   // Identifies the sender for rate limiting, usually the client IP.
   clientKey: string;
 };
@@ -110,9 +111,18 @@ export const createDemoAccessService = ({
     fields: Omit<DemoAccessRequestData, "status" | "createdAt">,
   ) => requests.create({ ...fields, status: "pending", createdAt: now() });
 
+  // The account is kept only when it uses the email on the request, so the
+  // admin unlocks the demo for the person the request names, not whoever was
+  // signed in when it was sent.
+  const accountUidFor = (
+    email: string,
+    account: RequestAccess["account"],
+  ): string | undefined =>
+    account && account.email.toLowerCase() === email ? account.uid : undefined;
+
   const requestAccess = async ({
     submission,
-    uid,
+    account,
     clientKey,
   }: RequestAccess) => {
     if (!(await rateLimiter.tryConsume(clientKey))) {
@@ -122,7 +132,10 @@ export const createDemoAccessService = ({
     // Bots get the same success response as people, so they learn nothing.
     if (honeypot !== "") return;
 
-    await createPendingRequest({ ...input, uid });
+    await createPendingRequest({
+      ...input,
+      uid: accountUidFor(input.email, account),
+    });
   };
 
   // The receptionist may ask more than once on a call; the first request

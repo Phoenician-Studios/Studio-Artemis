@@ -150,7 +150,7 @@ describe("requestAccess", () => {
   it("saves a pending request with the requester's account", async () => {
     await context.service.requestAccess({
       submission: { ...submission, company: "Navy", note: "Evenings" },
-      uid: "grace-uid",
+      account: { uid: "grace-uid", email: "Grace@Example.com" },
       clientKey: "1.2.3.4",
     });
 
@@ -167,6 +167,16 @@ describe("requestAccess", () => {
         createdAt: now,
       },
     ]);
+  });
+
+  it("leaves the account off when the request names another email", async () => {
+    await context.service.requestAccess({
+      submission: { ...submission, email: "someone-else@example.com" },
+      account: { uid: "grace-uid", email: "grace@example.com" },
+      clientKey: "1.2.3.4",
+    });
+
+    expect(context.requests.stored.get("request-1")?.uid).toBeUndefined();
   });
 
   it("saves a guest's request without a uid", async () => {

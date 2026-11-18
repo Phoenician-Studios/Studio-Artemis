@@ -43,7 +43,7 @@ describe("submitDemoAccessRequest", () => {
         channels: ["chat"],
         honeypot: "",
       },
-      uid: undefined,
+      account: undefined,
       clientKey: "203.0.113.7",
     });
   });
@@ -59,7 +59,9 @@ describe("submitDemoAccessRequest", () => {
     await submitDemoAccessRequest(input);
 
     expect(requestAccess).toHaveBeenCalledWith(
-      expect.objectContaining({ uid: "uid-1" }),
+      expect.objectContaining({
+        account: { uid: "uid-1", email: "grace@example.com" },
+      }),
     );
   });
 

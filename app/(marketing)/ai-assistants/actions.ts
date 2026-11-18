@@ -25,7 +25,7 @@ export const submitDemoAccessRequest = async (
     await getDemoAccessService().requestAccess({
       submission: parsed.data,
       // Guests can ask too; a signed-in requester's account can be unlocked.
-      uid: user?.uid,
+      account: user?.email ? { uid: user.uid, email: user.email } : undefined,
       clientKey: getClientIp(await headers()),
     });
     return { status: "success" };
