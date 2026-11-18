@@ -69,6 +69,7 @@ const setup = ({
   // What the grant looks like when a turn charges it.
   chargedGrant = (stored: DemoGrant) => stored as DemoGrant | undefined,
   codeLimiter = allowAll,
+  turnTimeoutMs = 1000,
 } = {}) => {
   const sessions = new Map<string, DemoPhoneCall>(
     session ? [[session.id, session]] : [],
@@ -146,6 +147,7 @@ const setup = ({
     codeLimiter,
     voiceUrl,
     now: () => now,
+    turnTimeoutMs,
   });
   return { service, sessions, phoneCalls, grants, receptionist, usage };
 };
@@ -425,6 +427,39 @@ describe("converse", () => {
       await service.converse({ callSid, speech: "Tell me more", callerKey }),
     ).toEqual(sayAndHangUp(phoneDemoScript.accessEnded));
     expect(receptionist.runTurn).not.toHaveBeenCalled();
+  });
+
+  it("asks again rather than miss Twilio's deadline on a slow turn", async () => {
+    const { service, receptionist, usage } = setup({
+      session: inCall(),
+      turnTimeoutMs: 5,
+    });
+    receptionist.runTurn.mockImplementationOnce(() => new Promise(() => {}));
+
+    expect(
+      await service.converse({ callSid, speech: "Tell me more", callerKey }),
+    ).toEqual([{ verb: "say", text: phoneDemoScript.tooSlow }, listen]);
+    // Only the charge before the turn; the turn never finished.
+    expect(usage.chargeCall).toHaveBeenCalledTimes(1);
+  });
+
+  it("swallows a slow turn that fails after the caller was asked again", async () => {
+    const { service, receptionist } = setup({
+      session: inCall(),
+      turnTimeoutMs: 5,
+    });
+    let failLate: (error: Error) => void = () => {};
+    receptionist.runTurn.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          failLate = reject;
+        }),
+    );
+
+    await service.converse({ callSid, speech: "Tell me more", callerKey });
+    failLate(new Error("The model gave up"));
+    // An unhandled rejection would fail the run.
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
   it("asks the caller to repeat when two turns race", async () => {

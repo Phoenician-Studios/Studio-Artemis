@@ -61,6 +61,8 @@ type DemoPhoneServiceDependencies = {
   codeLimiter: RateLimiter;
   voiceUrl: PhoneVoiceUrl;
   now: () => Date;
+  // How long a turn may take before the caller is asked to repeat.
+  turnTimeoutMs?: number;
 };
 
 type CallRef = { callSid: string };
@@ -75,6 +77,29 @@ type Converse = CallerRef & { speech: string | undefined };
 
 const maxCodeAttempts = 3;
 const maxSilences = 2;
+
+// Twilio drops a call whose webhook takes over 15 seconds to answer; this
+// leaves room for the charges and reads around the turn.
+// https://www.twilio.com/docs/usage/webhooks/webhooks-connection-overrides
+const defaultTurnTimeoutMs = 10_000;
+
+class TurnTimeoutError extends Error {
+  constructor() {
+    super("The receptionist took too long to answer.");
+    this.name = "TurnTimeoutError";
+  }
+}
+
+// Settles with `work`, or rejects once `ms` pass. The work isn't cancelled,
+// so its later outcome is swallowed here rather than left unhandled.
+const withTimeout = <Result>(work: Promise<Result>, ms: number) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new TurnTimeoutError()), ms);
+  });
+  work.catch(() => {});
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+};
 const phoneCodeLength = 6;
 
 const hasPhone = (grant: DemoGrant | undefined): grant is DemoGrant =>
@@ -95,6 +120,7 @@ export const createDemoPhoneService = ({
   codeLimiter,
   voiceUrl,
   now,
+  turnTimeoutMs = defaultTurnTimeoutMs,
 }: DemoPhoneServiceDependencies) => {
   const askForCode = (prompt: string): TwimlVerb[] => [
     {
@@ -262,6 +288,11 @@ export const createDemoPhoneService = ({
       return [{ verb: "say", text: phoneDemoScript.notHeard }, listen()];
     }
     if (error instanceof CallNotActiveError) return [{ verb: "hangup" }];
+    // A turn that finishes late is still saved, but the caller never hears
+    // it; asking again keeps the call alive.
+    if (error instanceof TurnTimeoutError) {
+      return [{ verb: "say", text: phoneDemoScript.tooSlow }, listen()];
+    }
     throw error;
   };
 
@@ -274,15 +305,18 @@ export const createDemoPhoneService = ({
   ): Promise<TwimlVerb[]> => {
     let reply = "";
     try {
-      const { callEnded } = await receptionist.runTurn({
-        callId,
-        grantId,
-        utterance,
-        clientKey: callerKey,
-        onText: (delta) => {
-          reply += delta;
-        },
-      });
+      const { callEnded } = await withTimeout(
+        receptionist.runTurn({
+          callId,
+          grantId,
+          utterance,
+          clientKey: callerKey,
+          onText: (delta) => {
+            reply += delta;
+          },
+        }),
+        turnTimeoutMs,
+      );
       await charge(callId, grantId);
       const said: TwimlVerb = { verb: "say", text: reply };
       return callEnded ? [said, { verb: "hangup" }] : [said, listen()];

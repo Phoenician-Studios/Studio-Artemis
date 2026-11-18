@@ -15,6 +15,7 @@ export const phoneDemoScript = {
   accessEnded:
     "This demo is no longer available, so I'll end the call here. Goodbye.",
   notHeard: "Sorry, I didn't catch that. Could you say it again?",
+  tooSlow: "Sorry, I'm taking too long to answer that. Could you ask me again?",
   stillSilent:
     "I haven't heard anything for a while, so I'll end the call here. Thanks for calling Studio Artemis. Goodbye.",
   timeLimit:
