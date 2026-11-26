@@ -21,8 +21,18 @@ export const siteConfig = {
   description:
     "Custom websites, web apps and mobile platforms, connected to AI phone and chat assistants.",
   email: "hello@studioartemis.io",
-  phone: { display: "(256) 581-1214", href: "tel:+12565811214" },
+  phone: {
+    display: "(256) 581-1214",
+    e164: "+12565811214",
+    href: "tel:+12565811214",
+  },
   location: "Jacksonville, Alabama",
+  // A service-area business: the city and state only, never a street.
+  address: { locality: "Jacksonville", region: "AL", country: "US" },
+  // Public profiles of the business (Google Business Profile share link,
+  // LinkedIn, ...), so search engines can tie them to this site.
+  profileUrls: [],
+  areaServed: "US",
   registration:
     "Studio Artemis LLC is a limited liability company registered in the State of Alabama.",
 } as const;

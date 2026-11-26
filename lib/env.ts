@@ -37,6 +37,9 @@ const clientEnvSchema = z.object({
   NEXT_PUBLIC_FIREBASE_APP_ID: optionalString(),
   // Mounts embedded plan Checkout on the billing page.
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: optionalString(),
+  // Search Console's HTML tag token, for when the domain isn't verified by
+  // DNS. Public by nature: it is printed in every page's <head>.
+  NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: optionalString(),
 });
 
 // Dashboards often show numbers spaced out, so spacing and punctuation are
@@ -113,6 +116,8 @@ export const clientEnv = parseClientEnv({
   NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:
     process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
+  NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION:
+    process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
 });
 
 export const getServerEnv = (): ServerEnv => {
