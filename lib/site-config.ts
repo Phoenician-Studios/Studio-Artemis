@@ -31,7 +31,7 @@ export const siteConfig = {
   address: { locality: "Jacksonville", region: "AL", country: "US" },
   // Public profiles of the business (Google Business Profile share link,
   // LinkedIn, ...), so search engines can tie them to this site.
-  profileUrls: [],
+  profileUrls: ["https://share.google/6gpOGyd7di0lJWIo0"],
   areaServed: "US",
   registration:
     "Studio Artemis LLC is a limited liability company registered in the State of Alabama.",

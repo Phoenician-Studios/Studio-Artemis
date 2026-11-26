@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { businessSchema } from "@/lib/seo/business-schema";
 
 describe("businessSchema", () => {
-  it("describes the studio as a professional service with its contact details", () => {
+  it("describes the studio as a professional service with its contact details and profiles", () => {
     expect(businessSchema()).toEqual({
       "@context": "https://schema.org",
       "@type": "ProfessionalService",
@@ -23,12 +23,11 @@ describe("businessSchema", () => {
         addressCountry: "US",
       },
       areaServed: "US",
+      sameAs: ["https://share.google/6gpOGyd7di0lJWIo0"],
     });
   });
 
-  it("links the listed business profiles once there are any", () => {
-    const schema = businessSchema(["https://maps.app.goo.gl/example"]);
-
-    expect(schema.sameAs).toEqual(["https://maps.app.goo.gl/example"]);
+  it("leaves out sameAs while there are no profiles to link", () => {
+    expect(businessSchema([])).not.toHaveProperty("sameAs");
   });
 });
