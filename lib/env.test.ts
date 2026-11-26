@@ -24,6 +24,25 @@ describe("parseClientEnv", () => {
   });
 });
 
+describe("NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION", () => {
+  it("is optional, and blank counts as unset", () => {
+    expect(
+      parseClientEnv({}).NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+    ).toBeUndefined();
+    expect(
+      parseClientEnv({ NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: "" })
+        .NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+    ).toBeUndefined();
+  });
+
+  it("reads the Search Console token", () => {
+    expect(
+      parseClientEnv({ NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: "abc123" })
+        .NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+    ).toBe("abc123");
+  });
+});
+
 describe("NEXT_PUBLIC_BOOKING_URL", () => {
   it("is optional, and blank counts as unset", () => {
     expect(parseClientEnv({}).NEXT_PUBLIC_BOOKING_URL).toBeUndefined();

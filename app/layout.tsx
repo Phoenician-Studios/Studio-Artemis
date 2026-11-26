@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
+import { JsonLd } from "@/components/seo/json-ld";
 import { clientEnv } from "@/lib/env";
+import { businessSchema } from "@/lib/seo/business-schema";
 import { sharedOpenGraph } from "@/lib/seo/page-metadata";
 import { siteConfig } from "@/lib/site-config";
 import "./globals.css";
@@ -29,11 +31,15 @@ export const metadata: Metadata = {
     description: siteConfig.description,
   },
   twitter: { card: "summary_large_image" },
+  verification: { google: clientEnv.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION },
 };
 
 const RootLayout = ({ children }: LayoutProps<"/">) => (
   <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable}`}>
-    <body className="flex min-h-dvh flex-col">{children}</body>
+    <body className="flex min-h-dvh flex-col">
+      <JsonLd data={businessSchema()} />
+      {children}
+    </body>
   </html>
 );
 
