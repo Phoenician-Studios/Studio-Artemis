@@ -1,12 +1,23 @@
 import { z } from "zod";
-import type { SubscriptionPlan, SubscriptionStatus } from "@/lib/types/models";
+import type {
+  CatalogPlanId,
+  SubscriptionPlan,
+  SubscriptionStatus,
+} from "@/lib/types/models";
 
-export const subscriptionPlans = [
+// Plans clients can buy themselves, each with a price seeded in Stripe.
+export const catalogPlanIds = [
   "care_essential",
   "care_pro",
   "ai_assistant",
   "website_monthly",
 ] as const;
+
+// A plan an admin prices for one client. Its price exists only on that
+// client's subscription, so it has no lookup key and can't be bought.
+export const customPlanId = "custom";
+
+export const subscriptionPlans = [...catalogPlanIds, customPlanId] as const;
 
 // Mirrors Stripe's subscription statuses so webhook values store unchanged.
 export const subscriptionStatuses = [
@@ -24,6 +35,9 @@ export const subscriptionSchema = z.object({
   uid: z.string().min(1),
   stripeSubscriptionId: z.string().min(1),
   plan: z.enum(subscriptionPlans),
+  // The admin's name for a custom plan; catalog plans take theirs from the
+  // catalog.
+  name: z.string().min(1).optional(),
   status: z.enum(subscriptionStatuses),
   currentPeriodEnd: z.date(),
   // What Stripe charges each month, in cents. Prices are kept for existing
@@ -33,6 +47,10 @@ export const subscriptionSchema = z.object({
   // When Stripe created the newest event applied, so older ones are skipped.
   lastEventAt: z.date(),
 });
+
+export const toCatalogPlanId = (
+  value: string | null | undefined,
+): CatalogPlanId | undefined => catalogPlanIds.find((plan) => plan === value);
 
 export const toSubscriptionPlan = (
   value: string | null | undefined,

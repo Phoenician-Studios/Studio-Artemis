@@ -46,6 +46,7 @@ export type PaymentStatus = PaymentData["status"];
 export type SubscriptionData = z.infer<typeof subscriptionSchema>;
 export type Subscription = WithId<SubscriptionData>;
 export type SubscriptionPlan = SubscriptionData["plan"];
+export type CatalogPlanId = Exclude<SubscriptionPlan, "custom">;
 export type SubscriptionStatus = SubscriptionData["status"];
 
 export type ProcessedStripeEvent = WithId<z.infer<typeof stripeEventSchema>>;
@@ -77,3 +78,19 @@ export type DemoGrantOutcome =
 export type DemoPhoneCallData = z.infer<typeof demoPhoneCallSchema>;
 // Keyed by the Twilio call SID.
 export type DemoPhoneCall = WithId<DemoPhoneCallData>;
+
+// A finalized Stripe invoice, read live from Stripe for the billing page.
+export type InvoiceStatus = "open" | "paid" | "uncollectible" | "void";
+
+export type Invoice = {
+  id: string;
+  number: string | null;
+  status: InvoiceStatus;
+  // Smallest currency unit (cents), tax included.
+  total: number;
+  currency: string;
+  createdAt: Date;
+  pdfUrl: string | null;
+  // Stripe's hosted page, offered only while the invoice is still unpaid.
+  payUrl: string | null;
+};

@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { billingCurrency, planForLookupKey } from "@/lib/stripe/catalog";
 import type { Payment, PaymentStatus, Subscription } from "@/lib/types/models";
 import {
+  customPlanId,
   subscriptionStatuses,
   toSubscriptionPlan,
 } from "@/lib/validation/subscription";
@@ -126,27 +127,31 @@ const invoiceDescription = (invoice: InvoiceFields): string =>
 export const billingEventFromInvoice = (
   invoice: InvoiceFields,
   status: Extract<PaymentStatus, "paid" | "failed">,
-): BillingEvent => ({
-  kind: "payment",
-  owner: {
-    uid:
-      invoice.parent?.subscription_details?.metadata?.uid ??
-      invoice.metadata?.uid ??
-      null,
-    customerId: idOf(invoice.customer),
-  },
-  payment: {
-    id: invoice.id,
-    checkoutSessionId: null,
-    invoiceId: invoice.id,
-    paymentIntentId: null,
-    amount: invoice.amount_due,
-    currency: invoice.currency,
-    description: invoiceDescription(invoice),
-    status,
-    createdAt: fromUnixSeconds(invoice.created),
-  },
-});
+): BillingEvent => {
+  const subscriptionMetadata = invoice.parent?.subscription_details?.metadata;
+  // Custom plans are set up from a project request, so their monthly charges
+  // show on it, even for a client without an account.
+  const projectRequestId = subscriptionMetadata?.projectRequestId;
+  return {
+    kind: "payment",
+    owner: {
+      uid: subscriptionMetadata?.uid ?? invoice.metadata?.uid ?? null,
+      customerId: idOf(invoice.customer),
+    },
+    payment: {
+      id: invoice.id,
+      ...(projectRequestId && { projectRequestId }),
+      checkoutSessionId: null,
+      invoiceId: invoice.id,
+      paymentIntentId: null,
+      amount: invoice.amount_due,
+      currency: invoice.currency,
+      description: invoiceDescription(invoice),
+      status,
+      createdAt: fromUnixSeconds(invoice.created),
+    },
+  };
+};
 
 const findLookupKeyMatch = (subscription: SubscriptionFields) =>
   subscription.items.data
@@ -182,6 +187,8 @@ export const billingEventFromSubscription = (
   }
 
   const { unit_amount } = planItem.item.price;
+  const customPlanName =
+    planItem.plan === customPlanId ? subscription.metadata.planName : undefined;
   return {
     kind: "subscription",
     owner: {
@@ -192,6 +199,7 @@ export const billingEventFromSubscription = (
       id: subscription.id,
       stripeSubscriptionId: subscription.id,
       plan: planItem.plan,
+      ...(customPlanName && { name: customPlanName }),
       status: subscription.status,
       currentPeriodEnd: fromUnixSeconds(planItem.item.current_period_end),
       ...(unit_amount !== null && { monthlyAmount: unit_amount }),

@@ -26,9 +26,12 @@ import {
   getStripeGateway,
   type CheckoutLink,
   type EmbeddedCheckout,
+  type PortalFlow,
   type StripeGateway,
 } from "@/lib/stripe/stripe-gateway";
 import type {
+  CatalogPlanId,
+  Invoice,
   ProjectRequest,
   SubscriptionPlan,
   User,
@@ -71,6 +74,8 @@ type BillingServiceDependencies = {
     | "createRequestCustomer"
     | "createSubscriptionCheckout"
     | "createPaymentCheckout"
+    | "createMonthlyPlanCheckout"
+    | "listInvoices"
     | "createPortalSession"
   >;
   users: Pick<UsersRepository, "findById" | "setStripeCustomerId">;
@@ -84,13 +89,20 @@ type BillingServiceDependencies = {
   now: () => Date;
 };
 
-type PlanCheckout = { uid: string; plan: SubscriptionPlan };
+type PlanCheckout = { uid: string; plan: CatalogPlanId };
 
 type RequestPaymentLink = {
   projectRequestId: string;
   description: string;
   // Smallest currency unit (cents).
   amount: number;
+};
+
+type RequestMonthlyPlan = {
+  projectRequestId: string;
+  planName: string;
+  // Smallest currency unit (cents), before tax.
+  monthlyAmount: number;
 };
 
 export const createBillingService = ({
@@ -228,7 +240,35 @@ export const createBillingService = ({
     return link;
   };
 
-  const createPortalSession = async (uid: string): Promise<string> => {
+  // A plan priced by the admin for one client. Nothing is stored until the
+  // webhook reports the subscription, so an abandoned link leaves no trace.
+  const createRequestMonthlyPlanLink = async ({
+    projectRequestId,
+    planName,
+    monthlyAmount,
+  }: RequestMonthlyPlan): Promise<CheckoutLink> => {
+    const request = await findProjectRequestOrThrow(
+      projectRequests,
+      projectRequestId,
+    );
+    const customerId = await ensureRequestCustomerId(request);
+    return stripe.createMonthlyPlanCheckout({
+      customerId,
+      uid: request.uid,
+      projectRequestId: request.id,
+      planName,
+      monthlyAmount,
+      ...requestReturnUrls(request),
+    });
+  };
+
+  // A client who has never paid has no Stripe customer, so no invoices.
+  const listInvoices = async (uid: string): Promise<Invoice[]> => {
+    const { stripeCustomerId } = await findProfile(uid);
+    return stripeCustomerId ? stripe.listInvoices(stripeCustomerId) : [];
+  };
+
+  const openPortal = async (uid: string, flow?: PortalFlow) => {
     const { stripeCustomerId } = await findProfile(uid);
     if (!stripeCustomerId) {
       throw new NoBillingAccountError();
@@ -236,10 +276,23 @@ export const createBillingService = ({
     return stripe.createPortalSession({
       customerId: stripeCustomerId,
       returnUrl: urls.portalReturn,
+      ...(flow && { flow }),
     });
   };
 
-  return { startPlanCheckout, createRequestPaymentLink, createPortalSession };
+  const createPortalSession = (uid: string): Promise<string> => openPortal(uid);
+
+  const createPaymentMethodSession = (uid: string): Promise<string> =>
+    openPortal(uid, "payment_method_update");
+
+  return {
+    startPlanCheckout,
+    createRequestPaymentLink,
+    createRequestMonthlyPlanLink,
+    listInvoices,
+    createPortalSession,
+    createPaymentMethodSession,
+  };
 };
 
 export type BillingService = ReturnType<typeof createBillingService>;

@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import {
+  invoiceStatusDisplay,
   paymentStatusDisplay,
   requestStatusDisplay,
   subscriptionStatusDisplay,
@@ -7,6 +8,7 @@ import {
   type StatusTone,
 } from "@/lib/content/portal-statuses";
 import type {
+  InvoiceStatus,
   PaymentStatus,
   ProjectRequestStatus,
   SubscriptionStatus,
@@ -37,4 +39,8 @@ export const PaymentStatusBadge = ({ status }: { status: PaymentStatus }) => (
 
 export const PlanStatusBadge = ({ status }: { status: SubscriptionStatus }) => (
   <StatusBadge {...subscriptionStatusDisplay[status]} />
+);
+
+export const InvoiceStatusBadge = ({ status }: { status: InvoiceStatus }) => (
+  <StatusBadge {...invoiceStatusDisplay[status]} />
 );

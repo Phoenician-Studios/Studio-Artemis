@@ -45,6 +45,7 @@ Every variable is documented in [`.env.example`](.env.example) and validated by 
 | `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`               | Local development against the emulators                                                |
 | `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`              | Checkout, Customer Portal, payment links                                               |
 | `STRIPE_WEBHOOK_SECRET`                                                | Verifying `/api/stripe/webhook`; payments and plans only update through it             |
+| `STRIPE_AUTOMATIC_TAX`                                                 | `true` adds sales tax on top of custom monthly plans with Stripe Tax (off by default)  |
 | `STRIPE_API_URL`                                                       | Test only: Playwright's Stripe stand-in. Leave unset                                   |
 | `ANTHROPIC_API_KEY`, `RECEPTIONIST_MODEL`                              | The AI receptionist demos ("coming soon" while the key is unset)                       |
 | `ANTHROPIC_API_URL`                                                    | Test only: Playwright's Anthropic stand-in. Leave unset                                |
@@ -106,7 +107,9 @@ Production currently runs on Stripe test keys and shows a "Test mode" banner on 
 
 **Stripe**
 
-- [ ] Configure the Customer Portal in the Stripe dashboard (Settings > Billing > Customer portal): which plan changes, cancellations and payment method updates clients may make.
+- [ ] Configure the Customer Portal in the Stripe dashboard (Settings > Billing > Customer portal): which plan changes, cancellations and payment method updates clients may make. Keep payment method updates on: the billing page's Update payment method button opens that form directly.
+- [ ] To charge sales tax on custom monthly plans: set up Stripe Tax (Settings > Tax: origin address and the states you're registered in), then set `STRIPE_AUTOMATIC_TAX=true` on Vercel. Admin-set amounts are always before tax; until this is on, no tax is added.
+- [ ] Optional: turn on Stripe's invoice and receipt emails (Settings > Billing > Subscriptions and emails) so clients without an account still get their monthly invoices.
 - [ ] Add a webhook endpoint at `https://studioartemis.io/api/stripe/webhook` on API version `2026-10-28.endive`, subscribed to the eight events listed under Stripe above. Set its signing secret as `STRIPE_WEBHOOK_SECRET` on Vercel (Production). Without it, payments and plans never update.
 - [ ] Test the full loop on test keys first: subscribe to a plan from `/portal/billing` with card `4242 4242 4242 4242`, then check the plan appears in the portal and the payment in `/admin`.
 - [ ] Switch to live: put the live secret key in `.env.local` and run `npm run stripe:seed -- --live`. Then set the live `STRIPE_SECRET_KEY` and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` on Vercel, create a second webhook endpoint in live mode (same URL and events) and replace `STRIPE_WEBHOOK_SECRET` with its secret. Repeat the Customer Portal setup in live mode. Redeploy; the Test mode banner disappears.

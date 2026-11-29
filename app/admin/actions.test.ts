@@ -1,10 +1,17 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
-import { changeRequestStatus, createPaymentLink } from "./actions";
+import {
+  changeRequestStatus,
+  createMonthlyPlanLink,
+  createPaymentLink,
+} from "./actions";
 
 const adminRequests = vi.hoisted(() => ({ changeStatus: vi.fn() }));
-const billing = vi.hoisted(() => ({ createRequestPaymentLink: vi.fn() }));
+const billing = vi.hoisted(() => ({
+  createRequestPaymentLink: vi.fn(),
+  createRequestMonthlyPlanLink: vi.fn(),
+}));
 const refresh = vi.hoisted(() => vi.fn());
 const requireAdmin = vi.hoisted(() => vi.fn());
 
@@ -153,6 +160,54 @@ describe("createPaymentLink", () => {
     expect(await createPaymentLink("request-1", form)).toEqual({
       status: "error",
       message: expect.stringMatching(/couldn't create the link/),
+    });
+  });
+});
+
+describe("createMonthlyPlanLink", () => {
+  const form = { amount: "80", description: "Website care" };
+
+  it("creates a monthly plan Checkout for the request at the admin's price", async () => {
+    billing.createRequestMonthlyPlanLink.mockResolvedValue({
+      id: "cs_2",
+      url: "https://checkout.stripe.com/c/pay/cs_2",
+    });
+
+    expect(await createMonthlyPlanLink("request-1", form)).toEqual({
+      status: "success",
+      url: "https://checkout.stripe.com/c/pay/cs_2",
+    });
+    expect(billing.createRequestMonthlyPlanLink).toHaveBeenCalledWith({
+      projectRequestId: "request-1",
+      monthlyAmount: 8000,
+      planName: "Website care",
+    });
+  });
+
+  it("stops at the admin check for everyone else", async () => {
+    requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
+
+    await expect(createMonthlyPlanLink("request-1", form)).rejects.toThrow(
+      "404",
+    );
+    expect(billing.createRequestMonthlyPlanLink).not.toHaveBeenCalled();
+  });
+
+  it("asks for a plan name", async () => {
+    expect(
+      await createMonthlyPlanLink("request-1", { ...form, description: " " }),
+    ).toEqual({ status: "error", message: expect.stringMatching(/Name/) });
+    expect(billing.createRequestMonthlyPlanLink).not.toHaveBeenCalled();
+  });
+
+  it("explains that the request no longer exists", async () => {
+    billing.createRequestMonthlyPlanLink.mockRejectedValue(
+      new ProjectRequestNotFoundError("request-1"),
+    );
+
+    expect(await createMonthlyPlanLink("request-1", form)).toEqual({
+      status: "error",
+      message: expect.stringMatching(/no longer exists/),
     });
   });
 });

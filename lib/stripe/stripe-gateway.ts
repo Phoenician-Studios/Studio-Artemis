@@ -1,6 +1,7 @@
 import "server-only";
 import Stripe from "stripe";
 import { billingCurrency, checkoutLookupKeysFor } from "@/lib/stripe/catalog";
+import { getServerEnv } from "@/lib/env";
 import { getStripe, getStripeWebhookSecret } from "@/lib/stripe/client";
 import {
   CatalogPriceMissingError,
@@ -10,7 +11,8 @@ import {
   billingEventFromStripeEvent,
   type BillingEvent,
 } from "@/lib/stripe/webhook-events";
-import type { SubscriptionPlan } from "@/lib/types/models";
+import type { CatalogPlanId, Invoice, InvoiceStatus } from "@/lib/types/models";
+import { customPlanId } from "@/lib/validation/subscription";
 
 // The slice of the SDK this app uses, so tests can fake it.
 export type StripeApi = {
@@ -20,6 +22,7 @@ export type StripeApi = {
     sessions: Pick<Stripe["checkout"]["sessions"], "list" | "create">;
   };
   subscriptions: Pick<Stripe["subscriptions"], "update">;
+  invoices: Pick<Stripe["invoices"], "list">;
   billingPortal: {
     sessions: Pick<Stripe["billingPortal"]["sessions"], "create">;
   };
@@ -40,7 +43,7 @@ type SubscriptionCheckout = {
   returnUrl: string;
   customerId: string;
   uid: string;
-  plan: SubscriptionPlan;
+  plan: CatalogPlanId;
   // 1 for the client's first purchase of this plan, 2 after that one ended,
   // and so on. Part of the idempotency key, so a repurchase never replays the
   // completed Checkout of an earlier purchase.
@@ -63,7 +66,25 @@ type PaymentCheckout = ReturnUrls & {
   amount: number;
 };
 
-type PortalSession = { customerId: string; returnUrl: string };
+type MonthlyPlanCheckout = ReturnUrls & {
+  customerId: string;
+  // Null when the client has no account yet.
+  uid: string | null;
+  projectRequestId: string;
+  // Shown on Checkout, the client's invoices and the Stripe dashboard.
+  planName: string;
+  // Smallest currency unit (cents), before tax.
+  monthlyAmount: number;
+};
+
+// Opens the Customer Portal on one task instead of its home page.
+export type PortalFlow = "payment_method_update";
+
+type PortalSession = {
+  customerId: string;
+  returnUrl: string;
+  flow?: PortalFlow;
+};
 
 type SubscriptionEnd = { subscriptionId: string; endsAt: Date };
 
@@ -79,7 +100,40 @@ type StripeGatewayDependencies = {
   // Read on use, so a missing secret only breaks the webhook.
   webhookSecret: () => string;
   now: () => Date;
+  // Stripe Tax must be set up in the dashboard before this is turned on, or
+  // Checkout refuses to start.
+  automaticTax: boolean;
 };
+
+// Two years of monthly invoices.
+const invoiceListLimit = 24;
+
+// Drafts can still change, so clients only see invoices Stripe has finalized.
+const listedInvoiceStatuses: readonly InvoiceStatus[] = [
+  "open",
+  "paid",
+  "uncollectible",
+  "void",
+];
+
+type ListedStripeInvoice = Stripe.Invoice & { status: InvoiceStatus };
+
+const isListedInvoice = (
+  invoice: Stripe.Invoice,
+): invoice is ListedStripeInvoice =>
+  listedInvoiceStatuses.some((listed) => listed === invoice.status);
+
+const toInvoice = (invoice: ListedStripeInvoice): Invoice => ({
+  id: invoice.id,
+  number: invoice.number,
+  status: invoice.status,
+  total: invoice.total,
+  currency: invoice.currency,
+  createdAt: new Date(invoice.created * 1000),
+  pdfUrl: invoice.invoice_pdf ?? null,
+  payUrl:
+    invoice.status === "open" ? (invoice.hosted_invoice_url ?? null) : null,
+});
 
 // Stripe's shortest allowed Checkout lifetime, used as the dedupe window.
 const planCheckoutWindowSeconds = 30 * 60;
@@ -117,6 +171,7 @@ export const createStripeGateway = ({
   stripe,
   webhookSecret,
   now,
+  automaticTax,
 }: StripeGatewayDependencies) => {
   const findPriceIds = async (lookupKeys: string[]): Promise<string[]> => {
     const { data: prices } = await stripe.prices.list({
@@ -168,7 +223,7 @@ export const createStripeGateway = ({
 
   const findOpenPlanCheckout = async (
     customerId: string,
-    plan: SubscriptionPlan,
+    plan: CatalogPlanId,
   ) => {
     const { data: openSessions } = await stripe.checkout.sessions.list({
       customer: customerId,
@@ -256,13 +311,89 @@ export const createStripeGateway = ({
     return toCheckoutLink(session);
   };
 
+  // Checkout collects the billing address Stripe Tax needs and saves it on
+  // the customer, so renewals are taxed the same way.
+  const taxParams: Pick<
+    Stripe.Checkout.SessionCreateParams,
+    "automatic_tax" | "customer_update"
+  > = automaticTax
+    ? {
+        automatic_tax: { enabled: true },
+        customer_update: { address: "auto", name: "auto" },
+      }
+    : {};
+
+  // The price is created inline on the subscription, so each client can pay
+  // a different amount without adding to the catalog. Checkout saves the
+  // card as the subscription's default, so later months charge it.
+  const createMonthlyPlanCheckout = async ({
+    customerId,
+    uid,
+    projectRequestId,
+    planName,
+    monthlyAmount,
+    successUrl,
+    cancelUrl,
+  }: MonthlyPlanCheckout): Promise<CheckoutLink> => {
+    const metadata = {
+      ...(uid && { uid }),
+      projectRequestId,
+      plan: customPlanId,
+      planName,
+    };
+    const session = await stripe.checkout.sessions.create({
+      mode: "subscription",
+      customer: customerId,
+      ...(uid && { client_reference_id: uid }),
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: billingCurrency,
+            unit_amount: monthlyAmount,
+            recurring: { interval: "month" },
+            tax_behavior: "exclusive",
+            product_data: { name: planName },
+          },
+        },
+      ],
+      metadata,
+      subscription_data: { metadata },
+      ...taxParams,
+      success_url: successUrl,
+      cancel_url: cancelUrl,
+    });
+    return toCheckoutLink(session);
+  };
+
+  const listInvoices = async (customerId: string): Promise<Invoice[]> => {
+    const { data } = await stripe.invoices.list({
+      customer: customerId,
+      limit: invoiceListLimit,
+    });
+    return data.filter(isListedInvoice).map(toInvoice);
+  };
+
+  const flowData = (
+    flow: PortalFlow,
+    returnUrl: string,
+  ): Stripe.BillingPortal.SessionCreateParams.FlowData => ({
+    type: flow,
+    after_completion: {
+      type: "redirect",
+      redirect: { return_url: returnUrl },
+    },
+  });
+
   const createPortalSession = async ({
     customerId,
     returnUrl,
+    flow,
   }: PortalSession): Promise<string> => {
     const session = await stripe.billingPortal.sessions.create({
       customer: customerId,
       return_url: returnUrl,
+      ...(flow && { flow_data: flowData(flow, returnUrl) }),
     });
     return session.url;
   };
@@ -313,6 +444,8 @@ export const createStripeGateway = ({
     createRequestCustomer,
     createSubscriptionCheckout,
     createPaymentCheckout,
+    createMonthlyPlanCheckout,
+    listInvoices,
     createPortalSession,
     endSubscriptionAt,
     parseWebhookEvent,
@@ -326,4 +459,5 @@ export const getStripeGateway = (): StripeGateway =>
     stripe: getStripe(),
     webhookSecret: getStripeWebhookSecret,
     now: () => new Date(),
+    automaticTax: getServerEnv().STRIPE_AUTOMATIC_TAX,
   });

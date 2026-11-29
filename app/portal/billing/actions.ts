@@ -57,14 +57,25 @@ export const startPlanCheckout = async (
   }
 };
 
-export const openCustomerPortal = async (): Promise<ActionResult> => {
+// redirect() throws to navigate, so it runs outside the try.
+const redirectToPortal = async (
+  openSession: (uid: string) => Promise<string>,
+): Promise<ActionResult> => {
   const user = await requireUser(routes.portalBilling);
 
   let portalUrl: string;
   try {
-    portalUrl = await getBillingService().createPortalSession(user.uid);
+    portalUrl = await openSession(user.uid);
   } catch (error) {
     return failureFor(error);
   }
   redirect(portalUrl);
 };
+
+export const openCustomerPortal = async (): Promise<ActionResult> =>
+  redirectToPortal((uid) => getBillingService().createPortalSession(uid));
+
+export const openPaymentMethodUpdate = async (): Promise<ActionResult> =>
+  redirectToPortal((uid) =>
+    getBillingService().createPaymentMethodSession(uid),
+  );

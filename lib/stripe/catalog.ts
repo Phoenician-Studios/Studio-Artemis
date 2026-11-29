@@ -1,7 +1,8 @@
-import type { SubscriptionPlan } from "@/lib/types/models";
+import type { CatalogPlanId, SubscriptionPlan } from "@/lib/types/models";
 import {
-  subscriptionPlans,
-  toSubscriptionPlan,
+  catalogPlanIds,
+  customPlanId,
+  toCatalogPlanId,
 } from "@/lib/validation/subscription";
 
 // Prices are found by lookup key, never by id, so the same code works against
@@ -31,7 +32,7 @@ export type CatalogPrice = {
   interval: "month";
 };
 
-export const catalogPlans: Record<SubscriptionPlan, CatalogPlan> = {
+export const catalogPlans: Record<CatalogPlanId, CatalogPlan> = {
   care_essential: {
     product: {
       id: "studio_artemis_care_essential",
@@ -87,6 +88,7 @@ export const fixedTermEndFor = (
   plan: SubscriptionPlan,
   billingStart: Date,
 ): Date | undefined => {
+  if (plan === customPlanId) return undefined;
   const { termMonths } = catalogPlans[plan];
   return termMonths === undefined
     ? undefined
@@ -94,7 +96,7 @@ export const fixedTermEndFor = (
 };
 
 // The monthly price's lookup key is the plan id itself.
-const priceForPlan = (plan: SubscriptionPlan): CatalogPrice => {
+const priceForPlan = (plan: CatalogPlanId): CatalogPrice => {
   const { product, monthlyAmount } = catalogPlans[plan];
   return {
     lookupKey: plan,
@@ -105,12 +107,12 @@ const priceForPlan = (plan: SubscriptionPlan): CatalogPrice => {
 };
 
 export const catalogPrices: readonly CatalogPrice[] =
-  subscriptionPlans.map(priceForPlan);
+  catalogPlanIds.map(priceForPlan);
 
-export const checkoutLookupKeysFor = (plan: SubscriptionPlan): string[] => [
+export const checkoutLookupKeysFor = (plan: CatalogPlanId): string[] => [
   priceForPlan(plan).lookupKey,
 ];
 
 export const planForLookupKey = (
   lookupKey: string | null,
-): SubscriptionPlan | undefined => toSubscriptionPlan(lookupKey);
+): CatalogPlanId | undefined => toCatalogPlanId(lookupKey);

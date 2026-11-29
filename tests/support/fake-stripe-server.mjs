@@ -1,6 +1,6 @@
 // A stand-in for api.stripe.com during Playwright runs, so admin payment
-// links and plan Checkout work without a Stripe account or network access. It
-// answers only the calls those two flows make.
+// links, plan Checkout, invoices and the Customer Portal work without a Stripe
+// account or network access. It answers only the calls those flows make.
 import { createServer } from "node:http";
 
 const port = Number(process.env.FAKE_STRIPE_PORT ?? 12111);
@@ -19,6 +19,19 @@ const lookupKeysIn = (searchParams) =>
     .filter(([name]) => name.startsWith("lookup_keys["))
     .map(([, value]) => value);
 
+// Every billed e2e client sees the same invoice, so specs can find it by number.
+const e2eInvoice = {
+  id: "in_e2e_1",
+  object: "invoice",
+  number: "E2E-0001",
+  status: "paid",
+  total: 8000,
+  currency: "usd",
+  created: 1_793_491_200,
+  invoice_pdf: "https://pay.stripe.com/invoice/in_e2e_1/pdf",
+  hosted_invoice_url: "https://invoice.stripe.com/i/in_e2e_1",
+};
+
 const routes = {
   "GET /v1/prices": (url) =>
     list(
@@ -34,6 +47,17 @@ const routes = {
     id: `cus_e2e_${nextId++}`,
     object: "customer",
   }),
+  "GET /v1/invoices": () => list([e2eInvoice]),
+  // Echoes the requested flow in the URL, so a spec can see the deep link.
+  "POST /v1/billing_portal/sessions": (url, body) => {
+    const flow = body.get("flow_data[type]");
+    const query = flow ? `?${new URLSearchParams({ flow })}` : "";
+    return {
+      id: `bps_e2e_${nextId++}`,
+      object: "billing_portal.session",
+      url: `https://billing.stripe.com/p/session/e2e${query}`,
+    };
+  },
   "POST /v1/checkout/sessions": () => {
     const id = `cs_test_e2e_${nextId++}`;
     return {
@@ -49,10 +73,15 @@ createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://localhost");
   const path = url.pathname;
   const route = routes[`${request.method} ${path}`];
-  // Drain the form-encoded body; the stand-in doesn't need it.
-  request.resume();
+  // The SDK sends form-encoded bodies.
+  let rawBody = "";
+  request.setEncoding("utf8");
+  request.on("data", (chunk) => {
+    rawBody += chunk;
+  });
   request.on("end", () => {
-    if (route) return respond(response, 200, route(url));
+    const body = new URLSearchParams(rawBody);
+    if (route) return respond(response, 200, route(url, body));
     if (path === "/health") return respond(response, 200, { ok: true });
     respond(response, 404, {
       error: { type: "invalid_request_error", message: `No fake for ${path}` },

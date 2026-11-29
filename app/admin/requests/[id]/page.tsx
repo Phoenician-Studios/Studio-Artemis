@@ -1,7 +1,12 @@
 import { notFound } from "next/navigation";
-import { changeRequestStatus, createPaymentLink } from "@/app/admin/actions";
+import {
+  changeRequestStatus,
+  createMonthlyPlanLink,
+  createPaymentLink,
+} from "@/app/admin/actions";
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminSection } from "@/components/admin/admin-section";
+import { MonthlyPlanDialog } from "@/components/admin/monthly-plan-dialog";
 import { PaymentLinkDialog } from "@/components/admin/payment-link-dialog";
 import { RequestPayments } from "@/components/admin/request-payments";
 import { RequestStatusSelect } from "@/components/admin/request-status-select";
@@ -55,10 +60,16 @@ const AdminRequestPage = async ({
       <AdminSection
         title="Payments"
         actions={
-          <PaymentLinkDialog
-            clientName={request.name}
-            onCreate={createPaymentLink.bind(null, request.id)}
-          />
+          <div className="flex flex-wrap gap-3">
+            <MonthlyPlanDialog
+              clientName={request.name}
+              onCreate={createMonthlyPlanLink.bind(null, request.id)}
+            />
+            <PaymentLinkDialog
+              clientName={request.name}
+              onCreate={createPaymentLink.bind(null, request.id)}
+            />
+          </div>
         }
       >
         <RequestPayments payments={payments} />

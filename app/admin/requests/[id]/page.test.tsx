@@ -20,6 +20,7 @@ vi.mock("@/lib/auth/current-user", () => ({ requireAdmin }));
 vi.mock("@/app/admin/actions", () => ({
   changeRequestStatus: vi.fn(),
   createPaymentLink: vi.fn(),
+  createMonthlyPlanLink: vi.fn(),
 }));
 vi.mock("@/lib/services/admin-request-service", () => ({
   getAdminRequestService: () => adminRequests,
@@ -63,6 +64,9 @@ describe("AdminRequestPage", () => {
     expect(screen.getByText("Project deposit (50%)")).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Request payment" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Set up monthly plan" }),
     ).toBeVisible();
     expect(screen.getByRole("link", { name: "All requests" })).toHaveAttribute(
       "href",

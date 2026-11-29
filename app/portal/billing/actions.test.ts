@@ -1,10 +1,15 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { openCustomerPortal, startPlanCheckout } from "./actions";
+import {
+  openCustomerPortal,
+  openPaymentMethodUpdate,
+  startPlanCheckout,
+} from "./actions";
 
 const billing = vi.hoisted(() => ({
   startPlanCheckout: vi.fn(),
   createPortalSession: vi.fn(),
+  createPaymentMethodSession: vi.fn(),
 }));
 const redirect = vi.hoisted(() =>
   vi.fn((url: string) => {
@@ -97,6 +102,32 @@ describe("openCustomerPortal", () => {
     billing.createPortalSession.mockRejectedValue(new NoBillingAccountError());
 
     expect(await openCustomerPortal()).toEqual({
+      status: "error",
+      message: expect.stringMatching(/first payment/),
+    });
+  });
+});
+
+describe("openPaymentMethodUpdate", () => {
+  it("sends the client straight to Stripe's payment method form", async () => {
+    billing.createPaymentMethodSession.mockResolvedValue(
+      "https://billing.stripe.com/p/2",
+    );
+
+    await expect(openPaymentMethodUpdate()).rejects.toThrow(
+      "NEXT_REDIRECT https://billing.stripe.com/p/2",
+    );
+    expect(billing.createPaymentMethodSession).toHaveBeenCalledWith(
+      "client-uid",
+    );
+  });
+
+  it("explains there is no card on file before the first payment", async () => {
+    billing.createPaymentMethodSession.mockRejectedValue(
+      new NoBillingAccountError(),
+    );
+
+    expect(await openPaymentMethodUpdate()).toEqual({
       status: "error",
       message: expect.stringMatching(/first payment/),
     });

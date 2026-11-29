@@ -11,7 +11,12 @@ import {
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import type { ActionResult } from "@/lib/types/action-result";
 import { requestIdSchema, requestStatusSchema } from "@/lib/validation/admin";
-import { paymentLinkSchema } from "@/lib/validation/billing";
+import {
+  monthlyPlanLinkSchema,
+  paymentLinkSchema,
+  type CheckoutLinkForm,
+  type CheckoutLinkSchema,
+} from "@/lib/validation/billing";
 
 const invalidRequestMessage = "That request or status isn't valid.";
 const missingRequestMessage = "This request no longer exists.";
@@ -57,14 +62,23 @@ export const changeRequestStatus = async (
   return { status: "success" };
 };
 
-export const createPaymentLink = async (
-  requestId: unknown,
-  form: unknown,
-): Promise<ActionResult<{ url: string }>> => {
+type CheckoutLinkRequest = {
+  requestId: unknown;
+  form: unknown;
+  schema: CheckoutLinkSchema;
+  create: (projectRequestId: string, form: CheckoutLinkForm) => Promise<string>;
+};
+
+const createCheckoutLink = async ({
+  requestId,
+  form,
+  schema,
+  create,
+}: CheckoutLinkRequest): Promise<ActionResult<{ url: string }>> => {
   await requireAdmin(routes.admin);
   const parsedId = requestIdSchema.safeParse(requestId);
   if (!parsedId.success) return failure(invalidRequestMessage);
-  const parsedForm = paymentLinkSchema.safeParse(form);
+  const parsedForm = schema.safeParse(form);
   if (!parsedForm.success) {
     return failure(
       parsedForm.error.issues[0]?.message ?? invalidRequestMessage,
@@ -73,13 +87,43 @@ export const createPaymentLink = async (
 
   let url: string;
   try {
-    ({ url } = await getBillingService().createRequestPaymentLink({
-      projectRequestId: parsedId.data,
-      ...parsedForm.data,
-    }));
+    url = await create(parsedId.data, parsedForm.data);
   } catch (error) {
     return failureFor(error, paymentFailedMessage);
   }
   refresh();
   return { status: "success", url };
 };
+
+export const createPaymentLink = async (requestId: unknown, form: unknown) =>
+  createCheckoutLink({
+    requestId,
+    form,
+    schema: paymentLinkSchema,
+    create: async (projectRequestId, payment) => {
+      const { url } = await getBillingService().createRequestPaymentLink({
+        projectRequestId,
+        ...payment,
+      });
+      return url;
+    },
+  });
+
+// Starts a subscription at a price the admin sets for this one client.
+export const createMonthlyPlanLink = async (
+  requestId: unknown,
+  form: unknown,
+) =>
+  createCheckoutLink({
+    requestId,
+    form,
+    schema: monthlyPlanLinkSchema,
+    create: async (projectRequestId, { amount, description }) => {
+      const { url } = await getBillingService().createRequestMonthlyPlanLink({
+        projectRequestId,
+        monthlyAmount: amount,
+        planName: description,
+      });
+      return url;
+    },
+  });
