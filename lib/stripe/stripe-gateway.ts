@@ -9,6 +9,7 @@ import {
 } from "@/lib/stripe/errors";
 import {
   billingEventFromStripeEvent,
+  billingEventFromSubscription,
   type BillingEvent,
 } from "@/lib/stripe/webhook-events";
 import type {
@@ -26,7 +27,7 @@ export type StripeApi = {
   checkout: {
     sessions: Pick<Stripe["checkout"]["sessions"], "list" | "create">;
   };
-  subscriptions: Pick<Stripe["subscriptions"], "update">;
+  subscriptions: Pick<Stripe["subscriptions"], "update" | "retrieve" | "list">;
   invoices: Pick<Stripe["invoices"], "list">;
   billingPortal: {
     sessions: Pick<Stripe["billingPortal"]["sessions"], "create">;
@@ -82,6 +83,12 @@ type MonthlyPlanCheckout = ReturnUrls & {
   monthlyAmount: number;
 };
 
+export type MonthlyPlanAmountChange = {
+  subscriptionId: string;
+  // Smallest currency unit (cents), before tax.
+  monthlyAmount: number;
+};
+
 // Opens the Customer Portal on one task instead of its home page.
 export type PortalFlow = "payment_method_update";
 
@@ -92,6 +99,19 @@ type PortalSession = {
 };
 
 type SubscriptionEnd = { subscriptionId: string; endsAt: Date };
+
+export type SubscriptionBillingEvent = Extract<
+  BillingEvent,
+  { kind: "subscription" }
+>;
+
+const isCustomPlanEvent = (
+  event: BillingEvent,
+): event is SubscriptionBillingEvent =>
+  event.kind === "subscription" && event.subscription.plan === customPlanId;
+
+// Stripe's page maximum, so a backfill makes as few calls as it can.
+const subscriptionPageSize = 100;
 
 export type ParsedWebhookEvent = {
   id: string;
@@ -373,6 +393,80 @@ export const createStripeGateway = ({
     return toCheckoutLink(session);
   };
 
+  const findCustomPlanItem = async (subscriptionId: string) => {
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    const [item] = subscription.items.data;
+    if (!item) {
+      throw new Error(`Subscription ${subscriptionId} has no price to change.`);
+    }
+    const { product } = item.price;
+    return {
+      itemId: item.id,
+      priceId: item.price.id,
+      productId: typeof product === "string" ? product : product.id,
+      currentAmount: item.price.unit_amount,
+    };
+  };
+
+  // Swaps in a new monthly price on the same product, so invoices keep the
+  // plan's name. No proration: the client has paid for the current month,
+  // and the new amount applies from the next renewal.
+  const changeMonthlyPlanAmount = async ({
+    subscriptionId,
+    monthlyAmount,
+  }: MonthlyPlanAmountChange): Promise<void> => {
+    const { itemId, priceId, productId, currentAmount } =
+      await findCustomPlanItem(subscriptionId);
+    // Already applied, for example by an earlier attempt whose response was
+    // lost: another update would only add an unused price.
+    if (currentAmount === monthlyAmount) return;
+    await stripe.subscriptions.update(
+      subscriptionId,
+      {
+        items: [
+          {
+            id: itemId,
+            price_data: {
+              currency: billingCurrency,
+              product: productId,
+              unit_amount: monthlyAmount,
+              recurring: { interval: "month" },
+              tax_behavior: "exclusive",
+            },
+          },
+        ],
+        proration_behavior: "none",
+      },
+      // Keyed on the current price too, so changing back to an earlier amount
+      // isn't swallowed as a replay of that earlier change.
+      { idempotencyKey: `plan-amount-${itemId}-${priceId}-${monthlyAmount}` },
+    );
+  };
+
+  // Every custom plan Stripe holds, mapped like its webhook events, so plans
+  // the app never stored can be backfilled.
+  const listCustomPlanEvents = async (): Promise<
+    SubscriptionBillingEvent[]
+  > => {
+    const events: SubscriptionBillingEvent[] = [];
+    let startingAfter: string | undefined;
+    for (;;) {
+      const page = await stripe.subscriptions.list({
+        status: "all",
+        limit: subscriptionPageSize,
+        ...(startingAfter && { starting_after: startingAfter }),
+      });
+      events.push(
+        ...page.data
+          .map(billingEventFromSubscription)
+          .filter(isCustomPlanEvent),
+      );
+      const last = page.data.at(-1);
+      if (!page.has_more || !last) return events;
+      startingAfter = last.id;
+    }
+  };
+
   // Unpaid invoices are fetched on their own, so one older than the recent
   // page still shows with its Pay link.
   const listInvoices = async (customerId: string): Promise<InvoiceHistory> => {
@@ -465,6 +559,8 @@ export const createStripeGateway = ({
     createSubscriptionCheckout,
     createPaymentCheckout,
     createMonthlyPlanCheckout,
+    changeMonthlyPlanAmount,
+    listCustomPlanEvents,
     listInvoices,
     createPortalSession,
     endSubscriptionAt,

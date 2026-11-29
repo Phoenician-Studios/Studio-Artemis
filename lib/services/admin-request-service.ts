@@ -8,11 +8,16 @@ import {
   createProjectRequestsRepository,
   type ProjectRequestsRepository,
 } from "@/lib/repositories/project-requests-repository";
+import {
+  createSubscriptionsRepository,
+  type SubscriptionsRepository,
+} from "@/lib/repositories/subscriptions-repository";
 import { findProjectRequestOrThrow } from "@/lib/services/project-request-errors";
 import type {
   Payment,
   ProjectRequest,
   ProjectRequestStatus,
+  Subscription,
 } from "@/lib/types/models";
 
 type AdminRequestServiceDependencies = {
@@ -21,17 +26,21 @@ type AdminRequestServiceDependencies = {
     "listAll" | "listByStatus" | "findById" | "updateStatus"
   >;
   payments: Pick<PaymentsRepository, "listByProjectRequestId">;
+  subscriptions: Pick<SubscriptionsRepository, "listByProjectRequestId">;
 };
 
 export type RequestDetail = {
   request: ProjectRequest;
   payments: Payment[];
+  // Custom monthly plans set up from this request.
+  plans: Subscription[];
 };
 
 // Callers must have checked the admin claim; nothing here is scoped to a user.
 export const createAdminRequestService = ({
   projectRequests,
   payments,
+  subscriptions,
 }: AdminRequestServiceDependencies) => {
   const findRequest = (id: string) =>
     findProjectRequestOrThrow(projectRequests, id);
@@ -40,11 +49,12 @@ export const createAdminRequestService = ({
     status ? projectRequests.listByStatus(status) : projectRequests.listAll();
 
   const getRequestDetail = async (id: string): Promise<RequestDetail> => {
-    const [request, requestPayments] = await Promise.all([
+    const [request, requestPayments, plans] = await Promise.all([
       findRequest(id),
       payments.listByProjectRequestId(id),
+      subscriptions.listByProjectRequestId(id),
     ]);
-    return { request, payments: requestPayments };
+    return { request, payments: requestPayments, plans };
   };
 
   const changeStatus = async (id: string, status: ProjectRequestStatus) => {
@@ -62,5 +72,6 @@ export const getAdminRequestService = (): AdminRequestService => {
   return createAdminRequestService({
     projectRequests: createProjectRequestsRepository(db),
     payments: createPaymentsRepository(db),
+    subscriptions: createSubscriptionsRepository(db),
   });
 };

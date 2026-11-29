@@ -20,8 +20,7 @@ export const RequestPayments = ({ payments }: RequestPaymentsProps) => {
   if (payments.length === 0) {
     return (
       <p className="text-muted-foreground">
-        No payments requested yet. Request the deposit once the quote is agreed,
-        or set up a monthly plan.
+        No payments requested yet. Request the deposit once the quote is agreed.
       </p>
     );
   }

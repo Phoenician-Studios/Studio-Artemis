@@ -4,6 +4,7 @@ import {
   demoRequestStatusLabel,
   type DemoGrantState,
 } from "@/lib/content/demo-access";
+import { subscriptionStatusDisplay } from "@/lib/content/portal-statuses";
 import { callStatusLabel } from "@/lib/content/receptionist-demo";
 import {
   paymentStatusLabel,
@@ -14,6 +15,7 @@ import type {
   PaymentStatus,
   ProjectRequestStatus,
   ReceptionistCallStatus,
+  SubscriptionStatus,
 } from "@/lib/types/models";
 
 type BadgeVariant = "default" | "secondary" | "destructive" | "outline";
@@ -89,5 +91,23 @@ const demoGrantStateVariants: Record<DemoGrantState, BadgeVariant> = {
 export const DemoGrantStateBadge = ({ state }: { state: DemoGrantState }) => (
   <Badge variant={demoGrantStateVariants[state]}>
     {demoGrantStateLabel(state)}
+  </Badge>
+);
+
+// Mint for a plan that is billing; red for one Stripe can't collect.
+const planStatusVariants: Record<SubscriptionStatus, BadgeVariant> = {
+  incomplete: "secondary",
+  incomplete_expired: "outline",
+  trialing: "default",
+  active: "default",
+  past_due: "destructive",
+  canceled: "outline",
+  unpaid: "destructive",
+  paused: "outline",
+};
+
+export const PlanStatusBadge = ({ status }: { status: SubscriptionStatus }) => (
+  <Badge variant={planStatusVariants[status]}>
+    {subscriptionStatusDisplay[status].label}
   </Badge>
 );

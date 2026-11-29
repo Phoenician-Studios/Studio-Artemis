@@ -71,6 +71,7 @@ npm run stripe:seed             # test account (refuses live keys)
 
 ```bash
 npm run stripe:seed -- --live   # live account (refuses test keys)
+npm run stripe:sync-plans       # store custom monthly plans Stripe holds (one-off backfill)
 ```
 
 The webhook handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `invoice.paid`, `invoice.payment_failed` and `customer.subscription.created|updated|deleted`, idempotently by event id. The app uses Stripe API version `2026-10-28.endive`.

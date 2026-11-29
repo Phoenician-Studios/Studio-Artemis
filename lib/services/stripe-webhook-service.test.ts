@@ -67,6 +67,11 @@ const setup = ({
     stripe: {
       parseWebhookEvent: vi.fn(() => nextEvent),
       endSubscriptionAt: vi.fn(async () => undefined),
+      listCustomPlanEvents: vi.fn(
+        async (): Promise<
+          Extract<BillingEvent, { kind: "subscription" }>[]
+        > => [],
+      ),
     },
     payments: inMemory(payments),
     subscriptions: inMemory(subscriptions),
@@ -100,7 +105,7 @@ const setup = ({
     nextEvent = { id, type: "test.event", createdAt, billingEvent };
     return service.handleEvent("{}", "t=1,v1=signature");
   };
-  return { deps, deliver };
+  return { deps, deliver, service };
 };
 
 let context: ReturnType<typeof setup>;
@@ -159,6 +164,25 @@ describe("fixed-term plans", () => {
 });
 
 describe("custom plans", () => {
+  it("keeps a guest's plan on its project request so the admin can manage it", async () => {
+    await context.deliver({
+      kind: "subscription",
+      subscription: {
+        ...subscription,
+        plan: "custom",
+        name: "Website care",
+        projectRequestId: "request-1",
+      },
+      billingCycle,
+      owner: { uid: null, customerId: "cus_guest" },
+    });
+
+    expect(context.deps.subscriptions.store.get("sub_1")).toMatchObject({
+      uid: null,
+      projectRequestId: "request-1",
+    });
+  });
+
   it("records the admin-priced plan for its owner and leaves it open-ended", async () => {
     const customPlan = {
       ...subscription,
@@ -408,5 +432,33 @@ describe("handleEvent", () => {
     expect(context.deps.subscriptions.store.get("sub_1")?.status).toBe(
       "past_due",
     );
+  });
+});
+
+describe("syncCustomPlans", () => {
+  it("stores every custom plan Stripe holds, guests' included", async () => {
+    const guestPlan = {
+      ...subscription,
+      id: "sub_guest",
+      stripeSubscriptionId: "sub_guest",
+      plan: "custom" as const,
+      name: "Website care",
+      projectRequestId: "request-1",
+    };
+    context.deps.stripe.listCustomPlanEvents.mockResolvedValue([
+      {
+        kind: "subscription",
+        subscription: guestPlan,
+        billingCycle,
+        owner: { uid: null, customerId: "cus_guest" },
+      },
+    ]);
+
+    expect(await context.service.syncCustomPlans()).toEqual({ synced: 1 });
+    expect(context.deps.subscriptions.store.get("sub_guest")).toEqual({
+      ...guestPlan,
+      uid: null,
+      lastEventAt: processedAt,
+    });
   });
 });

@@ -21,6 +21,7 @@ vi.mock("@/app/admin/actions", () => ({
   changeRequestStatus: vi.fn(),
   createPaymentLink: vi.fn(),
   createMonthlyPlanLink: vi.fn(),
+  changeMonthlyPlanAmount: vi.fn(),
 }));
 vi.mock("@/lib/services/admin-request-service", () => ({
   getAdminRequestService: () => adminRequests,
@@ -40,6 +41,7 @@ beforeEach(() => {
   adminRequests.getRequestDetail.mockResolvedValue({
     request: buildProjectRequest({ status: "quoted" }),
     payments: [buildRequestPayment()],
+    plans: [],
   });
 });
 
@@ -67,6 +69,9 @@ describe("AdminRequestPage", () => {
     ).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Set up monthly plan" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Monthly plans" }),
     ).toBeVisible();
     expect(screen.getByRole("link", { name: "All requests" })).toHaveAttribute(
       "href",

@@ -115,6 +115,14 @@ describe.each(["projectRequests", "payments", "subscriptions"])(
       await assertFails(asAnonymous().collection(collectionName).get());
     });
 
+    it("shows a document without an owner, like a guest's, only to admins", async () => {
+      const guestPath = `${collectionName}/guest`;
+      await seed(guestPath, { uid: null });
+
+      await assertFails(asOwner().doc(guestPath).get());
+      await assertSucceeds(asAdmin().doc(guestPath).get());
+    });
+
     it("lets an admin read and list every document", async () => {
       await assertSucceeds(asAdmin().doc(otherPath).get());
       await assertSucceeds(asAdmin().collection(collectionName).get());

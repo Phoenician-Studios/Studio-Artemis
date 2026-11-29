@@ -10,4 +10,9 @@ export const requestStatusFilterSchema = requestStatusSchema
   .catch(undefined);
 
 // An id from the URL becomes a document path, so it must be a valid one.
-export const requestIdSchema = z.string().refine(isDocumentId);
+const documentIdSchema = z.string().refine(isDocumentId);
+
+export const requestIdSchema = documentIdSchema;
+
+// Subscriptions are keyed by their Stripe id.
+export const subscriptionIdSchema = documentIdSchema;

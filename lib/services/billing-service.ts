@@ -26,6 +26,7 @@ import {
   getStripeGateway,
   type CheckoutLink,
   type EmbeddedCheckout,
+  type MonthlyPlanAmountChange,
   type PortalFlow,
   type StripeGateway,
 } from "@/lib/stripe/stripe-gateway";
@@ -52,6 +53,20 @@ export class AlreadySubscribedError extends Error {
   }
 }
 
+export class CustomPlanNotFoundError extends Error {
+  constructor(subscriptionId: string) {
+    super(`No custom monthly plan ${subscriptionId}.`);
+    this.name = "CustomPlanNotFoundError";
+  }
+}
+
+export class CustomPlanEndedError extends Error {
+  constructor(subscriptionId: string) {
+    super(`Monthly plan ${subscriptionId} has ended.`);
+    this.name = "CustomPlanEndedError";
+  }
+}
+
 export class NoBillingAccountError extends Error {
   constructor() {
     super("The client has no Stripe customer yet.");
@@ -75,11 +90,12 @@ type BillingServiceDependencies = {
     | "createSubscriptionCheckout"
     | "createPaymentCheckout"
     | "createMonthlyPlanCheckout"
+    | "changeMonthlyPlanAmount"
     | "listInvoices"
     | "createPortalSession"
   >;
   users: Pick<UsersRepository, "findById" | "setStripeCustomerId">;
-  subscriptions: Pick<SubscriptionsRepository, "listByUid">;
+  subscriptions: Pick<SubscriptionsRepository, "listByUid" | "findById">;
   projectRequests: Pick<
     ProjectRequestsRepository,
     "findById" | "setStripeCustomerId"
@@ -262,6 +278,25 @@ export const createBillingService = ({
     });
   };
 
+  // Catalog prices are the same for everyone, so only custom plans change.
+  // The stored amount updates when the webhook reports the new price.
+  const changeCustomPlanAmount = async ({
+    subscriptionId,
+    monthlyAmount,
+  }: MonthlyPlanAmountChange): Promise<void> => {
+    const plan = await subscriptions.findById(subscriptionId);
+    if (plan?.plan !== "custom") {
+      throw new CustomPlanNotFoundError(subscriptionId);
+    }
+    if (isSubscriptionEnded(plan.status)) {
+      throw new CustomPlanEndedError(subscriptionId);
+    }
+    await stripe.changeMonthlyPlanAmount({
+      subscriptionId: plan.stripeSubscriptionId,
+      monthlyAmount,
+    });
+  };
+
   // A client who has never paid has no Stripe customer, so no invoices.
   const listInvoices = async (uid: string): Promise<InvoiceHistory> => {
     const { stripeCustomerId } = await findProfile(uid);
@@ -291,6 +326,7 @@ export const createBillingService = ({
     startPlanCheckout,
     createRequestPaymentLink,
     createRequestMonthlyPlanLink,
+    changeCustomPlanAmount,
     listInvoices,
     createPortalSession,
     createPaymentMethodSession,

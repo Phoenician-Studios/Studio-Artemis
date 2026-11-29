@@ -331,6 +331,7 @@ describe("billingEventFromSubscription", () => {
       stripeSubscriptionId: "sub_123",
       plan: "custom",
       name: "Website care",
+      projectRequestId: "request-1",
       status: "active",
       currentPeriodEnd: createdAt,
       monthlyAmount: 8000,

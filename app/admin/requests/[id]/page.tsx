@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import {
+  changeMonthlyPlanAmount,
   changeRequestStatus,
   createMonthlyPlanLink,
   createPaymentLink,
@@ -9,6 +10,7 @@ import { AdminSection } from "@/components/admin/admin-section";
 import { MonthlyPlanDialog } from "@/components/admin/monthly-plan-dialog";
 import { PaymentLinkDialog } from "@/components/admin/payment-link-dialog";
 import { RequestPayments } from "@/components/admin/request-payments";
+import { RequestPlans } from "@/components/admin/request-plans";
 import { RequestStatusSelect } from "@/components/admin/request-status-select";
 import { RequestSummary } from "@/components/admin/request-summary";
 import { requireAdmin } from "@/lib/auth/current-user";
@@ -40,7 +42,7 @@ const AdminRequestPage = async ({
 }: PageProps<"/admin/requests/[id]">) => {
   const { id } = await params;
   await requireAdmin(adminRequestHref(id));
-  const { request, payments } = await findRequestDetail(id);
+  const { request, payments, plans } = await findRequestDetail(id);
 
   return (
     <AdminPage
@@ -60,19 +62,29 @@ const AdminRequestPage = async ({
       <AdminSection
         title="Payments"
         actions={
-          <div className="flex flex-wrap gap-3">
-            <MonthlyPlanDialog
-              clientName={request.name}
-              onCreate={createMonthlyPlanLink.bind(null, request.id)}
-            />
-            <PaymentLinkDialog
-              clientName={request.name}
-              onCreate={createPaymentLink.bind(null, request.id)}
-            />
-          </div>
+          <PaymentLinkDialog
+            clientName={request.name}
+            onCreate={createPaymentLink.bind(null, request.id)}
+          />
         }
       >
         <RequestPayments payments={payments} />
+      </AdminSection>
+      <AdminSection
+        title="Monthly plans"
+        actions={
+          <MonthlyPlanDialog
+            clientName={request.name}
+            onCreate={createMonthlyPlanLink.bind(null, request.id)}
+          />
+        }
+      >
+        <RequestPlans
+          plans={plans}
+          changeAmountFor={(planId) =>
+            changeMonthlyPlanAmount.bind(null, planId)
+          }
+        />
       </AdminSection>
     </AdminPage>
   );

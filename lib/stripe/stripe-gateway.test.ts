@@ -31,7 +31,25 @@ const fakeStripe = () => ({
       }),
     },
   },
-  subscriptions: { update: vi.fn().mockResolvedValue({ id: "sub_1" }) },
+  subscriptions: {
+    update: vi.fn().mockResolvedValue({ id: "sub_1" }),
+    list: vi.fn().mockResolvedValue({ data: [], has_more: false }),
+    retrieve: vi.fn().mockResolvedValue({
+      id: "sub_1",
+      items: {
+        data: [
+          {
+            id: "si_1",
+            price: {
+              id: "price_old",
+              product: "prod_website_care",
+              unit_amount: 8000,
+            },
+          },
+        ],
+      },
+    }),
+  },
   invoices: {
     list: vi.fn().mockResolvedValue({
       data: [
@@ -399,6 +417,135 @@ describe("createMonthlyPlanCheckout", () => {
         customer_update: { address: "auto", name: "auto" },
       }),
     );
+  });
+});
+
+describe("changeMonthlyPlanAmount", () => {
+  it("bills the new amount from the next renewal on the same product", async () => {
+    await gateway.changeMonthlyPlanAmount({
+      subscriptionId: "sub_1",
+      monthlyAmount: 9500,
+    });
+
+    expect(stripe.subscriptions.update).toHaveBeenCalledWith(
+      "sub_1",
+      {
+        items: [
+          {
+            id: "si_1",
+            price_data: {
+              currency: "usd",
+              product: "prod_website_care",
+              unit_amount: 9500,
+              recurring: { interval: "month" },
+              tax_behavior: "exclusive",
+            },
+          },
+        ],
+        // The client has paid for this month; the new price starts next one.
+        proration_behavior: "none",
+      },
+      { idempotencyKey: "plan-amount-si_1-price_old-9500" },
+    );
+  });
+
+  it("does nothing when the plan already has the amount, so a retry adds no price", async () => {
+    // A retry after Stripe applied the change but the response was lost.
+    stripe.subscriptions.retrieve.mockResolvedValue({
+      id: "sub_1",
+      items: {
+        data: [
+          {
+            id: "si_1",
+            price: {
+              id: "price_new",
+              product: "prod_website_care",
+              unit_amount: 9500,
+            },
+          },
+        ],
+      },
+    });
+
+    await gateway.changeMonthlyPlanAmount({
+      subscriptionId: "sub_1",
+      monthlyAmount: 9500,
+    });
+
+    expect(stripe.subscriptions.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a subscription without a monthly price to change", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue({
+      id: "sub_1",
+      items: { data: [] },
+    });
+
+    await expect(
+      gateway.changeMonthlyPlanAmount({
+        subscriptionId: "sub_1",
+        monthlyAmount: 9500,
+      }),
+    ).rejects.toThrow("sub_1");
+    expect(stripe.subscriptions.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("listCustomPlanEvents", () => {
+  const stripeSubscription = (id: string, plan: string) => ({
+    id,
+    status: "active",
+    metadata: { plan, planName: "Website care", projectRequestId: "request-1" },
+    customer: "cus_1",
+    billing_cycle_anchor: 1_775_000_000,
+    cancel_at: null,
+    items: {
+      data: [
+        {
+          current_period_end: 1_777_600_000,
+          price: {
+            lookup_key: plan === "custom" ? null : plan,
+            unit_amount: 8000,
+          },
+        },
+      ],
+    },
+  });
+
+  it("pages through every subscription and keeps only custom plans", async () => {
+    stripe.subscriptions.list
+      .mockResolvedValueOnce({
+        data: [
+          stripeSubscription("sub_custom_1", "custom"),
+          stripeSubscription("sub_catalog", "care_pro"),
+        ],
+        has_more: true,
+      })
+      .mockResolvedValueOnce({
+        data: [stripeSubscription("sub_custom_2", "custom")],
+        has_more: false,
+      });
+
+    const events = await gateway.listCustomPlanEvents();
+
+    expect(stripe.subscriptions.list).toHaveBeenNthCalledWith(1, {
+      status: "all",
+      limit: 100,
+    });
+    expect(stripe.subscriptions.list).toHaveBeenNthCalledWith(2, {
+      status: "all",
+      limit: 100,
+      starting_after: "sub_catalog",
+    });
+    expect(events.map(({ subscription }) => subscription.id)).toEqual([
+      "sub_custom_1",
+      "sub_custom_2",
+    ]);
+    expect(events[0]?.subscription).toMatchObject({
+      plan: "custom",
+      name: "Website care",
+      projectRequestId: "request-1",
+    });
   });
 });
 

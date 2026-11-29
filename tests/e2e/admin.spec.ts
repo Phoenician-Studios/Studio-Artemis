@@ -3,6 +3,7 @@ import { adminRequestHref } from "@/lib/routes";
 import { newAccount, signIn, signUp, uniqueSuffix } from "./support/accounts";
 import {
   createAdminAccount,
+  seedGuestCustomPlan,
   seedGuestProjectRequest,
 } from "./support/emulators";
 
@@ -98,5 +99,31 @@ test.describe("an admin", () => {
     await expect(page.getByLabel("Checkout link")).toHaveValue(
       /^https:\/\/checkout\.stripe\.com\/c\/pay\/cs_test_e2e_\d+$/,
     );
+  });
+
+  test("changes the amount of a client's monthly plan", async ({ page }) => {
+    const admin = newAccount("Studio Owner");
+    await createAdminAccount(admin);
+    const suffix = uniqueSuffix();
+    const client = {
+      id: `e2e-request-${suffix}`,
+      name: `Grace ${suffix}`,
+      email: `grace-${suffix}@example.com`,
+    };
+    await seedGuestProjectRequest(client);
+    await seedGuestCustomPlan(client.id);
+
+    await signIn(page, admin, adminRequestHref(client.id));
+    const plan = page.getByRole("row", { name: /Website care/ });
+    await expect(plan).toContainText("$80/mo");
+    await expect(plan).toContainText("Active");
+
+    await plan
+      .getByRole("button", { name: "Change amount of Website care" })
+      .click();
+    await page.getByLabel("New monthly amount (USD, before tax)").fill("95");
+    await page.getByRole("button", { name: "Change amount" }).click();
+
+    await expect(page.getByRole("status")).toContainText("Saved");
   });
 });

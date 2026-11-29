@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import {
+  changeMonthlyPlanAmount,
   changeRequestStatus,
   createMonthlyPlanLink,
   createPaymentLink,
@@ -11,6 +12,7 @@ const adminRequests = vi.hoisted(() => ({ changeStatus: vi.fn() }));
 const billing = vi.hoisted(() => ({
   createRequestPaymentLink: vi.fn(),
   createRequestMonthlyPlanLink: vi.fn(),
+  changeCustomPlanAmount: vi.fn(),
 }));
 const refresh = vi.hoisted(() => vi.fn());
 const requireAdmin = vi.hoisted(() => vi.fn());
@@ -25,8 +27,11 @@ vi.mock("@/lib/services/billing-service", async (importOriginal) => ({
   getBillingService: () => billing,
 }));
 
-const { BillingProfileNotFoundError } =
-  await import("@/lib/services/billing-service");
+const {
+  BillingProfileNotFoundError,
+  CustomPlanEndedError,
+  CustomPlanNotFoundError,
+} = await import("@/lib/services/billing-service");
 
 const admin = {
   uid: "admin-uid",
@@ -208,6 +213,55 @@ describe("createMonthlyPlanLink", () => {
     expect(await createMonthlyPlanLink("request-1", form)).toEqual({
       status: "error",
       message: expect.stringMatching(/no longer exists/),
+    });
+  });
+});
+
+describe("changeMonthlyPlanAmount", () => {
+  it("changes the plan's amount and refreshes the page", async () => {
+    expect(await changeMonthlyPlanAmount("sub_1", { amount: "95" })).toEqual({
+      status: "success",
+    });
+    expect(billing.changeCustomPlanAmount).toHaveBeenCalledWith({
+      subscriptionId: "sub_1",
+      monthlyAmount: 9500,
+    });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("stops at the admin check for everyone else", async () => {
+    requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
+
+    await expect(
+      changeMonthlyPlanAmount("sub_1", { amount: "95" }),
+    ).rejects.toThrow("404");
+    expect(billing.changeCustomPlanAmount).not.toHaveBeenCalled();
+  });
+
+  it("returns the amount's validation problem", async () => {
+    expect(await changeMonthlyPlanAmount("sub_1", { amount: "0.10" })).toEqual({
+      status: "error",
+      message: expect.stringMatching(/\$0\.50/),
+    });
+  });
+
+  it("rejects an invalid plan id", async () => {
+    expect(
+      (await changeMonthlyPlanAmount("a/b", { amount: "95" })).status,
+    ).toBe("error");
+    expect(billing.changeCustomPlanAmount).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [new CustomPlanNotFoundError("sub_1"), /no longer exists/],
+    [new CustomPlanEndedError("sub_1"), /has ended/],
+    [new Error("ECONNRESET"), /couldn't change the amount/],
+  ])("explains why the change failed (%s)", async (error, message) => {
+    billing.changeCustomPlanAmount.mockRejectedValue(error);
+
+    expect(await changeMonthlyPlanAmount("sub_1", { amount: "95" })).toEqual({
+      status: "error",
+      message: expect.stringMatching(message),
     });
   });
 });
