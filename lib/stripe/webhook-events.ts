@@ -187,8 +187,13 @@ export const billingEventFromSubscription = (
   }
 
   const { unit_amount } = planItem.item.price;
-  const customPlanName =
-    planItem.plan === customPlanId ? subscription.metadata.planName : undefined;
+  const isCustomPlan = planItem.plan === customPlanId;
+  const customPlanName = isCustomPlan
+    ? subscription.metadata.planName
+    : undefined;
+  const projectRequestId = isCustomPlan
+    ? subscription.metadata.projectRequestId
+    : undefined;
   return {
     kind: "subscription",
     owner: {
@@ -200,6 +205,7 @@ export const billingEventFromSubscription = (
       stripeSubscriptionId: subscription.id,
       plan: planItem.plan,
       ...(customPlanName && { name: customPlanName }),
+      ...(projectRequestId && { projectRequestId }),
       status: subscription.status,
       currentPeriodEnd: fromUnixSeconds(planItem.item.current_period_end),
       ...(unit_amount !== null && { monthlyAmount: unit_amount }),

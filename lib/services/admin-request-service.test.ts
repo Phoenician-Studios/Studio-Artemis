@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminRequestService } from "@/lib/services/admin-request-service";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
-import type { Payment, ProjectRequest } from "@/lib/types/models";
+import type { Payment, ProjectRequest, Subscription } from "@/lib/types/models";
 
 const request = (overrides: Partial<ProjectRequest> = {}): ProjectRequest => ({
   id: "request-1",
@@ -33,6 +33,19 @@ const deposit: Payment = {
   createdAt: new Date("2026-10-02T00:00:00.000Z"),
 };
 
+const customPlan: Subscription = {
+  id: "sub_1",
+  uid: null,
+  projectRequestId: "request-1",
+  stripeSubscriptionId: "sub_1",
+  plan: "custom",
+  name: "Website care",
+  status: "active",
+  monthlyAmount: 8000,
+  currentPeriodEnd: new Date("2026-12-01T00:00:00.000Z"),
+  lastEventAt: new Date("2026-11-01T00:00:00.000Z"),
+};
+
 const setup = (stored: ProjectRequest[] = [request()]) => {
   const projectRequests = {
     listAll: vi.fn().mockResolvedValue(stored),
@@ -43,8 +56,15 @@ const setup = (stored: ProjectRequest[] = [request()]) => {
   const payments = {
     listByProjectRequestId: vi.fn().mockResolvedValue([deposit]),
   };
-  const service = createAdminRequestService({ projectRequests, payments });
-  return { service, projectRequests, payments };
+  const subscriptions = {
+    listByProjectRequestId: vi.fn().mockResolvedValue([customPlan]),
+  };
+  const service = createAdminRequestService({
+    projectRequests,
+    payments,
+    subscriptions,
+  });
+  return { service, projectRequests, payments, subscriptions };
 };
 
 let context: ReturnType<typeof setup>;
@@ -71,10 +91,11 @@ describe("listRequests", () => {
 });
 
 describe("getRequestDetail", () => {
-  it("returns the request with the payments requested from it", async () => {
+  it("returns the request with its payments and monthly plans", async () => {
     expect(await context.service.getRequestDetail("request-1")).toEqual({
       request: request(),
       payments: [deposit],
+      plans: [customPlan],
     });
     expect(context.payments.listByProjectRequestId).toHaveBeenCalledWith(
       "request-1",

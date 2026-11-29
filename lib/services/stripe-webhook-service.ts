@@ -126,8 +126,12 @@ export const createStripeWebhookService = ({
     eventAt: Date,
   ): Promise<WebhookOutcome> => {
     const { subscription, owner } = event;
-    const uid = await resolveUid(owner);
-    if (!uid) return ignored(`No user owns subscription ${subscription.id}.`);
+    // Like payments, a custom plan is kept for its project request even when
+    // the client has no account, so the admin can still manage it.
+    const uid = (await resolveUid(owner)) ?? null;
+    if (!uid && !subscription.projectRequestId) {
+      return ignored(`No user owns subscription ${subscription.id}.`);
+    }
 
     const written = await subscriptions.replaceIf(
       { ...subscription, uid, lastEventAt: eventAt },

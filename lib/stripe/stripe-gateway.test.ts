@@ -31,7 +31,20 @@ const fakeStripe = () => ({
       }),
     },
   },
-  subscriptions: { update: vi.fn().mockResolvedValue({ id: "sub_1" }) },
+  subscriptions: {
+    update: vi.fn().mockResolvedValue({ id: "sub_1" }),
+    retrieve: vi.fn().mockResolvedValue({
+      id: "sub_1",
+      items: {
+        data: [
+          {
+            id: "si_1",
+            price: { id: "price_old", product: "prod_website_care" },
+          },
+        ],
+      },
+    }),
+  },
   invoices: {
     list: vi.fn().mockResolvedValue({
       data: [
@@ -399,6 +412,51 @@ describe("createMonthlyPlanCheckout", () => {
         customer_update: { address: "auto", name: "auto" },
       }),
     );
+  });
+});
+
+describe("changeMonthlyPlanAmount", () => {
+  it("bills the new amount from the next renewal on the same product", async () => {
+    await gateway.changeMonthlyPlanAmount({
+      subscriptionId: "sub_1",
+      monthlyAmount: 9500,
+    });
+
+    expect(stripe.subscriptions.update).toHaveBeenCalledWith(
+      "sub_1",
+      {
+        items: [
+          {
+            id: "si_1",
+            price_data: {
+              currency: "usd",
+              product: "prod_website_care",
+              unit_amount: 9500,
+              recurring: { interval: "month" },
+              tax_behavior: "exclusive",
+            },
+          },
+        ],
+        // The client has paid for this month; the new price starts next one.
+        proration_behavior: "none",
+      },
+      { idempotencyKey: "plan-amount-si_1-price_old-9500" },
+    );
+  });
+
+  it("refuses a subscription without a monthly price to change", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue({
+      id: "sub_1",
+      items: { data: [] },
+    });
+
+    await expect(
+      gateway.changeMonthlyPlanAmount({
+        subscriptionId: "sub_1",
+        monthlyAmount: 9500,
+      }),
+    ).rejects.toThrow("sub_1");
+    expect(stripe.subscriptions.update).not.toHaveBeenCalled();
   });
 });
 

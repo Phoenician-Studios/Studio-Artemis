@@ -69,10 +69,38 @@ const routes = {
   },
 };
 
+// Every subscription has one item on one product, enough to change its price.
+const fakeSubscription = (id) => ({
+  id,
+  object: "subscription",
+  items: {
+    object: "list",
+    data: [
+      {
+        id: `si_${id}`,
+        price: { id: `price_${id}`, product: "prod_e2e_custom" },
+      },
+    ],
+  },
+});
+
+// Routes with an id in the path, matched after the exact ones.
+const subscriptionPath = /^\/v1\/subscriptions\/([^/]+)$/;
+
+const routeWithId = (method, path) => {
+  const subscriptionId = subscriptionPath.exec(path)?.[1];
+  if (!subscriptionId) return undefined;
+  if (method === "GET" || method === "POST") {
+    return () => fakeSubscription(subscriptionId);
+  }
+  return undefined;
+};
+
 createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://localhost");
   const path = url.pathname;
-  const route = routes[`${request.method} ${path}`];
+  const route =
+    routes[`${request.method} ${path}`] ?? routeWithId(request.method, path);
   // The SDK sends form-encoded bodies.
   let rawBody = "";
   request.setEncoding("utf8");

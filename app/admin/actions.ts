@@ -6,14 +6,21 @@ import { routes } from "@/lib/routes";
 import { getAdminRequestService } from "@/lib/services/admin-request-service";
 import {
   BillingProfileNotFoundError,
+  CustomPlanEndedError,
+  CustomPlanNotFoundError,
   getBillingService,
 } from "@/lib/services/billing-service";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import type { ActionResult } from "@/lib/types/action-result";
-import { requestIdSchema, requestStatusSchema } from "@/lib/validation/admin";
+import {
+  requestIdSchema,
+  requestStatusSchema,
+  subscriptionIdSchema,
+} from "@/lib/validation/admin";
 import {
   monthlyPlanLinkSchema,
   paymentLinkSchema,
+  planAmountSchema,
   type CheckoutLinkForm,
   type CheckoutLinkSchema,
 } from "@/lib/validation/billing";
@@ -24,6 +31,11 @@ const statusFailedMessage = "We couldn't save the status. Please try again.";
 const paymentFailedMessage = "We couldn't create the link. Please try again.";
 const missingAccountMessage =
   "This client's account no longer exists, so the link can't be billed to it.";
+const invalidPlanMessage = "That plan isn't valid.";
+const missingPlanMessage = "This monthly plan no longer exists.";
+const endedPlanMessage =
+  "This plan has ended, so its amount can't change. Set up a new plan instead.";
+const amountFailedMessage = "We couldn't change the amount. Please try again.";
 
 const failure = (message: string) => ({ status: "error", message }) as const;
 
@@ -33,6 +45,12 @@ const failureFor = (error: unknown, fallbackMessage: string) => {
   }
   if (error instanceof BillingProfileNotFoundError) {
     return failure(missingAccountMessage);
+  }
+  if (error instanceof CustomPlanNotFoundError) {
+    return failure(missingPlanMessage);
+  }
+  if (error instanceof CustomPlanEndedError) {
+    return failure(endedPlanMessage);
   }
   console.error("Admin action failed", error);
   return failure(fallbackMessage);
@@ -127,3 +145,29 @@ export const createMonthlyPlanLink = async (
       return url;
     },
   });
+
+// The new amount applies from the plan's next renewal. The page shows it once
+// Stripe's webhook confirms the change.
+export const changeMonthlyPlanAmount = async (
+  subscriptionId: unknown,
+  form: unknown,
+): Promise<ActionResult> => {
+  await requireAdmin(routes.admin);
+  const parsedId = subscriptionIdSchema.safeParse(subscriptionId);
+  if (!parsedId.success) return failure(invalidPlanMessage);
+  const parsedForm = planAmountSchema.safeParse(form);
+  if (!parsedForm.success) {
+    return failure(parsedForm.error.issues[0]?.message ?? invalidPlanMessage);
+  }
+
+  try {
+    await getBillingService().changeCustomPlanAmount({
+      subscriptionId: parsedId.data,
+      monthlyAmount: parsedForm.data.amount,
+    });
+  } catch (error) {
+    return failureFor(error, amountFailedMessage);
+  }
+  refresh();
+  return { status: "success" };
+};

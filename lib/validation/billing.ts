@@ -52,6 +52,12 @@ export const monthlyPlanLinkSchema = z.object({
   description: checkoutLabelSchema("Name the plan, like Website care."),
 });
 
+// Changing a running custom plan only touches its price.
+export const planAmountSchema = z.object({ amount: amountInCentsSchema });
+
+export type PlanAmountInput = z.input<typeof planAmountSchema>;
+export type PlanAmount = z.output<typeof planAmountSchema>;
+
 export type PaymentLinkInput = z.input<typeof paymentLinkSchema>;
 export type PaymentLink = z.output<typeof paymentLinkSchema>;
 

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AlreadySubscribedError,
   BillingProfileNotFoundError,
+  CustomPlanEndedError,
+  CustomPlanNotFoundError,
   createBillingService,
   isBillingTestMode,
   NoBillingAccountError,
@@ -90,6 +92,7 @@ const setup = ({
     createSubscriptionCheckout: vi.fn().mockResolvedValue(embeddedCheckout),
     createPaymentCheckout: vi.fn().mockResolvedValue(checkoutLink),
     createMonthlyPlanCheckout: vi.fn().mockResolvedValue(checkoutLink),
+    changeMonthlyPlanAmount: vi.fn().mockResolvedValue(undefined),
     listInvoices: vi
       .fn()
       .mockResolvedValue({ invoices: [invoice], hasOlderInvoices: false }),
@@ -103,6 +106,9 @@ const setup = ({
   };
   const subscriptionsRepository = {
     listByUid: vi.fn().mockResolvedValue(subscriptions),
+    findById: vi.fn(async (id: string) =>
+      subscriptions.find((stored) => stored.id === id),
+    ),
   };
   const projectRequests = {
     findById: vi.fn().mockResolvedValue(projectRequest ?? undefined),
@@ -394,6 +400,49 @@ describe("createRequestMonthlyPlanLink", () => {
       context.service.createRequestMonthlyPlanLink(monthlyPlan),
     ).rejects.toThrow(ProjectRequestNotFoundError);
     expect(context.stripe.createMonthlyPlanCheckout).not.toHaveBeenCalled();
+  });
+});
+
+describe("changeCustomPlanAmount", () => {
+  const customPlan = subscription({
+    plan: "custom",
+    name: "Website care",
+    monthlyAmount: 8000,
+  });
+  const change = { subscriptionId: "sub_1", monthlyAmount: 9500 };
+
+  it("changes the monthly amount of a running custom plan", async () => {
+    context = setup({ subscriptions: [customPlan] });
+
+    await context.service.changeCustomPlanAmount(change);
+
+    expect(context.stripe.changeMonthlyPlanAmount).toHaveBeenCalledWith(change);
+  });
+
+  it("refuses an unknown plan or a catalog plan", async () => {
+    context = setup({ subscriptions: [subscription({ plan: "care_pro" })] });
+
+    await expect(
+      context.service.changeCustomPlanAmount(change),
+    ).rejects.toThrow(CustomPlanNotFoundError);
+    await expect(
+      context.service.changeCustomPlanAmount({
+        ...change,
+        subscriptionId: "sub_missing",
+      }),
+    ).rejects.toThrow(CustomPlanNotFoundError);
+    expect(context.stripe.changeMonthlyPlanAmount).not.toHaveBeenCalled();
+  });
+
+  it("refuses a plan that has ended", async () => {
+    context = setup({
+      subscriptions: [{ ...customPlan, status: "canceled" }],
+    });
+
+    await expect(
+      context.service.changeCustomPlanAmount(change),
+    ).rejects.toThrow(CustomPlanEndedError);
+    expect(context.stripe.changeMonthlyPlanAmount).not.toHaveBeenCalled();
   });
 });
 

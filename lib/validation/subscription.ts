@@ -32,7 +32,11 @@ export const subscriptionStatuses = [
 ] as const;
 
 export const subscriptionSchema = z.object({
-  uid: z.string().min(1),
+  // Null for a custom plan set up for a client without an account; it is
+  // then found through its project request.
+  uid: z.string().min(1).nullable(),
+  // Set on custom plans: the request the admin set the plan up from.
+  projectRequestId: z.string().min(1).optional(),
   stripeSubscriptionId: z.string().min(1),
   plan: z.enum(subscriptionPlans),
   // The admin's name for a custom plan; catalog plans take theirs from the

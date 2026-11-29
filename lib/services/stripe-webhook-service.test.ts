@@ -159,6 +159,25 @@ describe("fixed-term plans", () => {
 });
 
 describe("custom plans", () => {
+  it("keeps a guest's plan on its project request so the admin can manage it", async () => {
+    await context.deliver({
+      kind: "subscription",
+      subscription: {
+        ...subscription,
+        plan: "custom",
+        name: "Website care",
+        projectRequestId: "request-1",
+      },
+      billingCycle,
+      owner: { uid: null, customerId: "cus_guest" },
+    });
+
+    expect(context.deps.subscriptions.store.get("sub_1")).toMatchObject({
+      uid: null,
+      projectRequestId: "request-1",
+    });
+  });
+
   it("records the admin-priced plan for its owner and leaves it open-ended", async () => {
     const customPlan = {
       ...subscription,

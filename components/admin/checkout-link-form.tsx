@@ -6,24 +6,12 @@ import {
   useRef,
   useState,
   useTransition,
-  type ComponentProps,
   type FormEvent,
 } from "react";
-import {
-  Controller,
-  useForm,
-  type Control,
-  type FieldPath,
-} from "react-hook-form";
+import { useForm } from "react-hook-form";
+import { AdminTextField } from "@/components/admin/admin-text-field";
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { FieldGroup } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/types/action-result";
 import type {
   CheckoutLinkSchema,
@@ -47,47 +35,6 @@ type CheckoutLinkFormProps = {
   onCreate: (form: PaymentLinkInput) => Promise<ActionResult<{ url: string }>>;
   onCreated: (url: string) => void;
 };
-
-type CheckoutLinkFieldProps = Pick<
-  ComponentProps<"input">,
-  "inputMode" | "placeholder"
-> & {
-  control: Control<PaymentLinkInput, unknown, PaymentLink>;
-  name: FieldPath<PaymentLinkInput>;
-  label: string;
-  hint?: string;
-};
-
-const CheckoutLinkField = ({
-  control,
-  name,
-  label,
-  hint,
-  ...inputProps
-}: CheckoutLinkFieldProps) => (
-  <Controller
-    control={control}
-    name={name}
-    render={({ field, fieldState }) => {
-      const errorId = `${field.name}-error`;
-      return (
-        <Field data-invalid={fieldState.invalid}>
-          <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
-          <Input
-            {...field}
-            {...inputProps}
-            id={field.name}
-            autoComplete="off"
-            aria-invalid={fieldState.invalid}
-            aria-describedby={fieldState.error ? errorId : undefined}
-          />
-          {hint && <FieldDescription>{hint}</FieldDescription>}
-          <FieldError id={errorId} errors={[fieldState.error]} />
-        </Field>
-      );
-    }}
-  />
-);
 
 export const CheckoutLinkForm = ({
   copy,
@@ -131,7 +78,7 @@ export const CheckoutLinkForm = ({
   return (
     <form noValidate onSubmit={submit}>
       <FieldGroup>
-        <CheckoutLinkField
+        <AdminTextField
           control={form.control}
           name="amount"
           label={copy.amountLabel}
@@ -139,7 +86,7 @@ export const CheckoutLinkForm = ({
           inputMode="decimal"
           placeholder="2,375.00"
         />
-        <CheckoutLinkField
+        <AdminTextField
           control={form.control}
           name="description"
           label={copy.descriptionLabel}

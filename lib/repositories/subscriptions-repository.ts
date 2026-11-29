@@ -20,12 +20,22 @@ export const createSubscriptionsRepository = (db: Firestore) => {
       collection.where("uid", "==", uid).orderBy("currentPeriodEnd", "desc"),
     );
 
+  // Custom plans an admin set up from a request, whether or not the client
+  // has an account.
+  const listByProjectRequestId = (projectRequestId: string) =>
+    subscriptions.list(
+      collection
+        .where("projectRequestId", "==", projectRequestId)
+        .orderBy("currentPeriodEnd", "desc"),
+    );
+
   return {
     findById: subscriptions.findById,
     save: subscriptions.save,
     replaceIf: subscriptions.replaceIf,
     listAll,
     listByUid,
+    listByProjectRequestId,
   };
 };
 

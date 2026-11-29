@@ -63,6 +63,25 @@ describe("subscriptions repository", () => {
     expect(listed.map(({ id }) => id)).toEqual(["sub_late", "sub_early"]);
   });
 
+  it("lists the plans set up from one project request, guests' included", async () => {
+    await subscriptions.save(
+      buildSubscription({
+        id: "sub_guest",
+        uid: null,
+        plan: "custom",
+        name: "Website care",
+        projectRequestId: "request-1",
+      }),
+    );
+    await subscriptions.save(
+      buildSubscription({ id: "sub_other", projectRequestId: "request-2" }),
+    );
+
+    const listed = await subscriptions.listByProjectRequestId("request-1");
+
+    expect(listed.map(({ id }) => id)).toEqual(["sub_guest"]);
+  });
+
   it("lists every subscription, latest period end first", async () => {
     await subscriptions.save(
       buildSubscription({

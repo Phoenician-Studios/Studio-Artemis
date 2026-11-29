@@ -153,6 +153,27 @@ export const seedBilledClient = async (name: string): Promise<SeededClient> => {
   return client;
 };
 
+// A running custom plan set up from a guest's request, as the webhook stores
+// it before the client has an account.
+export const seedGuestCustomPlan = async (projectRequestId: string) => {
+  const id = `sub_e2e_${projectRequestId}`;
+  const createdAt = new Date();
+  await db()
+    .collection("subscriptions")
+    .doc(id)
+    .set({
+      uid: null,
+      projectRequestId,
+      stripeSubscriptionId: id,
+      plan: "custom",
+      name: e2eCustomPlan.name,
+      status: "active",
+      currentPeriodEnd: new Date(createdAt.getTime() + oneMonthMs),
+      monthlyAmount: e2eCustomPlan.monthlyAmount,
+      lastEventAt: createdAt,
+    });
+};
+
 type SeededCall = { id: string; callerName: string };
 
 // An ended browser call with a booking, as the receptionist would save it.

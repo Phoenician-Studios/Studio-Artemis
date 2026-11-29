@@ -26,7 +26,7 @@ export type StripeApi = {
   checkout: {
     sessions: Pick<Stripe["checkout"]["sessions"], "list" | "create">;
   };
-  subscriptions: Pick<Stripe["subscriptions"], "update">;
+  subscriptions: Pick<Stripe["subscriptions"], "update" | "retrieve">;
   invoices: Pick<Stripe["invoices"], "list">;
   billingPortal: {
     sessions: Pick<Stripe["billingPortal"]["sessions"], "create">;
@@ -78,6 +78,12 @@ type MonthlyPlanCheckout = ReturnUrls & {
   projectRequestId: string;
   // Shown on Checkout, the client's invoices and the Stripe dashboard.
   planName: string;
+  // Smallest currency unit (cents), before tax.
+  monthlyAmount: number;
+};
+
+export type MonthlyPlanAmountChange = {
+  subscriptionId: string;
   // Smallest currency unit (cents), before tax.
   monthlyAmount: number;
 };
@@ -373,6 +379,52 @@ export const createStripeGateway = ({
     return toCheckoutLink(session);
   };
 
+  const findCustomPlanItem = async (subscriptionId: string) => {
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    const [item] = subscription.items.data;
+    if (!item) {
+      throw new Error(`Subscription ${subscriptionId} has no price to change.`);
+    }
+    const { product } = item.price;
+    return {
+      itemId: item.id,
+      priceId: item.price.id,
+      productId: typeof product === "string" ? product : product.id,
+    };
+  };
+
+  // Swaps in a new monthly price on the same product, so invoices keep the
+  // plan's name. No proration: the client has paid for the current month,
+  // and the new amount applies from the next renewal.
+  const changeMonthlyPlanAmount = async ({
+    subscriptionId,
+    monthlyAmount,
+  }: MonthlyPlanAmountChange): Promise<void> => {
+    const { itemId, priceId, productId } =
+      await findCustomPlanItem(subscriptionId);
+    await stripe.subscriptions.update(
+      subscriptionId,
+      {
+        items: [
+          {
+            id: itemId,
+            price_data: {
+              currency: billingCurrency,
+              product: productId,
+              unit_amount: monthlyAmount,
+              recurring: { interval: "month" },
+              tax_behavior: "exclusive",
+            },
+          },
+        ],
+        proration_behavior: "none",
+      },
+      // Keyed on the current price too, so changing back to an earlier amount
+      // isn't swallowed as a replay of that earlier change.
+      { idempotencyKey: `plan-amount-${itemId}-${priceId}-${monthlyAmount}` },
+    );
+  };
+
   // Unpaid invoices are fetched on their own, so one older than the recent
   // page still shows with its Pay link.
   const listInvoices = async (customerId: string): Promise<InvoiceHistory> => {
@@ -465,6 +517,7 @@ export const createStripeGateway = ({
     createSubscriptionCheckout,
     createPaymentCheckout,
     createMonthlyPlanCheckout,
+    changeMonthlyPlanAmount,
     listInvoices,
     createPortalSession,
     endSubscriptionAt,
