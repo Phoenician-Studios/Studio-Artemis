@@ -16,6 +16,25 @@ describe("AccountSummary", () => {
     expect(screen.getByRole("button", { name: "Sign out" })).toBeVisible();
   });
 
+  it("links an admin to the admin area", () => {
+    render(
+      <AccountSummary name="Ada Lovelace" email="ada@example.com" isAdmin />,
+    );
+
+    expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute(
+      "href",
+      "/admin",
+    );
+  });
+
+  it("shows clients no admin link", () => {
+    render(<AccountSummary name="Ada Lovelace" email="ada@example.com" />);
+
+    expect(
+      screen.queryByRole("link", { name: "Admin" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("falls back to the email when there is no name", () => {
     render(<AccountSummary email="ada@example.com" />);
 

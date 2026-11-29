@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { authErrorMessage } from "@/lib/auth/auth-error-message";
 import { resolveRedirectPath } from "@/lib/auth/redirect-path";
 
@@ -14,19 +14,22 @@ const readRedirectPath = () =>
 export const useAuthAction = () => {
   const router = useRouter();
   const [formError, setFormError] = useState<string>();
-  const [isPending, setIsPending] = useState(false);
+  // Pending lasts as long as the transition: the sign-in and the navigation
+  // it starts. Next keeps visited pages alive and restores their state, so a
+  // flag set by hand would bring the form back disabled after signing out.
+  const [isPending, startTransition] = useTransition();
 
-  const run = async (authenticate: () => Promise<void>) => {
+  const run = (authenticate: () => Promise<void>) => {
     setFormError(undefined);
-    setIsPending(true);
-    try {
-      await authenticate();
-      router.replace(readRedirectPath());
-      router.refresh();
-    } catch (error) {
-      setFormError(authErrorMessage(error));
-      setIsPending(false);
-    }
+    startTransition(async () => {
+      try {
+        await authenticate();
+        router.replace(readRedirectPath());
+        router.refresh();
+      } catch (error) {
+        setFormError(authErrorMessage(error));
+      }
+    });
   };
 
   return { run, formError, isPending };

@@ -1,13 +1,19 @@
+import { AdminAreaLink } from "@/components/app-shell/admin-area-link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 
 type AccountSummaryProps = {
   email: string | null;
   name?: string | null;
+  isAdmin?: boolean;
 };
 
 const initialOf = (text: string) => text.charAt(0).toUpperCase();
 
-export const AccountSummary = ({ email, name }: AccountSummaryProps) => {
+export const AccountSummary = ({
+  email,
+  name,
+  isAdmin = false,
+}: AccountSummaryProps) => {
   const displayName = name || email;
   return (
     <div className="flex flex-col gap-4">
@@ -31,6 +37,7 @@ export const AccountSummary = ({ email, name }: AccountSummaryProps) => {
           </div>
         </div>
       )}
+      {isAdmin && <AdminAreaLink />}
       <SignOutButton />
     </div>
   );

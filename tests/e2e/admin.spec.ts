@@ -24,6 +24,25 @@ test("clients without the admin claim get a 404", async ({ page }) => {
   await expect(page.getByText("Project requests")).toHaveCount(0);
 });
 
+test("an admin signing in reaches the admin area from the portal", async ({
+  page,
+}) => {
+  const admin = newAccount("Studio Owner");
+  await createAdminAccount(admin);
+
+  await signIn(page, admin);
+  await expect(page).toHaveURL("/portal");
+  // On phones the account controls live in the sidebar drawer.
+  const menuButton = page.getByRole("button", { name: "Menu" });
+  if (await menuButton.isVisible()) await menuButton.click();
+  await page.getByRole("link", { name: "Admin", exact: true }).click();
+
+  await expect(page).toHaveURL("/admin");
+  await expect(
+    page.getByRole("heading", { name: "Project requests" }),
+  ).toBeVisible();
+});
+
 test.describe("an admin", () => {
   test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
