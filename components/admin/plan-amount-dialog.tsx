@@ -2,7 +2,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PencilSquareIcon } from "@heroicons/react/24/outline";
-import { useState, useTransition, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+} from "react";
 import { useForm } from "react-hook-form";
 import { AdminTextField } from "@/components/admin/admin-text-field";
 import { Button } from "@/components/ui/button";
@@ -40,6 +46,15 @@ type PlanAmountFormProps = Pick<PlanAmountDialogProps, "onChange"> & {
 const PlanAmountForm = ({ onChange, onChanged }: PlanAmountFormProps) => {
   const [isPending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string>();
+  // The dialog unmounts the form when it closes; a save that finishes after
+  // that must not reopen as "Saved" or replace a newer form.
+  const isMounted = useRef(false);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
   const form = useForm<PlanAmountInput, unknown, PlanAmount>({
     resolver: zodResolver(planAmountSchema),
     defaultValues: { amount: "" },
@@ -50,6 +65,7 @@ const PlanAmountForm = ({ onChange, onChanged }: PlanAmountFormProps) => {
     setFormError(undefined);
     startTransition(async () => {
       const result = await onChange(form.getValues());
+      if (!isMounted.current) return;
       if (result.status === "error") {
         setFormError(result.message);
         return;

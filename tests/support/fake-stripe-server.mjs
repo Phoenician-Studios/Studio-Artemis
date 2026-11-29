@@ -48,6 +48,8 @@ const routes = {
     object: "customer",
   }),
   "GET /v1/invoices": () => list([e2eInvoice]),
+  // Nothing to backfill: e2e plans are seeded straight into Firestore.
+  "GET /v1/subscriptions": () => list([]),
   // Echoes the requested flow in the URL, so a spec can see the deep link.
   "POST /v1/billing_portal/sessions": (url, body) => {
     const flow = body.get("flow_data[type]");

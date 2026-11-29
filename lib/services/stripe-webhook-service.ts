@@ -36,7 +36,10 @@ type PaymentEvent = Extract<BillingEvent, { kind: "payment" }>;
 type SubscriptionEvent = Extract<BillingEvent, { kind: "subscription" }>;
 
 type StripeWebhookServiceDependencies = {
-  stripe: Pick<StripeGateway, "parseWebhookEvent" | "endSubscriptionAt">;
+  stripe: Pick<
+    StripeGateway,
+    "parseWebhookEvent" | "endSubscriptionAt" | "listCustomPlanEvents"
+  >;
   payments: Pick<PaymentsRepository, "replaceIf">;
   subscriptions: Pick<SubscriptionsRepository, "replaceIf">;
   users: Pick<UsersRepository, "findByStripeCustomerId">;
@@ -180,7 +183,21 @@ export const createStripeWebhookService = ({
     return outcome;
   };
 
-  return { handleEvent };
+  // One-off backfill for custom plans stored before guest plans and request
+  // links were kept. Stamped with the sync time, so only a newer webhook
+  // event replaces what it writes.
+  const syncCustomPlans = async (): Promise<{ synced: number }> => {
+    const syncedAt = now();
+    const outcomes = [];
+    for (const event of await stripe.listCustomPlanEvents()) {
+      outcomes.push(await recordSubscription(event, syncedAt));
+    }
+    return {
+      synced: outcomes.filter(({ status }) => status === "processed").length,
+    };
+  };
+
+  return { handleEvent, syncCustomPlans };
 };
 
 export type StripeWebhookService = ReturnType<

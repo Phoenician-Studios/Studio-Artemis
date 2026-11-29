@@ -15,7 +15,8 @@
     "emulators": "firebase emulators:start --project demo-studio-artemis",
     "test:rules": "firebase emulators:exec --only auth,firestore --project demo-studio-artemis \"vitest run --config vitest.emulator.config.mts\"",
     "set-admin": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/set-admin.ts",
-    "stripe:seed": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/stripe-seed.ts"
+    "stripe:seed": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/stripe-seed.ts",
+    "stripe:sync-plans": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/stripe-sync-plans.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.10.0",

@@ -9,6 +9,7 @@ import {
 } from "@/lib/stripe/errors";
 import {
   billingEventFromStripeEvent,
+  billingEventFromSubscription,
   type BillingEvent,
 } from "@/lib/stripe/webhook-events";
 import type {
@@ -26,7 +27,7 @@ export type StripeApi = {
   checkout: {
     sessions: Pick<Stripe["checkout"]["sessions"], "list" | "create">;
   };
-  subscriptions: Pick<Stripe["subscriptions"], "update" | "retrieve">;
+  subscriptions: Pick<Stripe["subscriptions"], "update" | "retrieve" | "list">;
   invoices: Pick<Stripe["invoices"], "list">;
   billingPortal: {
     sessions: Pick<Stripe["billingPortal"]["sessions"], "create">;
@@ -98,6 +99,19 @@ type PortalSession = {
 };
 
 type SubscriptionEnd = { subscriptionId: string; endsAt: Date };
+
+export type SubscriptionBillingEvent = Extract<
+  BillingEvent,
+  { kind: "subscription" }
+>;
+
+const isCustomPlanEvent = (
+  event: BillingEvent,
+): event is SubscriptionBillingEvent =>
+  event.kind === "subscription" && event.subscription.plan === customPlanId;
+
+// Stripe's page maximum, so a backfill makes as few calls as it can.
+const subscriptionPageSize = 100;
 
 export type ParsedWebhookEvent = {
   id: string;
@@ -390,6 +404,7 @@ export const createStripeGateway = ({
       itemId: item.id,
       priceId: item.price.id,
       productId: typeof product === "string" ? product : product.id,
+      currentAmount: item.price.unit_amount,
     };
   };
 
@@ -400,8 +415,11 @@ export const createStripeGateway = ({
     subscriptionId,
     monthlyAmount,
   }: MonthlyPlanAmountChange): Promise<void> => {
-    const { itemId, priceId, productId } =
+    const { itemId, priceId, productId, currentAmount } =
       await findCustomPlanItem(subscriptionId);
+    // Already applied, for example by an earlier attempt whose response was
+    // lost: another update would only add an unused price.
+    if (currentAmount === monthlyAmount) return;
     await stripe.subscriptions.update(
       subscriptionId,
       {
@@ -423,6 +441,30 @@ export const createStripeGateway = ({
       // isn't swallowed as a replay of that earlier change.
       { idempotencyKey: `plan-amount-${itemId}-${priceId}-${monthlyAmount}` },
     );
+  };
+
+  // Every custom plan Stripe holds, mapped like its webhook events, so plans
+  // the app never stored can be backfilled.
+  const listCustomPlanEvents = async (): Promise<
+    SubscriptionBillingEvent[]
+  > => {
+    const events: SubscriptionBillingEvent[] = [];
+    let startingAfter: string | undefined;
+    for (;;) {
+      const page = await stripe.subscriptions.list({
+        status: "all",
+        limit: subscriptionPageSize,
+        ...(startingAfter && { starting_after: startingAfter }),
+      });
+      events.push(
+        ...page.data
+          .map(billingEventFromSubscription)
+          .filter(isCustomPlanEvent),
+      );
+      const last = page.data.at(-1);
+      if (!page.has_more || !last) return events;
+      startingAfter = last.id;
+    }
   };
 
   // Unpaid invoices are fetched on their own, so one older than the recent
@@ -518,6 +560,7 @@ export const createStripeGateway = ({
     createPaymentCheckout,
     createMonthlyPlanCheckout,
     changeMonthlyPlanAmount,
+    listCustomPlanEvents,
     listInvoices,
     createPortalSession,
     endSubscriptionAt,

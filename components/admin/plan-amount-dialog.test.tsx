@@ -1,10 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
   PlanAmountDialog,
   type ChangePlanAmount,
 } from "@/components/admin/plan-amount-dialog";
+import type { ActionResult } from "@/lib/types/action-result";
 
 const renderDialog = (onChange: ChangePlanAmount) => {
   const user = userEvent.setup();
@@ -67,5 +68,27 @@ describe("PlanAmountDialog", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "This plan has ended.",
     );
+  });
+
+  it("ignores a save that finishes after the dialog was closed", async () => {
+    let finish: (result: ActionResult) => void = () => {};
+    const user = renderDialog(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await openAndFill(user, "95");
+
+    await user.keyboard("{Escape}");
+    await user.click(
+      screen.getByRole("button", { name: "Change amount of Website care" }),
+    );
+    await act(async () => finish({ status: "success" }));
+
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(
+      screen.getByLabelText("New monthly amount (USD, before tax)"),
+    ).toHaveValue("");
   });
 });
