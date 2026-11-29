@@ -18,6 +18,7 @@ export const routes = {
   portalDemos: "/portal/demos",
   admin: "/admin",
   adminRequests: "/admin/requests",
+  adminClients: "/admin/clients",
   adminCalls: "/admin/calls",
   adminDemoAccess: "/admin/demo-access",
   demo: "/demo",
@@ -28,6 +29,9 @@ export const adminRequestsHref = (status?: ProjectRequestStatus) =>
 
 export const adminRequestHref = (requestId: string) =>
   `${routes.adminRequests}/${encodeURIComponent(requestId)}`;
+
+export const adminClientHref = (uid: string) =>
+  `${routes.adminClients}/${encodeURIComponent(uid)}`;
 
 export const adminCallHref = (callId: string) =>
   `${routes.adminCalls}/${encodeURIComponent(callId)}`;

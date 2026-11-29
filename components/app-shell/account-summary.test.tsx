@@ -16,9 +16,13 @@ describe("AccountSummary", () => {
     expect(screen.getByRole("button", { name: "Sign out" })).toBeVisible();
   });
 
-  it("links an admin to the admin area", () => {
+  it("links to the other area when there is one", () => {
     render(
-      <AccountSummary name="Ada Lovelace" email="ada@example.com" isAdmin />,
+      <AccountSummary
+        name="Ada Lovelace"
+        email="ada@example.com"
+        switchTo="admin"
+      />,
     );
 
     expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute(
@@ -27,7 +31,7 @@ describe("AccountSummary", () => {
     );
   });
 
-  it("shows clients no admin link", () => {
+  it("shows no area link otherwise", () => {
     render(<AccountSummary name="Ada Lovelace" email="ada@example.com" />);
 
     expect(

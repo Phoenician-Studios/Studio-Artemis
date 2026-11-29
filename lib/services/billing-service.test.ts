@@ -403,6 +403,39 @@ describe("createRequestMonthlyPlanLink", () => {
   });
 });
 
+describe("createClientMonthlyPlanLink", () => {
+  it("starts a plan on the client's own customer, back to their portal", async () => {
+    const link = await context.service.createClientMonthlyPlanLink({
+      uid: "client-uid",
+      planName: "Website care",
+      monthlyAmount: 8000,
+    });
+
+    expect(link).toEqual(checkoutLink);
+    expect(context.stripe.createMonthlyPlanCheckout).toHaveBeenCalledWith({
+      customerId: "cus_new",
+      uid: "client-uid",
+      planName: "Website care",
+      monthlyAmount: 8000,
+      successUrl: urls.checkoutSuccess,
+      cancelUrl: urls.checkoutCancel,
+    });
+  });
+
+  it("refuses an account that no longer exists", async () => {
+    context = setup({ user: null });
+
+    await expect(
+      context.service.createClientMonthlyPlanLink({
+        uid: "client-uid",
+        planName: "Website care",
+        monthlyAmount: 8000,
+      }),
+    ).rejects.toThrow(BillingProfileNotFoundError);
+    expect(context.stripe.createMonthlyPlanCheckout).not.toHaveBeenCalled();
+  });
+});
+
 describe("changeCustomPlanAmount", () => {
   const customPlan = subscription({
     plan: "custom",

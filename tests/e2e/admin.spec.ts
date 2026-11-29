@@ -3,6 +3,7 @@ import { adminRequestHref } from "@/lib/routes";
 import { newAccount, signIn, signUp, uniqueSuffix } from "./support/accounts";
 import {
   createAdminAccount,
+  seedBilledClient,
   seedGuestCustomPlan,
   seedGuestProjectRequest,
 } from "./support/emulators";
@@ -41,6 +42,37 @@ test("an admin signing in reaches the admin area from the portal", async ({
   await expect(
     page.getByRole("heading", { name: "Project requests" }),
   ).toBeVisible();
+});
+
+test("an admin sets up a monthly plan from a client's page", async ({
+  page,
+}) => {
+  const admin = newAccount("Studio Owner");
+  await createAdminAccount(admin);
+  const client = await seedBilledClient("Linus");
+
+  await signIn(page, admin, "/admin/clients");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Clients" }),
+  ).toBeVisible();
+  await page
+    .getByRole("row", { name: new RegExp(client.email) })
+    .getByRole("link")
+    .click();
+
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Linus" }),
+  ).toBeVisible();
+  const plan = page.getByRole("row", { name: /Website care/ });
+  await expect(plan).toContainText("$80/mo");
+
+  await page.getByRole("button", { name: "Set up monthly plan" }).click();
+  await page.getByLabel("Monthly amount (USD, before tax)").fill("120");
+  await page.getByLabel("Plan name").fill("AI assistant care");
+  await page.getByRole("button", { name: "Create link" }).click();
+  await expect(page.getByLabel("Checkout link")).toHaveValue(
+    /^https:\/\/checkout\.stripe\.com\/c\/pay\/cs_test_e2e_\d+$/,
+  );
 });
 
 test.describe("an admin", () => {

@@ -9,6 +9,7 @@ import {
 import { randomBytes } from "node:crypto";
 import {
   createAdminAccount,
+  seedBilledClient,
   seedClient,
   seedDemoAccessRequest,
   seedDemoLinkGrant,
@@ -117,6 +118,26 @@ test("the admin view has no serious accessibility violations", async ({
 
   await page.getByRole("button", { name: "Request payment" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await expectNoBlockingA11yViolations(page, testInfo);
+});
+
+test("the admin client pages have no serious accessibility violations", async ({
+  page,
+}, testInfo) => {
+  const admin = newAccount("Studio Owner");
+  await createAdminAccount(admin);
+  const client = await seedBilledClient("Linus");
+  await signIn(page, admin, "/admin/clients");
+
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Clients" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolations(page, testInfo);
+
+  await page.goto(`/admin/clients/${client.uid}`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Linus" }),
+  ).toBeVisible();
   await expectNoBlockingA11yViolations(page, testInfo);
 });
 

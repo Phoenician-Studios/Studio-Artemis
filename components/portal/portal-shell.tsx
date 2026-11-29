@@ -14,7 +14,7 @@ export const PortalShell = ({ children }: { children: ReactNode }) => (
         <PortalNav />
       </Suspense>
     }
-    account={<CurrentAccount />}
+    account={<CurrentAccount area="portal" />}
   >
     {children}
   </AppShell>

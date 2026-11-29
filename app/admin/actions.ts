@@ -13,6 +13,7 @@ import {
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import type { ActionResult } from "@/lib/types/action-result";
 import {
+  documentIdSchema,
   requestIdSchema,
   requestStatusSchema,
   subscriptionIdSchema,
@@ -81,20 +82,22 @@ export const changeRequestStatus = async (
 };
 
 type CheckoutLinkRequest = {
-  requestId: unknown;
+  // The project request or client account the link bills.
+  ownerId: unknown;
   form: unknown;
   schema: CheckoutLinkSchema;
-  create: (projectRequestId: string, form: CheckoutLinkForm) => Promise<string>;
+  create: (ownerId: string, form: CheckoutLinkForm) => Promise<string>;
 };
 
 const createCheckoutLink = async ({
-  requestId,
+  ownerId,
   form,
   schema,
   create,
 }: CheckoutLinkRequest): Promise<ActionResult<{ url: string }>> => {
   await requireAdmin(routes.admin);
-  const parsedId = requestIdSchema.safeParse(requestId);
+  // Request ids and uids are both document ids.
+  const parsedId = documentIdSchema.safeParse(ownerId);
   if (!parsedId.success) return failure(invalidRequestMessage);
   const parsedForm = schema.safeParse(form);
   if (!parsedForm.success) {
@@ -115,7 +118,7 @@ const createCheckoutLink = async ({
 
 export const createPaymentLink = async (requestId: unknown, form: unknown) =>
   createCheckoutLink({
-    requestId,
+    ownerId: requestId,
     form,
     schema: paymentLinkSchema,
     create: async (projectRequestId, payment) => {
@@ -133,7 +136,7 @@ export const createMonthlyPlanLink = async (
   form: unknown,
 ) =>
   createCheckoutLink({
-    requestId,
+    ownerId: requestId,
     form,
     schema: monthlyPlanLinkSchema,
     create: async (projectRequestId, { amount, description }) => {
@@ -171,3 +174,22 @@ export const changeMonthlyPlanAmount = async (
   refresh();
   return { status: "success" };
 };
+
+// Starts a plan from a client's account page, without a project request.
+export const createClientMonthlyPlanLink = async (
+  uid: unknown,
+  form: unknown,
+): Promise<ActionResult<{ url: string }>> =>
+  createCheckoutLink({
+    ownerId: uid,
+    form,
+    schema: monthlyPlanLinkSchema,
+    create: async (clientUid, { amount, description }) => {
+      const { url } = await getBillingService().createClientMonthlyPlanLink({
+        uid: clientUid,
+        monthlyAmount: amount,
+        planName: description,
+      });
+      return url;
+    },
+  });

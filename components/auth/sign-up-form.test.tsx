@@ -38,6 +38,23 @@ describe("SignUpForm", () => {
     expect(router.replace).toHaveBeenCalledWith("/portal");
   });
 
+  it("shows the account is being created on its button", async () => {
+    browserSession.signUpWithPassword.mockReturnValueOnce(
+      new Promise(() => {}),
+    );
+    const user = userEvent.setup();
+    render(<SignUpForm />);
+
+    await user.type(screen.getByLabelText("Name"), "Ada Lovelace");
+    await user.type(screen.getByLabelText("Email"), "ada@example.com");
+    await user.type(screen.getByLabelText("Password"), "correct horse");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(
+      screen.getByRole("button", { name: "Creating account…" }),
+    ).toHaveAttribute("aria-busy", "true");
+  });
+
   it("asks for a longer password", async () => {
     const user = userEvent.setup();
     render(<SignUpForm />);

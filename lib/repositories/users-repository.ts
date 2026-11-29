@@ -30,6 +30,9 @@ export const createUsersRepository = (db: Firestore) => {
     return user;
   };
 
+  // For the admin's client list. Small enough to read whole for now.
+  const listAll = () => users.list(collection.orderBy("createdAt", "desc"));
+
   // Field updates, so the auth flow (role) and billing (customer id) can't
   // erase each other's writes. `update` skips the converter, so values are
   // validated here instead.
@@ -48,6 +51,7 @@ export const createUsersRepository = (db: Firestore) => {
     save: users.save,
     findByStripeCustomerId,
     findByEmail,
+    listAll,
     setStripeCustomerId,
     setRole,
   };

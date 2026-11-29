@@ -14,7 +14,7 @@ export const AdminShell = ({ children }: { children: ReactNode }) => (
         <AdminNav />
       </Suspense>
     }
-    account={<CurrentAccount />}
+    account={<CurrentAccount area="admin" />}
   >
     {children}
   </AppShell>

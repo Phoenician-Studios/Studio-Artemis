@@ -397,6 +397,20 @@ describe("createMonthlyPlanCheckout", () => {
     });
   });
 
+  it("leaves the request out for a plan set up from a client's account", async () => {
+    await gateway.createMonthlyPlanCheckout({
+      ...monthlyPlan,
+      projectRequestId: undefined,
+    });
+
+    const [params] = stripe.checkout.sessions.create.mock.calls[0] ?? [];
+    expect(params.metadata).toEqual({
+      uid: "client-uid",
+      plan: "custom",
+      planName: "Website care",
+    });
+  });
+
   it("leaves the uid out for a client without an account", async () => {
     await gateway.createMonthlyPlanCheckout({ ...monthlyPlan, uid: null });
 

@@ -44,9 +44,9 @@ describe("SidebarNav", () => {
       "aria-current",
       "page",
     );
-    expect(
-      screen.getByRole("link", { name: "Client portal" }),
-    ).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Calls" })).not.toHaveAttribute(
+      "aria-current",
+    );
   });
 
   it("marks nothing current while the path is unknown", () => {

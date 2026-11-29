@@ -1,10 +1,14 @@
-import { AdminAreaLink } from "@/components/app-shell/admin-area-link";
+import {
+  AreaSwitchLink,
+  type AppArea,
+} from "@/components/app-shell/area-switch-link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 
 type AccountSummaryProps = {
   email: string | null;
   name?: string | null;
-  isAdmin?: boolean;
+  // The other area an admin can switch to; clients have none.
+  switchTo?: AppArea;
 };
 
 const initialOf = (text: string) => text.charAt(0).toUpperCase();
@@ -12,7 +16,7 @@ const initialOf = (text: string) => text.charAt(0).toUpperCase();
 export const AccountSummary = ({
   email,
   name,
-  isAdmin = false,
+  switchTo,
 }: AccountSummaryProps) => {
   const displayName = name || email;
   return (
@@ -37,7 +41,7 @@ export const AccountSummary = ({
           </div>
         </div>
       )}
-      {isAdmin && <AdminAreaLink />}
+      {switchTo && <AreaSwitchLink to={switchTo} />}
       <SignOutButton />
     </div>
   );

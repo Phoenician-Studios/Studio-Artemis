@@ -4,6 +4,7 @@ import { ProjectRequestNotFoundError } from "@/lib/services/project-request-erro
 import {
   changeMonthlyPlanAmount,
   changeRequestStatus,
+  createClientMonthlyPlanLink,
   createMonthlyPlanLink,
   createPaymentLink,
 } from "./actions";
@@ -13,6 +14,7 @@ const billing = vi.hoisted(() => ({
   createRequestPaymentLink: vi.fn(),
   createRequestMonthlyPlanLink: vi.fn(),
   changeCustomPlanAmount: vi.fn(),
+  createClientMonthlyPlanLink: vi.fn(),
 }));
 const refresh = vi.hoisted(() => vi.fn());
 const requireAdmin = vi.hoisted(() => vi.fn());
@@ -262,6 +264,47 @@ describe("changeMonthlyPlanAmount", () => {
     expect(await changeMonthlyPlanAmount("sub_1", { amount: "95" })).toEqual({
       status: "error",
       message: expect.stringMatching(message),
+    });
+  });
+});
+
+describe("createClientMonthlyPlanLink", () => {
+  const form = { amount: "80", description: "Website care" };
+
+  it("starts a plan for the client's account at the admin's price", async () => {
+    billing.createClientMonthlyPlanLink.mockResolvedValue({
+      id: "cs_3",
+      url: "https://checkout.stripe.com/c/pay/cs_3",
+    });
+
+    expect(await createClientMonthlyPlanLink("ada-uid", form)).toEqual({
+      status: "success",
+      url: "https://checkout.stripe.com/c/pay/cs_3",
+    });
+    expect(billing.createClientMonthlyPlanLink).toHaveBeenCalledWith({
+      uid: "ada-uid",
+      monthlyAmount: 8000,
+      planName: "Website care",
+    });
+  });
+
+  it("stops at the admin check for everyone else", async () => {
+    requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
+
+    await expect(createClientMonthlyPlanLink("ada-uid", form)).rejects.toThrow(
+      "404",
+    );
+    expect(billing.createClientMonthlyPlanLink).not.toHaveBeenCalled();
+  });
+
+  it("explains that the account is gone", async () => {
+    billing.createClientMonthlyPlanLink.mockRejectedValue(
+      new BillingProfileNotFoundError("ada-uid"),
+    );
+
+    expect(await createClientMonthlyPlanLink("ada-uid", form)).toEqual({
+      status: "error",
+      message: expect.stringMatching(/account no longer exists/),
     });
   });
 });

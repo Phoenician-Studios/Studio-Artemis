@@ -10,9 +10,12 @@ export const requestStatusFilterSchema = requestStatusSchema
   .catch(undefined);
 
 // An id from the URL becomes a document path, so it must be a valid one.
-const documentIdSchema = z.string().refine(isDocumentId);
+export const documentIdSchema = z.string().refine(isDocumentId);
 
 export const requestIdSchema = documentIdSchema;
+
+// Users are keyed by their Firebase Auth uid.
+export const clientIdSchema = documentIdSchema;
 
 // Subscriptions are keyed by their Stripe id.
 export const subscriptionIdSchema = documentIdSchema;
