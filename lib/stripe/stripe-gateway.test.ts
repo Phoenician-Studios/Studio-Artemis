@@ -66,6 +66,7 @@ const fakeStripe = () => ({
           hosted_invoice_url: null,
         },
       ],
+      has_more: false,
     }),
   },
   billingPortal: {
@@ -402,35 +403,73 @@ describe("createMonthlyPlanCheckout", () => {
 });
 
 describe("listInvoices", () => {
-  it("lists the customer's finalized invoices with their PDF and pay links", async () => {
-    const invoices = await gateway.listInvoices("cus_1");
+  const paidInvoice = {
+    id: "in_paid",
+    number: "ARTEMIS-0002",
+    status: "paid",
+    total: 8560,
+    currency: "usd",
+    createdAt: new Date(1_775_000_000 * 1000),
+    pdfUrl: "https://pay.stripe.com/invoice/in_paid/pdf",
+    payUrl: null,
+  };
+  const openInvoice = {
+    id: "in_open",
+    number: "ARTEMIS-0003",
+    status: "open",
+    total: 8560,
+    currency: "usd",
+    createdAt: new Date(1_777_600_000 * 1000),
+    pdfUrl: "https://pay.stripe.com/invoice/in_open/pdf",
+    payUrl: "https://invoice.stripe.com/i/in_open",
+  };
+
+  it("lists finalized invoices newest first, with their PDF and pay links", async () => {
+    const history = await gateway.listInvoices("cus_1");
 
     expect(stripe.invoices.list).toHaveBeenCalledWith({
       customer: "cus_1",
       limit: 24,
     });
-    expect(invoices).toEqual([
-      {
-        id: "in_paid",
-        number: "ARTEMIS-0002",
-        status: "paid",
-        total: 8560,
-        currency: "usd",
-        createdAt: new Date(1_775_000_000 * 1000),
-        pdfUrl: "https://pay.stripe.com/invoice/in_paid/pdf",
-        payUrl: null,
-      },
-      {
-        id: "in_open",
-        number: "ARTEMIS-0003",
-        status: "open",
-        total: 8560,
-        currency: "usd",
-        createdAt: new Date(1_777_600_000 * 1000),
-        pdfUrl: "https://pay.stripe.com/invoice/in_open/pdf",
-        payUrl: "https://invoice.stripe.com/i/in_open",
-      },
-    ]);
+    expect(history).toEqual({
+      invoices: [openInvoice, paidInvoice],
+      hasOlderInvoices: false,
+    });
+  });
+
+  it("keeps an unpaid invoice older than the recent page", async () => {
+    stripe.invoices.list.mockImplementation(async (params) =>
+      params?.status === "open"
+        ? {
+            data: [
+              {
+                id: "in_old_open",
+                number: "ARTEMIS-0001",
+                status: "open",
+                total: 8000,
+                currency: "usd",
+                created: 1_700_000_000,
+                invoice_pdf: "https://pay.stripe.com/invoice/in_old_open/pdf",
+                hosted_invoice_url: "https://invoice.stripe.com/i/in_old_open",
+              },
+            ],
+            has_more: false,
+          }
+        : { data: [], has_more: true },
+    );
+
+    const history = await gateway.listInvoices("cus_1");
+
+    expect(stripe.invoices.list).toHaveBeenCalledWith({
+      customer: "cus_1",
+      status: "open",
+      limit: 100,
+    });
+    expect(history.invoices.map(({ id }) => id)).toEqual(["in_old_open"]);
+    expect(history.invoices[0]?.payUrl).toBe(
+      "https://invoice.stripe.com/i/in_old_open",
+    );
+    expect(history.hasOlderInvoices).toBe(true);
   });
 });
 

@@ -20,7 +20,7 @@ const anInvoice = (overrides: Partial<Invoice> = {}): Invoice => ({
 
 describe("InvoiceList", () => {
   it("lists each invoice with its total, status and a PDF download", () => {
-    render(<InvoiceList invoices={[anInvoice()]} />);
+    render(<InvoiceList invoices={[anInvoice()]} hasOlderInvoices={false} />);
 
     const [, row] = screen.getAllByRole("row");
     expect(within(row).getByText("ARTEMIS-0001")).toBeInTheDocument();
@@ -39,6 +39,7 @@ describe("InvoiceList", () => {
   it("offers to pay an invoice that is still due", () => {
     render(
       <InvoiceList
+        hasOlderInvoices={false}
         invoices={[
           anInvoice({
             status: "open",
@@ -54,8 +55,22 @@ describe("InvoiceList", () => {
     ).toHaveAttribute("href", "https://invoice.stripe.com/i/in_1");
   });
 
+  it("points to the Customer Portal when older invoices aren't listed", () => {
+    render(<InvoiceList invoices={[anInvoice()]} hasOlderInvoices />);
+
+    expect(
+      screen.getByText(/Older invoices are in Manage billing/),
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing about older invoices when all are listed", () => {
+    render(<InvoiceList invoices={[anInvoice()]} hasOlderInvoices={false} />);
+
+    expect(screen.queryByText(/Older invoices/)).not.toBeInTheDocument();
+  });
+
   it("explains that invoices appear once there are some", () => {
-    render(<InvoiceList invoices={[]} />);
+    render(<InvoiceList invoices={[]} hasOlderInvoices={false} />);
 
     expect(
       screen.getByRole("heading", { name: "No invoices yet" }),

@@ -90,7 +90,9 @@ const setup = ({
     createSubscriptionCheckout: vi.fn().mockResolvedValue(embeddedCheckout),
     createPaymentCheckout: vi.fn().mockResolvedValue(checkoutLink),
     createMonthlyPlanCheckout: vi.fn().mockResolvedValue(checkoutLink),
-    listInvoices: vi.fn().mockResolvedValue([invoice]),
+    listInvoices: vi
+      .fn()
+      .mockResolvedValue({ invoices: [invoice], hasOlderInvoices: false }),
     createPortalSession: vi
       .fn()
       .mockResolvedValue("https://billing.stripe.com/p/1"),
@@ -399,12 +401,18 @@ describe("listInvoices", () => {
   it("lists the invoices on the client's Stripe customer", async () => {
     context = setup({ user: { ...profile, stripeCustomerId: "cus_old" } });
 
-    expect(await context.service.listInvoices("client-uid")).toEqual([invoice]);
+    expect(await context.service.listInvoices("client-uid")).toEqual({
+      invoices: [invoice],
+      hasOlderInvoices: false,
+    });
     expect(context.stripe.listInvoices).toHaveBeenCalledWith("cus_old");
   });
 
   it("has nothing to list before the client's first payment", async () => {
-    expect(await context.service.listInvoices("client-uid")).toEqual([]);
+    expect(await context.service.listInvoices("client-uid")).toEqual({
+      invoices: [],
+      hasOlderInvoices: false,
+    });
     expect(context.stripe.listInvoices).not.toHaveBeenCalled();
   });
 });

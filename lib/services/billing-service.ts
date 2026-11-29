@@ -31,7 +31,7 @@ import {
 } from "@/lib/stripe/stripe-gateway";
 import type {
   CatalogPlanId,
-  Invoice,
+  InvoiceHistory,
   ProjectRequest,
   SubscriptionPlan,
   User,
@@ -263,9 +263,11 @@ export const createBillingService = ({
   };
 
   // A client who has never paid has no Stripe customer, so no invoices.
-  const listInvoices = async (uid: string): Promise<Invoice[]> => {
+  const listInvoices = async (uid: string): Promise<InvoiceHistory> => {
     const { stripeCustomerId } = await findProfile(uid);
-    return stripeCustomerId ? stripe.listInvoices(stripeCustomerId) : [];
+    return stripeCustomerId
+      ? stripe.listInvoices(stripeCustomerId)
+      : { invoices: [], hasOlderInvoices: false };
   };
 
   const openPortal = async (uid: string, flow?: PortalFlow) => {

@@ -11,7 +11,12 @@ import {
   billingEventFromStripeEvent,
   type BillingEvent,
 } from "@/lib/stripe/webhook-events";
-import type { CatalogPlanId, Invoice, InvoiceStatus } from "@/lib/types/models";
+import type {
+  CatalogPlanId,
+  Invoice,
+  InvoiceHistory,
+  InvoiceStatus,
+} from "@/lib/types/models";
 import { customPlanId } from "@/lib/validation/subscription";
 
 // The slice of the SDK this app uses, so tests can fake it.
@@ -106,7 +111,9 @@ type StripeGatewayDependencies = {
 };
 
 // Two years of monthly invoices.
-const invoiceListLimit = 24;
+const recentInvoiceLimit = 24;
+// Stripe's page maximum; a client never has anywhere near this many unpaid.
+const openInvoiceLimit = 100;
 
 // Drafts can still change, so clients only see invoices Stripe has finalized.
 const listedInvoiceStatuses: readonly InvoiceStatus[] = [
@@ -366,12 +373,25 @@ export const createStripeGateway = ({
     return toCheckoutLink(session);
   };
 
-  const listInvoices = async (customerId: string): Promise<Invoice[]> => {
-    const { data } = await stripe.invoices.list({
-      customer: customerId,
-      limit: invoiceListLimit,
-    });
-    return data.filter(isListedInvoice).map(toInvoice);
+  // Unpaid invoices are fetched on their own, so one older than the recent
+  // page still shows with its Pay link.
+  const listInvoices = async (customerId: string): Promise<InvoiceHistory> => {
+    const [recent, open] = await Promise.all([
+      stripe.invoices.list({ customer: customerId, limit: recentInvoiceLimit }),
+      stripe.invoices.list({
+        customer: customerId,
+        status: "open",
+        limit: openInvoiceLimit,
+      }),
+    ]);
+    const invoicesById = new Map(
+      [...recent.data, ...open.data].map((invoice) => [invoice.id, invoice]),
+    );
+    const invoices = [...invoicesById.values()]
+      .filter(isListedInvoice)
+      .sort((a, b) => b.created - a.created)
+      .map(toInvoice);
+    return { invoices, hasOlderInvoices: recent.has_more };
   };
 
   const flowData = (

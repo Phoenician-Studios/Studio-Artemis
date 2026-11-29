@@ -24,7 +24,7 @@ import {
   isBillingTestMode,
 } from "@/lib/services/billing-service";
 import { getClientPortalService } from "@/lib/services/client-portal-service";
-import type { Invoice } from "@/lib/types/models";
+import type { InvoiceHistory } from "@/lib/types/models";
 import { parseCheckoutOutcome } from "@/lib/validation/checkout-outcome";
 import {
   openCustomerPortal,
@@ -42,13 +42,13 @@ const planOptions: PlanOption[] = planOffers.map((offer) => ({
 // Invoices are read live from Stripe; when it can't be reached the rest of
 // the page, which comes from Firestore, still loads.
 type InvoiceListing =
-  { status: "listed"; invoices: Invoice[] } | { status: "unavailable" };
+  ({ status: "listed" } & InvoiceHistory) | { status: "unavailable" };
 
 const loadInvoices = async (uid: string): Promise<InvoiceListing> => {
   try {
     return {
       status: "listed",
-      invoices: await getBillingService().listInvoices(uid),
+      ...(await getBillingService().listInvoices(uid)),
     };
   } catch (error) {
     console.error("Listing invoices failed", error);
@@ -98,7 +98,10 @@ const PortalBillingPage = async ({
       </div>
       <PortalSection title="Invoices">
         {invoiceListing.status === "listed" ? (
-          <InvoiceList invoices={invoiceListing.invoices} />
+          <InvoiceList
+            invoices={invoiceListing.invoices}
+            hasOlderInvoices={invoiceListing.hasOlderInvoices}
+          />
         ) : (
           <InvoicesUnavailable />
         )}

@@ -18,7 +18,10 @@ import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
 import type { Invoice } from "@/lib/types/models";
 
-type InvoiceListProps = { invoices: readonly Invoice[] };
+type InvoiceListProps = {
+  invoices: readonly Invoice[];
+  hasOlderInvoices: boolean;
+};
 
 // Stripe numbers every invoice it finalizes; the fallback is for safety.
 const invoiceLabel = ({ number }: Invoice) => number ?? "Invoice";
@@ -73,9 +76,7 @@ const InvoiceActions = ({ invoice }: { invoice: Invoice }) => (
 
 // On phones the date and status move under the number, so the table fits
 // 375px with the download button in reach.
-export const InvoiceList = ({ invoices }: InvoiceListProps) => {
-  if (invoices.length === 0) return <NoInvoices />;
-
+const InvoiceTable = ({ invoices }: Pick<InvoiceListProps, "invoices">) => {
   return (
     <div className="rounded-2xl border border-border bg-card px-3 py-1">
       <Table className="text-[15px]">
@@ -124,6 +125,25 @@ export const InvoiceList = ({ invoices }: InvoiceListProps) => {
           ))}
         </TableBody>
       </Table>
+    </div>
+  );
+};
+
+export const InvoiceList = ({
+  invoices,
+  hasOlderInvoices,
+}: InvoiceListProps) => {
+  if (invoices.length === 0) return <NoInvoices />;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <InvoiceTable invoices={invoices} />
+      {hasOlderInvoices && (
+        <p className="text-sm text-muted-foreground">
+          Showing your recent invoices and any still due. Older invoices are in
+          Manage billing.
+        </p>
+      )}
     </div>
   );
 };

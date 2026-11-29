@@ -94,3 +94,10 @@ export type Invoice = {
   // Stripe's hosted page, offered only while the invoice is still unpaid.
   payUrl: string | null;
 };
+
+// The billing page lists recent invoices plus every unpaid one; older paid
+// invoices stay in the Customer Portal.
+export type InvoiceHistory = {
+  invoices: Invoice[];
+  hasOlderInvoices: boolean;
+};
