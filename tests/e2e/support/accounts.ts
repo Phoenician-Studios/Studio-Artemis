@@ -45,8 +45,14 @@ export const signIn = async (
   await submitSignInForm(page, account);
 };
 
+// The dev server's floating Next.js badge sits over the sidebar's bottom
+// corner, on top of Sign out. Production has no badge.
+const hideDevIndicator = (page: Page) =>
+  page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
+
 // On phones the account controls live in the sidebar drawer.
 export const signOut = async (page: Page) => {
+  await hideDevIndicator(page);
   const menuButton = page.getByRole("button", { name: "Menu" });
   if (await menuButton.isVisible()) await menuButton.click();
   await page.getByRole("button", { name: "Sign out" }).click();

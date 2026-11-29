@@ -74,3 +74,27 @@ test("a wrong password is explained", async ({ page }) => {
       .filter({ hasText: "That email and password don't match." }),
   ).toBeVisible();
 });
+
+// Next keeps visited pages alive and restores their state, so buttons that
+// stayed "pending" after a successful sign-in or sign-out came back disabled.
+test("signing out and in again leaves every button usable", async ({
+  page,
+}) => {
+  const account = newAccount();
+  await signUp(page, account);
+  await expect(page).toHaveURL("/portal");
+  await signOut(page);
+  await expect(page).toHaveURL("/sign-in");
+
+  await submitSignInForm(page, account);
+  await expect(page).toHaveURL("/portal");
+  await signOut(page);
+  await expect(page).toHaveURL("/sign-in");
+
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: "Continue with Google" }),
+  ).toBeEnabled();
+  await submitSignInForm(page, account);
+  await expect(page).toHaveURL("/portal");
+});

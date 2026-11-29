@@ -46,6 +46,23 @@ describe("SignInForm", () => {
     expect(router.refresh).toHaveBeenCalled();
   });
 
+  // Next keeps recently visited pages alive and restores their state, so a
+  // form left "pending" after signing in would come back unusable after
+  // signing out.
+  it("is ready to use again once the sign-in has finished", async () => {
+    render(<SignInForm />);
+
+    await fillAndSubmit("ada@example.com", "secret");
+
+    expect(router.replace).toHaveBeenCalled();
+    expect(
+      await screen.findByRole("button", { name: "Sign in" }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: /Continue with Google/ }),
+    ).toBeEnabled();
+  });
+
   it("returns to the page that asked for sign-in", async () => {
     window.history.replaceState(null, "", "/sign-in?next=%2Fportal%2Fbilling");
     render(<SignInForm />);
