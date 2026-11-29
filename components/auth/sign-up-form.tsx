@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { AuthFormField } from "@/components/auth/auth-form-field";
 import { AuthOptions } from "@/components/auth/auth-options";
+import { PendingLabel } from "@/components/auth/pending-label";
 import { useAuthAction } from "@/components/auth/use-auth-action";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
@@ -14,21 +15,21 @@ import {
 import { signUpSchema, type SignUpInput } from "@/lib/validation/auth";
 
 export const SignUpForm = () => {
-  const { run, formError, isPending } = useAuthAction();
+  const { run, formError, pendingMethod } = useAuthAction();
   const form = useForm<SignUpInput>({
     resolver: zodResolver(signUpSchema),
     defaultValues: { name: "", email: "", password: "" },
   });
 
   const submit = form.handleSubmit((values) =>
-    run(() => signUpWithPassword(values)),
+    run("email", () => signUpWithPassword(values)),
   );
 
   return (
     <AuthOptions
       formError={formError}
-      isPending={isPending}
-      onGoogleSignIn={() => run(signInWithGoogle)}
+      pendingMethod={pendingMethod}
+      onGoogleSignIn={() => run("google", signInWithGoogle)}
     >
       <form noValidate onSubmit={submit}>
         <FieldGroup>
@@ -52,8 +53,17 @@ export const SignUpForm = () => {
             type="password"
             autoComplete="new-password"
           />
-          <Button type="submit" disabled={isPending}>
-            Create account
+          <Button
+            type="submit"
+            disabled={pendingMethod !== undefined}
+            aria-busy={pendingMethod === "email"}
+          >
+            <PendingLabel
+              isPending={pendingMethod === "email"}
+              pendingText="Creating account…"
+            >
+              Create account
+            </PendingLabel>
           </Button>
         </FieldGroup>
       </form>

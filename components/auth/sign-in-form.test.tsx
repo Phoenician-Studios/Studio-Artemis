@@ -102,6 +102,37 @@ describe("SignInForm", () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it("shows the email sign-in is in progress on its own button", async () => {
+    browserSession.signInWithPassword.mockReturnValueOnce(
+      new Promise(() => {}),
+    );
+    render(<SignInForm />);
+
+    await fillAndSubmit("ada@example.com", "secret");
+
+    const submit = screen.getByRole("button", { name: "Signing in…" });
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute("aria-busy", "true");
+    expect(
+      screen.getByRole("button", { name: "Continue with Google" }),
+    ).toBeDisabled();
+  });
+
+  it("shows the Google sign-in is in progress on its own button", async () => {
+    browserSession.signInWithGoogle.mockReturnValueOnce(new Promise(() => {}));
+    const user = userEvent.setup();
+    render(<SignInForm />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Continue with Google" }),
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Connecting to Google…" }),
+    ).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
+  });
+
   it("signs in with Google", async () => {
     const user = userEvent.setup();
     render(<SignInForm />);

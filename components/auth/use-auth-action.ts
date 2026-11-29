@@ -10,6 +10,8 @@ import { resolveRedirectPath } from "@/lib/auth/redirect-path";
 const readRedirectPath = () =>
   resolveRedirectPath(new URLSearchParams(window.location.search).get("next"));
 
+export type AuthMethod = "email" | "google";
+
 /** Runs a sign-in method, then follows `?next=` or lands on the portal. */
 export const useAuthAction = () => {
   const router = useRouter();
@@ -18,9 +20,13 @@ export const useAuthAction = () => {
   // it starts. Next keeps visited pages alive and restores their state, so a
   // flag set by hand would bring the form back disabled after signing out.
   const [isPending, startTransition] = useTransition();
+  // Which button started it, so only that one shows the spinner. Read only
+  // while pending, so a restored page never shows a stale one.
+  const [lastMethod, setLastMethod] = useState<AuthMethod>();
 
-  const run = (authenticate: () => Promise<void>) => {
+  const run = (method: AuthMethod, authenticate: () => Promise<void>) => {
     setFormError(undefined);
+    setLastMethod(method);
     startTransition(async () => {
       try {
         await authenticate();
@@ -32,5 +38,9 @@ export const useAuthAction = () => {
     });
   };
 
-  return { run, formError, isPending };
+  return {
+    run,
+    formError,
+    pendingMethod: isPending ? lastMethod : undefined,
+  };
 };

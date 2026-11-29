@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { ExclamationCircleIcon } from "@heroicons/react/24/outline";
+import { PendingLabel } from "@/components/auth/pending-label";
+import type { AuthMethod } from "@/components/auth/use-auth-action";
 import { Button } from "@/components/ui/button";
 import { FieldSeparator } from "@/components/ui/field";
 
 type AuthOptionsProps = {
   formError?: string;
-  isPending: boolean;
+  pendingMethod?: AuthMethod;
   onGoogleSignIn: () => void;
   /** The email and password form. */
   children: ReactNode;
@@ -14,7 +16,7 @@ type AuthOptionsProps = {
 /** Google sign-in, an "or" divider and the email form, with one error slot. */
 export const AuthOptions = ({
   formError,
-  isPending,
+  pendingMethod,
   onGoogleSignIn,
   children,
 }: AuthOptionsProps) => (
@@ -31,10 +33,16 @@ export const AuthOptions = ({
     <Button
       type="button"
       variant="outline"
-      disabled={isPending}
+      disabled={pendingMethod !== undefined}
+      aria-busy={pendingMethod === "google"}
       onClick={onGoogleSignIn}
     >
-      Continue with Google
+      <PendingLabel
+        isPending={pendingMethod === "google"}
+        pendingText="Connecting to Google…"
+      >
+        Continue with Google
+      </PendingLabel>
     </Button>
     <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">
       or
