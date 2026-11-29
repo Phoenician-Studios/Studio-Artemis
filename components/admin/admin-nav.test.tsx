@@ -21,10 +21,14 @@ describe("AdminNav", () => {
       "aria-current",
       "page",
     );
-    expect(screen.getByRole("link", { name: "Client portal" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Clients" })).toHaveAttribute(
       "href",
-      "/portal",
+      "/admin/clients",
     );
+    // The account panel links back to the portal, so the nav doesn't.
+    expect(
+      screen.queryByRole("link", { name: "Client portal" }),
+    ).not.toBeInTheDocument();
   });
 });
 

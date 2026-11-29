@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { RequestPlans } from "@/components/admin/request-plans";
+import { PlansTable } from "@/components/admin/plans-table";
 import type { Subscription } from "@/lib/types/models";
 
 const aPlan = (overrides: Partial<Subscription> = {}): Subscription => ({
@@ -17,11 +17,15 @@ const aPlan = (overrides: Partial<Subscription> = {}): Subscription => ({
   ...overrides,
 });
 
-describe("RequestPlans", () => {
+describe("PlansTable", () => {
   it("shows each plan's price and status with a way to change the amount", () => {
     const changeAmountFor = vi.fn(() => vi.fn());
     render(
-      <RequestPlans plans={[aPlan()]} changeAmountFor={changeAmountFor} />,
+      <PlansTable
+        emptyMessage="No monthly plan yet."
+        plans={[aPlan()]}
+        changeAmountFor={changeAmountFor}
+      />,
     );
 
     expect(screen.getByText("Website care")).toBeInTheDocument();
@@ -35,7 +39,8 @@ describe("RequestPlans", () => {
 
   it("offers no change on a plan that has ended", () => {
     render(
-      <RequestPlans
+      <PlansTable
+        emptyMessage="No monthly plan yet."
         plans={[aPlan({ status: "canceled" })]}
         changeAmountFor={() => vi.fn()}
       />,
@@ -47,8 +52,31 @@ describe("RequestPlans", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("offers no change on a catalog plan, whose price is the same for everyone", () => {
+    render(
+      <PlansTable
+        emptyMessage="No monthly plan yet."
+        plans={[
+          aPlan({ plan: "care_pro", name: undefined, monthlyAmount: 9900 }),
+        ]}
+        changeAmountFor={() => vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Care Pro")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Change amount/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it("explains when there is no plan yet", () => {
-    render(<RequestPlans plans={[]} changeAmountFor={() => vi.fn()} />);
+    render(
+      <PlansTable
+        emptyMessage="No monthly plan yet."
+        plans={[]}
+        changeAmountFor={() => vi.fn()}
+      />,
+    );
 
     expect(screen.getByText(/No monthly plan yet/)).toBeInTheDocument();
   });

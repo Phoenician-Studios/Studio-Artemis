@@ -27,6 +27,21 @@ describe("users repository", () => {
     expect(stored?.createdAt).toBeInstanceOf(Date);
   });
 
+  it("lists every user, newest first", async () => {
+    await users.save(ada);
+    await users.save({
+      ...ada,
+      id: "grace-uid",
+      email: "grace@example.com",
+      createdAt: new Date("2026-03-01T00:00:00.000Z"),
+    });
+
+    expect((await users.listAll()).map(({ id }) => id)).toEqual([
+      "grace-uid",
+      "ada-uid",
+    ]);
+  });
+
   it("returns undefined for an unknown uid", async () => {
     expect(await users.findById("missing")).toBeUndefined();
   });

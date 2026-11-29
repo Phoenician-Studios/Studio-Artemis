@@ -114,6 +114,13 @@ type RequestPaymentLink = {
   amount: number;
 };
 
+type ClientMonthlyPlan = {
+  uid: string;
+  planName: string;
+  // Smallest currency unit (cents), before tax.
+  monthlyAmount: number;
+};
+
 type RequestMonthlyPlan = {
   projectRequestId: string;
   planName: string;
@@ -278,6 +285,23 @@ export const createBillingService = ({
     });
   };
 
+  // A plan set up from the client's account page: billed to their own
+  // customer, so it shows in their portal like any plan they bought.
+  const createClientMonthlyPlanLink = async ({
+    uid,
+    planName,
+    monthlyAmount,
+  }: ClientMonthlyPlan): Promise<CheckoutLink> => {
+    const customerId = await ensureCustomerId(uid);
+    return stripe.createMonthlyPlanCheckout({
+      customerId,
+      uid,
+      planName,
+      monthlyAmount,
+      ...checkoutReturnUrls,
+    });
+  };
+
   // Catalog prices are the same for everyone, so only custom plans change.
   // The stored amount updates when the webhook reports the new price.
   const changeCustomPlanAmount = async ({
@@ -326,6 +350,7 @@ export const createBillingService = ({
     startPlanCheckout,
     createRequestPaymentLink,
     createRequestMonthlyPlanLink,
+    createClientMonthlyPlanLink,
     changeCustomPlanAmount,
     listInvoices,
     createPortalSession,

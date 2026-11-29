@@ -10,7 +10,7 @@ import { AdminSection } from "@/components/admin/admin-section";
 import { MonthlyPlanDialog } from "@/components/admin/monthly-plan-dialog";
 import { PaymentLinkDialog } from "@/components/admin/payment-link-dialog";
 import { RequestPayments } from "@/components/admin/request-payments";
-import { RequestPlans } from "@/components/admin/request-plans";
+import { PlansTable } from "@/components/admin/plans-table";
 import { RequestStatusSelect } from "@/components/admin/request-status-select";
 import { RequestSummary } from "@/components/admin/request-summary";
 import { requireAdmin } from "@/lib/auth/current-user";
@@ -79,8 +79,9 @@ const AdminRequestPage = async ({
           />
         }
       >
-        <RequestPlans
+        <PlansTable
           plans={plans}
+          emptyMessage="No monthly plan yet. Plans appear here once the client completes Checkout."
           changeAmountFor={(planId) =>
             changeMonthlyPlanAmount.bind(null, planId)
           }

@@ -1,0 +1,72 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  ClientNotFoundError,
+  createAdminClientService,
+} from "@/lib/services/admin-client-service";
+import type {
+  Payment,
+  ProjectRequest,
+  Subscription,
+  User,
+} from "@/lib/types/models";
+
+const ada: User = {
+  id: "ada-uid",
+  email: "ada@example.com",
+  displayName: "Ada Lovelace",
+  role: "client",
+  stripeCustomerId: "cus_ada",
+  createdAt: new Date("2026-11-01T00:00:00.000Z"),
+};
+
+const plan = { id: "sub_1" } as const satisfies Pick<Subscription, "id">;
+const payment = { id: "in_1" } as const satisfies Pick<Payment, "id">;
+const request = { id: "req_1" } as const satisfies Pick<ProjectRequest, "id">;
+
+const setup = () => {
+  const users = {
+    listAll: vi.fn().mockResolvedValue([ada]),
+    findById: vi.fn(async (uid: string) => (uid === ada.id ? ada : undefined)),
+  };
+  const subscriptions = { listByUid: vi.fn().mockResolvedValue([plan]) };
+  const payments = { listByUid: vi.fn().mockResolvedValue([payment]) };
+  const projectRequests = { listByUid: vi.fn().mockResolvedValue([request]) };
+  const service = createAdminClientService({
+    users,
+    subscriptions,
+    payments,
+    projectRequests,
+  });
+  return { service, users, subscriptions, payments, projectRequests };
+};
+
+let context: ReturnType<typeof setup>;
+
+beforeEach(() => {
+  context = setup();
+});
+
+describe("listClients", () => {
+  it("lists every account", async () => {
+    expect(await context.service.listClients()).toEqual([ada]);
+  });
+});
+
+describe("getClientDetail", () => {
+  it("returns the client with their plans, payments and requests", async () => {
+    expect(await context.service.getClientDetail("ada-uid")).toEqual({
+      client: ada,
+      plans: [plan],
+      payments: [payment],
+      requests: [request],
+    });
+    expect(context.subscriptions.listByUid).toHaveBeenCalledWith("ada-uid");
+  });
+
+  it("refuses an unknown client", async () => {
+    await expect(context.service.getClientDetail("nobody")).rejects.toThrow(
+      ClientNotFoundError,
+    );
+  });
+});

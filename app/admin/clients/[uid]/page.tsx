@@ -1,0 +1,91 @@
+import { notFound } from "next/navigation";
+import {
+  changeMonthlyPlanAmount,
+  createClientMonthlyPlanLink,
+} from "@/app/admin/actions";
+import { AdminEmptyMessage } from "@/components/admin/admin-empty-message";
+import { AdminPage } from "@/components/admin/admin-page";
+import { AdminSection } from "@/components/admin/admin-section";
+import { ClientSummary } from "@/components/admin/client-summary";
+import { MonthlyPlanDialog } from "@/components/admin/monthly-plan-dialog";
+import { PlansTable } from "@/components/admin/plans-table";
+import { RequestPayments } from "@/components/admin/request-payments";
+import { RequestsTable } from "@/components/admin/requests-table";
+import { requireAdmin } from "@/lib/auth/current-user";
+import { adminClientHref, routes } from "@/lib/routes";
+import { privatePageMetadata } from "@/lib/seo/page-metadata";
+import {
+  ClientNotFoundError,
+  getAdminClientService,
+  type ClientDetail,
+} from "@/lib/services/admin-client-service";
+import { clientIdSchema } from "@/lib/validation/admin";
+
+export const metadata = privatePageMetadata("Client");
+
+const findClientDetail = async (uid: string): Promise<ClientDetail> => {
+  const clientId = clientIdSchema.safeParse(uid);
+  if (!clientId.success) notFound();
+
+  try {
+    return await getAdminClientService().getClientDetail(clientId.data);
+  } catch (error) {
+    if (error instanceof ClientNotFoundError) notFound();
+    throw error;
+  }
+};
+
+const AdminClientPage = async ({
+  params,
+}: PageProps<"/admin/clients/[uid]">) => {
+  const { uid } = await params;
+  await requireAdmin(adminClientHref(uid));
+  const { client, plans, payments, requests } = await findClientDetail(uid);
+  const clientName = client.displayName ?? client.email;
+
+  return (
+    <AdminPage
+      title={clientName}
+      description={client.email}
+      backLink={{ href: routes.adminClients, label: "All clients" }}
+    >
+      <AdminSection title="Account">
+        <ClientSummary client={client} />
+      </AdminSection>
+      <AdminSection
+        title="Monthly plans"
+        actions={
+          <MonthlyPlanDialog
+            clientName={clientName}
+            onCreate={createClientMonthlyPlanLink.bind(null, client.id)}
+          />
+        }
+      >
+        <PlansTable
+          plans={plans}
+          emptyMessage="No monthly plan yet. Set one up and send the client the Checkout link; it appears here once they pay."
+          changeAmountFor={(planId) =>
+            changeMonthlyPlanAmount.bind(null, planId)
+          }
+        />
+      </AdminSection>
+      <AdminSection title="Payments">
+        <RequestPayments
+          payments={payments}
+          emptyMessage="No payments from this client yet."
+        />
+      </AdminSection>
+      <AdminSection title="Project requests">
+        {requests.length > 0 ? (
+          <RequestsTable requests={requests} />
+        ) : (
+          <AdminEmptyMessage>
+            This client hasn&apos;t sent a project request.
+          </AdminEmptyMessage>
+        )}
+      </AdminSection>
+    </AdminPage>
+  );
+};
+
+export default AdminClientPage;

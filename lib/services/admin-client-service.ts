@@ -1,0 +1,85 @@
+import "server-only";
+import { getAdminFirestore } from "@/lib/firebase/admin";
+import {
+  createPaymentsRepository,
+  type PaymentsRepository,
+} from "@/lib/repositories/payments-repository";
+import {
+  createProjectRequestsRepository,
+  type ProjectRequestsRepository,
+} from "@/lib/repositories/project-requests-repository";
+import {
+  createSubscriptionsRepository,
+  type SubscriptionsRepository,
+} from "@/lib/repositories/subscriptions-repository";
+import {
+  createUsersRepository,
+  type UsersRepository,
+} from "@/lib/repositories/users-repository";
+import type {
+  Payment,
+  ProjectRequest,
+  Subscription,
+  User,
+} from "@/lib/types/models";
+
+export class ClientNotFoundError extends Error {
+  constructor(uid: string) {
+    super(`No client account ${uid}.`);
+    this.name = "ClientNotFoundError";
+  }
+}
+
+type AdminClientServiceDependencies = {
+  users: Pick<UsersRepository, "listAll" | "findById">;
+  subscriptions: Pick<SubscriptionsRepository, "listByUid">;
+  payments: Pick<PaymentsRepository, "listByUid">;
+  projectRequests: Pick<ProjectRequestsRepository, "listByUid">;
+};
+
+export type ClientDetail = {
+  client: User;
+  plans: Subscription[];
+  payments: Payment[];
+  requests: ProjectRequest[];
+};
+
+// Callers must have checked the admin claim; nothing here is scoped to a user.
+export const createAdminClientService = ({
+  users,
+  subscriptions,
+  payments,
+  projectRequests,
+}: AdminClientServiceDependencies) => {
+  const listClients = () => users.listAll();
+
+  const findClient = async (uid: string): Promise<User> => {
+    const client = await users.findById(uid);
+    if (!client) throw new ClientNotFoundError(uid);
+    return client;
+  };
+
+  const getClientDetail = async (uid: string): Promise<ClientDetail> => {
+    const [client, plans, clientPayments, requests] = await Promise.all([
+      findClient(uid),
+      subscriptions.listByUid(uid),
+      payments.listByUid(uid),
+      projectRequests.listByUid(uid),
+    ]);
+    return { client, plans, payments: clientPayments, requests };
+  };
+
+  return { listClients, getClientDetail };
+};
+
+export type AdminClientService = ReturnType<typeof createAdminClientService>;
+
+export const getAdminClientService = (): AdminClientService => {
+  const db = getAdminFirestore();
+  return createAdminClientService({
+    users: createUsersRepository(db),
+    subscriptions: createSubscriptionsRepository(db),
+    payments: createPaymentsRepository(db),
+    projectRequests: createProjectRequestsRepository(db),
+  });
+};

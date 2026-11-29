@@ -76,7 +76,9 @@ type MonthlyPlanCheckout = ReturnUrls & {
   customerId: string;
   // Null when the client has no account yet.
   uid: string | null;
-  projectRequestId: string;
+  // Set when the plan was set up from a project request rather than from the
+  // client's account page.
+  projectRequestId?: string;
   // Shown on Checkout, the client's invoices and the Stripe dashboard.
   planName: string;
   // Smallest currency unit (cents), before tax.
@@ -364,7 +366,7 @@ export const createStripeGateway = ({
   }: MonthlyPlanCheckout): Promise<CheckoutLink> => {
     const metadata = {
       ...(uid && { uid }),
-      projectRequestId,
+      ...(projectRequestId && { projectRequestId }),
       plan: customPlanId,
       planName,
     };

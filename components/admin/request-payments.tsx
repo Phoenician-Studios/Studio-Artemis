@@ -13,16 +13,19 @@ import type { Payment } from "@/lib/types/models";
 
 type RequestPaymentsProps = {
   payments: readonly Payment[];
+  emptyMessage?: string;
 };
 
+const noRequestedPayments =
+  "No payments requested yet. Request the deposit once the quote is agreed.";
+
 // Statuses come from the Stripe webhook; this only shows them.
-export const RequestPayments = ({ payments }: RequestPaymentsProps) => {
+export const RequestPayments = ({
+  payments,
+  emptyMessage = noRequestedPayments,
+}: RequestPaymentsProps) => {
   if (payments.length === 0) {
-    return (
-      <p className="text-muted-foreground">
-        No payments requested yet. Request the deposit once the quote is agreed.
-      </p>
-    );
+    return <p className="text-muted-foreground">{emptyMessage}</p>;
   }
 
   return (

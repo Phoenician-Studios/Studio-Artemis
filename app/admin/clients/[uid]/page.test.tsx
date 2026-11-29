@@ -1,0 +1,93 @@
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import AdminClientPage from "@/app/admin/clients/[uid]/page";
+import { ClientNotFoundError } from "@/lib/services/admin-client-service";
+import type { User } from "@/lib/types/models";
+
+const adminClients = vi.hoisted(() => ({ getClientDetail: vi.fn() }));
+const requireAdmin = vi.hoisted(() => vi.fn());
+const notFound = vi.hoisted(() =>
+  vi.fn(() => {
+    throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+  }),
+);
+
+vi.mock("next/navigation", () => ({ notFound }));
+vi.mock("@/lib/auth/current-user", () => ({ requireAdmin }));
+vi.mock("@/app/admin/actions", () => ({
+  changeMonthlyPlanAmount: vi.fn(),
+  createClientMonthlyPlanLink: vi.fn(),
+}));
+vi.mock("@/lib/services/admin-client-service", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/lib/services/admin-client-service")
+  >()),
+  getAdminClientService: () => adminClients,
+}));
+
+const ada: User = {
+  id: "ada-uid",
+  email: "ada@example.com",
+  displayName: "Ada Lovelace",
+  role: "client",
+  stripeCustomerId: "cus_ada",
+  createdAt: new Date("2026-11-01T12:00:00.000Z"),
+};
+
+const renderPage = async (uid = "ada-uid") =>
+  render(
+    await AdminClientPage({
+      params: Promise.resolve({ uid }),
+      searchParams: Promise.resolve({}),
+    }),
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  requireAdmin.mockResolvedValue({ uid: "admin-uid", isAdmin: true });
+  adminClients.getClientDetail.mockResolvedValue({
+    client: ada,
+    plans: [],
+    payments: [],
+    requests: [],
+  });
+});
+
+describe("AdminClientPage", () => {
+  it("lets only admins in, before reading the account", async () => {
+    requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
+
+    await expect(renderPage()).rejects.toThrow("404");
+    expect(requireAdmin).toHaveBeenCalledWith("/admin/clients/ada-uid");
+    expect(adminClients.getClientDetail).not.toHaveBeenCalled();
+  });
+
+  it("shows the client with a way to set up a monthly plan", async () => {
+    await renderPage();
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Ada Lovelace" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Set up monthly plan" }),
+    ).toBeVisible();
+    expect(screen.getByText(/No monthly plan yet/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "All clients" })).toHaveAttribute(
+      "href",
+      "/admin/clients",
+    );
+  });
+
+  it("shows a 404 for an unknown client", async () => {
+    adminClients.getClientDetail.mockRejectedValue(
+      new ClientNotFoundError("nobody"),
+    );
+
+    await expect(renderPage("nobody")).rejects.toThrow("404");
+  });
+
+  it("shows a 404 for an id that can't be a document", async () => {
+    await expect(renderPage("a/b")).rejects.toThrow("404");
+    expect(adminClients.getClientDetail).not.toHaveBeenCalled();
+  });
+});
