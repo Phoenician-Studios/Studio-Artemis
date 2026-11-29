@@ -9,6 +9,7 @@ import {
 } from "@/lib/services/billing-service";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import type {
+  Invoice,
   Payment,
   ProjectRequest,
   Subscription,
@@ -49,6 +50,17 @@ const guestRequest: ProjectRequest = {
   createdAt: new Date("2026-10-01T00:00:00.000Z"),
 };
 
+const invoice: Invoice = {
+  id: "in_1",
+  number: "ARTEMIS-0001",
+  status: "paid",
+  total: 8560,
+  currency: "usd",
+  createdAt: new Date("2026-11-01T00:00:00.000Z"),
+  pdfUrl: "https://pay.stripe.com/invoice/in_1/pdf",
+  payUrl: null,
+};
+
 const checkoutLink = { id: "cs_1", url: "https://checkout.stripe.com/c/cs_1" };
 const embeddedCheckout = { id: "cs_1", clientSecret: "cs_1_secret" };
 
@@ -77,6 +89,10 @@ const setup = ({
     createRequestCustomer: vi.fn().mockResolvedValue("cus_guest"),
     createSubscriptionCheckout: vi.fn().mockResolvedValue(embeddedCheckout),
     createPaymentCheckout: vi.fn().mockResolvedValue(checkoutLink),
+    createMonthlyPlanCheckout: vi.fn().mockResolvedValue(checkoutLink),
+    listInvoices: vi
+      .fn()
+      .mockResolvedValue({ invoices: [invoice], hasOlderInvoices: false }),
     createPortalSession: vi
       .fn()
       .mockResolvedValue("https://billing.stripe.com/p/1"),
@@ -328,6 +344,97 @@ describe("createRequestPaymentLink", () => {
       context.service.createRequestPaymentLink(paymentLink),
     ).rejects.toThrow(ProjectRequestNotFoundError);
     expect(context.stripe.createPaymentCheckout).not.toHaveBeenCalled();
+  });
+});
+
+describe("createRequestMonthlyPlanLink", () => {
+  const monthlyPlan = {
+    projectRequestId: "request-1",
+    planName: "Website care",
+    monthlyAmount: 8000,
+  };
+
+  it("starts a guest's plan on the request's Stripe customer", async () => {
+    const link =
+      await context.service.createRequestMonthlyPlanLink(monthlyPlan);
+
+    expect(link).toEqual(checkoutLink);
+    expect(context.stripe.createMonthlyPlanCheckout).toHaveBeenCalledWith({
+      customerId: "cus_guest",
+      uid: null,
+      projectRequestId: "request-1",
+      planName: "Website care",
+      monthlyAmount: 8000,
+      successUrl: urls.guestCheckoutReturn,
+      cancelUrl: urls.guestCheckoutReturn,
+    });
+  });
+
+  it("starts a signed-in client's plan on their own customer", async () => {
+    context = setup({
+      projectRequest: { ...guestRequest, uid: "client-uid" },
+    });
+
+    await context.service.createRequestMonthlyPlanLink(monthlyPlan);
+
+    expect(context.stripe.createMonthlyPlanCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customerId: "cus_new",
+        uid: "client-uid",
+        successUrl: urls.checkoutSuccess,
+        cancelUrl: urls.checkoutCancel,
+      }),
+    );
+  });
+
+  it("refuses an unknown request before touching Stripe", async () => {
+    context = setup({ projectRequest: null });
+
+    await expect(
+      context.service.createRequestMonthlyPlanLink(monthlyPlan),
+    ).rejects.toThrow(ProjectRequestNotFoundError);
+    expect(context.stripe.createMonthlyPlanCheckout).not.toHaveBeenCalled();
+  });
+});
+
+describe("listInvoices", () => {
+  it("lists the invoices on the client's Stripe customer", async () => {
+    context = setup({ user: { ...profile, stripeCustomerId: "cus_old" } });
+
+    expect(await context.service.listInvoices("client-uid")).toEqual({
+      invoices: [invoice],
+      hasOlderInvoices: false,
+    });
+    expect(context.stripe.listInvoices).toHaveBeenCalledWith("cus_old");
+  });
+
+  it("has nothing to list before the client's first payment", async () => {
+    expect(await context.service.listInvoices("client-uid")).toEqual({
+      invoices: [],
+      hasOlderInvoices: false,
+    });
+    expect(context.stripe.listInvoices).not.toHaveBeenCalled();
+  });
+});
+
+describe("createPaymentMethodSession", () => {
+  it("opens the Customer Portal on the payment method form", async () => {
+    context = setup({ user: { ...profile, stripeCustomerId: "cus_old" } });
+
+    const url = await context.service.createPaymentMethodSession("client-uid");
+
+    expect(url).toBe("https://billing.stripe.com/p/1");
+    expect(context.stripe.createPortalSession).toHaveBeenCalledWith({
+      customerId: "cus_old",
+      returnUrl: urls.portalReturn,
+      flow: "payment_method_update",
+    });
+  });
+
+  it("refuses when the client has never been billed", async () => {
+    await expect(
+      context.service.createPaymentMethodSession("client-uid"),
+    ).rejects.toThrow(NoBillingAccountError);
   });
 });
 

@@ -232,3 +232,21 @@ describe("Twilio env", () => {
     ).toThrow();
   });
 });
+
+describe("STRIPE_AUTOMATIC_TAX", () => {
+  it("is off unless set to true", () => {
+    expect(parseServerEnv({}).STRIPE_AUTOMATIC_TAX).toBe(false);
+    expect(
+      parseServerEnv({ STRIPE_AUTOMATIC_TAX: "" }).STRIPE_AUTOMATIC_TAX,
+    ).toBe(false);
+    expect(
+      parseServerEnv({ STRIPE_AUTOMATIC_TAX: "yes" }).STRIPE_AUTOMATIC_TAX,
+    ).toBe(false);
+  });
+
+  it("turns Stripe Tax on with true", () => {
+    expect(
+      parseServerEnv({ STRIPE_AUTOMATIC_TAX: "true" }).STRIPE_AUTOMATIC_TAX,
+    ).toBe(true);
+  });
+});

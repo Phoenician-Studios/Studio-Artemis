@@ -32,6 +32,43 @@ const fakeStripe = () => ({
     },
   },
   subscriptions: { update: vi.fn().mockResolvedValue({ id: "sub_1" }) },
+  invoices: {
+    list: vi.fn().mockResolvedValue({
+      data: [
+        {
+          id: "in_paid",
+          number: "ARTEMIS-0002",
+          status: "paid",
+          total: 8560,
+          currency: "usd",
+          created: 1_775_000_000,
+          invoice_pdf: "https://pay.stripe.com/invoice/in_paid/pdf",
+          hosted_invoice_url: "https://invoice.stripe.com/i/in_paid",
+        },
+        {
+          id: "in_open",
+          number: "ARTEMIS-0003",
+          status: "open",
+          total: 8560,
+          currency: "usd",
+          created: 1_777_600_000,
+          invoice_pdf: "https://pay.stripe.com/invoice/in_open/pdf",
+          hosted_invoice_url: "https://invoice.stripe.com/i/in_open",
+        },
+        {
+          id: "in_draft",
+          number: null,
+          status: "draft",
+          total: 8560,
+          currency: "usd",
+          created: 1_780_000_000,
+          invoice_pdf: null,
+          hosted_invoice_url: null,
+        },
+      ],
+      has_more: false,
+    }),
+  },
   billingPortal: {
     sessions: {
       create: vi
@@ -50,6 +87,14 @@ const planCheckoutExpiresAt = Date.parse("2026-11-01T13:00:00.000Z") / 1000;
 let stripe: ReturnType<typeof fakeStripe>;
 let gateway: ReturnType<typeof createStripeGateway>;
 
+const createGateway = (automaticTax = false) =>
+  createStripeGateway({
+    stripe,
+    webhookSecret: () => webhookSecret,
+    now: () => now,
+    automaticTax,
+  });
+
 const urls = {
   successUrl: "https://studio.test/portal/billing?checkout=success",
   cancelUrl: "https://studio.test/portal/billing?checkout=canceled",
@@ -57,11 +102,7 @@ const urls = {
 
 beforeEach(() => {
   stripe = fakeStripe();
-  gateway = createStripeGateway({
-    stripe,
-    webhookSecret: () => webhookSecret,
-    now: () => now,
-  });
+  gateway = createGateway();
 });
 
 describe("createCustomer", () => {
@@ -292,7 +333,167 @@ describe("createPaymentCheckout for a project request", () => {
   });
 });
 
+describe("createMonthlyPlanCheckout", () => {
+  const monthlyPlan = {
+    customerId: "cus_1",
+    uid: "client-uid",
+    projectRequestId: "request-1",
+    planName: "Website care",
+    monthlyAmount: 8000,
+    ...urls,
+  };
+
+  it("bills the admin's amount monthly, before tax, with its own product", async () => {
+    const link = await gateway.createMonthlyPlanCheckout(monthlyPlan);
+
+    expect(link).toEqual({
+      id: "cs_test_1",
+      url: "https://checkout.stripe.com/c/pay/cs_test_1",
+    });
+    const metadata = {
+      uid: "client-uid",
+      projectRequestId: "request-1",
+      plan: "custom",
+      planName: "Website care",
+    };
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledWith({
+      mode: "subscription",
+      customer: "cus_1",
+      client_reference_id: "client-uid",
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "usd",
+            unit_amount: 8000,
+            recurring: { interval: "month" },
+            tax_behavior: "exclusive",
+            product_data: { name: "Website care" },
+          },
+        },
+      ],
+      metadata,
+      subscription_data: { metadata },
+      success_url: urls.successUrl,
+      cancel_url: urls.cancelUrl,
+    });
+  });
+
+  it("leaves the uid out for a client without an account", async () => {
+    await gateway.createMonthlyPlanCheckout({ ...monthlyPlan, uid: null });
+
+    const [params] = stripe.checkout.sessions.create.mock.calls[0] ?? [];
+    expect(params).not.toHaveProperty("client_reference_id");
+    expect(params.metadata).not.toHaveProperty("uid");
+  });
+
+  it("adds tax with Stripe Tax when it is turned on", async () => {
+    gateway = createGateway(true);
+
+    await gateway.createMonthlyPlanCheckout(monthlyPlan);
+
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        automatic_tax: { enabled: true },
+        // Stripe Tax needs the address Checkout collects saved on the customer.
+        customer_update: { address: "auto", name: "auto" },
+      }),
+    );
+  });
+});
+
+describe("listInvoices", () => {
+  const paidInvoice = {
+    id: "in_paid",
+    number: "ARTEMIS-0002",
+    status: "paid",
+    total: 8560,
+    currency: "usd",
+    createdAt: new Date(1_775_000_000 * 1000),
+    pdfUrl: "https://pay.stripe.com/invoice/in_paid/pdf",
+    payUrl: null,
+  };
+  const openInvoice = {
+    id: "in_open",
+    number: "ARTEMIS-0003",
+    status: "open",
+    total: 8560,
+    currency: "usd",
+    createdAt: new Date(1_777_600_000 * 1000),
+    pdfUrl: "https://pay.stripe.com/invoice/in_open/pdf",
+    payUrl: "https://invoice.stripe.com/i/in_open",
+  };
+
+  it("lists finalized invoices newest first, with their PDF and pay links", async () => {
+    const history = await gateway.listInvoices("cus_1");
+
+    expect(stripe.invoices.list).toHaveBeenCalledWith({
+      customer: "cus_1",
+      limit: 24,
+    });
+    expect(history).toEqual({
+      invoices: [openInvoice, paidInvoice],
+      hasOlderInvoices: false,
+    });
+  });
+
+  it("keeps an unpaid invoice older than the recent page", async () => {
+    stripe.invoices.list.mockImplementation(async (params) =>
+      params?.status === "open"
+        ? {
+            data: [
+              {
+                id: "in_old_open",
+                number: "ARTEMIS-0001",
+                status: "open",
+                total: 8000,
+                currency: "usd",
+                created: 1_700_000_000,
+                invoice_pdf: "https://pay.stripe.com/invoice/in_old_open/pdf",
+                hosted_invoice_url: "https://invoice.stripe.com/i/in_old_open",
+              },
+            ],
+            has_more: false,
+          }
+        : { data: [], has_more: true },
+    );
+
+    const history = await gateway.listInvoices("cus_1");
+
+    expect(stripe.invoices.list).toHaveBeenCalledWith({
+      customer: "cus_1",
+      status: "open",
+      limit: 100,
+    });
+    expect(history.invoices.map(({ id }) => id)).toEqual(["in_old_open"]);
+    expect(history.invoices[0]?.payUrl).toBe(
+      "https://invoice.stripe.com/i/in_old_open",
+    );
+    expect(history.hasOlderInvoices).toBe(true);
+  });
+});
+
 describe("createPortalSession", () => {
+  it("opens straight on the payment method form when asked", async () => {
+    await gateway.createPortalSession({
+      customerId: "cus_1",
+      returnUrl: "https://studio.test/portal/billing",
+      flow: "payment_method_update",
+    });
+
+    expect(stripe.billingPortal.sessions.create).toHaveBeenCalledWith({
+      customer: "cus_1",
+      return_url: "https://studio.test/portal/billing",
+      flow_data: {
+        type: "payment_method_update",
+        after_completion: {
+          type: "redirect",
+          redirect: { return_url: "https://studio.test/portal/billing" },
+        },
+      },
+    });
+  });
+
   it("returns the Customer Portal URL", async () => {
     const url = await gateway.createPortalSession({
       customerId: "cus_1",

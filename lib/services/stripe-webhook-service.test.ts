@@ -158,6 +158,31 @@ describe("fixed-term plans", () => {
   });
 });
 
+describe("custom plans", () => {
+  it("records the admin-priced plan for its owner and leaves it open-ended", async () => {
+    const customPlan = {
+      ...subscription,
+      plan: "custom" as const,
+      name: "Website care",
+      monthlyAmount: 8000,
+    };
+
+    await context.deliver({
+      kind: "subscription",
+      subscription: customPlan,
+      billingCycle,
+      owner,
+    });
+
+    expect(context.deps.subscriptions.store.get("sub_1")).toEqual({
+      ...customPlan,
+      uid: "client-uid",
+      lastEventAt: eventAt,
+    });
+    expect(context.deps.stripe.endSubscriptionAt).not.toHaveBeenCalled();
+  });
+});
+
 describe("handleEvent", () => {
   it("passes the raw payload and signature to verification", async () => {
     await context.deliver({ kind: "ignored", reason: "test" });

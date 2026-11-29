@@ -25,18 +25,30 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/types/action-result";
-import {
-  paymentLinkSchema,
-  type PaymentLink,
-  type PaymentLinkInput,
+import type {
+  CheckoutLinkSchema,
+  PaymentLink,
+  PaymentLinkInput,
 } from "@/lib/validation/billing";
 
-type PaymentLinkFormProps = {
+// The labels and starting values that make the form a deposit request or a
+// monthly plan; the fields are the same.
+export type CheckoutLinkFormCopy = {
+  schema: CheckoutLinkSchema;
+  defaultValues: PaymentLinkInput;
+  amountLabel: string;
+  amountHint?: string;
+  descriptionLabel: string;
+  descriptionHint: string;
+};
+
+type CheckoutLinkFormProps = {
+  copy: CheckoutLinkFormCopy;
   onCreate: (form: PaymentLinkInput) => Promise<ActionResult<{ url: string }>>;
   onCreated: (url: string) => void;
 };
 
-type PaymentLinkFieldProps = Pick<
+type CheckoutLinkFieldProps = Pick<
   ComponentProps<"input">,
   "inputMode" | "placeholder"
 > & {
@@ -46,13 +58,13 @@ type PaymentLinkFieldProps = Pick<
   hint?: string;
 };
 
-const PaymentLinkField = ({
+const CheckoutLinkField = ({
   control,
   name,
   label,
   hint,
   ...inputProps
-}: PaymentLinkFieldProps) => (
+}: CheckoutLinkFieldProps) => (
   <Controller
     control={control}
     name={name}
@@ -77,16 +89,11 @@ const PaymentLinkField = ({
   />
 );
 
-// The terms ask for a 50% deposit up front, the most common request.
-const defaultValues: PaymentLinkInput = {
-  amount: "",
-  description: "Project deposit (50%)",
-};
-
-export const PaymentLinkForm = ({
+export const CheckoutLinkForm = ({
+  copy,
   onCreate,
   onCreated,
-}: PaymentLinkFormProps) => {
+}: CheckoutLinkFormProps) => {
   const [isPending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string>();
   // The dialog unmounts the form when it closes; a link that finishes after
@@ -99,8 +106,8 @@ export const PaymentLinkForm = ({
     };
   }, []);
   const form = useForm<PaymentLinkInput, unknown, PaymentLink>({
-    resolver: zodResolver(paymentLinkSchema),
-    defaultValues,
+    resolver: zodResolver(copy.schema),
+    defaultValues: copy.defaultValues,
   });
 
   // The server parses the raw input with the same schema, so it gets the
@@ -124,18 +131,19 @@ export const PaymentLinkForm = ({
   return (
     <form noValidate onSubmit={submit}>
       <FieldGroup>
-        <PaymentLinkField
+        <CheckoutLinkField
           control={form.control}
           name="amount"
-          label="Amount (USD)"
+          label={copy.amountLabel}
+          hint={copy.amountHint}
           inputMode="decimal"
           placeholder="2,375.00"
         />
-        <PaymentLinkField
+        <CheckoutLinkField
           control={form.control}
           name="description"
-          label="Description"
-          hint="Shown to the client on Checkout and their receipt."
+          label={copy.descriptionLabel}
+          hint={copy.descriptionHint}
         />
         {formError && (
           <p role="alert" className="text-sm text-destructive">

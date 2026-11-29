@@ -118,6 +118,41 @@ export const seedClient = async (name: string): Promise<SeededClient> => {
   return { uid, requestId, email, company, paymentDescription };
 };
 
+const oneMonthMs = 30 * 24 * 60 * 60 * 1000;
+
+export const e2eCustomPlan = { name: "Website care", monthlyAmount: 8000 };
+
+// A seeded client who has started a custom monthly plan, so they have a
+// Stripe customer whose invoices the fake Stripe server lists.
+export const seedBilledClient = async (name: string): Promise<SeededClient> => {
+  const client = await seedClient(name);
+  const createdAt = new Date();
+  await db()
+    .collection("users")
+    .doc(client.uid)
+    .set({
+      email: client.email,
+      displayName: name,
+      role: "client",
+      stripeCustomerId: `cus_e2e_${client.uid}`,
+      createdAt,
+    });
+  await db()
+    .collection("subscriptions")
+    .doc(`sub_${client.uid}`)
+    .set({
+      uid: client.uid,
+      stripeSubscriptionId: `sub_${client.uid}`,
+      plan: "custom",
+      name: e2eCustomPlan.name,
+      status: "active",
+      currentPeriodEnd: new Date(createdAt.getTime() + oneMonthMs),
+      monthlyAmount: e2eCustomPlan.monthlyAmount,
+      lastEventAt: createdAt,
+    });
+  return client;
+};
+
 type SeededCall = { id: string; callerName: string };
 
 // An ended browser call with a booking, as the receptionist would save it.

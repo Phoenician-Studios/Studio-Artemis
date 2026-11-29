@@ -16,6 +16,14 @@ const optionalUrl = () =>
     z.url({ protocol: /^https?$/ }).optional(),
   );
 
+// Only "true" turns a flag on, so a typo leaves it off instead of breaking
+// every page that reads the environment.
+const optionalBoolean = () =>
+  z
+    .string()
+    .optional()
+    .transform((value) => value === "true");
+
 const stringWithDefault = (fallback: string) =>
   z.preprocess(
     (value) => (value === "" ? undefined : value),
@@ -76,6 +84,9 @@ const serverEnvSchema = z.object({
   STRIPE_WEBHOOK_SECRET: optionalString(),
   // Test-only stand-in for api.stripe.com (Playwright); ignored in production.
   STRIPE_API_URL: optionalUrl(),
+  // Adds sales tax on top of custom monthly plans with Stripe Tax. Turn on
+  // only after Stripe Tax is set up (origin address and registrations).
+  STRIPE_AUTOMATIC_TAX: optionalBoolean(),
   // Optional so builds and CI run without Anthropic; the receptionist demo
   // shows "coming soon" while the key is unset.
   ANTHROPIC_API_KEY: optionalString(),

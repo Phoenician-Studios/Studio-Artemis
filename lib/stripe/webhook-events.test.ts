@@ -174,6 +174,24 @@ describe("billingEventFromInvoice", () => {
     );
   });
 
+  it("links a custom plan's invoice to the project request it was set up from", () => {
+    const event = billingEventFromInvoice(
+      invoice({
+        parent: {
+          subscription_details: {
+            metadata: { plan: "custom", projectRequestId: "request-1" },
+          },
+        },
+      }),
+      "paid",
+    );
+
+    expect(event.kind === "payment" && event.owner.uid).toBeNull();
+    expect(event.kind === "payment" && event.payment.projectRequestId).toBe(
+      "request-1",
+    );
+  });
+
   it("leaves the uid unknown on a one-off invoice without metadata", () => {
     const event = billingEventFromInvoice(invoice({ parent: null }), "paid");
 
@@ -286,6 +304,37 @@ describe("billingEventFromSubscription", () => {
     );
 
     expect(event).toEqual({ kind: "ignored", reason: expect.any(String) });
+  });
+
+  it("records a custom plan with the name and amount the admin set", () => {
+    const event = billingEventFromSubscription(
+      subscription({
+        metadata: {
+          uid: "client-uid",
+          plan: "custom",
+          planName: "Website care",
+          projectRequestId: "request-1",
+        },
+        items: {
+          data: [
+            {
+              current_period_end: created,
+              price: { lookup_key: null, unit_amount: 8000 },
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(event.kind === "subscription" && event.subscription).toEqual({
+      id: "sub_123",
+      stripeSubscriptionId: "sub_123",
+      plan: "custom",
+      name: "Website care",
+      status: "active",
+      currentPeriodEnd: createdAt,
+      monthlyAmount: 8000,
+    });
   });
 
   it("ignores a status this app does not know yet", () => {

@@ -18,6 +18,7 @@ Marketing site, project intake, client accounts, and Stripe billing for Studio A
 - **Client accounts** with Firebase Auth (email/password + Google) and a `/portal` showing the client's requests, payments, and plan.
 - **Payments** with Stripe: one-time Checkout for project deposits (50% per Terms, or paid in full up to $1,000) and invoices, plus monthly subscriptions (Care Essential $29, Care Pro $99, AI Assistant $99, Pay-monthly website $79 for 12 months). Prices live in `lib/stripe/catalog.ts`.
 - **Admin view** for the owner to see requests and send a client a payment link.
+- **Custom monthly plans:** from a request, the admin sets a per-client monthly amount (before tax) and plan name and sends a subscription Checkout link. Clients see the plan in `/portal/billing`, download invoice PDFs, and update their card through the Customer Portal's payment method flow.
 - **Out of scope for v1:** CMS for case studies, marketing email, analytics dashboards, production deploy (needs real keys).
 - **AI receptionist demo (wave F):** no longer out of scope. A live demo of the AI receptionist playing Studio Artemis, planned in [`ai-receptionist-demo-plan.md`](ai-receptionist-demo-plan.md).
 
@@ -74,7 +75,7 @@ Dependency direction: `app` -> `components` / `lib/services` -> `lib/repositorie
 | `users/{uid}` | email, displayName, role (`client`/`admin`, mirrored from custom claim), stripeCustomerId, createdAt | server |
 | `projectRequests/{id}` | uid \| null, name, email, company, website?, problem, services[], budget, timeline, status (`new`/`contacted`/`quoted`/`won`/`lost`), stripeCustomerId? (guest requests an admin billed), createdAt | server action, admin |
 | `payments/{id}` | uid \| null (null for a guest's request), projectRequestId?, checkoutSessionId \| null, invoiceId \| null, paymentIntentId, amount, currency, description, status, createdAt | admin (pending link only), then Stripe webhook |
-| `subscriptions/{id}` | uid, stripeSubscriptionId, plan (`care_essential`/`care_pro`/`ai_assistant`), status, currentPeriodEnd | Stripe webhook |
+| `subscriptions/{id}` | uid, stripeSubscriptionId, plan (`care_essential`/`care_pro`/`ai_assistant`/`website_monthly`/`custom`), name? (custom plans), status, currentPeriodEnd, monthlyAmount? | Stripe webhook |
 | `receptionistCalls/{id}` | channel, grantId?, transcript[{role, text, at}], turnCount, lead?, summary?, status (`active`/`ended`), startedAt, endedAt? | server (receptionist service) |
 
 Rules: deny by default; a signed-in user reads their own `users`, `projectRequests`, `payments`, `subscriptions` docs; admins read all, including `receptionistCalls`; no client-side writes (all writes go through the Admin SDK). Wave F adds `demoAccessRequests` and `demoGrants` (see the receptionist plan).
@@ -85,7 +86,7 @@ Firebase client SDK signs in, then posts the ID token to `/api/auth/session` whi
 
 ### Payments
 
-Price catalog in `lib/stripe/catalog.ts` (lookup keys, not hardcoded price IDs). Checkout sessions created in server actions; `/api/stripe/webhook` verifies the signature and handles `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated|deleted` idempotently (event id stored). Customer Portal for plan management.
+Price catalog in `lib/stripe/catalog.ts` (lookup keys, not hardcoded price IDs). Checkout sessions created in server actions; `/api/stripe/webhook` verifies the signature and handles `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated|deleted` idempotently (event id stored). Customer Portal for plan management and payment method updates. Custom monthly plans use an inline recurring price (`tax_behavior: exclusive`, Stripe Tax behind `STRIPE_AUTOMATIC_TAX`) and carry `plan: custom`, `planName` and `projectRequestId` in subscription metadata. Invoices are read live from Stripe on the billing page (not stored), with links to Stripe's PDF and hosted pay page.
 
 ### Local dev and CI
 

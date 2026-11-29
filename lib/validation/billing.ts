@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { subscriptionPlans } from "@/lib/validation/subscription";
+import { catalogPlanIds } from "@/lib/validation/subscription";
 
-export const planCheckoutSchema = z.enum(subscriptionPlans);
+// Custom plans are set up by an admin, never bought from the portal.
+export const planCheckoutSchema = z.enum(catalogPlanIds);
 
 // Stripe's limits for a USD Checkout line, in cents.
 const minimumChargeCents = 50;
@@ -34,15 +35,28 @@ const amountInCentsSchema = z
       }),
   );
 
+// Shown to the client on Checkout and their receipts or invoices.
+const checkoutLabelSchema = (missingMessage: string) =>
+  z.string().trim().min(1, { error: missingMessage }).max(120);
+
 export const paymentLinkSchema = z.object({
   amount: amountInCentsSchema,
-  // Shown to the client on Checkout and their receipt.
-  description: z
-    .string()
-    .trim()
-    .min(1, { error: "Describe what the payment is for." })
-    .max(120),
+  description: checkoutLabelSchema("Describe what the payment is for."),
+});
+
+// Same fields as a payment link, so the admin fills in the same form: the
+// amount is charged every month before tax, and the description names the
+// plan.
+export const monthlyPlanLinkSchema = z.object({
+  amount: amountInCentsSchema,
+  description: checkoutLabelSchema("Name the plan, like Website care."),
 });
 
 export type PaymentLinkInput = z.input<typeof paymentLinkSchema>;
 export type PaymentLink = z.output<typeof paymentLinkSchema>;
+
+// Both link forms share their fields, so they share their parsed shape.
+export type CheckoutLinkForm = PaymentLink;
+
+export type CheckoutLinkSchema =
+  typeof paymentLinkSchema | typeof monthlyPlanLinkSchema;

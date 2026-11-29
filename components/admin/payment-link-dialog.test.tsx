@@ -51,7 +51,7 @@ describe("PaymentLinkDialog", () => {
       amount: "2,375",
       description: "Project deposit (50%)",
     });
-    expect(await screen.findByLabelText("Payment link")).toHaveValue(
+    expect(await screen.findByLabelText("Checkout link")).toHaveValue(
       checkoutUrl,
     );
     expect(
@@ -91,7 +91,7 @@ describe("PaymentLinkDialog", () => {
     }));
     await openAndFill(user, "100");
     await user.click(screen.getByRole("button", { name: "Create link" }));
-    await screen.findByLabelText("Payment link");
+    await screen.findByLabelText("Checkout link");
 
     await user.click(screen.getByRole("button", { name: "Done" }));
     await user.click(screen.getByRole("button", { name: "Request payment" }));
@@ -114,7 +114,7 @@ describe("PaymentLinkDialog", () => {
     await user.click(screen.getByRole("button", { name: "Request payment" }));
     await act(async () => finish({ status: "success", url: checkoutUrl }));
 
-    expect(screen.queryByLabelText("Payment link")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Checkout link")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Amount (USD)")).toHaveValue("");
   });
 });

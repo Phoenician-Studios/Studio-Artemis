@@ -20,6 +20,23 @@ describe("ActivePlansCard", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows a custom plan by the name and price the studio set", () => {
+    render(
+      <ActivePlansCard
+        plans={[
+          aSubscription({
+            plan: "custom",
+            name: "Website care",
+            monthlyAmount: 8000,
+          }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("Website care")).toBeInTheDocument();
+    expect(screen.getByText("$80/mo")).toBeInTheDocument();
+  });
+
   it("lists every plan the client holds", () => {
     render(
       <ActivePlansCard
