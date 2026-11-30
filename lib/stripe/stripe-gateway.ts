@@ -22,7 +22,7 @@ import { customPlanId } from "@/lib/validation/subscription";
 
 // The slice of the SDK this app uses, so tests can fake it.
 export type StripeApi = {
-  customers: Pick<Stripe["customers"], "create">;
+  customers: Pick<Stripe["customers"], "create" | "listPaymentMethods">;
   prices: Pick<Stripe["prices"], "list">;
   checkout: {
     sessions: Pick<Stripe["checkout"]["sessions"], "list" | "create">;
@@ -471,6 +471,14 @@ export const createStripeGateway = ({
 
   // Unpaid invoices are fetched on their own, so one older than the recent
   // page still shows with its Pay link.
+  // Picks the billing page's wording: add a card, or update the saved one.
+  const hasPaymentMethod = async (customerId: string): Promise<boolean> => {
+    const { data } = await stripe.customers.listPaymentMethods(customerId, {
+      limit: 1,
+    });
+    return data.length > 0;
+  };
+
   const listInvoices = async (customerId: string): Promise<InvoiceHistory> => {
     const [recent, open] = await Promise.all([
       stripe.invoices.list({ customer: customerId, limit: recentInvoiceLimit }),
@@ -563,6 +571,7 @@ export const createStripeGateway = ({
     createMonthlyPlanCheckout,
     changeMonthlyPlanAmount,
     listCustomPlanEvents,
+    hasPaymentMethod,
     listInvoices,
     createPortalSession,
     endSubscriptionAt,

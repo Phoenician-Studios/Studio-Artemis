@@ -77,15 +77,17 @@ describe("ActivePlansCard", () => {
     expect(screen.getByText("Period ends Dec 1, 2026")).toBeInTheDocument();
   });
 
-  it("offers the plans when the client has none", () => {
+  it("explains there is no plan yet", () => {
     render(
       <ActivePlansCard
         plans={[]}
-        action={<a href="/portal/billing">See plans</a>}
+        action={<a href="/portal/billing">View billing</a>}
       />,
     );
 
     expect(screen.getByText("No monthly plan")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "See plans" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "View billing" }),
+    ).toBeInTheDocument();
   });
 });
