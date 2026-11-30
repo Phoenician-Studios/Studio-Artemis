@@ -67,6 +67,10 @@ test("an admin sets up a monthly plan from a client's page", async ({
   await expect(plan).toContainText("$80/mo");
 
   await page.getByRole("button", { name: "Set up monthly plan" }).click();
+  await page.getByRole("combobox", { name: "What the plan bills for" }).click();
+  await page
+    .getByRole("option", { name: "AI assistant service (hosted)" })
+    .click();
   await page.getByLabel("Monthly amount (USD, before tax)").fill("120");
   await page.getByLabel("Plan name").fill("AI assistant care");
   await page.getByRole("button", { name: "Create link" }).click();
@@ -110,7 +114,19 @@ test.describe("an admin", () => {
     );
 
     await page.getByRole("button", { name: "Request payment" }).click();
-    await page.getByLabel("Amount (USD)").fill("2,375");
+    await page.getByRole("button", { name: "Use SOW phases" }).click();
+    const depositLines = [
+      { number: 1, amount: "875" },
+      { number: 2, amount: "1,000" },
+      { number: 3, amount: "300" },
+      { number: 4, amount: "200" },
+    ];
+    for (const { number, amount } of depositLines) {
+      await page
+        .getByRole("group", { name: `Line ${number}` })
+        .getByLabel("Amount (USD, before tax)")
+        .fill(amount);
+    }
     await page.getByRole("button", { name: "Create link" }).click();
 
     const link = page.getByLabel("Checkout link");
@@ -121,7 +137,9 @@ test.describe("an admin", () => {
     await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();
 
-    const payment = page.getByRole("row", { name: /Project deposit \(50%\)/ });
+    const payment = page.getByRole("row", {
+      name: /Discovery & UI\/UX Design \+ Custom Engineering/,
+    });
     await expect(payment).toContainText("$2,375");
     await expect(payment).toContainText("Awaiting payment");
 
@@ -143,6 +161,12 @@ test.describe("an admin", () => {
 
     await signIn(page, admin, adminRequestHref(client.id));
     await page.getByRole("button", { name: "Set up monthly plan" }).click();
+    await page
+      .getByRole("combobox", { name: "What the plan bills for" })
+      .click();
+    await page
+      .getByRole("option", { name: "Care & maintenance (optional)" })
+      .click();
     await page.getByLabel("Monthly amount (USD, before tax)").fill("80");
     await page.getByLabel("Plan name").fill("Website care");
     await page.getByRole("button", { name: "Create link" }).click();

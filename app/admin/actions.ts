@@ -11,6 +11,7 @@ import {
   getBillingService,
 } from "@/lib/services/billing-service";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
+import { TaxCollectionOffError } from "@/lib/stripe/errors";
 import type { ActionResult } from "@/lib/types/action-result";
 import {
   documentIdSchema,
@@ -18,12 +19,11 @@ import {
   requestStatusSchema,
   subscriptionIdSchema,
 } from "@/lib/validation/admin";
+import type { z } from "zod";
 import {
   monthlyPlanLinkSchema,
   paymentLinkSchema,
   planAmountSchema,
-  type CheckoutLinkForm,
-  type CheckoutLinkSchema,
 } from "@/lib/validation/billing";
 
 const invalidRequestMessage = "That request or status isn't valid.";
@@ -37,6 +37,8 @@ const missingPlanMessage = "This monthly plan no longer exists.";
 const endedPlanMessage =
   "This plan has ended, so its amount can't change. Set up a new plan instead.";
 const amountFailedMessage = "We couldn't change the amount. Please try again.";
+const taxCollectionOffMessage =
+  "This link includes a taxable transfer or template download, and Stripe Tax is off. Turn on Stripe Tax first, or bill only the services.";
 
 const failure = (message: string) => ({ status: "error", message }) as const;
 
@@ -52,6 +54,9 @@ const failureFor = (error: unknown, fallbackMessage: string) => {
   }
   if (error instanceof CustomPlanEndedError) {
     return failure(endedPlanMessage);
+  }
+  if (error instanceof TaxCollectionOffError) {
+    return failure(taxCollectionOffMessage);
   }
   console.error("Admin action failed", error);
   return failure(fallbackMessage);
@@ -81,20 +86,20 @@ export const changeRequestStatus = async (
   return { status: "success" };
 };
 
-type CheckoutLinkRequest = {
+type CheckoutLinkRequest<Schema extends z.ZodType> = {
   // The project request or client account the link bills.
   ownerId: unknown;
   form: unknown;
-  schema: CheckoutLinkSchema;
-  create: (ownerId: string, form: CheckoutLinkForm) => Promise<string>;
+  schema: Schema;
+  create: (ownerId: string, form: z.output<Schema>) => Promise<string>;
 };
 
-const createCheckoutLink = async ({
+const createCheckoutLink = async <Schema extends z.ZodType>({
   ownerId,
   form,
   schema,
   create,
-}: CheckoutLinkRequest): Promise<ActionResult<{ url: string }>> => {
+}: CheckoutLinkRequest<Schema>): Promise<ActionResult<{ url: string }>> => {
   await requireAdmin(routes.admin);
   // Request ids and uids are both document ids.
   const parsedId = documentIdSchema.safeParse(ownerId);
@@ -121,10 +126,10 @@ export const createPaymentLink = async (requestId: unknown, form: unknown) =>
     ownerId: requestId,
     form,
     schema: paymentLinkSchema,
-    create: async (projectRequestId, payment) => {
+    create: async (projectRequestId, { lineItems }) => {
       const { url } = await getBillingService().createRequestPaymentLink({
         projectRequestId,
-        ...payment,
+        lineItems,
       });
       return url;
     },
@@ -139,11 +144,12 @@ export const createMonthlyPlanLink = async (
     ownerId: requestId,
     form,
     schema: monthlyPlanLinkSchema,
-    create: async (projectRequestId, { amount, description }) => {
+    create: async (projectRequestId, { amount, description, category }) => {
       const { url } = await getBillingService().createRequestMonthlyPlanLink({
         projectRequestId,
         monthlyAmount: amount,
         planName: description,
+        category,
       });
       return url;
     },
@@ -184,11 +190,12 @@ export const createClientMonthlyPlanLink = async (
     ownerId: uid,
     form,
     schema: monthlyPlanLinkSchema,
-    create: async (clientUid, { amount, description }) => {
+    create: async (clientUid, { amount, description, category }) => {
       const { url } = await getBillingService().createClientMonthlyPlanLink({
         uid: clientUid,
         monthlyAmount: amount,
         planName: description,
+        category,
       });
       return url;
     },

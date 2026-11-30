@@ -24,6 +24,7 @@ import { billingCurrency } from "@/lib/stripe/catalog";
 import { isTestModeSecretKey } from "@/lib/stripe/client";
 import {
   getStripeGateway,
+  type CheckoutLineItem,
   type CheckoutLink,
   type EmbeddedCheckout,
   type MonthlyPlanAmountChange,
@@ -37,6 +38,8 @@ import type {
   SubscriptionPlan,
   User,
 } from "@/lib/types/models";
+import { totalOf } from "@/lib/validation/billing";
+import type { LineItemCategory } from "@/lib/validation/line-item-category";
 import { isSubscriptionEnded } from "@/lib/validation/subscription";
 
 export class BillingProfileNotFoundError extends Error {
@@ -109,14 +112,24 @@ type PlanCheckout = { uid: string; plan: CatalogPlanId };
 
 type RequestPaymentLink = {
   projectRequestId: string;
-  description: string;
-  // Smallest currency unit (cents).
-  amount: number;
+  // Each separately stated service or deliverable the link bills.
+  lineItems: readonly CheckoutLineItem[];
+};
+
+// Stripe's limit on a metadata value, which carries the summary.
+const summaryMaxLength = 500;
+
+const summarize = (lineItems: readonly CheckoutLineItem[]): string => {
+  const summary = lineItems.map(({ description }) => description).join(" + ");
+  return summary.length <= summaryMaxLength
+    ? summary
+    : `${summary.slice(0, summaryMaxLength - 1)}…`;
 };
 
 type ClientMonthlyPlan = {
   uid: string;
   planName: string;
+  category: LineItemCategory;
   // Smallest currency unit (cents), before tax.
   monthlyAmount: number;
 };
@@ -124,6 +137,7 @@ type ClientMonthlyPlan = {
 type RequestMonthlyPlan = {
   projectRequestId: string;
   planName: string;
+  category: LineItemCategory;
   // Smallest currency unit (cents), before tax.
   monthlyAmount: number;
 };
@@ -222,7 +236,7 @@ export const createBillingService = ({
   const recordPendingPayment = (
     link: CheckoutLink,
     request: ProjectRequest,
-    { description, amount }: RequestPaymentLink,
+    { description, amount }: { description: string; amount: number },
   ) =>
     payments.replaceIf(
       {
@@ -241,25 +255,31 @@ export const createBillingService = ({
       (stored) => stored === undefined,
     );
 
-  // Deposits and invoices: the admin decides the amount. The payment's status
-  // only changes from here on through the webhook.
-  const createRequestPaymentLink = async (
-    paymentLink: RequestPaymentLink,
-  ): Promise<CheckoutLink> => {
+  // Deposits and invoices, itemized by SOW phase or deliverable: the admin
+  // decides each line. The payment's status only changes from here on
+  // through the webhook.
+  const createRequestPaymentLink = async ({
+    projectRequestId,
+    lineItems,
+  }: RequestPaymentLink): Promise<CheckoutLink> => {
     const request = await findProjectRequestOrThrow(
       projectRequests,
-      paymentLink.projectRequestId,
+      projectRequestId,
     );
     const customerId = await ensureRequestCustomerId(request);
+    const description = summarize(lineItems);
     const link = await stripe.createPaymentCheckout({
       customerId,
       uid: request.uid,
       projectRequestId: request.id,
-      description: paymentLink.description,
-      amount: paymentLink.amount,
+      description,
+      lineItems,
       ...requestReturnUrls(request),
     });
-    await recordPendingPayment(link, request, paymentLink);
+    await recordPendingPayment(link, request, {
+      description,
+      amount: totalOf(lineItems),
+    });
     return link;
   };
 
@@ -268,6 +288,7 @@ export const createBillingService = ({
   const createRequestMonthlyPlanLink = async ({
     projectRequestId,
     planName,
+    category,
     monthlyAmount,
   }: RequestMonthlyPlan): Promise<CheckoutLink> => {
     const request = await findProjectRequestOrThrow(
@@ -280,6 +301,7 @@ export const createBillingService = ({
       uid: request.uid,
       projectRequestId: request.id,
       planName,
+      category,
       monthlyAmount,
       ...requestReturnUrls(request),
     });
@@ -290,6 +312,7 @@ export const createBillingService = ({
   const createClientMonthlyPlanLink = async ({
     uid,
     planName,
+    category,
     monthlyAmount,
   }: ClientMonthlyPlan): Promise<CheckoutLink> => {
     const customerId = await ensureCustomerId(uid);
@@ -297,6 +320,7 @@ export const createBillingService = ({
       customerId,
       uid,
       planName,
+      category,
       monthlyAmount,
       ...checkoutReturnUrls,
     });

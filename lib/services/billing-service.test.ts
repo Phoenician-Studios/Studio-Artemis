@@ -237,10 +237,21 @@ describe("startPlanCheckout", () => {
 });
 
 describe("createRequestPaymentLink", () => {
+  const designLine = {
+    category: "design",
+    description: "Discovery & UI/UX Design (50% deposit)",
+    amount: 87500,
+  } as const;
+  const engineeringLine = {
+    category: "programming",
+    description: "Custom Engineering & Programming (50% deposit)",
+    amount: 150000,
+  } as const;
+  const summary =
+    "Discovery & UI/UX Design (50% deposit) + Custom Engineering & Programming (50% deposit)";
   const paymentLink = {
     projectRequestId: "request-1",
-    description: "Project deposit (50%)",
-    amount: 237500,
+    lineItems: [designLine, engineeringLine],
   };
 
   it("bills a guest's request on a Stripe customer for the request email", async () => {
@@ -260,15 +271,15 @@ describe("createRequestPaymentLink", () => {
       customerId: "cus_guest",
       uid: null,
       projectRequestId: "request-1",
-      description: "Project deposit (50%)",
-      amount: 237500,
+      description: summary,
+      lineItems: [designLine, engineeringLine],
       // A guest has no portal to return to.
       successUrl: urls.guestCheckoutReturn,
       cancelUrl: urls.guestCheckoutReturn,
     });
   });
 
-  it("records the link as a pending payment on the request", async () => {
+  it("records the link as a pending payment for the lines' total", async () => {
     await context.service.createRequestPaymentLink(paymentLink);
 
     expect(context.storedPayments.get("cs_1")).toEqual({
@@ -280,7 +291,7 @@ describe("createRequestPaymentLink", () => {
       paymentIntentId: null,
       amount: 237500,
       currency: "usd",
-      description: "Project deposit (50%)",
+      description: summary,
       status: "pending",
       createdAt: now,
     });
@@ -305,6 +316,19 @@ describe("createRequestPaymentLink", () => {
     await context.service.createRequestPaymentLink(paymentLink);
 
     expect(context.storedPayments.get("cs_1")).toEqual(settled);
+  });
+
+  it("shortens a long summary to what Stripe metadata holds", async () => {
+    const longLine = { ...designLine, description: "x".repeat(120) };
+
+    await context.service.createRequestPaymentLink({
+      projectRequestId: "request-1",
+      lineItems: Array.from({ length: 8 }, () => longLine),
+    });
+
+    const description = context.storedPayments.get("cs_1")?.description ?? "";
+    expect(description).toHaveLength(500);
+    expect(description.endsWith("…")).toBe(true);
   });
 
   it("reuses the customer saved on the request for later links", async () => {
@@ -357,8 +381,9 @@ describe("createRequestMonthlyPlanLink", () => {
   const monthlyPlan = {
     projectRequestId: "request-1",
     planName: "Website care",
+    category: "maintenance",
     monthlyAmount: 8000,
-  };
+  } as const;
 
   it("starts a guest's plan on the request's Stripe customer", async () => {
     const link =
@@ -370,6 +395,7 @@ describe("createRequestMonthlyPlanLink", () => {
       uid: null,
       projectRequestId: "request-1",
       planName: "Website care",
+      category: "maintenance",
       monthlyAmount: 8000,
       successUrl: urls.guestCheckoutReturn,
       cancelUrl: urls.guestCheckoutReturn,
@@ -408,6 +434,7 @@ describe("createClientMonthlyPlanLink", () => {
     const link = await context.service.createClientMonthlyPlanLink({
       uid: "client-uid",
       planName: "Website care",
+      category: "hosting",
       monthlyAmount: 8000,
     });
 
@@ -416,6 +443,7 @@ describe("createClientMonthlyPlanLink", () => {
       customerId: "cus_new",
       uid: "client-uid",
       planName: "Website care",
+      category: "hosting",
       monthlyAmount: 8000,
       successUrl: urls.checkoutSuccess,
       cancelUrl: urls.checkoutCancel,
@@ -429,6 +457,7 @@ describe("createClientMonthlyPlanLink", () => {
       context.service.createClientMonthlyPlanLink({
         uid: "client-uid",
         planName: "Website care",
+        category: "hosting",
         monthlyAmount: 8000,
       }),
     ).rejects.toThrow(BillingProfileNotFoundError);

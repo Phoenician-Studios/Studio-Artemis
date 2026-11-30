@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type ComponentType, type SVGProps } from "react";
 import {
-  CheckoutLinkForm,
-  type CheckoutLinkFormCopy,
-} from "@/components/admin/checkout-link-form";
+  useState,
+  type ComponentType,
+  type ReactNode,
+  type SVGProps,
+} from "react";
 import { CopyLinkButton } from "@/components/admin/copy-link-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,12 +20,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { ActionResult } from "@/lib/types/action-result";
-import type { PaymentLinkInput } from "@/lib/validation/billing";
-
-export type CreateCheckoutLink = (
-  form: PaymentLinkInput,
-) => Promise<ActionResult<{ url: string }>>;
 
 type CheckoutLinkDialogProps = {
   triggerLabel: string;
@@ -32,9 +27,8 @@ type CheckoutLinkDialogProps = {
   triggerVariant?: "default" | "outline";
   title: string;
   description: string;
-  form: CheckoutLinkFormCopy;
-  // A server action that creates the Checkout link and returns its URL.
-  onCreate: CreateCheckoutLink;
+  // The form that creates the link; it hands the URL back when done.
+  children: (onCreated: (url: string) => void) => ReactNode;
 };
 
 const CreatedLink = ({ url }: { url: string }) => (
@@ -63,8 +57,7 @@ export const CheckoutLinkDialog = ({
   triggerVariant = "default",
   title,
   description,
-  form,
-  onCreate,
+  children,
 }: CheckoutLinkDialogProps) => {
   const [createdUrl, setCreatedUrl] = useState<string>();
 
@@ -81,7 +74,7 @@ export const CheckoutLinkDialog = ({
           {triggerLabel}
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-heading text-xl">{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -89,11 +82,7 @@ export const CheckoutLinkDialog = ({
         {createdUrl ? (
           <CreatedLink url={createdUrl} />
         ) : (
-          <CheckoutLinkForm
-            copy={form}
-            onCreate={onCreate}
-            onCreated={setCreatedUrl}
-          />
+          children(setCreatedUrl)
         )}
       </DialogContent>
     </Dialog>

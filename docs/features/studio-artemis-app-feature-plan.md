@@ -86,7 +86,7 @@ Firebase client SDK signs in, then posts the ID token to `/api/auth/session` whi
 
 ### Payments
 
-Price catalog in `lib/stripe/catalog.ts` (lookup keys, not hardcoded price IDs). Checkout sessions created in server actions; `/api/stripe/webhook` verifies the signature and handles `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated|deleted` idempotently (event id stored). Customer Portal for plan management and payment method updates. Custom monthly plans use an inline recurring price (`tax_behavior: exclusive`, Stripe Tax behind `STRIPE_AUTOMATIC_TAX`) and carry `plan: custom`, `planName` and `projectRequestId` in subscription metadata. Invoices are read live from Stripe on the billing page (not stored), with links to Stripe's PDF and hosted pay page.
+Price catalog in `lib/stripe/catalog.ts` (lookup keys, not hardcoded price IDs). Checkout sessions created in server actions; `/api/stripe/webhook` verifies the signature and handles `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated|deleted` idempotently (event id stored). Customer Portal for plan management and payment method updates. Payment links are itemized: one Checkout line per SOW phase or deliverable, each with a billing category that sets its Stripe tax code (see [`docs/billing/alabama-sales-tax.md`](../billing/alabama-sales-tax.md)). Custom monthly plans use an inline recurring price with a category (`tax_behavior: exclusive`, Stripe Tax behind `STRIPE_AUTOMATIC_TAX` on every Checkout) and carry `plan: custom`, `planName` and `projectRequestId` in subscription metadata. Invoices are read live from Stripe on the billing page (not stored), with links to Stripe's PDF and hosted pay page.
 
 ### Local dev and CI
 

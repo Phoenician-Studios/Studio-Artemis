@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TaxCollectionOffError } from "@/lib/stripe/errors";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import {
   changeMonthlyPlanAmount,
@@ -101,7 +102,20 @@ describe("changeRequestStatus", () => {
 });
 
 describe("createPaymentLink", () => {
-  const form = { amount: "2,375", description: "Project deposit (50%)" };
+  const form = {
+    lineItems: [
+      {
+        category: "design",
+        description: "Discovery & UI/UX Design",
+        amount: "875",
+      },
+      {
+        category: "programming",
+        description: "Custom Engineering & Programming",
+        amount: "1,500",
+      },
+    ],
+  };
 
   it("creates a Checkout link for the request and returns its URL", async () => {
     billing.createRequestPaymentLink.mockResolvedValue({
@@ -115,8 +129,18 @@ describe("createPaymentLink", () => {
     });
     expect(billing.createRequestPaymentLink).toHaveBeenCalledWith({
       projectRequestId: "request-1",
-      amount: 237500,
-      description: "Project deposit (50%)",
+      lineItems: [
+        {
+          category: "design",
+          description: "Discovery & UI/UX Design",
+          amount: 87500,
+        },
+        {
+          category: "programming",
+          description: "Custom Engineering & Programming",
+          amount: 150000,
+        },
+      ],
     });
     expect(refresh).toHaveBeenCalled();
   });
@@ -129,8 +153,11 @@ describe("createPaymentLink", () => {
   });
 
   it("returns the first validation problem", async () => {
+    const [first, second] = form.lineItems;
     expect(
-      await createPaymentLink("request-1", { ...form, amount: "0.10" }),
+      await createPaymentLink("request-1", {
+        lineItems: [first, { ...second, amount: "0.10" }],
+      }),
     ).toEqual({ status: "error", message: expect.stringMatching(/\$0\.50/) });
     expect(billing.createRequestPaymentLink).not.toHaveBeenCalled();
   });
@@ -161,6 +188,17 @@ describe("createPaymentLink", () => {
     });
   });
 
+  it("explains that a taxable transfer needs Stripe Tax on", async () => {
+    billing.createRequestPaymentLink.mockRejectedValue(
+      new TaxCollectionOffError(),
+    );
+
+    expect(await createPaymentLink("request-1", form)).toEqual({
+      status: "error",
+      message: expect.stringMatching(/Stripe Tax is off/),
+    });
+  });
+
   it("shows a generic message when the link can't be created", async () => {
     billing.createRequestPaymentLink.mockRejectedValue(new Error("ECONNRESET"));
 
@@ -172,7 +210,11 @@ describe("createPaymentLink", () => {
 });
 
 describe("createMonthlyPlanLink", () => {
-  const form = { amount: "80", description: "Website care" };
+  const form = {
+    category: "maintenance",
+    amount: "80",
+    description: "Website care",
+  };
 
   it("creates a monthly plan Checkout for the request at the admin's price", async () => {
     billing.createRequestMonthlyPlanLink.mockResolvedValue({
@@ -188,6 +230,7 @@ describe("createMonthlyPlanLink", () => {
       projectRequestId: "request-1",
       monthlyAmount: 8000,
       planName: "Website care",
+      category: "maintenance",
     });
   });
 
@@ -269,7 +312,11 @@ describe("changeMonthlyPlanAmount", () => {
 });
 
 describe("createClientMonthlyPlanLink", () => {
-  const form = { amount: "80", description: "Website care" };
+  const form = {
+    category: "hosting",
+    amount: "80",
+    description: "Website care",
+  };
 
   it("starts a plan for the client's account at the admin's price", async () => {
     billing.createClientMonthlyPlanLink.mockResolvedValue({
@@ -285,6 +332,7 @@ describe("createClientMonthlyPlanLink", () => {
       uid: "ada-uid",
       monthlyAmount: 8000,
       planName: "Website care",
+      category: "hosting",
     });
   });
 

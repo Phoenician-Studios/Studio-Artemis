@@ -17,8 +17,11 @@ const seedMode: SeedMode = process.argv.includes("--live") ? "live" : "test";
 const main = async () => {
   assertSeedKey(getServerEnv().STRIPE_SECRET_KEY, seedMode);
 
-  const results = await seedCatalog(getStripe());
-  for (const { lookupKey, outcome } of results) {
+  const { products, prices } = await seedCatalog(getStripe());
+  for (const { productId, taxCode, outcome } of products) {
+    console.log(`${outcome.padEnd(9)} ${productId} (${taxCode})`);
+  }
+  for (const { lookupKey, outcome } of prices) {
     console.log(`${outcome.padEnd(9)} ${lookupKey}`);
   }
 };

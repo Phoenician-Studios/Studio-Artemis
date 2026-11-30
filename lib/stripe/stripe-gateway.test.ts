@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CatalogPriceMissingError,
+  TaxCollectionOffError,
   WebhookSignatureError,
 } from "@/lib/stripe/errors";
 import { createStripeGateway } from "@/lib/stripe/stripe-gateway";
@@ -258,6 +259,20 @@ describe("createSubscriptionCheckout", () => {
     });
   });
 
+  it("adds tax with Stripe Tax when it is turned on", async () => {
+    gateway = createGateway(true);
+
+    await gateway.createSubscriptionCheckout(planCheckout);
+
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        automatic_tax: { enabled: true },
+        customer_update: { address: "auto", name: "auto" },
+      }),
+      expect.anything(),
+    );
+  });
+
   it("explains how to fix a catalog that was never seeded", async () => {
     stripe.prices.list.mockResolvedValue({ data: [] });
 
@@ -267,16 +282,41 @@ describe("createSubscriptionCheckout", () => {
   });
 });
 
+const designLine = {
+  category: "design",
+  description: "Discovery & UI/UX Design (50% deposit)",
+  amount: 150000,
+} as const;
+
+const engineeringLine = {
+  category: "programming",
+  description: "Custom Engineering & Programming (50% deposit)",
+  amount: 325000,
+} as const;
+
+const transferLine = {
+  category: "software_transfer",
+  description: "Source code transfer for self-hosting",
+  amount: 50000,
+} as const;
+
+const depositSummary =
+  "Discovery & UI/UX Design (50% deposit) + Custom Engineering & Programming (50% deposit)";
+
 describe("createPaymentCheckout", () => {
-  it("charges the given amount once, labelled with the description", async () => {
+  it("bills each service as its own coded line, never one lump sum", async () => {
     await gateway.createPaymentCheckout({
       customerId: "cus_1",
       uid: "client-uid",
-      description: "Project deposit (50%)",
-      amount: 475000,
+      description: depositSummary,
+      lineItems: [designLine, engineeringLine],
       ...urls,
     });
 
+    const taxMetadata = {
+      tax_categories: "design,programming",
+      has_taxable_deliverable: "false",
+    };
     expect(stripe.checkout.sessions.create).toHaveBeenCalledWith({
       mode: "payment",
       customer: "cus_1",
@@ -286,19 +326,105 @@ describe("createPaymentCheckout", () => {
           quantity: 1,
           price_data: {
             currency: "usd",
-            unit_amount: 475000,
-            product_data: { name: "Project deposit (50%)" },
+            unit_amount: 150000,
+            tax_behavior: "exclusive",
+            product_data: {
+              name: "Discovery & UI/UX Design (50% deposit)",
+              tax_code: "txcd_10701200",
+              metadata: {
+                tax_category: "design",
+                tax_treatment: "exempt_service",
+              },
+            },
+          },
+        },
+        {
+          quantity: 1,
+          price_data: {
+            currency: "usd",
+            unit_amount: 325000,
+            tax_behavior: "exclusive",
+            product_data: {
+              name: "Custom Engineering & Programming (50% deposit)",
+              tax_code: "txcd_20060017",
+              metadata: {
+                tax_category: "programming",
+                tax_treatment: "exempt_service",
+              },
+            },
           },
         },
       ],
-      metadata: { uid: "client-uid", description: "Project deposit (50%)" },
+      metadata: {
+        uid: "client-uid",
+        ...taxMetadata,
+        description: depositSummary,
+      },
       payment_intent_data: {
-        description: "Project deposit (50%)",
-        metadata: { uid: "client-uid" },
+        description: depositSummary,
+        metadata: { uid: "client-uid", ...taxMetadata },
       },
       success_url: urls.successUrl,
       cancel_url: urls.cancelUrl,
     });
+  });
+
+  it("refuses a taxable transfer while Stripe Tax is off", async () => {
+    await expect(
+      gateway.createPaymentCheckout({
+        customerId: "cus_1",
+        uid: "client-uid",
+        description: "Source code transfer for self-hosting",
+        lineItems: [engineeringLine, transferLine],
+        ...urls,
+      }),
+    ).rejects.toThrow(TaxCollectionOffError);
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("taxes a transfer on its own line once Stripe Tax is on", async () => {
+    gateway = createGateway(true);
+
+    await gateway.createPaymentCheckout({
+      customerId: "cus_1",
+      uid: "client-uid",
+      description: "Engineering + transfer",
+      lineItems: [engineeringLine, transferLine],
+      ...urls,
+    });
+
+    const [params] = stripe.checkout.sessions.create.mock.calls[0] ?? [];
+    expect(params.automatic_tax).toEqual({ enabled: true });
+    expect(params.metadata.has_taxable_deliverable).toBe("true");
+    expect(params.line_items[1].price_data.product_data).toEqual({
+      name: "Source code transfer for self-hosting",
+      tax_code: "txcd_10203001",
+      metadata: {
+        tax_category: "software_transfer",
+        tax_treatment: "taxable_deliverable",
+      },
+    });
+  });
+
+  it("notes on a hosting line that it is a managed service", async () => {
+    await gateway.createPaymentCheckout({
+      customerId: "cus_1",
+      uid: "client-uid",
+      description: "First year of hosting",
+      lineItems: [
+        {
+          category: "hosting",
+          description: "First year of hosting",
+          amount: 30000,
+        },
+      ],
+      ...urls,
+    });
+
+    const [params] = stripe.checkout.sessions.create.mock.calls[0] ?? [];
+    expect(params.line_items[0].price_data.product_data.description).toMatch(
+      /managed service/,
+    );
   });
 });
 
@@ -328,20 +454,25 @@ describe("createPaymentCheckout for a project request", () => {
       customerId: "cus_1",
       uid: null,
       projectRequestId: "request-1",
-      description: "Project deposit (50%)",
-      amount: 237500,
+      description: designLine.description,
+      lineItems: [designLine],
       ...urls,
     });
 
+    const taxMetadata = {
+      tax_categories: "design",
+      has_taxable_deliverable: "false",
+    };
     expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
       expect.objectContaining({
         metadata: {
           projectRequestId: "request-1",
-          description: "Project deposit (50%)",
+          ...taxMetadata,
+          description: designLine.description,
         },
         payment_intent_data: {
-          description: "Project deposit (50%)",
-          metadata: { projectRequestId: "request-1" },
+          description: designLine.description,
+          metadata: { projectRequestId: "request-1", ...taxMetadata },
         },
       }),
     );
@@ -357,9 +488,10 @@ describe("createMonthlyPlanCheckout", () => {
     uid: "client-uid",
     projectRequestId: "request-1",
     planName: "Website care",
+    category: "maintenance",
     monthlyAmount: 8000,
     ...urls,
-  };
+  } as const;
 
   it("bills the admin's amount monthly, before tax, with its own product", async () => {
     const link = await gateway.createMonthlyPlanCheckout(monthlyPlan);
@@ -386,7 +518,14 @@ describe("createMonthlyPlanCheckout", () => {
             unit_amount: 8000,
             recurring: { interval: "month" },
             tax_behavior: "exclusive",
-            product_data: { name: "Website care" },
+            product_data: {
+              name: "Website care",
+              tax_code: "txcd_37071011",
+              metadata: {
+                tax_category: "maintenance",
+                tax_treatment: "exempt_service",
+              },
+            },
           },
         },
       ],

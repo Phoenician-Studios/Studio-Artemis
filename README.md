@@ -36,20 +36,20 @@ Billing pages render without Stripe keys; Checkout buttons show an error until `
 
 Every variable is documented in [`.env.example`](.env.example) and validated by [`lib/env.ts`](lib/env.ts). Only `NEXT_PUBLIC_*` values reach the browser; never put a secret in one.
 
-| Variable                                                               | Needed for                                                                             |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`                                                 | Canonical URLs, sitemap, Stripe return URLs (`https://studioartemis.io` in production) |
-| `NEXT_PUBLIC_BOOKING_URL`                                              | "Book a call" after a project request (hidden while unset)                             |
-| `NEXT_PUBLIC_FIREBASE_*`                                               | Browser sign-in against the real Firebase project                                      |
-| `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Admin SDK on the server (sessions, Firestore)                                          |
-| `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`               | Local development against the emulators                                                |
-| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`              | Checkout, Customer Portal, payment links                                               |
-| `STRIPE_WEBHOOK_SECRET`                                                | Verifying `/api/stripe/webhook`; payments and plans only update through it             |
-| `STRIPE_AUTOMATIC_TAX`                                                 | `true` adds sales tax on top of custom monthly plans with Stripe Tax (off by default)  |
-| `STRIPE_API_URL`                                                       | Test only: Playwright's Stripe stand-in. Leave unset                                   |
-| `ANTHROPIC_API_KEY`, `RECEPTIONIST_MODEL`                              | The AI receptionist demos ("coming soon" while the key is unset)                       |
-| `ANTHROPIC_API_URL`                                                    | Test only: Playwright's Anthropic stand-in. Leave unset                                |
-| `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`                             | The phone demo: verifying Twilio's webhooks and the number shown to callers            |
+| Variable                                                               | Needed for                                                                                                      |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`                                                 | Canonical URLs, sitemap, Stripe return URLs (`https://studioartemis.io` in production)                          |
+| `NEXT_PUBLIC_BOOKING_URL`                                              | "Book a call" after a project request (hidden while unset)                                                      |
+| `NEXT_PUBLIC_FIREBASE_*`                                               | Browser sign-in against the real Firebase project                                                               |
+| `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Admin SDK on the server (sessions, Firestore)                                                                   |
+| `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`               | Local development against the emulators                                                                         |
+| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`              | Checkout, Customer Portal, payment links                                                                        |
+| `STRIPE_WEBHOOK_SECRET`                                                | Verifying `/api/stripe/webhook`; payments and plans only update through it                                      |
+| `STRIPE_AUTOMATIC_TAX`                                                 | `true` adds sales tax with Stripe Tax on every Checkout (off by default); required to bill taxable deliverables |
+| `STRIPE_API_URL`                                                       | Test only: Playwright's Stripe stand-in. Leave unset                                                            |
+| `ANTHROPIC_API_KEY`, `RECEPTIONIST_MODEL`                              | The AI receptionist demos ("coming soon" while the key is unset)                                                |
+| `ANTHROPIC_API_URL`                                                    | Test only: Playwright's Anthropic stand-in. Leave unset                                                         |
+| `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`                             | The phone demo: verifying Twilio's webhooks and the number shown to callers                                     |
 
 ## Firebase
 
@@ -63,7 +63,7 @@ npx firebase deploy --only firestore --project prod
 
 ## Stripe
 
-Prices are found by lookup key, never by id, so the same code works on any account that has been seeded. [`scripts/stripe-seed.ts`](scripts/stripe-seed.ts) creates the products and prices from [`lib/stripe/catalog.ts`](lib/stripe/catalog.ts) and is safe to re-run:
+Prices are found by lookup key, never by id, so the same code works on any account that has been seeded. Every product and inline price carries a Stripe tax code from its billing category; see [docs/billing/alabama-sales-tax.md](docs/billing/alabama-sales-tax.md) for the mapping and [docs/billing/sow-template.md](docs/billing/sow-template.md) for the matching SOW layout. [`scripts/stripe-seed.ts`](scripts/stripe-seed.ts) creates the products and prices from [`lib/stripe/catalog.ts`](lib/stripe/catalog.ts) and is safe to re-run:
 
 ```bash
 npm run stripe:seed             # test account (refuses live keys)
@@ -109,7 +109,7 @@ Production currently runs on Stripe test keys and shows a "Test mode" banner on 
 **Stripe**
 
 - [ ] Configure the Customer Portal in the Stripe dashboard (Settings > Billing > Customer portal): which plan changes, cancellations and payment method updates clients may make. Keep payment method updates on: the billing page's Update payment method button opens that form directly.
-- [ ] To charge sales tax on custom monthly plans: set up Stripe Tax (Settings > Tax: origin address and the states you're registered in), then set `STRIPE_AUTOMATIC_TAX=true` on Vercel. Admin-set amounts are always before tax; until this is on, no tax is added.
+- [ ] To charge sales tax: work through the checklist in [docs/billing/alabama-sales-tax.md](docs/billing/alabama-sales-tax.md) (ADOR registration, the Alabama registration and a specific preset tax code in Stripe), then set `STRIPE_AUTOMATIC_TAX=true` on Vercel. Admin-set amounts are always before tax; until this is on, no tax is added and payment links with a taxable transfer or template line are refused.
 - [ ] Optional: turn on Stripe's invoice and receipt emails (Settings > Billing > Subscriptions and emails) so clients without an account still get their monthly invoices.
 - [ ] Add a webhook endpoint at `https://studioartemis.io/api/stripe/webhook` on API version `2026-10-28.endive`, subscribed to the eight events listed under Stripe above. Set its signing secret as `STRIPE_WEBHOOK_SECRET` on Vercel (Production). Without it, payments and plans never update.
 - [ ] Test the full loop on test keys first: subscribe to a plan from `/portal/billing` with card `4242 4242 4242 4242`, then check the plan appears in the portal and the payment in `/admin`.

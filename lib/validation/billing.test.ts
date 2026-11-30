@@ -1,10 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { paymentLinkSchema } from "@/lib/validation/billing";
+import {
+  monthlyPlanLinkSchema,
+  paymentLinkSchema,
+} from "@/lib/validation/billing";
+import type { LineItemCategory } from "@/lib/validation/line-item-category";
 
-const parse = (amount: string, description = "Project deposit (50%)") =>
-  paymentLinkSchema.safeParse({ amount, description });
+const line = (
+  amount: string,
+  description = "Discovery & UI/UX Design",
+  category: LineItemCategory | "" = "design",
+) => ({ category, description, amount });
 
-describe("paymentLinkSchema", () => {
+const parse = (amount: string, description?: string) =>
+  paymentLinkSchema.safeParse({ lineItems: [line(amount, description)] });
+
+const firstMessage = (lineItems: ReturnType<typeof line>[]) =>
+  paymentLinkSchema.safeParse({ lineItems }).error?.issues[0]?.message;
+
+describe("paymentLinkSchema amounts", () => {
   it.each([
     ["2375", 237500],
     ["2,375.50", 237550],
@@ -13,7 +26,7 @@ describe("paymentLinkSchema", () => {
     ["100,000", 10000000],
     ["19.9", 1990],
   ])("reads %s dollars as %i cents", (amount, cents) => {
-    expect(parse(amount).data?.amount).toBe(cents);
+    expect(parse(amount).data?.lineItems[0]?.amount).toBe(cents);
   });
 
   it.each([
@@ -39,10 +52,113 @@ describe("paymentLinkSchema", () => {
     expect(parse("999999.99").success).toBe(true);
   });
 
-  it("trims the description and requires one", () => {
-    expect(parse("100", "  Final invoice  ").data?.description).toBe(
-      "Final invoice",
+  it("caps the total across lines, not just each line", () => {
+    expect(firstMessage([line("600000"), line("600000")])).toMatch(
+      /\$999,999\.99/,
     );
+  });
+});
+
+describe("paymentLinkSchema line items", () => {
+  it("trims the description and requires one", () => {
+    expect(parse("100", "  Final invoice  ").data?.lineItems[0]).toEqual({
+      category: "design",
+      description: "Final invoice",
+      amount: 10000,
+    });
     expect(parse("100", "   ").success).toBe(false);
+  });
+
+  it("requires a category on every line", () => {
+    expect(firstMessage([line("100", "Design", "")])).toMatch(/category/i);
+  });
+
+  it("keeps each SOW phase as its own line", () => {
+    const parsed = paymentLinkSchema.parse({
+      lineItems: [
+        line("1000", "Discovery & UI/UX Design", "design"),
+        line("4000", "Custom Engineering & Programming", "programming"),
+        line("500", "Source code transfer", "software_transfer"),
+      ],
+    });
+    expect(parsed.lineItems.map(({ category }) => category)).toEqual([
+      "design",
+      "programming",
+      "software_transfer",
+    ]);
+  });
+
+  it("needs at least one line and at most eight", () => {
+    expect(paymentLinkSchema.safeParse({ lineItems: [] }).success).toBe(false);
+    expect(
+      paymentLinkSchema.safeParse({
+        lineItems: Array.from({ length: 9 }, () => line("100")),
+      }).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    "Mobile app source code",
+    "Theme zip",
+    "iOS binary",
+    "Downloadable template",
+    "Software license",
+  ])("keeps a handover (%s) out of a service line", (description) => {
+    expect(firstMessage([line("100", description, "programming")])).toMatch(
+      /its own .*transfer.* line/i,
+    );
+  });
+
+  it("refuses a service line billed as a software product", () => {
+    expect(
+      firstMessage([line("10000", "Mobile app software", "programming")]),
+    ).toMatch(/describe the service/i);
+  });
+
+  it("lets a transfer line say what is transferred", () => {
+    expect(
+      paymentLinkSchema.safeParse({
+        lineItems: [
+          line("500", "Source code and app binaries", "software_transfer"),
+        ],
+      }).success,
+    ).toBe(true);
+  });
+
+  it("points the error at the line that caused it", () => {
+    const result = paymentLinkSchema.safeParse({
+      lineItems: [line("100"), line("100", "Theme zip", "design")],
+    });
+    expect(result.error?.issues[0]?.path).toEqual([
+      "lineItems",
+      1,
+      "description",
+    ]);
+  });
+});
+
+describe("monthlyPlanLinkSchema", () => {
+  const plan = (category: string, description = "Website care") =>
+    monthlyPlanLinkSchema.safeParse({ category, description, amount: "80" });
+
+  it("bills a recurring service", () => {
+    expect(plan("hosting").data).toEqual({
+      category: "hosting",
+      description: "Website care",
+      amount: 8000,
+    });
+  });
+
+  it.each(["software_transfer", "downloadable_template", ""])(
+    "refuses %j as a monthly charge",
+    (category) => {
+      expect(plan(category).success).toBe(false);
+    },
+  );
+
+  it("keeps a downloadable upgrade out of a care plan", () => {
+    expect(
+      plan("maintenance", "Care plan with downloadable upgrades").success,
+    ).toBe(false);
   });
 });

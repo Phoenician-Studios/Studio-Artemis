@@ -1,4 +1,5 @@
 import type { CatalogPlanId, SubscriptionPlan } from "@/lib/types/models";
+import type { LineItemCategory } from "@/lib/validation/line-item-category";
 import {
   catalogPlanIds,
   customPlanId,
@@ -14,6 +15,9 @@ export type CatalogProduct = {
   id: string;
   name: string;
   description: string;
+  // What the plan bills for, which sets its tax code. Every catalog plan is
+  // a service the studio runs; nothing in the catalog transfers software.
+  category: LineItemCategory;
 };
 
 export type CatalogPlan = {
@@ -37,7 +41,8 @@ export const catalogPlans: Record<CatalogPlanId, CatalogPlan> = {
     product: {
       id: "studio_artemis_care_essential",
       name: "Care Essential",
-      description: "Hosting, updates and backups.",
+      description: "Managed hosting on our servers, with updates and backups.",
+      category: "hosting",
     },
     monthlyAmount: 2900,
   },
@@ -46,6 +51,9 @@ export const catalogPlans: Record<CatalogPlanId, CatalogPlan> = {
       id: "studio_artemis_care_pro",
       name: "Care Pro",
       description: "Care Essential plus monthly dev hours and reports.",
+      // Hosting and optional labor share one price until the owner sets
+      // how the $99 divides; both are exempt services.
+      category: "hosting",
     },
     monthlyAmount: 9900,
   },
@@ -53,7 +61,8 @@ export const catalogPlans: Record<CatalogPlanId, CatalogPlan> = {
     product: {
       id: "studio_artemis_ai_assistant",
       name: "AI Assistant",
-      description: "A phone or chat assistant trained on your business.",
+      description: "A hosted phone or chat assistant trained on your business.",
+      category: "saas_ai_assistant",
     },
     monthlyAmount: 9900,
   },
@@ -62,7 +71,10 @@ export const catalogPlans: Record<CatalogPlanId, CatalogPlan> = {
       id: "studio_artemis_website_monthly",
       name: "Pay-monthly website",
       description:
-        "A business site with hosting and care, paid monthly over 12 months.",
+        "A business site we design, build and host for you, paid monthly over 12 months.",
+      // Delivered as a hosted site: the client never receives its files
+      // unless a separate transfer is billed.
+      category: "hosting",
     },
     monthlyAmount: 7900,
     termMonths: 12,
