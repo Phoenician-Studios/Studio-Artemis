@@ -39,9 +39,7 @@ const PortalOverviewPage = async () => {
             plans={activePlans}
             action={
               <Button asChild variant="outline">
-                <Link href={routes.portalBilling}>
-                  {activePlans.length > 0 ? "View billing" : "See plans"}
-                </Link>
+                <Link href={routes.portalBilling}>View billing</Link>
               </Button>
             }
           />

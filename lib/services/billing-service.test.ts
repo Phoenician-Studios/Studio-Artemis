@@ -116,6 +116,7 @@ const setup = ({
     createPaymentCheckout: vi.fn().mockResolvedValue(checkoutLink),
     createMonthlyPlanCheckout: vi.fn().mockResolvedValue(checkoutLink),
     changeMonthlyPlanAmount: vi.fn().mockResolvedValue(undefined),
+    hasPaymentMethod: vi.fn().mockResolvedValue(true),
     listInvoices: vi
       .fn()
       .mockResolvedValue({ invoices: [invoice], hasOlderInvoices: false }),
@@ -596,10 +597,32 @@ describe("createPaymentMethodSession", () => {
     });
   });
 
-  it("refuses when the client has never been billed", async () => {
-    await expect(
-      context.service.createPaymentMethodSession("client-uid"),
-    ).rejects.toThrow(NoBillingAccountError);
+  it("sets up a Stripe customer so a never-billed client can add a card", async () => {
+    await context.service.createPaymentMethodSession("client-uid");
+
+    expect(context.users.setStripeCustomerId).toHaveBeenCalledWith(
+      "client-uid",
+      "cus_new",
+    );
+    expect(context.stripe.createPortalSession).toHaveBeenCalledWith({
+      customerId: "cus_new",
+      returnUrl: urls.portalReturn,
+      flow: "payment_method_update",
+    });
+  });
+});
+
+describe("hasPaymentMethod", () => {
+  it("asks Stripe whether the client's customer has a saved card", async () => {
+    context = setup({ user: { ...profile, stripeCustomerId: "cus_old" } });
+
+    expect(await context.service.hasPaymentMethod("client-uid")).toBe(true);
+    expect(context.stripe.hasPaymentMethod).toHaveBeenCalledWith("cus_old");
+  });
+
+  it("has none before the client's first payment", async () => {
+    expect(await context.service.hasPaymentMethod("client-uid")).toBe(false);
+    expect(context.stripe.hasPaymentMethod).not.toHaveBeenCalled();
   });
 });
 

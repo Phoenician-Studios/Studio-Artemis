@@ -13,7 +13,10 @@ const webhookSecret = "whsec_gateway_test";
 const realStripe = new Stripe("sk_test_offline");
 
 const fakeStripe = () => ({
-  customers: { create: vi.fn().mockResolvedValue({ id: "cus_new" }) },
+  customers: {
+    create: vi.fn().mockResolvedValue({ id: "cus_new" }),
+    listPaymentMethods: vi.fn().mockResolvedValue({ data: [] }),
+  },
   prices: {
     list: vi.fn().mockResolvedValue({
       data: [
@@ -669,6 +672,23 @@ describe("listCustomPlanEvents", () => {
       name: "Website care",
       projectRequestId: "request-1",
     });
+  });
+});
+
+describe("hasPaymentMethod", () => {
+  it("is true once the customer has a saved payment method", async () => {
+    stripe.customers.listPaymentMethods.mockResolvedValue({
+      data: [{ id: "pm_1" }],
+    });
+
+    expect(await gateway.hasPaymentMethod("cus_1")).toBe(true);
+    expect(stripe.customers.listPaymentMethods).toHaveBeenCalledWith("cus_1", {
+      limit: 1,
+    });
+  });
+
+  it("is false for a customer with nothing saved", async () => {
+    expect(await gateway.hasPaymentMethod("cus_1")).toBe(false);
   });
 });
 

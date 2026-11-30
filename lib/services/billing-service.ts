@@ -40,7 +40,6 @@ import {
   type CheckoutLink,
   type EmbeddedCheckout,
   type MonthlyPlanAmountChange,
-  type PortalFlow,
   type StripeGateway,
 } from "@/lib/stripe/stripe-gateway";
 import type {
@@ -110,6 +109,7 @@ type BillingServiceDependencies = {
     | "createMonthlyPlanCheckout"
     | "changeMonthlyPlanAmount"
     | "listInvoices"
+    | "hasPaymentMethod"
     | "createPortalSession"
   >;
   users: Pick<UsersRepository, "findById" | "setStripeCustomerId">;
@@ -383,7 +383,7 @@ export const createBillingService = ({
       : { invoices: [], hasOlderInvoices: false };
   };
 
-  const openPortal = async (uid: string, flow?: PortalFlow) => {
+  const createPortalSession = async (uid: string): Promise<string> => {
     const { stripeCustomerId } = await findProfile(uid);
     if (!stripeCustomerId) {
       throw new NoBillingAccountError();
@@ -391,14 +391,22 @@ export const createBillingService = ({
     return stripe.createPortalSession({
       customerId: stripeCustomerId,
       returnUrl: urls.portalReturn,
-      ...(flow && { flow }),
     });
   };
 
-  const createPortalSession = (uid: string): Promise<string> => openPortal(uid);
+  // Unlike Manage billing, this works before the first payment: a client can
+  // add a card up front, so their customer is created if needed.
+  const createPaymentMethodSession = async (uid: string): Promise<string> =>
+    stripe.createPortalSession({
+      customerId: await ensureCustomerId(uid),
+      returnUrl: urls.portalReturn,
+      flow: "payment_method_update",
+    });
 
-  const createPaymentMethodSession = (uid: string): Promise<string> =>
-    openPortal(uid, "payment_method_update");
+  const hasPaymentMethod = async (uid: string): Promise<boolean> => {
+    const { stripeCustomerId } = await findProfile(uid);
+    return stripeCustomerId ? stripe.hasPaymentMethod(stripeCustomerId) : false;
+  };
 
   return {
     startPlanCheckout,
@@ -410,6 +418,7 @@ export const createBillingService = ({
     listInvoices,
     createPortalSession,
     createPaymentMethodSession,
+    hasPaymentMethod,
   };
 };
 
