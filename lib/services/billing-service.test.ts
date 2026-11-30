@@ -8,6 +8,8 @@ import {
   createBillingService,
   isBillingTestMode,
   NoBillingAccountError,
+  PlanEndedError,
+  PlanNotFoundError,
 } from "@/lib/services/billing-service";
 import {
   PaymentRequestClosedError,
@@ -136,6 +138,7 @@ const setup = ({
       .fn()
       .mockResolvedValue(embeddedCheckout),
     changeMonthlyPlanAmount: vi.fn().mockResolvedValue(undefined),
+    setAutoPay: vi.fn().mockResolvedValue(undefined),
     hasPaymentMethod: vi.fn().mockResolvedValue(true),
     listInvoices: vi
       .fn()
@@ -368,7 +371,11 @@ describe("startPaymentRequestCheckout", () => {
 });
 
 describe("startSubscriptionRequestCheckout", () => {
-  const start = { uid: "client-uid", subscriptionRequestId: "sr_1" };
+  const start = {
+    uid: "client-uid",
+    subscriptionRequestId: "sr_1",
+    autoPay: true,
+  };
 
   it("opens embedded Checkout for the plan, billed to the client", async () => {
     const { service, stripe, users } = setup();
@@ -387,8 +394,22 @@ describe("startSubscriptionRequestCheckout", () => {
       failedSubscriptionIds: [],
       planName: "Website care",
       monthlyAmount: 4900,
+      autoPay: true,
       returnUrl: urls.checkoutSuccess,
     });
+  });
+
+  it("passes on the client's choice to pay each month themselves", async () => {
+    const { service, stripe } = setup();
+
+    await service.startSubscriptionRequestCheckout({
+      ...start,
+      autoPay: false,
+    });
+
+    expect(stripe.createSubscriptionRequestCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({ autoPay: false }),
+    );
   });
 
   it("carries the project link and the failed attempts to Checkout", async () => {
@@ -685,6 +706,45 @@ describe("changeCustomPlanAmount", () => {
       context.service.changeCustomPlanAmount(change),
     ).rejects.toThrow(CustomPlanEndedError);
     expect(context.stripe.changeMonthlyPlanAmount).not.toHaveBeenCalled();
+  });
+});
+
+describe("setPlanAutoPay", () => {
+  const change = { uid: "client-uid", subscriptionId: "sub_1", autoPay: false };
+
+  it("turns auto pay off on the client's running plan", async () => {
+    context = setup({ subscriptions: [subscription()] });
+
+    await context.service.setPlanAutoPay(change);
+
+    expect(context.stripe.setAutoPay).toHaveBeenCalledWith({
+      subscriptionId: "sub_1",
+      autoPay: false,
+    });
+  });
+
+  it("hides another client's plan and an unknown one", async () => {
+    context = setup({ subscriptions: [subscription({ uid: "someone-else" })] });
+
+    await expect(context.service.setPlanAutoPay(change)).rejects.toThrow(
+      PlanNotFoundError,
+    );
+    await expect(
+      context.service.setPlanAutoPay({
+        ...change,
+        subscriptionId: "sub_missing",
+      }),
+    ).rejects.toThrow(PlanNotFoundError);
+    expect(context.stripe.setAutoPay).not.toHaveBeenCalled();
+  });
+
+  it("refuses a plan that has ended", async () => {
+    context = setup({ subscriptions: [subscription({ status: "canceled" })] });
+
+    await expect(context.service.setPlanAutoPay(change)).rejects.toThrow(
+      PlanEndedError,
+    );
+    expect(context.stripe.setAutoPay).not.toHaveBeenCalled();
   });
 });
 

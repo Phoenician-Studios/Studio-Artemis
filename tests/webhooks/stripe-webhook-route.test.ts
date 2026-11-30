@@ -169,6 +169,7 @@ describe("POST /api/stripe/webhook", () => {
       status: "canceled",
       currentPeriodEnd: new Date((created + 30 * 24 * 60 * 60) * 1000),
       monthlyAmount: 9900,
+      autoPay: true,
       lastEventAt: new Date(created * 1000),
     });
   });

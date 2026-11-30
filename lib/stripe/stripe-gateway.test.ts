@@ -28,6 +28,8 @@ const fakeStripe = () => ({
   checkout: {
     sessions: {
       list: vi.fn().mockResolvedValue({ data: [] }),
+      expire: vi.fn().mockResolvedValue({ id: "cs_expired" }),
+      retrieve: vi.fn().mockResolvedValue({ id: "cs_auto", status: "open" }),
       create: vi.fn().mockResolvedValue({
         id: "cs_test_1",
         url: "https://checkout.stripe.com/c/pay/cs_test_1",
@@ -372,6 +374,13 @@ describe("createPaymentRequestCheckout", () => {
           description: requestCheckout.description,
           metadata: owner,
         },
+        invoice_creation: {
+          enabled: true,
+          invoice_data: {
+            description: requestCheckout.description,
+            metadata: { ...owner, source: "checkout" },
+          },
+        },
         return_url: requestCheckout.returnUrl,
       },
       { idempotencyKey: "payment-request-checkout-pr_1-1" },
@@ -465,6 +474,7 @@ describe("createSubscriptionRequestCheckout", () => {
     failedSubscriptionIds: [],
     planName: "Website care",
     monthlyAmount: 4900,
+    autoPay: true,
     returnUrl: "https://studio.test/portal/billing?checkout=success",
   };
 
@@ -491,6 +501,7 @@ describe("createSubscriptionRequestCheckout", () => {
       plan: "custom",
       planName: "Website care",
       subscriptionRequestId: "sr_1",
+      autoPay: "on",
     };
     expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
       {
@@ -516,6 +527,65 @@ describe("createSubscriptionRequestCheckout", () => {
       },
       { idempotencyKey: "subscription-request-checkout-sr_1-1" },
     );
+  });
+
+  it("carries the client's choice to pay each month themselves", async () => {
+    await gateway.createSubscriptionRequestCheckout({
+      ...requestCheckout,
+      autoPay: false,
+    });
+
+    const [params] = stripe.checkout.sessions.create.mock.calls[0] ?? [];
+    expect(params?.metadata).toMatchObject({ autoPay: "off" });
+    expect(params?.subscription_data?.metadata).toMatchObject({
+      autoPay: "off",
+    });
+  });
+
+  it("replaces an open Checkout made with the other auto pay choice", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [
+        session({
+          id: "cs_auto",
+          metadata: { subscriptionRequestId: "sr_1", autoPay: "on" },
+        }),
+      ],
+    });
+
+    const checkout = await gateway.createSubscriptionRequestCheckout({
+      ...requestCheckout,
+      autoPay: false,
+    });
+
+    expect(stripe.checkout.sessions.expire).toHaveBeenCalledWith("cs_auto");
+    expect(checkout.id).toBe("cs_test_1");
+    expect(stripe.checkout.sessions.create.mock.calls[0]?.[1]).toEqual({
+      idempotencyKey: "subscription-request-checkout-sr_1-2",
+    });
+  });
+
+  it("reports a plan on its way when the old Checkout completes before it can be replaced", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [
+        session({
+          id: "cs_auto",
+          metadata: { subscriptionRequestId: "sr_1", autoPay: "on" },
+        }),
+      ],
+    });
+    stripe.checkout.sessions.retrieve.mockResolvedValue({
+      id: "cs_auto",
+      status: "complete",
+    });
+
+    await expect(
+      gateway.createSubscriptionRequestCheckout({
+        ...requestCheckout,
+        autoPay: false,
+      }),
+    ).rejects.toThrow(CheckoutAlreadyCompletedError);
+    expect(stripe.checkout.sessions.expire).not.toHaveBeenCalled();
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
   });
 
   it("links the plan to the project request it came from", async () => {
@@ -682,6 +752,13 @@ describe("createPaymentCheckout", () => {
         description: depositSummary,
         metadata: { uid: "client-uid" },
       },
+      invoice_creation: {
+        enabled: true,
+        invoice_data: {
+          description: depositSummary,
+          metadata: { uid: "client-uid", source: "checkout" },
+        },
+      },
       success_url: urls.successUrl,
       cancel_url: urls.cancelUrl,
     });
@@ -728,6 +805,13 @@ describe("createPaymentCheckout for a project request", () => {
         payment_intent_data: {
           description: designLine.description,
           metadata: { projectRequestId: "request-1" },
+        },
+        invoice_creation: {
+          enabled: true,
+          invoice_data: {
+            description: designLine.description,
+            metadata: { projectRequestId: "request-1", source: "checkout" },
+          },
         },
       }),
     );
@@ -820,6 +904,27 @@ describe("createMonthlyPlanCheckout", () => {
         customer_update: { address: "auto", name: "auto" },
       }),
     );
+  });
+});
+
+describe("setAutoPay", () => {
+  it("charges the saved payment method each month when auto pay is on", async () => {
+    await gateway.setAutoPay({ subscriptionId: "sub_1", autoPay: true });
+
+    expect(stripe.subscriptions.update).toHaveBeenCalledWith("sub_1", {
+      collection_method: "charge_automatically",
+      metadata: { autoPay: "on" },
+    });
+  });
+
+  it("emails an invoice due in 15 days, per the Terms, when auto pay is off", async () => {
+    await gateway.setAutoPay({ subscriptionId: "sub_1", autoPay: false });
+
+    expect(stripe.subscriptions.update).toHaveBeenCalledWith("sub_1", {
+      collection_method: "send_invoice",
+      days_until_due: 15,
+      metadata: { autoPay: "off" },
+    });
   });
 });
 

@@ -3,7 +3,7 @@ import { newAccount, signIn, signUp, testPassword } from "./support/accounts";
 import { seedBilledClient } from "./support/emulators";
 
 // Stripe calls go to the stand-in started by playwright.config.ts.
-test("a client on a custom plan downloads invoices and updates their card", async ({
+test("a client on a custom plan sets auto pay, downloads invoices and updates their card", async ({
   page,
 }) => {
   const client = await seedBilledClient("Linus");
@@ -20,6 +20,18 @@ test("a client on a custom plan downloads invoices and updates their card", asyn
 
   await expect(page.getByText("Website care")).toBeVisible();
   await expect(page.getByText("$80/mo")).toBeVisible();
+
+  // Plans pay automatically until the client opts out.
+  const autoPay = page.getByRole("checkbox", {
+    name: "Pay automatically each month",
+  });
+  await expect(autoPay).toBeChecked();
+  await autoPay.click();
+  await expect(autoPay).not.toBeChecked();
+  await expect(page.getByText(/invoice by email each month/)).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: /try again|plan/ }),
+  ).toHaveCount(0);
 
   const invoices = page.getByRole("region", { name: "Invoices" });
   await expect(invoices.getByText("E2E-0001")).toBeVisible();

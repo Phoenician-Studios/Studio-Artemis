@@ -48,6 +48,10 @@ export const subscriptionSchema = z.object({
   // subscribers when the catalog changes, so this can differ from today's
   // offer. Missing on records saved before it was stored.
   monthlyAmount: z.number().int().nonnegative().optional(),
+  // False when Stripe emails the client an invoice each month instead of
+  // charging their saved card. Missing on records saved before it was
+  // stored; those plans pay automatically.
+  autoPay: z.boolean().optional(),
   // When Stripe created the newest event applied, so older ones are skipped.
   lastEventAt: z.date(),
 });
@@ -69,3 +73,19 @@ const endedSubscriptionStatuses: readonly SubscriptionStatus[] = [
 
 export const isSubscriptionEnded = (status: SubscriptionStatus) =>
   endedSubscriptionStatuses.includes(status);
+
+// Paid up and renewing, as opposed to waiting on a first or late payment.
+const runningSubscriptionStatuses: readonly SubscriptionStatus[] = [
+  "active",
+  "trialing",
+];
+
+export const isSubscriptionRunning = (status: SubscriptionStatus) =>
+  runningSubscriptionStatuses.includes(status);
+
+// Plans stored before auto pay was recorded all charge automatically.
+export const paysAutomatically = ({
+  autoPay,
+}: {
+  autoPay?: boolean | undefined;
+}): boolean => autoPay ?? true;

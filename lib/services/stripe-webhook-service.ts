@@ -35,7 +35,11 @@ import type { Subscription } from "@/lib/types/models";
 import { canTransitionPayment } from "@/lib/validation/payment";
 import { paymentRequestAfterPayment } from "@/lib/validation/payment-request";
 import { subscriptionRequestAfterSubscription } from "@/lib/validation/subscription-request";
-import { isSubscriptionEnded } from "@/lib/validation/subscription";
+import {
+  isSubscriptionEnded,
+  isSubscriptionRunning,
+  paysAutomatically,
+} from "@/lib/validation/subscription";
 
 export type WebhookOutcome =
   | { status: "processed" }
@@ -48,7 +52,10 @@ type SubscriptionEvent = Extract<BillingEvent, { kind: "subscription" }>;
 type StripeWebhookServiceDependencies = {
   stripe: Pick<
     StripeGateway,
-    "parseWebhookEvent" | "endSubscriptionAt" | "listCustomPlanEvents"
+    | "parseWebhookEvent"
+    | "endSubscriptionAt"
+    | "setAutoPay"
+    | "listCustomPlanEvents"
   >;
   payments: Pick<PaymentsRepository, "replaceIf">;
   subscriptions: Pick<SubscriptionsRepository, "replaceIf">;
@@ -162,6 +169,24 @@ export const createStripeWebhookService = ({
     });
   };
 
+  // Checkout can't start a plan on emailed invoices, so a client who opted
+  // out of auto pay is switched once the first payment has gone through.
+  // setAutoPay records the choice in metadata too, so a later toggle in the
+  // portal isn't undone here.
+  const applyAutoPayChoice = async ({
+    subscription,
+    autoPayChoice,
+  }: SubscriptionEvent) => {
+    if (autoPayChoice === undefined) return;
+    if (!isSubscriptionRunning(subscription.status)) return;
+    if (paysAutomatically(subscription) === autoPayChoice) return;
+
+    await stripe.setAutoPay({
+      subscriptionId: subscription.stripeSubscriptionId,
+      autoPay: autoPayChoice,
+    });
+  };
+
   // Like a payment request, this runs on every delivery, stale ones too: the
   // request only moves forward, so an old event can't undo a newer one.
   const settleSubscriptionRequest = async (
@@ -200,6 +225,7 @@ export const createStripeWebhookService = ({
     }
 
     await scheduleFixedTermEnd(event);
+    await applyAutoPayChoice(event);
     return processed;
   };
 

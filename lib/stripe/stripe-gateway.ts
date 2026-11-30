@@ -11,7 +11,9 @@ import {
 import { serviceLineProductData } from "@/lib/stripe/tax-codes";
 import {
   billingEventFromStripeEvent,
+  autoPayMetadataValue,
   billingEventFromSubscription,
+  checkoutInvoiceMetadata,
   idOf,
   type BillingEvent,
 } from "@/lib/stripe/webhook-events";
@@ -29,7 +31,10 @@ export type StripeApi = {
   customers: Pick<Stripe["customers"], "create" | "listPaymentMethods">;
   prices: Pick<Stripe["prices"], "list">;
   checkout: {
-    sessions: Pick<Stripe["checkout"]["sessions"], "list" | "create">;
+    sessions: Pick<
+      Stripe["checkout"]["sessions"],
+      "list" | "create" | "expire" | "retrieve"
+    >;
   };
   subscriptions: Pick<Stripe["subscriptions"], "update" | "retrieve" | "list">;
   invoices: Pick<Stripe["invoices"], "list">;
@@ -129,7 +134,12 @@ type SubscriptionRequestCheckout = {
   planName: string;
   // Smallest currency unit (cents), before tax.
   monthlyAmount: number;
+  // False when the client would rather pay an emailed invoice each month.
+  // Checkout always takes the first payment either way.
+  autoPay: boolean;
 };
+
+export type AutoPayChange = { subscriptionId: string; autoPay: boolean };
 
 export type MonthlyPlanAmountChange = {
   subscriptionId: string;
@@ -157,6 +167,13 @@ const isCustomPlanEvent = (
   event: BillingEvent,
 ): event is SubscriptionBillingEvent =>
   event.kind === "subscription" && event.subscription.plan === customPlanId;
+
+// The Terms give invoices 15 days, so a client paying by hand gets the same.
+const manualPayDaysUntilDue = 15;
+
+// Checkouts made before clients could choose had auto pay, the default.
+const autoPayOfCheckout = (session: Stripe.Checkout.Session) =>
+  session.metadata?.autoPay !== autoPayMetadataValue(false);
 
 // Stripe's page maximum, so a backfill makes as few calls as it can.
 const subscriptionPageSize = 100;
@@ -250,6 +267,21 @@ const toCheckoutPriceLine = ({
     unit_amount: amount,
     tax_behavior: inlineTaxBehavior,
     product_data: serviceLineProductData(description),
+  },
+});
+
+// One-time Checkouts issue a paid invoice too, so every payment has a PDF
+// the client can keep for their taxes, like a monthly plan charge does.
+const paymentInvoiceCreation = (
+  description: string,
+  owner: Stripe.MetadataParam,
+): Pick<Stripe.Checkout.SessionCreateParams, "invoice_creation"> => ({
+  invoice_creation: {
+    enabled: true,
+    invoice_data: {
+      description,
+      metadata: { ...owner, ...checkoutInvoiceMetadata },
+    },
   },
 });
 
@@ -464,6 +496,7 @@ export const createStripeGateway = ({
         line_items: items.map(toCheckoutPriceLine),
         metadata: { ...owner, description },
         payment_intent_data: { description, metadata: owner },
+        ...paymentInvoiceCreation(description, owner),
         ...taxParams,
         return_url: returnUrl,
       },
@@ -495,6 +528,7 @@ export const createStripeGateway = ({
       line_items: lineItems.map(toCheckoutPriceLine),
       metadata: { ...owner, description },
       payment_intent_data: { description, metadata: owner },
+      ...paymentInvoiceCreation(description, owner),
       ...taxParams,
       success_url: successUrl,
       cancel_url: cancelUrl,
@@ -550,6 +584,16 @@ export const createStripeGateway = ({
     return toCheckoutLink(session);
   };
 
+  // Stripe refuses to expire a completed Checkout, so one the client just
+  // finished in another tab is reported as a plan on its way instead.
+  const expireUnlessCompleted = async (sessionId: string) => {
+    const { status } = await stripe.checkout.sessions.retrieve(sessionId);
+    if (status === "complete") {
+      throw new CheckoutAlreadyCompletedError(sessionId);
+    }
+    await stripe.checkout.sessions.expire(sessionId);
+  };
+
   // Like a payment request, a plan request starts at most one subscription:
   // an open Checkout is handed back, and a completed one (its webhook still
   // on the way) blocks a second, unless its first payment already failed.
@@ -562,6 +606,7 @@ export const createStripeGateway = ({
     failedSubscriptionIds,
     planName,
     monthlyAmount,
+    autoPay,
     returnUrl,
   }: SubscriptionRequestCheckout): Promise<EmbeddedCheckout> => {
     const earlier = await findRequestCheckouts(
@@ -579,7 +624,12 @@ export const createStripeGateway = ({
     const open = earlier.find(
       (session) => session.status === "open" && isMountable(session),
     );
-    if (open) return toEmbeddedCheckout(open);
+    if (open && autoPayOfCheckout(open) === autoPay) {
+      return toEmbeddedCheckout(open);
+    }
+    // The client changed their auto pay choice. Expiring the old Checkout
+    // first keeps one open at a time, so the request can't start two plans.
+    if (open) await expireUnlessCompleted(open.id);
 
     const metadata = {
       uid,
@@ -587,6 +637,7 @@ export const createStripeGateway = ({
       plan: customPlanId,
       planName,
       subscriptionRequestId,
+      autoPay: autoPayMetadataValue(autoPay),
     };
     const session = await stripe.checkout.sessions.create(
       {
@@ -654,6 +705,27 @@ export const createStripeGateway = ({
       // Keyed on the current price too, so changing back to an earlier amount
       // isn't swallowed as a replay of that earlier change.
       { idempotencyKey: `plan-amount-${itemId}-${priceId}-${monthlyAmount}` },
+    );
+  };
+
+  // The choice is kept in metadata too, so the webhook can tell it apart
+  // from a plan Checkout just started, which always begins on auto pay.
+  // Setting the same state twice is harmless, and an idempotency key would
+  // replay an earlier toggle if the client switched back within a day.
+  const setAutoPay = async ({
+    subscriptionId,
+    autoPay,
+  }: AutoPayChange): Promise<void> => {
+    const metadata = { autoPay: autoPayMetadataValue(autoPay) };
+    await stripe.subscriptions.update(
+      subscriptionId,
+      autoPay
+        ? { collection_method: "charge_automatically", metadata }
+        : {
+            collection_method: "send_invoice",
+            days_until_due: manualPayDaysUntilDue,
+            metadata,
+          },
     );
   };
 
@@ -784,6 +856,7 @@ export const createStripeGateway = ({
     createMonthlyPlanCheckout,
     createSubscriptionRequestCheckout,
     changeMonthlyPlanAmount,
+    setAutoPay,
     listCustomPlanEvents,
     hasPaymentMethod,
     listInvoices,

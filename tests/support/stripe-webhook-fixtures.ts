@@ -62,6 +62,7 @@ export const carePlanSubscription = (
   metadata: { uid: "client-uid", plan: "care_pro" },
   customer: "cus_client",
   billing_cycle_anchor: created,
+  collection_method: "charge_automatically",
   cancel_at: null,
   items: {
     object: "list",

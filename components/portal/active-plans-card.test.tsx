@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ActivePlansCard } from "@/components/portal/active-plans-card";
 import { aSubscription } from "@/tests/support/portal-fixtures";
 
@@ -35,6 +35,37 @@ describe("ActivePlansCard", () => {
 
     expect(screen.getByText("Website care")).toBeInTheDocument();
     expect(screen.getByText("$80/mo")).toBeInTheDocument();
+  });
+
+  it("lets the client change auto pay on each plan when it can be changed", () => {
+    const autoPayFor = vi.fn(() => vi.fn());
+    render(
+      <ActivePlansCard
+        plans={[aSubscription({ id: "sub_1", autoPay: false })]}
+        autoPayFor={autoPayFor}
+      />,
+    );
+
+    expect(
+      screen.getByRole("checkbox", { name: "Pay automatically each month" }),
+    ).not.toBeChecked();
+    expect(autoPayFor).toHaveBeenCalledWith("sub_1");
+  });
+
+  it("treats a plan stored before auto pay was recorded as paying automatically", () => {
+    render(
+      <ActivePlansCard plans={[aSubscription()]} autoPayFor={() => vi.fn()} />,
+    );
+
+    expect(
+      screen.getByRole("checkbox", { name: "Pay automatically each month" }),
+    ).toBeChecked();
+  });
+
+  it("leaves auto pay off the card where it can't be changed", () => {
+    render(<ActivePlansCard plans={[aSubscription()]} />);
+
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
   it("lists every plan the client holds", () => {

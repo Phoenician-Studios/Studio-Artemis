@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   openCustomerPortal,
   openPaymentMethodUpdate,
+  setPlanAutoPay,
   startPlanCheckout,
   startSubscriptionRequestCheckout,
 } from "./actions";
@@ -15,6 +16,7 @@ import { CheckoutAlreadyCompletedError } from "@/lib/stripe/errors";
 const billing = vi.hoisted(() => ({
   startPlanCheckout: vi.fn(),
   startSubscriptionRequestCheckout: vi.fn(),
+  setPlanAutoPay: vi.fn(),
   createPortalSession: vi.fn(),
   createPaymentMethodSession: vi.fn(),
 }));
@@ -38,8 +40,12 @@ vi.mock("@/lib/services/billing-service", async (importOriginal) => ({
   getBillingService: () => billing,
 }));
 
-const { AlreadySubscribedError, NoBillingAccountError } =
-  await import("@/lib/services/billing-service");
+const {
+  AlreadySubscribedError,
+  NoBillingAccountError,
+  PlanEndedError,
+  PlanNotFoundError,
+} = await import("@/lib/services/billing-service");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -53,18 +59,27 @@ describe("startSubscriptionRequestCheckout", () => {
       clientSecret: "cs_1_secret",
     });
 
-    expect(await startSubscriptionRequestCheckout("sr_1")).toEqual({
+    expect(await startSubscriptionRequestCheckout("sr_1", false)).toEqual({
       status: "success",
       clientSecret: "cs_1_secret",
     });
     expect(billing.startSubscriptionRequestCheckout).toHaveBeenCalledWith({
       uid: "client-uid",
       subscriptionRequestId: "sr_1",
+      autoPay: false,
     });
   });
 
+  it("rejects an auto pay choice that isn't a yes or no", async () => {
+    expect(await startSubscriptionRequestCheckout("sr_1", "yes")).toEqual({
+      status: "error",
+      message: expect.stringMatching(/auto pay/),
+    });
+    expect(billing.startSubscriptionRequestCheckout).not.toHaveBeenCalled();
+  });
+
   it("rejects an id that isn't a document id", async () => {
-    expect(await startSubscriptionRequestCheckout("a/b")).toEqual({
+    expect(await startSubscriptionRequestCheckout("a/b", true)).toEqual({
       status: "error",
       message: expect.stringMatching(/no longer exists/),
     });
@@ -81,7 +96,46 @@ describe("startSubscriptionRequestCheckout", () => {
   ])("explains %s to the client", async (error, message) => {
     billing.startSubscriptionRequestCheckout.mockRejectedValue(error);
 
-    expect(await startSubscriptionRequestCheckout("sr_1")).toEqual({
+    expect(await startSubscriptionRequestCheckout("sr_1", true)).toEqual({
+      status: "error",
+      message: expect.stringMatching(message),
+    });
+  });
+});
+
+describe("setPlanAutoPay", () => {
+  it("changes auto pay on the client's own plan", async () => {
+    billing.setPlanAutoPay.mockResolvedValue(undefined);
+
+    expect(await setPlanAutoPay("sub_1", false)).toEqual({
+      status: "success",
+    });
+    expect(billing.setPlanAutoPay).toHaveBeenCalledWith({
+      uid: "client-uid",
+      subscriptionId: "sub_1",
+      autoPay: false,
+    });
+  });
+
+  it.each([
+    ["a/b", true],
+    ["sub_1", "off"],
+  ])("rejects malformed input %s, %s", async (subscriptionId, autoPay) => {
+    expect(await setPlanAutoPay(subscriptionId, autoPay)).toEqual({
+      status: "error",
+      message: expect.any(String),
+    });
+    expect(billing.setPlanAutoPay).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [new PlanNotFoundError("sub_1"), /no longer exists/],
+    [new PlanEndedError("sub_1"), /has ended/],
+    [new Error("Stripe is down"), /couldn't reach/],
+  ])("explains %s to the client", async (error, message) => {
+    billing.setPlanAutoPay.mockRejectedValue(error);
+
+    expect(await setPlanAutoPay("sub_1", true)).toEqual({
       status: "error",
       message: expect.stringMatching(message),
     });

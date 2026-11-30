@@ -1,9 +1,9 @@
-import type { EmbeddedCheckoutAction } from "@/components/billing/embedded-checkout-button";
+import type { StartSubscriptionAction } from "@/components/portal/start-subscription-button";
 import { startSubscriptionRequestCheckout } from "./actions";
 
 // Binds the Start subscription action to one request, for the banners on
-// portal pages.
+// portal pages. The client's auto pay choice is passed when they click.
 export const startFor = (
   subscriptionRequestId: string,
-): EmbeddedCheckoutAction =>
+): StartSubscriptionAction =>
   startSubscriptionRequestCheckout.bind(null, subscriptionRequestId);
