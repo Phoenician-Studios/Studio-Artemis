@@ -17,6 +17,10 @@ import {
   type SubscriptionsRepository,
 } from "@/lib/repositories/subscriptions-repository";
 import {
+  createSubscriptionRequestsRepository,
+  type SubscriptionRequestsRepository,
+} from "@/lib/repositories/subscription-requests-repository";
+import {
   createUsersRepository,
   type UsersRepository,
 } from "@/lib/repositories/users-repository";
@@ -30,6 +34,7 @@ import type { BillingEvent, BillingOwner } from "@/lib/stripe/webhook-events";
 import type { Subscription } from "@/lib/types/models";
 import { canTransitionPayment } from "@/lib/validation/payment";
 import { paymentRequestAfterPayment } from "@/lib/validation/payment-request";
+import { subscriptionRequestAfterSubscription } from "@/lib/validation/subscription-request";
 import { isSubscriptionEnded } from "@/lib/validation/subscription";
 
 export type WebhookOutcome =
@@ -48,6 +53,7 @@ type StripeWebhookServiceDependencies = {
   payments: Pick<PaymentsRepository, "replaceIf">;
   subscriptions: Pick<SubscriptionsRepository, "replaceIf">;
   paymentRequests: Pick<PaymentRequestsRepository, "update">;
+  subscriptionRequests: Pick<SubscriptionRequestsRepository, "update">;
   users: Pick<UsersRepository, "findByStripeCustomerId">;
   stripeEvents: Pick<StripeEventsRepository, "hasProcessed" | "markProcessed">;
   now: () => Date;
@@ -65,6 +71,7 @@ export const createStripeWebhookService = ({
   payments,
   subscriptions,
   paymentRequests,
+  subscriptionRequests,
   users,
   stripeEvents,
   now,
@@ -149,6 +156,22 @@ export const createStripeWebhookService = ({
     });
   };
 
+  // Like a payment request, this runs on every delivery, stale ones too: the
+  // request only moves forward, so an old event can't undo a newer one.
+  const settleSubscriptionRequest = async (
+    { subscription, subscriptionRequestId }: SubscriptionEvent,
+    eventAt: Date,
+  ) => {
+    if (!subscriptionRequestId) return;
+    await subscriptionRequests.update(subscriptionRequestId, (stored) =>
+      subscriptionRequestAfterSubscription(stored, {
+        status: subscription.status,
+        subscriptionId: subscription.stripeSubscriptionId,
+        at: eventAt,
+      }),
+    );
+  };
+
   const recordSubscription = async (
     event: SubscriptionEvent,
     eventAt: Date,
@@ -165,6 +188,7 @@ export const createStripeWebhookService = ({
       { ...subscription, uid, lastEventAt: eventAt },
       (stored) => !isStale(stored, subscription, eventAt),
     );
+    await settleSubscriptionRequest(event, eventAt);
     if (!written) {
       return ignored(`Subscription ${subscription.id} has a newer state.`);
     }
@@ -236,6 +260,7 @@ export const getStripeWebhookService = (): StripeWebhookService => {
     payments: createPaymentsRepository(db),
     subscriptions: createSubscriptionsRepository(db),
     paymentRequests: createPaymentRequestsRepository(db),
+    subscriptionRequests: createSubscriptionRequestsRepository(db),
     users: createUsersRepository(db),
     stripeEvents: createStripeEventsRepository(db),
     now: () => new Date(),

@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminClientPage from "@/app/admin/clients/[uid]/page";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
 import type { User } from "@/lib/types/models";
-import { aPaymentRequest } from "@/tests/support/portal-fixtures";
+import {
+  aPaymentRequest,
+  aSubscriptionRequest,
+} from "@/tests/support/portal-fixtures";
 
 const adminClients = vi.hoisted(() => ({ getClientDetail: vi.fn() }));
 const requireAdmin = vi.hoisted(() => vi.fn());
@@ -17,9 +20,10 @@ vi.mock("next/navigation", () => ({ notFound }));
 vi.mock("@/lib/auth/current-user", () => ({ requireAdmin }));
 vi.mock("@/app/admin/actions", () => ({
   cancelPaymentRequest: vi.fn(),
+  cancelSubscriptionRequest: vi.fn(),
   changeMonthlyPlanAmount: vi.fn(),
-  createClientMonthlyPlanLink: vi.fn(),
   createClientPaymentRequest: vi.fn(),
+  createClientSubscriptionRequest: vi.fn(),
 }));
 vi.mock("@/lib/services/admin-client-service", async (importOriginal) => ({
   ...(await importOriginal<
@@ -53,6 +57,7 @@ beforeEach(() => {
     plans: [],
     payments: [],
     paymentRequests: [],
+    subscriptionRequests: [],
     requests: [],
   });
 });
@@ -88,6 +93,7 @@ describe("AdminClientPage", () => {
       plans: [],
       payments: [],
       paymentRequests: [aPaymentRequest({ uid: "ada-uid" })],
+      subscriptionRequests: [],
       requests: [],
     });
 
@@ -101,6 +107,28 @@ describe("AdminClientPage", () => {
     ).toBeVisible();
     expect(
       screen.getByText("Homepage design and 1 more service"),
+    ).toBeVisible();
+  });
+
+  it("lists the plans the client was asked to start, with their status", async () => {
+    adminClients.getClientDetail.mockResolvedValue({
+      client: ada,
+      plans: [],
+      payments: [],
+      paymentRequests: [],
+      subscriptionRequests: [aSubscriptionRequest({ uid: "ada-uid" })],
+      requests: [],
+    });
+
+    await renderPage();
+
+    expect(
+      screen.getByRole("heading", { name: "Plan requests" }),
+    ).toBeVisible();
+    expect(screen.getByText("Website care")).toBeVisible();
+    expect(screen.getByText("Pending")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Withdraw Website care" }),
     ).toBeVisible();
   });
 

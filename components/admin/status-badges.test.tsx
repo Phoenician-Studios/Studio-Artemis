@@ -6,6 +6,7 @@ import {
   PaymentRequestStatusBadge,
   PaymentStatusBadge,
   RequestStatusBadge,
+  SubscriptionRequestStatusBadge,
 } from "@/components/admin/status-badges";
 
 describe("status badges", () => {
@@ -25,6 +26,12 @@ describe("status badges", () => {
     render(<PaymentRequestStatusBadge status="open" />);
 
     expect(screen.getByText("Awaiting payment")).toBeInTheDocument();
+  });
+
+  it("labels a subscription request status", () => {
+    render(<SubscriptionRequestStatusBadge status="open" />);
+
+    expect(screen.getByText("Pending")).toBeInTheDocument();
   });
 
   it("labels a demo request status", () => {

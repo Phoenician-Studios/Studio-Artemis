@@ -6,12 +6,14 @@ import {
   aPaymentRequest,
   aProjectRequest,
   aSubscription,
+  aSubscriptionRequest,
 } from "@/tests/support/portal-fixtures";
 import type {
   Payment,
   PaymentRequest,
   ProjectRequest,
   Subscription,
+  SubscriptionRequest,
 } from "@/lib/types/models";
 
 type Stored = {
@@ -19,6 +21,7 @@ type Stored = {
   payments?: Payment[];
   subscriptions?: Subscription[];
   paymentRequests?: PaymentRequest[];
+  subscriptionRequests?: SubscriptionRequest[];
 };
 
 const setup = ({
@@ -26,6 +29,7 @@ const setup = ({
   payments = [],
   subscriptions = [],
   paymentRequests = [],
+  subscriptionRequests = [],
 }: Stored = {}) => {
   const projectRequests = {
     listByUid: vi.fn(async (uid: string) =>
@@ -59,6 +63,17 @@ const setup = ({
       countDueByUid: vi.fn(
         async (uid: string) =>
           paymentRequests.filter(
+            (request) => request.uid === uid && request.status === "open",
+          ).length,
+      ),
+    },
+    subscriptionRequests: {
+      listByUid: vi.fn(async (uid: string) =>
+        subscriptionRequests.filter((request) => request.uid === uid),
+      ),
+      countDueByUid: vi.fn(
+        async (uid: string) =>
+          subscriptionRequests.filter(
             (request) => request.uid === uid && request.status === "open",
           ).length,
       ),
@@ -197,6 +212,35 @@ describe("getOverview", () => {
 
     expect(overview.duePaymentRequests.map(({ id }) => id)).toEqual([
       "pr_open",
+    ]);
+  });
+});
+
+describe("listDueSubscriptionRequests and countDueSubscriptionRequests", () => {
+  const service = setup({
+    subscriptionRequests: [
+      aSubscriptionRequest({ id: "sr_open" }),
+      aSubscriptionRequest({ id: "sr_paid", status: "paid" }),
+      aSubscriptionRequest({ id: "sr_canceled", status: "canceled" }),
+      aSubscriptionRequest({ id: "sr_theirs", uid: "grace" }),
+    ],
+  });
+
+  it("lists only the client's plans still waiting to start", async () => {
+    const due = await service.listDueSubscriptionRequests("ada");
+
+    expect(due.map(({ id }) => id)).toEqual(["sr_open"]);
+  });
+
+  it("counts them for the nav badge", async () => {
+    await expect(service.countDueSubscriptionRequests("ada")).resolves.toBe(1);
+  });
+
+  it("shows them on the overview", async () => {
+    const overview = await service.getOverview("ada");
+
+    expect(overview.dueSubscriptionRequests.map(({ id }) => id)).toEqual([
+      "sr_open",
     ]);
   });
 });

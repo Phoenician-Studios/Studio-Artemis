@@ -1,0 +1,105 @@
+import { z } from "zod";
+import type {
+  SubscriptionRequest,
+  SubscriptionRequestStatus,
+  SubscriptionStatus,
+} from "@/lib/types/models";
+import { paymentRequestStatuses } from "@/lib/validation/payment-request";
+
+// A monthly plan the studio asks a client to start, paid from the portal like
+// a one-time payment request and sharing its lifecycle: open (waiting for the
+// client), processing (Checkout finished, the first payment still clearing),
+// paid (the subscription started) and canceled (withdrawn by the admin).
+export const subscriptionRequestStatuses = paymentRequestStatuses;
+
+export const subscriptionRequestSchema = z.object({
+  // Requests are paid from the portal, so the client always has an account.
+  uid: z.string().min(1),
+  // Set when the admin requested it from a project request.
+  projectRequestId: z.string().min(1).optional(),
+  // Shown on Checkout, the client's invoices and the Stripe dashboard.
+  planName: z.string().min(1).max(120),
+  // Smallest currency unit (cents), before tax.
+  monthlyAmount: z.number().int().positive(),
+  currency: z.string().length(3).toLowerCase(),
+  status: z.enum(subscriptionRequestStatuses),
+  createdAt: z.date(),
+  // The subscription that fulfilled it (or is still starting).
+  subscriptionId: z.string().min(1).optional(),
+  // Subscriptions whose first payment never cleared. Their Checkouts stay
+  // "complete" in Stripe, so a new attempt must look past them.
+  failedSubscriptionIds: z.array(z.string().min(1)).optional(),
+  paidAt: z.date().optional(),
+  canceledAt: z.date().optional(),
+});
+
+type SubscriptionChange = {
+  status: SubscriptionStatus;
+  subscriptionId: string;
+  // When Stripe reported it.
+  at: Date;
+};
+
+const recordFailure = (
+  stored: SubscriptionRequest,
+  subscriptionId: string,
+): SubscriptionRequest | undefined => {
+  const failedIds = stored.failedSubscriptionIds ?? [];
+  if (failedIds.includes(subscriptionId)) return undefined;
+  const withFailure = {
+    ...stored,
+    failedSubscriptionIds: [...failedIds, subscriptionId],
+  };
+  const wasProcessingThisSubscription =
+    stored.status === "processing" && stored.subscriptionId === subscriptionId;
+  if (!wasProcessingThisSubscription) return withFailure;
+  // The repository drops undefined fields, so the failed subscription goes.
+  return { ...withFailure, status: "open", subscriptionId: undefined };
+};
+
+// What a subscription event does to its request, or undefined when it changes
+// nothing. Stripe may deliver events late or twice, so a request only moves
+// forward, and once paid it ignores the plan's later life (renewals, a
+// cancellation): the plan itself shows that. A subscription that starts
+// after a withdrawal is still recorded, since the client is paying for it.
+export const subscriptionRequestAfterSubscription = (
+  stored: SubscriptionRequest,
+  { status, subscriptionId, at }: SubscriptionChange,
+): SubscriptionRequest | undefined => {
+  if (stored.status === "paid") return undefined;
+  // Only an expired first invoice proves the plan never started. A
+  // cancellation may arrive ahead of the event that started the plan, and
+  // reopening on it could let the client start a second one.
+  if (status === "incomplete_expired") {
+    return recordFailure(stored, subscriptionId);
+  }
+  if (status === "canceled") return undefined;
+  if (status === "incomplete") {
+    const hasFailed = stored.failedSubscriptionIds?.includes(subscriptionId);
+    if (hasFailed) return undefined;
+    if (stored.status !== "open" && stored.status !== "canceled") {
+      return undefined;
+    }
+    return { ...stored, status: "processing", subscriptionId };
+  }
+  return { ...stored, status: "paid", subscriptionId, paidAt: at };
+};
+
+// Waiting on the client: what the portal badge and banner count.
+export const dueSubscriptionRequestStatus =
+  "open" satisfies SubscriptionRequestStatus;
+
+export const isSubscriptionRequestDue = (
+  status: SubscriptionRequestStatus,
+): status is typeof dueSubscriptionRequestStatus =>
+  status === dueSubscriptionRequestStatus;
+
+// Only an open request can still be started or withdrawn.
+export type ClosedSubscriptionRequestStatus = Exclude<
+  SubscriptionRequestStatus,
+  typeof dueSubscriptionRequestStatus
+>;
+
+// Money may already be moving once Checkout finishes, so only an untouched
+// request can be withdrawn.
+export const canCancelSubscriptionRequest = isSubscriptionRequestDue;

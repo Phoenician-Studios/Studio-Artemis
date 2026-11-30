@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import {
   cancelPaymentRequest,
+  cancelSubscriptionRequest,
   changeMonthlyPlanAmount,
-  createClientMonthlyPlanLink,
   createClientPaymentRequest,
+  createClientSubscriptionRequest,
 } from "@/app/admin/actions";
 import { AdminEmptyMessage } from "@/components/admin/admin-empty-message";
 import { AdminPage } from "@/components/admin/admin-page";
@@ -15,6 +16,7 @@ import { PaymentRequestsTable } from "@/components/admin/payment-requests-table"
 import { PlansTable } from "@/components/admin/plans-table";
 import { RequestPayments } from "@/components/admin/request-payments";
 import { RequestsTable } from "@/components/admin/requests-table";
+import { SubscriptionRequestsTable } from "@/components/admin/subscription-requests-table";
 import { requireAdmin } from "@/lib/auth/current-user";
 import { adminClientHref, routes } from "@/lib/routes";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
@@ -44,8 +46,14 @@ const AdminClientPage = async ({
 }: PageProps<"/admin/clients/[uid]">) => {
   const { uid } = await params;
   await requireAdmin(adminClientHref(uid));
-  const { client, plans, payments, paymentRequests, requests } =
-    await findClientDetail(uid);
+  const {
+    client,
+    plans,
+    payments,
+    paymentRequests,
+    subscriptionRequests,
+    requests,
+  } = await findClientDetail(uid);
   const clientName = client.displayName ?? client.email;
 
   return (
@@ -73,17 +81,25 @@ const AdminClientPage = async ({
         />
       </AdminSection>
       <AdminSection
-        title="Monthly plans"
+        title="Plan requests"
         actions={
           <MonthlyPlanDialog
             clientName={clientName}
-            onCreate={createClientMonthlyPlanLink.bind(null, client.id)}
+            delivery="portal"
+            onCreate={createClientSubscriptionRequest.bind(null, client.id)}
           />
         }
       >
+        <SubscriptionRequestsTable
+          requests={subscriptionRequests}
+          cancelFor={(id) => cancelSubscriptionRequest.bind(null, id)}
+          emptyMessage="No plan requests yet. Set up a monthly plan and the client starts it from their portal."
+        />
+      </AdminSection>
+      <AdminSection title="Monthly plans">
         <PlansTable
           plans={plans}
-          emptyMessage="No monthly plan yet. Set one up and send the client the Checkout link; it appears here once they pay."
+          emptyMessage="No monthly plan yet. A plan appears here once the client starts it."
           changeAmountFor={(planId) =>
             changeMonthlyPlanAmount.bind(null, planId)
           }

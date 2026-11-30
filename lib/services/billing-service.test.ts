@@ -14,12 +14,17 @@ import {
   PaymentRequestNotFoundError,
 } from "@/lib/services/payment-request-errors";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
+import {
+  SubscriptionRequestClosedError,
+  SubscriptionRequestNotFoundError,
+} from "@/lib/services/subscription-request-errors";
 import type {
   Invoice,
   Payment,
   PaymentRequest,
   ProjectRequest,
   Subscription,
+  SubscriptionRequest,
   User,
 } from "@/lib/types/models";
 
@@ -95,18 +100,30 @@ const paymentRequest: PaymentRequest = {
   createdAt: new Date("2026-10-30T00:00:00.000Z"),
 };
 
+const subscriptionRequest: SubscriptionRequest = {
+  id: "sr_1",
+  uid: "client-uid",
+  planName: "Website care",
+  monthlyAmount: 4900,
+  currency: "usd",
+  status: "open",
+  createdAt: new Date("2026-10-30T00:00:00.000Z"),
+};
+
 const setup = ({
   user = profile,
   subscriptions = [],
   projectRequest = guestRequest,
   payments = [],
   paymentRequests = [paymentRequest],
+  subscriptionRequests = [subscriptionRequest],
 }: {
   user?: User | null;
   subscriptions?: Subscription[];
   projectRequest?: ProjectRequest | null;
   payments?: Payment[];
   paymentRequests?: PaymentRequest[];
+  subscriptionRequests?: SubscriptionRequest[];
 } = {}) => {
   const stripe = {
     createCustomer: vi.fn().mockResolvedValue("cus_new"),
@@ -115,6 +132,9 @@ const setup = ({
     createPaymentRequestCheckout: vi.fn().mockResolvedValue(embeddedCheckout),
     createPaymentCheckout: vi.fn().mockResolvedValue(checkoutLink),
     createMonthlyPlanCheckout: vi.fn().mockResolvedValue(checkoutLink),
+    createSubscriptionRequestCheckout: vi
+      .fn()
+      .mockResolvedValue(embeddedCheckout),
     changeMonthlyPlanAmount: vi.fn().mockResolvedValue(undefined),
     hasPaymentMethod: vi.fn().mockResolvedValue(true),
     listInvoices: vi
@@ -160,6 +180,11 @@ const setup = ({
     paymentRequests: {
       findById: vi.fn(async (id: string) =>
         paymentRequests.find((request) => request.id === id),
+      ),
+    },
+    subscriptionRequests: {
+      findById: vi.fn(async (id: string) =>
+        subscriptionRequests.find((request) => request.id === id),
       ),
     },
     urls,
@@ -342,6 +367,78 @@ describe("startPaymentRequestCheckout", () => {
   );
 });
 
+describe("startSubscriptionRequestCheckout", () => {
+  const start = { uid: "client-uid", subscriptionRequestId: "sr_1" };
+
+  it("opens embedded Checkout for the plan, billed to the client", async () => {
+    const { service, stripe, users } = setup();
+
+    await expect(
+      service.startSubscriptionRequestCheckout(start),
+    ).resolves.toEqual(embeddedCheckout);
+    expect(users.setStripeCustomerId).toHaveBeenCalledWith(
+      "client-uid",
+      "cus_new",
+    );
+    expect(stripe.createSubscriptionRequestCheckout).toHaveBeenCalledWith({
+      customerId: "cus_new",
+      uid: "client-uid",
+      subscriptionRequestId: "sr_1",
+      failedSubscriptionIds: [],
+      planName: "Website care",
+      monthlyAmount: 4900,
+      returnUrl: urls.checkoutSuccess,
+    });
+  });
+
+  it("carries the project link and the failed attempts to Checkout", async () => {
+    const { service, stripe } = setup({
+      subscriptionRequests: [
+        {
+          ...subscriptionRequest,
+          projectRequestId: "request-1",
+          failedSubscriptionIds: ["sub_failed"],
+        },
+      ],
+    });
+
+    await service.startSubscriptionRequestCheckout(start);
+
+    expect(stripe.createSubscriptionRequestCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectRequestId: "request-1",
+        failedSubscriptionIds: ["sub_failed"],
+      }),
+    );
+  });
+
+  it("hides another client's request", async () => {
+    const { service, stripe } = setup();
+
+    await expect(
+      service.startSubscriptionRequestCheckout({
+        ...start,
+        uid: "someone-else",
+      }),
+    ).rejects.toThrow(SubscriptionRequestNotFoundError);
+    expect(stripe.createSubscriptionRequestCheckout).not.toHaveBeenCalled();
+  });
+
+  it.each(["processing", "paid", "canceled"] as const)(
+    "refuses a %s request, so the plan never starts twice",
+    async (status) => {
+      const { service, stripe } = setup({
+        subscriptionRequests: [{ ...subscriptionRequest, status }],
+      });
+
+      await expect(
+        service.startSubscriptionRequestCheckout(start),
+      ).rejects.toThrow(SubscriptionRequestClosedError);
+      expect(stripe.createSubscriptionRequestCheckout).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe("createRequestPaymentLink", () => {
   const paymentLink = {
     projectRequestId: "request-1",
@@ -505,39 +602,6 @@ describe("createRequestMonthlyPlanLink", () => {
     await expect(
       context.service.createRequestMonthlyPlanLink(monthlyPlan),
     ).rejects.toThrow(ProjectRequestNotFoundError);
-    expect(context.stripe.createMonthlyPlanCheckout).not.toHaveBeenCalled();
-  });
-});
-
-describe("createClientMonthlyPlanLink", () => {
-  it("starts a plan on the client's own customer, back to their portal", async () => {
-    const link = await context.service.createClientMonthlyPlanLink({
-      uid: "client-uid",
-      planName: "Website care",
-      monthlyAmount: 8000,
-    });
-
-    expect(link).toEqual(checkoutLink);
-    expect(context.stripe.createMonthlyPlanCheckout).toHaveBeenCalledWith({
-      customerId: "cus_new",
-      uid: "client-uid",
-      planName: "Website care",
-      monthlyAmount: 8000,
-      successUrl: urls.checkoutSuccess,
-      cancelUrl: urls.checkoutCancel,
-    });
-  });
-
-  it("refuses an account that no longer exists", async () => {
-    context = setup({ user: null });
-
-    await expect(
-      context.service.createClientMonthlyPlanLink({
-        uid: "client-uid",
-        planName: "Website care",
-        monthlyAmount: 8000,
-      }),
-    ).rejects.toThrow(BillingProfileNotFoundError);
     expect(context.stripe.createMonthlyPlanCheckout).not.toHaveBeenCalled();
   });
 });

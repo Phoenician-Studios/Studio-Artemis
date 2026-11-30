@@ -407,6 +407,160 @@ describe("createPaymentRequestCheckout", () => {
   });
 });
 
+describe("createSubscriptionRequestCheckout", () => {
+  const requestCheckout = {
+    customerId: "cus_1",
+    uid: "client-uid",
+    subscriptionRequestId: "sr_1",
+    failedSubscriptionIds: [],
+    planName: "Website care",
+    monthlyAmount: 4900,
+    returnUrl: "https://studio.test/portal/billing?checkout=success",
+  };
+
+  const session = (overrides: Record<string, unknown>) => ({
+    id: "cs_listed",
+    status: "open",
+    client_secret: "listed_secret",
+    ui_mode: "embedded_page",
+    subscription: null,
+    metadata: { subscriptionRequestId: "sr_1" },
+    ...overrides,
+  });
+
+  it("starts an embedded subscription Checkout at the requested price", async () => {
+    const checkout =
+      await gateway.createSubscriptionRequestCheckout(requestCheckout);
+
+    expect(checkout).toEqual({
+      id: "cs_test_1",
+      clientSecret: "cs_test_1_secret",
+    });
+    const metadata = {
+      uid: "client-uid",
+      plan: "custom",
+      planName: "Website care",
+      subscriptionRequestId: "sr_1",
+    };
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
+      {
+        mode: "subscription",
+        ui_mode: "embedded_page",
+        customer: "cus_1",
+        client_reference_id: "client-uid",
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: "usd",
+              unit_amount: 4900,
+              recurring: { interval: "month" },
+              tax_behavior: "exclusive",
+              product_data: { name: "Website care" },
+            },
+          },
+        ],
+        metadata,
+        subscription_data: { metadata },
+        return_url: requestCheckout.returnUrl,
+      },
+      { idempotencyKey: "subscription-request-checkout-sr_1-1" },
+    );
+  });
+
+  it("links the plan to the project request it came from", async () => {
+    await gateway.createSubscriptionRequestCheckout({
+      ...requestCheckout,
+      projectRequestId: "request-1",
+    });
+
+    const [params] = stripe.checkout.sessions.create.mock.calls[0] ?? [];
+    expect(params?.subscription_data?.metadata).toMatchObject({
+      projectRequestId: "request-1",
+    });
+  });
+
+  it("adds tax with Stripe Tax when it is turned on", async () => {
+    gateway = createGateway(true);
+
+    await gateway.createSubscriptionRequestCheckout(requestCheckout);
+
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        automatic_tax: { enabled: true },
+        customer_update: { address: "auto", name: "auto" },
+      }),
+      expect.anything(),
+    );
+  });
+
+  it("reuses the open Checkout for the same request, so two tabs can't subscribe twice", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [
+        session({
+          id: "cs_other",
+          metadata: { subscriptionRequestId: "sr_2" },
+        }),
+        session({ id: "cs_open", client_secret: "open_secret" }),
+      ],
+    });
+
+    const checkout =
+      await gateway.createSubscriptionRequestCheckout(requestCheckout);
+
+    expect(checkout).toEqual({ id: "cs_open", clientSecret: "open_secret" });
+    expect(stripe.checkout.sessions.list).toHaveBeenCalledWith({
+      customer: "cus_1",
+      limit: 100,
+    });
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a new Checkout once one for the request has completed", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [
+        session({ id: "cs_done", status: "complete", subscription: "sub_1" }),
+      ],
+    });
+
+    await expect(
+      gateway.createSubscriptionRequestCheckout(requestCheckout),
+    ).rejects.toThrow(CheckoutAlreadyCompletedError);
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("starts the next attempt after an earlier one expired", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [session({ id: "cs_old", status: "expired" })],
+    });
+
+    await gateway.createSubscriptionRequestCheckout(requestCheckout);
+
+    expect(stripe.checkout.sessions.create.mock.calls[0]?.[1]).toEqual({
+      idempotencyKey: "subscription-request-checkout-sr_1-2",
+    });
+  });
+
+  it("lets the client retry once the first payment of a subscription failed", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [
+        session({
+          id: "cs_failed",
+          status: "complete",
+          subscription: { id: "sub_failed" },
+        }),
+      ],
+    });
+
+    await gateway.createSubscriptionRequestCheckout({
+      ...requestCheckout,
+      failedSubscriptionIds: ["sub_failed"],
+    });
+
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledOnce();
+  });
+});
+
 describe("createPaymentCheckout", () => {
   it("charges the given amount once, labelled with the description", async () => {
     await gateway.createPaymentCheckout({
