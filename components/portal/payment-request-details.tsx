@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import type { ReactNode } from "react";
 import { Detail } from "@/components/content/detail";
 import { PaymentRequestStatusBadge } from "@/components/portal/status-badge";
@@ -22,6 +23,11 @@ import { describePaymentRequest } from "@/lib/content/payment-requests";
 import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
 import type { PaymentRequest } from "@/lib/types/models";
+import {
+  chargedAmountOf,
+  isPaymentRequestDue,
+  taxPaidOn,
+} from "@/lib/validation/payment-request";
 
 type PaymentRequestDetailsProps = {
   request: PaymentRequest;
@@ -41,8 +47,31 @@ const RequestDates = ({ request }: { request: PaymentRequest }) => (
   </dl>
 );
 
+type TotalRowProps = {
+  label: string;
+  amount: string;
+  isEmphasized?: boolean;
+};
+
+const TotalRow = ({ label, amount, isEmphasized = false }: TotalRowProps) => (
+  <TableRow className="hover:bg-transparent">
+    <TableCell className={cn("py-3", isEmphasized && "font-bold")}>
+      {label}
+    </TableCell>
+    <TableCell
+      className={cn(
+        "py-3 text-right tabular-nums",
+        isEmphasized && "font-bold",
+      )}
+    >
+      {amount}
+    </TableCell>
+  </TableRow>
+);
+
 const ServicesTable = ({ request }: { request: PaymentRequest }) => {
   const money = (amount: number) => formatMoney(amount, request.currency);
+  const tax = taxPaidOn(request);
   return (
     <Table className="text-[15px]">
       <TableHeader>
@@ -67,12 +96,17 @@ const ServicesTable = ({ request }: { request: PaymentRequest }) => {
         ))}
       </TableBody>
       <TableFooter className="bg-transparent">
-        <TableRow className="hover:bg-transparent">
-          <TableCell className="py-3 font-bold">Total</TableCell>
-          <TableCell className="py-3 text-right font-bold tabular-nums">
-            {money(request.amount)}
-          </TableCell>
-        </TableRow>
+        {tax > 0 && (
+          <>
+            <TotalRow label="Subtotal" amount={money(request.amount)} />
+            <TotalRow label="Sales tax" amount={money(tax)} />
+          </>
+        )}
+        <TotalRow
+          label={request.paidAmount === undefined ? "Total" : "Total paid"}
+          amount={money(chargedAmountOf(request))}
+          isEmphasized
+        />
       </TableFooter>
     </Table>
   );
@@ -99,6 +133,11 @@ export const PaymentRequestDetails = ({
         </p>
       )}
       <ServicesTable request={request} />
+      {isPaymentRequestDue(request.status) && (
+        <p className="text-sm text-muted-foreground">
+          Any sales tax that applies is added at checkout.
+        </p>
+      )}
     </CardContent>
     {action && <CardFooter className="justify-end">{action}</CardFooter>}
   </Card>

@@ -14,6 +14,7 @@ import { formatDate } from "@/lib/format/date";
 import type { ActionResult } from "@/lib/types/action-result";
 import type { PaymentRequest } from "@/lib/types/models";
 import { canCancelPaymentRequest } from "@/lib/validation/payment-request";
+import { chargedAmountOf } from "@/lib/validation/payment-request";
 
 type PaymentRequestsTableProps = {
   requests: readonly PaymentRequest[];
@@ -62,7 +63,7 @@ export const PaymentRequestsTable = ({
       <TableBody>
         {requests.map((request) => {
           const summary = describePaymentRequest(request.items);
-          const total = formatMoney(request.amount, request.currency);
+          const total = formatMoney(chargedAmountOf(request), request.currency);
           return (
             <TableRow key={request.id}>
               <TableCell className="whitespace-normal">

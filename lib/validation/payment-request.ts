@@ -54,6 +54,9 @@ export const paymentRequestSchema = z
     // a new attempt must look past them, and their late events are ignored.
     failedCheckoutSessionIds: z.array(z.string().min(1)).optional(),
     paidAt: z.date().optional(),
+    // What Stripe charged, tax included, once paid. It differs from amount
+    // (the services' subtotal) when Stripe Tax added sales tax.
+    paidAmount: z.number().int().nonnegative().optional(),
     canceledAt: z.date().optional(),
   })
   .refine(({ items, amount }) => totalOf(items) === amount, {
@@ -64,6 +67,8 @@ export const paymentRequestSchema = z
 type CheckoutPayment = {
   status: PaymentStatus;
   checkoutSessionId: string;
+  // What Checkout charged, tax included (smallest currency unit).
+  amount: number;
   // When Stripe reported it.
   at: Date;
 };
@@ -73,14 +78,20 @@ type CheckoutPayment = {
 // forward. A payment that lands after a cancel is kept: the money moved.
 export const paymentRequestAfterPayment = (
   stored: PaymentRequest,
-  { status, checkoutSessionId, at }: CheckoutPayment,
+  { status, checkoutSessionId, amount, at }: CheckoutPayment,
 ): PaymentRequest | undefined => {
   const failedSessionIds = stored.failedCheckoutSessionIds ?? [];
   const hasFailed = failedSessionIds.includes(checkoutSessionId);
   switch (status) {
     case "paid":
       if (stored.status === "paid") return undefined;
-      return { ...stored, status: "paid", checkoutSessionId, paidAt: at };
+      return {
+        ...stored,
+        status: "paid",
+        checkoutSessionId,
+        paidAt: at,
+        paidAmount: amount,
+      };
     case "pending":
       if (hasFailed) return undefined;
       if (stored.status !== "open" && stored.status !== "canceled") {
@@ -125,3 +136,17 @@ export const canCancelPaymentRequest = (
   status: PaymentRequestStatus,
 ): status is typeof duePaymentRequestStatus =>
   status === duePaymentRequestStatus;
+
+// What the client paid, or will be asked for before any tax: the request's
+// subtotal until Stripe reports the charged total.
+export const chargedAmountOf = ({
+  amount,
+  paidAmount,
+}: Pick<PaymentRequest, "amount" | "paidAmount">): number =>
+  paidAmount ?? amount;
+
+// The tax Stripe added on top of the services, once paid; zero before then
+// or when nothing was taxable.
+export const taxPaidOn = (
+  request: Pick<PaymentRequest, "amount" | "paidAmount">,
+): number => chargedAmountOf(request) - request.amount;

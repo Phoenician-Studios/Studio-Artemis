@@ -23,6 +23,46 @@ describe("PaymentRequestDetails", () => {
     expect(screen.getByRole("button", { name: "Pay $2,000" })).toBeVisible();
   });
 
+  it("says tax may be added while the request is still due", () => {
+    render(<PaymentRequestDetails request={aPaymentRequest()} />);
+
+    expect(
+      screen.getByText("Any sales tax that applies is added at checkout."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the subtotal, tax and what Stripe charged once paid", () => {
+    render(
+      <PaymentRequestDetails
+        request={aPaymentRequest({
+          status: "paid",
+          paidAt: new Date("2026-10-27T15:00:00.000Z"),
+          paidAmount: 214000,
+        })}
+      />,
+    );
+
+    const rows = screen.getAllByRole("row");
+    expect(within(rows[3]!).getByText("Subtotal")).toBeInTheDocument();
+    expect(within(rows[3]!).getByText("$2,000")).toBeInTheDocument();
+    expect(within(rows[4]!).getByText("Sales tax")).toBeInTheDocument();
+    expect(within(rows[4]!).getByText("$140")).toBeInTheDocument();
+    expect(within(rows[5]!).getByText("Total paid")).toBeInTheDocument();
+    expect(within(rows[5]!).getByText("$2,140")).toBeInTheDocument();
+    expect(screen.queryByText(/added at checkout/)).not.toBeInTheDocument();
+  });
+
+  it("shows one total paid when no tax applied", () => {
+    render(
+      <PaymentRequestDetails
+        request={aPaymentRequest({ status: "paid", paidAmount: 200000 })}
+      />,
+    );
+
+    expect(screen.queryByText("Sales tax")).not.toBeInTheDocument();
+    expect(screen.getByText("Total paid")).toBeInTheDocument();
+  });
+
   it("shows when a paid request was paid", () => {
     render(
       <PaymentRequestDetails

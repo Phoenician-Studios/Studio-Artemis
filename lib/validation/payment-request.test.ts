@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { PaymentRequest, PaymentRequestData } from "@/lib/types/models";
 import {
   canCancelPaymentRequest,
+  chargedAmountOf,
   paymentRequestAfterPayment,
   paymentRequestSchema,
+  taxPaidOn,
   totalOf,
 } from "@/lib/validation/payment-request";
 
@@ -54,6 +56,7 @@ describe("paymentRequestAfterPayment", () => {
       paymentRequestAfterPayment(openRequest, {
         status: "paid",
         checkoutSessionId: "cs_1",
+        amount: 200000,
         at: paidAt,
       }),
     ).toEqual({
@@ -61,7 +64,26 @@ describe("paymentRequestAfterPayment", () => {
       status: "paid",
       checkoutSessionId: "cs_1",
       paidAt,
+      paidAmount: 200000,
     });
+  });
+
+  it("records the taxed total Stripe charged, apart from the subtotal", () => {
+    const paid = paymentRequestAfterPayment(openRequest, {
+      status: "paid",
+      checkoutSessionId: "cs_1",
+      amount: 214000,
+      at: paidAt,
+    });
+
+    expect(paid).toMatchObject({ amount: 200000, paidAmount: 214000 });
+    expect(paid && chargedAmountOf(paid)).toBe(214000);
+    expect(paid && taxPaidOn(paid)).toBe(14000);
+  });
+
+  it("asks for the subtotal until Stripe reports what it charged", () => {
+    expect(chargedAmountOf(openRequest)).toBe(200000);
+    expect(taxPaidOn(openRequest)).toBe(0);
   });
 
   it("leaves a paid request alone, so a replayed event changes nothing", () => {
@@ -70,6 +92,7 @@ describe("paymentRequestAfterPayment", () => {
       paymentRequestAfterPayment(paid, {
         status: "paid",
         checkoutSessionId: "cs_2",
+        amount: 200000,
         at: new Date(),
       }),
     ).toBeUndefined();
@@ -80,6 +103,7 @@ describe("paymentRequestAfterPayment", () => {
       paymentRequestAfterPayment(openRequest, {
         status: "pending",
         checkoutSessionId: "cs_1",
+        amount: 200000,
         at: paidAt,
       }),
     ).toEqual({
@@ -95,6 +119,7 @@ describe("paymentRequestAfterPayment", () => {
       paymentRequestAfterPayment(paid, {
         status: "pending",
         checkoutSessionId: "cs_1",
+        amount: 200000,
         at: paidAt,
       }),
     ).toBeUndefined();
@@ -105,6 +130,7 @@ describe("paymentRequestAfterPayment", () => {
       paymentRequestAfterPayment(openRequest, {
         status: "failed",
         checkoutSessionId: "cs_1",
+        amount: 200000,
         at: paidAt,
       }),
     ).toEqual({ ...openRequest, failedCheckoutSessionIds: ["cs_1"] });
@@ -114,7 +140,12 @@ describe("paymentRequestAfterPayment", () => {
     expect(
       paymentRequestAfterPayment(
         { ...openRequest, failedCheckoutSessionIds: ["cs_1"] },
-        { status: "pending", checkoutSessionId: "cs_1", at: paidAt },
+        {
+          status: "pending",
+          checkoutSessionId: "cs_1",
+          amount: 200000,
+          at: paidAt,
+        },
       ),
     ).toBeUndefined();
   });
@@ -123,7 +154,12 @@ describe("paymentRequestAfterPayment", () => {
     expect(
       paymentRequestAfterPayment(
         { ...openRequest, failedCheckoutSessionIds: ["cs_1"] },
-        { status: "failed", checkoutSessionId: "cs_1", at: paidAt },
+        {
+          status: "failed",
+          checkoutSessionId: "cs_1",
+          amount: 200000,
+          at: paidAt,
+        },
       ),
     ).toBeUndefined();
   });
@@ -138,6 +174,7 @@ describe("paymentRequestAfterPayment", () => {
       paymentRequestAfterPayment(processing, {
         status: "failed",
         checkoutSessionId: "cs_1",
+        amount: 200000,
         at: paidAt,
       }),
     ).toEqual({ ...openRequest, failedCheckoutSessionIds: ["cs_1"] });
@@ -153,6 +190,7 @@ describe("paymentRequestAfterPayment", () => {
       paymentRequestAfterPayment(processing, {
         status: "failed",
         checkoutSessionId: "cs_other",
+        amount: 200000,
         at: paidAt,
       }),
     ).toEqual({ ...processing, failedCheckoutSessionIds: ["cs_other"] });
@@ -168,6 +206,7 @@ describe("paymentRequestAfterPayment", () => {
       paymentRequestAfterPayment(canceled, {
         status: "paid",
         checkoutSessionId: "cs_1",
+        amount: 200000,
         at: paidAt,
       })?.status,
     ).toBe("paid");

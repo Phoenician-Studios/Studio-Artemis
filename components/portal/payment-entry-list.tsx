@@ -11,6 +11,7 @@ import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
 import { portalPaymentHref } from "@/lib/routes";
 import type { PaymentEntry } from "@/lib/types/models";
+import { chargedAmountOf } from "@/lib/validation/payment-request";
 
 type EntryRow = {
   id: string;
@@ -28,7 +29,7 @@ const toRow = (entry: PaymentEntry): EntryRow => {
       id: request.id,
       title: describePaymentRequest(request.items),
       date: request.createdAt,
-      amount: request.amount,
+      amount: chargedAmountOf(request),
       currency: request.currency,
       status: <PaymentRequestStatusBadge status={request.status} />,
     };
