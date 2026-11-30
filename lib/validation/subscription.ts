@@ -80,8 +80,9 @@ const runningSubscriptionStatuses: readonly SubscriptionStatus[] = [
   "trialing",
 ];
 
-export const isSubscriptionRunning = (status: SubscriptionStatus) =>
-  runningSubscriptionStatuses.includes(status);
+// Takes any string so Stripe's own status, which can be newer, checks too.
+export const isSubscriptionRunning = (status: string) =>
+  runningSubscriptionStatuses.some((running) => running === status);
 
 // Plans stored before auto pay was recorded all charge automatically.
 export const paysAutomatically = ({

@@ -54,7 +54,7 @@ type StripeWebhookServiceDependencies = {
     StripeGateway,
     | "parseWebhookEvent"
     | "endSubscriptionAt"
-    | "setAutoPay"
+    | "syncAutoPayChoice"
     | "listCustomPlanEvents"
   >;
   payments: Pick<PaymentsRepository, "replaceIf">;
@@ -171,8 +171,8 @@ export const createStripeWebhookService = ({
 
   // Checkout can't start a plan on emailed invoices, so a client who opted
   // out of auto pay is switched once the first payment has gone through.
-  // setAutoPay records the choice in metadata too, so a later toggle in the
-  // portal isn't undone here.
+  // The event only says a sync may be needed: the gateway applies the
+  // choice Stripe holds now, so an older event can't undo a newer toggle.
   const applyAutoPayChoice = async ({
     subscription,
     autoPayChoice,
@@ -181,10 +181,7 @@ export const createStripeWebhookService = ({
     if (!isSubscriptionRunning(subscription.status)) return;
     if (paysAutomatically(subscription) === autoPayChoice) return;
 
-    await stripe.setAutoPay({
-      subscriptionId: subscription.stripeSubscriptionId,
-      autoPay: autoPayChoice,
-    });
+    await stripe.syncAutoPayChoice(subscription.stripeSubscriptionId);
   };
 
   // Like a payment request, this runs on every delivery, stale ones too: the

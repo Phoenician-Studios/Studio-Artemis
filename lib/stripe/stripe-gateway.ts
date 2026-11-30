@@ -11,6 +11,7 @@ import {
 import { serviceLineProductData } from "@/lib/stripe/tax-codes";
 import {
   billingEventFromStripeEvent,
+  autoPayChoiceOf,
   autoPayMetadataValue,
   billingEventFromSubscription,
   checkoutInvoiceMetadata,
@@ -24,7 +25,10 @@ import type {
   InvoiceStatus,
   PaymentRequestItem,
 } from "@/lib/types/models";
-import { customPlanId } from "@/lib/validation/subscription";
+import {
+  customPlanId,
+  isSubscriptionRunning,
+} from "@/lib/validation/subscription";
 
 // The slice of the SDK this app uses, so tests can fake it.
 export type StripeApi = {
@@ -729,6 +733,20 @@ export const createStripeGateway = ({
     );
   };
 
+  // Reads the subscription as it is now rather than trusting a webhook's
+  // copy: an older event must not undo a toggle the client made since.
+  const syncAutoPayChoice = async (subscriptionId: string): Promise<void> => {
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    const choice = autoPayChoiceOf(subscription);
+    if (choice === undefined) return;
+    if (!isSubscriptionRunning(subscription.status)) return;
+    const paysAutomatically =
+      subscription.collection_method === "charge_automatically";
+    if (paysAutomatically === choice) return;
+
+    await setAutoPay({ subscriptionId, autoPay: choice });
+  };
+
   // Every custom plan Stripe holds, mapped like its webhook events, so plans
   // the app never stored can be backfilled.
   const listCustomPlanEvents = async (): Promise<
@@ -857,6 +875,7 @@ export const createStripeGateway = ({
     createSubscriptionRequestCheckout,
     changeMonthlyPlanAmount,
     setAutoPay,
+    syncAutoPayChoice,
     listCustomPlanEvents,
     hasPaymentMethod,
     listInvoices,

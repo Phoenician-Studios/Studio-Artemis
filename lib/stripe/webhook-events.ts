@@ -211,9 +211,9 @@ const findPlanItem = (subscription: SubscriptionFields) => {
 export const autoPayMetadataValue = (autoPay: boolean) =>
   autoPay ? "on" : "off";
 
-const autoPayChoiceOf = ({
+export const autoPayChoiceOf = ({
   metadata,
-}: SubscriptionFields): boolean | undefined => {
+}: Pick<SubscriptionFields, "metadata">): boolean | undefined => {
   if (metadata.autoPay === autoPayMetadataValue(true)) return true;
   if (metadata.autoPay === autoPayMetadataValue(false)) return false;
   return undefined;

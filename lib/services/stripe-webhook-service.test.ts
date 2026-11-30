@@ -91,7 +91,7 @@ const setup = ({
     stripe: {
       parseWebhookEvent: vi.fn(() => nextEvent),
       endSubscriptionAt: vi.fn(async () => undefined),
-      setAutoPay: vi.fn(async () => undefined),
+      syncAutoPayChoice: vi.fn(async () => undefined),
       listCustomPlanEvents: vi.fn(
         async (): Promise<
           Extract<BillingEvent, { kind: "subscription" }>[]
@@ -286,7 +286,7 @@ describe("fixed-term plans", () => {
 describe("auto pay", () => {
   const running = { ...subscription, autoPay: true };
 
-  it("switches a plan to emailed invoices once it runs, when the client opted out", async () => {
+  it("syncs a running plan whose event shows the client's choice not yet applied", async () => {
     await context.deliver({
       kind: "subscription",
       subscription: running,
@@ -295,10 +295,7 @@ describe("auto pay", () => {
       autoPayChoice: false,
     });
 
-    expect(context.deps.stripe.setAutoPay).toHaveBeenCalledWith({
-      subscriptionId: "sub_1",
-      autoPay: false,
-    });
+    expect(context.deps.stripe.syncAutoPayChoice).toHaveBeenCalledWith("sub_1");
   });
 
   it("waits for the first payment before switching", async () => {
@@ -310,7 +307,7 @@ describe("auto pay", () => {
       autoPayChoice: false,
     });
 
-    expect(context.deps.stripe.setAutoPay).not.toHaveBeenCalled();
+    expect(context.deps.stripe.syncAutoPayChoice).not.toHaveBeenCalled();
   });
 
   it("leaves a plan alone once Stripe matches the client's choice", async () => {
@@ -322,7 +319,7 @@ describe("auto pay", () => {
       autoPayChoice: false,
     });
 
-    expect(context.deps.stripe.setAutoPay).not.toHaveBeenCalled();
+    expect(context.deps.stripe.syncAutoPayChoice).not.toHaveBeenCalled();
   });
 
   it("leaves plans started before clients could choose on auto pay", async () => {
@@ -333,7 +330,7 @@ describe("auto pay", () => {
       owner,
     });
 
-    expect(context.deps.stripe.setAutoPay).not.toHaveBeenCalled();
+    expect(context.deps.stripe.syncAutoPayChoice).not.toHaveBeenCalled();
   });
 
   it("ignores the choice on a stale event", async () => {
@@ -349,7 +346,7 @@ describe("auto pay", () => {
       autoPayChoice: false,
     });
 
-    expect(context.deps.stripe.setAutoPay).not.toHaveBeenCalled();
+    expect(context.deps.stripe.syncAutoPayChoice).not.toHaveBeenCalled();
   });
 });
 

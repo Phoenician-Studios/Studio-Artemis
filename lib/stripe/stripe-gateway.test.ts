@@ -928,6 +928,51 @@ describe("setAutoPay", () => {
   });
 });
 
+describe("syncAutoPayChoice", () => {
+  const current = (overrides: Record<string, unknown>) => ({
+    id: "sub_1",
+    status: "active",
+    collection_method: "charge_automatically",
+    metadata: { autoPay: "off" },
+    ...overrides,
+  });
+
+  it("applies the choice the subscription holds now", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue(current({}));
+
+    await gateway.syncAutoPayChoice("sub_1");
+
+    expect(stripe.subscriptions.retrieve).toHaveBeenCalledWith("sub_1");
+    expect(stripe.subscriptions.update).toHaveBeenCalledWith("sub_1", {
+      collection_method: "send_invoice",
+      days_until_due: 15,
+      metadata: { autoPay: "off" },
+    });
+  });
+
+  it("keeps a newer toggle that an older event doesn't know about", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue(
+      current({ metadata: { autoPay: "on" } }),
+    );
+
+    await gateway.syncAutoPayChoice("sub_1");
+
+    expect(stripe.subscriptions.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["no choice recorded", { metadata: {} }],
+    ["still waiting on its first payment", { status: "incomplete" }],
+    ["already paying by invoice", { collection_method: "send_invoice" }],
+  ])("leaves a plan alone when %s", async (_case, overrides) => {
+    stripe.subscriptions.retrieve.mockResolvedValue(current(overrides));
+
+    await gateway.syncAutoPayChoice("sub_1");
+
+    expect(stripe.subscriptions.update).not.toHaveBeenCalled();
+  });
+});
+
 describe("changeMonthlyPlanAmount", () => {
   it("bills the new amount from the next renewal on the same product", async () => {
     await gateway.changeMonthlyPlanAmount({
