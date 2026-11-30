@@ -85,21 +85,32 @@ export const subscriptionRequestAfterSubscription = (
   return { ...stored, status: "paid", subscriptionId, paidAt: at };
 };
 
-// Waiting on the client: what the portal badge and banner count.
-export const dueSubscriptionRequestStatus =
-  "open" satisfies SubscriptionRequestStatus;
+// Still waiting on the client: what the portal badge and banner show, and
+// what Start subscription accepts. A processing request stays here because
+// Stripe can report a subscription incomplete while its Checkout is still
+// open (a declined card, a pending approval); the gateway then resumes that
+// Checkout, and still refuses a second one once a Checkout has completed.
+export const dueSubscriptionRequestStatuses = [
+  "open",
+  "processing",
+] as const satisfies readonly SubscriptionRequestStatus[];
+
+type DueSubscriptionRequestStatus =
+  (typeof dueSubscriptionRequestStatuses)[number];
 
 export const isSubscriptionRequestDue = (
   status: SubscriptionRequestStatus,
-): status is typeof dueSubscriptionRequestStatus =>
-  status === dueSubscriptionRequestStatus;
-
-// Only an open request can still be started or withdrawn.
-export type ClosedSubscriptionRequestStatus = Exclude<
-  SubscriptionRequestStatus,
-  typeof dueSubscriptionRequestStatus
->;
+): status is DueSubscriptionRequestStatus =>
+  dueSubscriptionRequestStatuses.some((due) => due === status);
 
 // Money may already be moving once Checkout finishes, so only an untouched
 // request can be withdrawn.
-export const canCancelSubscriptionRequest = isSubscriptionRequestDue;
+export const canCancelSubscriptionRequest = (
+  status: SubscriptionRequestStatus,
+): status is "open" => status === "open";
+
+// Why a request can't be started or withdrawn.
+export type ClosedSubscriptionRequestStatus = Exclude<
+  SubscriptionRequestStatus,
+  "open"
+>;

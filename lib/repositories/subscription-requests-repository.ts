@@ -2,7 +2,7 @@ import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
 import { createEntityCollection } from "@/lib/repositories/entity-collection";
 import {
-  dueSubscriptionRequestStatus,
+  dueSubscriptionRequestStatuses,
   subscriptionRequestSchema,
 } from "@/lib/validation/subscription-request";
 
@@ -26,11 +26,11 @@ export const createSubscriptionRequestsRepository = (db: Firestore) => {
         .orderBy("createdAt", "desc"),
     );
 
-  // Equality filters only, so Firestore needs no composite index for it.
+  // Equality and `in` filters only, so Firestore needs no composite index.
   const countDueByUid = async (uid: string): Promise<number> => {
     const snapshot = await collection
       .where("uid", "==", uid)
-      .where("status", "==", dueSubscriptionRequestStatus)
+      .where("status", "in", [...dueSubscriptionRequestStatuses])
       .count()
       .get();
     return snapshot.data().count;

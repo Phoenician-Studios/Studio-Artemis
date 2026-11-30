@@ -188,11 +188,16 @@ describe("subscriptionRequestAfterSubscription", () => {
 });
 
 describe("request status helpers", () => {
-  it("treats only an open request as due and withdrawable", () => {
+  it("keeps an open or processing request startable, so an unfinished Checkout can resume", () => {
     expect(isSubscriptionRequestDue("open")).toBe(true);
+    expect(isSubscriptionRequestDue("processing")).toBe(true);
+    expect(isSubscriptionRequestDue("paid")).toBe(false);
+    expect(isSubscriptionRequestDue("canceled")).toBe(false);
+  });
+
+  it("lets only an untouched request be withdrawn", () => {
     expect(canCancelSubscriptionRequest("open")).toBe(true);
     for (const status of ["processing", "paid", "canceled"] as const) {
-      expect(isSubscriptionRequestDue(status)).toBe(false);
       expect(canCancelSubscriptionRequest(status)).toBe(false);
     }
   });

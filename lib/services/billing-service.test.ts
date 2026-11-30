@@ -424,7 +424,24 @@ describe("startSubscriptionRequestCheckout", () => {
     expect(stripe.createSubscriptionRequestCheckout).not.toHaveBeenCalled();
   });
 
-  it.each(["processing", "paid", "canceled"] as const)(
+  it("resumes a processing request, leaving duplicates to the gateway", async () => {
+    const { service, stripe } = setup({
+      subscriptionRequests: [
+        {
+          ...subscriptionRequest,
+          status: "processing",
+          subscriptionId: "sub_1",
+        },
+      ],
+    });
+
+    await expect(
+      service.startSubscriptionRequestCheckout(start),
+    ).resolves.toEqual(embeddedCheckout);
+    expect(stripe.createSubscriptionRequestCheckout).toHaveBeenCalledOnce();
+  });
+
+  it.each(["paid", "canceled"] as const)(
     "refuses a %s request, so the plan never starts twice",
     async (status) => {
       const { service, stripe } = setup({

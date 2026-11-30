@@ -261,8 +261,8 @@ export const createBillingService = ({
     });
   };
 
-  // Like a payment request: someone else's is reported missing, and only an
-  // open one can start.
+  // Like a payment request, someone else's is reported missing. Only an
+  // unsettled one can start; a processing one resumes its open Checkout.
   const findStartableSubscriptionRequest = async ({
     uid,
     subscriptionRequestId,

@@ -61,12 +61,16 @@ describe("subscription requests repository", () => {
     expect(listed.map(({ id }) => id)).toEqual([fromRequest.id]);
   });
 
-  it("counts only a client's open requests", async () => {
+  it("counts a client's requests still waiting on them", async () => {
     await subscriptionRequests.create(buildRequest());
+    await subscriptionRequests.create(
+      buildRequest({ status: "processing", subscriptionId: "sub_1" }),
+    );
+    await subscriptionRequests.create(buildRequest({ status: "canceled" }));
     await subscriptionRequests.create(buildRequest({ status: "paid" }));
     await subscriptionRequests.create(buildRequest({ uid: "someone-else" }));
 
-    expect(await subscriptionRequests.countDueByUid("client-uid")).toBe(1);
+    expect(await subscriptionRequests.countDueByUid("client-uid")).toBe(2);
   });
 
   it("drops a cleared subscription id when updating", async () => {

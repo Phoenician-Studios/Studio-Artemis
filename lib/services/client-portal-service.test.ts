@@ -74,7 +74,9 @@ const setup = ({
       countDueByUid: vi.fn(
         async (uid: string) =>
           subscriptionRequests.filter(
-            (request) => request.uid === uid && request.status === "open",
+            (request) =>
+              request.uid === uid &&
+              ["open", "processing"].includes(request.status),
           ).length,
       ),
     },
@@ -220,6 +222,7 @@ describe("listDueSubscriptionRequests and countDueSubscriptionRequests", () => {
   const service = setup({
     subscriptionRequests: [
       aSubscriptionRequest({ id: "sr_open" }),
+      aSubscriptionRequest({ id: "sr_processing", status: "processing" }),
       aSubscriptionRequest({ id: "sr_paid", status: "paid" }),
       aSubscriptionRequest({ id: "sr_canceled", status: "canceled" }),
       aSubscriptionRequest({ id: "sr_theirs", uid: "grace" }),
@@ -229,11 +232,11 @@ describe("listDueSubscriptionRequests and countDueSubscriptionRequests", () => {
   it("lists only the client's plans still waiting to start", async () => {
     const due = await service.listDueSubscriptionRequests("ada");
 
-    expect(due.map(({ id }) => id)).toEqual(["sr_open"]);
+    expect(due.map(({ id }) => id)).toEqual(["sr_open", "sr_processing"]);
   });
 
   it("counts them for the nav badge", async () => {
-    await expect(service.countDueSubscriptionRequests("ada")).resolves.toBe(1);
+    await expect(service.countDueSubscriptionRequests("ada")).resolves.toBe(2);
   });
 
   it("shows them on the overview", async () => {
@@ -241,6 +244,7 @@ describe("listDueSubscriptionRequests and countDueSubscriptionRequests", () => {
 
     expect(overview.dueSubscriptionRequests.map(({ id }) => id)).toEqual([
       "sr_open",
+      "sr_processing",
     ]);
   });
 });
