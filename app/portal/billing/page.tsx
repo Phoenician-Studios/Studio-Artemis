@@ -1,7 +1,13 @@
 import { autoPayFor } from "@/app/portal/billing/auto-pay-for";
+import {
+  isPlanAwaitingWebhook,
+  isReturnedPlanMissing,
+  loadReturnedCheckout,
+} from "@/app/portal/billing/load-returned-checkout";
 import { startFor } from "@/app/portal/billing/start-for";
 import { payFor } from "@/app/portal/payments/pay-for";
 import { BillingActionButton } from "@/components/billing/billing-action-button";
+import { RefreshWhileSettling } from "@/components/billing/refresh-while-settling";
 import {
   CheckoutNotice,
   TestModeBanner,
@@ -89,7 +95,7 @@ const PortalBillingPage = async ({
     dueSubscriptionRequests,
     invoiceListing,
     hasPaymentMethod,
-    { checkout },
+    query,
   ] = await Promise.all([
     portal.listPayments(user.uid),
     portal.listActivePlans(user.uid),
@@ -99,7 +105,16 @@ const PortalBillingPage = async ({
     loadHasPaymentMethod(user.uid),
     searchParams,
   ]);
-  const checkoutOutcome = parseCheckoutOutcome(checkout);
+  const checkoutOutcome = parseCheckoutOutcome(query.checkout);
+  // The plan just started stays open until its webhook lands; its banner is
+  // hidden meanwhile and the page refreshes until the plan shows.
+  const returned = await loadReturnedCheckout(user.uid, query);
+  const shownSubscriptionRequests = dueSubscriptionRequests.filter(
+    (request) => !isPlanAwaitingWebhook(request, returned),
+  );
+  const hasPlanAwaitingWebhook =
+    shownSubscriptionRequests.length < dueSubscriptionRequests.length ||
+    isReturnedPlanMissing(returned, activePlans);
 
   return (
     <PortalPage
@@ -108,8 +123,9 @@ const PortalBillingPage = async ({
     >
       {isBillingTestMode() && <TestModeBanner />}
       {checkoutOutcome && <CheckoutNotice outcome={checkoutOutcome} />}
+      {hasPlanAwaitingWebhook && <RefreshWhileSettling />}
       <DueSubscriptionRequests
-        requests={dueSubscriptionRequests}
+        requests={shownSubscriptionRequests}
         startFor={startFor}
       />
       <DuePaymentRequests requests={duePaymentRequests} payFor={payFor} />

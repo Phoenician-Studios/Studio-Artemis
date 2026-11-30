@@ -31,6 +31,7 @@ import {
   checkoutReturnHref,
   paymentRequestCheckoutReturnHref,
   routes,
+  withCheckoutSessionId,
 } from "@/lib/routes";
 import {
   PaymentRequestClosedError,
@@ -47,6 +48,7 @@ import {
   getStripeGateway,
   type CheckoutLineItem,
   type CheckoutLink,
+  type CompletedCheckout,
   type EmbeddedCheckout,
   type MonthlyPlanAmountChange,
   type StripeGateway,
@@ -65,6 +67,9 @@ import { hasReceipt } from "@/lib/validation/payment";
 import { isPaymentRequestDue, totalOf } from "@/lib/validation/payment-request";
 import { isSubscriptionRequestDue } from "@/lib/validation/subscription-request";
 import { isSubscriptionEnded } from "@/lib/validation/subscription";
+
+// What a page learns about the Checkout the client just returned from.
+export type { CompletedCheckout } from "@/lib/stripe/stripe-gateway";
 
 export class BillingProfileNotFoundError extends Error {
   constructor(uid: string) {
@@ -137,7 +142,10 @@ type BillingUrls = {
   portalReturn: string;
   // Clients without an account have no portal to come back to.
   guestCheckoutReturn: string;
-  // The request's own portal page, where embedded Checkout returns.
+  // Where a plan request's embedded Checkout returns, with the session id.
+  subscriptionRequestReturn: string;
+  // The request's own portal page, where embedded Checkout returns, with
+  // the session id.
   paymentRequestReturn: (paymentRequestId: string) => string;
 };
 
@@ -155,6 +163,7 @@ type BillingServiceDependencies = {
     | "setAutoPay"
     | "listInvoices"
     | "findReceiptUrl"
+    | "findCompletedCheckout"
     | "hasPaymentMethod"
     | "createPortalSession"
   >;
@@ -185,6 +194,8 @@ type SubscriptionRequestCheckout = {
 };
 
 type ReceiptLookup = { uid: string; paymentId: string };
+
+type ReturnedCheckout = { uid: string; sessionId: string };
 
 type PlanAutoPayChange = {
   uid: string;
@@ -355,7 +366,7 @@ export const createBillingService = ({
       monthlyAmount: request.monthlyAmount,
       autoPay: checkout.autoPay,
       // Embedded Checkout has no cancel step; closing the dialog abandons it.
-      returnUrl: urls.checkoutSuccess,
+      returnUrl: urls.subscriptionRequestReturn,
     });
   };
 
@@ -534,6 +545,21 @@ export const createBillingService = ({
     return receiptUrl;
   };
 
+  // For display only: lets a page hide the Pay or Start button of the request
+  // the client just finished paying, until the webhook settles it. Nothing
+  // is stored from here.
+  const findReturnedCheckout = async ({
+    uid,
+    sessionId,
+  }: ReturnedCheckout): Promise<CompletedCheckout | null> => {
+    const { stripeCustomerId } = await findProfile(uid);
+    if (!stripeCustomerId) return null;
+    return stripe.findCompletedCheckout({
+      sessionId,
+      customerId: stripeCustomerId,
+    });
+  };
+
   // A client who has never paid has no Stripe customer, so no invoices.
   const listInvoices = async (uid: string): Promise<InvoiceHistory> => {
     const { stripeCustomerId } = await findProfile(uid);
@@ -577,6 +603,7 @@ export const createBillingService = ({
     setPlanAutoPay,
     listInvoices,
     findReceiptUrl,
+    findReturnedCheckout,
     createPortalSession,
     createPaymentMethodSession,
     hasPaymentMethod,
@@ -600,8 +627,13 @@ export const getBillingService = (): BillingService => {
       checkoutCancel: absoluteUrl(checkoutReturnHref("canceled")),
       portalReturn: absoluteUrl(routes.portalBilling),
       guestCheckoutReturn: absoluteUrl(routes.home),
+      subscriptionRequestReturn: absoluteUrl(
+        withCheckoutSessionId(checkoutReturnHref("success")),
+      ),
       paymentRequestReturn: (id) =>
-        absoluteUrl(paymentRequestCheckoutReturnHref(id)),
+        absoluteUrl(
+          withCheckoutSessionId(paymentRequestCheckoutReturnHref(id)),
+        ),
     },
     now: () => new Date(),
   });

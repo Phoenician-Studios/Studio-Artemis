@@ -1,4 +1,10 @@
 import { notFound } from "next/navigation";
+import {
+  isPaymentAwaitingWebhook,
+  loadReturnedCheckout,
+  type ReturnedCheckout,
+} from "@/app/portal/billing/load-returned-checkout";
+import { RefreshWhileSettling } from "@/components/billing/refresh-while-settling";
 import { EmbeddedCheckoutButton } from "@/components/billing/embedded-checkout-button";
 import { BackLink } from "@/components/layout/back-link";
 import {
@@ -38,7 +44,20 @@ const PayButton = ({ request }: { request: PaymentRequest }) => {
 
 // A paid request's receipt is found through the request, so its page links
 // it by the request id.
-const requestAction = (request: PaymentRequest, isDue: boolean) => {
+type RequestActionState = {
+  request: PaymentRequest;
+  isDue: boolean;
+  // Card payments settle within seconds of Checkout returning, so Pay hides
+  // meanwhile.
+  isAwaitingWebhook: boolean;
+};
+
+const requestAction = ({
+  request,
+  isDue,
+  isAwaitingWebhook,
+}: RequestActionState) => {
+  if (isAwaitingWebhook) return undefined;
   if (isDue) return <PayButton request={request} />;
   if (request.status === "paid") return <ReceiptLink paymentId={request.id} />;
   return undefined;
@@ -47,13 +66,17 @@ const requestAction = (request: PaymentRequest, isDue: boolean) => {
 const PaymentRequestPage = ({
   request,
   returnedFromCheckout,
+  returned,
 }: {
   request: PaymentRequest;
   returnedFromCheckout: boolean;
+  returned: ReturnedCheckout | null;
 }) => {
   const isDue = isPaymentRequestDue(request.status);
+  const isAwaitingWebhook = isPaymentAwaitingWebhook(request, returned);
   return (
     <>
+      {isAwaitingWebhook && <RefreshWhileSettling />}
       {isDue && isBillingTestMode() && <TestModeBanner />}
       {/* The webhook may not have landed yet; the notice covers the gap. */}
       {returnedFromCheckout && request.status !== "paid" && (
@@ -61,7 +84,7 @@ const PaymentRequestPage = ({
       )}
       <PaymentRequestDetails
         request={request}
-        action={requestAction(request, isDue)}
+        action={requestAction({ request, isDue, isAwaitingWebhook })}
       />
     </>
   );
@@ -73,12 +96,16 @@ const PortalPaymentPage = async ({
 }: PageProps<"/portal/payments/[id]">) => {
   const { id } = await params;
   const user = await requireUser(portalPaymentHref(id));
-  const [entry, { checkout, receipt }] = await Promise.all([
+  const [entry, query] = await Promise.all([
     // Someone else's payment is a 404 too, so ids reveal nothing.
     getClientPortalService().findPaymentEntry(user.uid, id),
     searchParams,
   ]);
   if (!entry) notFound();
+  const returned =
+    entry.kind === "request"
+      ? await loadReturnedCheckout(user.uid, query)
+      : null;
 
   return (
     <PortalPage
@@ -90,11 +117,14 @@ const PortalPaymentPage = async ({
       }
     >
       <BackLink href={routes.portalPayments} label="All payments" />
-      {receipt === "unavailable" && <ReceiptUnavailableNotice />}
+      {query.receipt === "unavailable" && <ReceiptUnavailableNotice />}
       {entry.kind === "request" ? (
         <PaymentRequestPage
           request={entry.request}
-          returnedFromCheckout={parseCheckoutOutcome(checkout) === "success"}
+          returnedFromCheckout={
+            parseCheckoutOutcome(query.checkout) === "success"
+          }
+          returned={returned}
         />
       ) : (
         <PaymentDetails payment={entry.payment} />

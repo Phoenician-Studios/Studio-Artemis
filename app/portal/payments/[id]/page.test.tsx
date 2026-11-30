@@ -11,7 +11,21 @@ const notFound = vi.hoisted(() =>
   }),
 );
 
-vi.mock("next/navigation", () => ({ notFound }));
+const loadReturnedCheckout = vi.hoisted(() => vi.fn());
+
+vi.mock("next/navigation", () => ({
+  notFound,
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+vi.mock(
+  "@/app/portal/billing/load-returned-checkout",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@/app/portal/billing/load-returned-checkout")
+    >()),
+    loadReturnedCheckout,
+  }),
+);
 vi.mock("@/lib/auth/current-user", () => ({ requireUser }));
 vi.mock("@/lib/services/client-portal-service", () => ({
   getClientPortalService: () => portal,
@@ -35,6 +49,7 @@ const renderPage = async (id: string, query: Record<string, string> = {}) =>
 beforeEach(() => {
   vi.clearAllMocks();
   requireUser.mockResolvedValue({ uid: "ada", isAdmin: false });
+  loadReturnedCheckout.mockResolvedValue(null);
 });
 
 describe("PortalPaymentPage", () => {
@@ -78,6 +93,44 @@ describe("PortalPaymentPage", () => {
     await renderPage("pr_1", { checkout: "success" });
 
     expect(screen.getByRole("status")).toHaveTextContent(/processing/);
+  });
+
+  it("hides Pay for the request the client just paid, until the webhook lands", async () => {
+    portal.findPaymentEntry.mockResolvedValue({
+      kind: "request",
+      request: aPaymentRequest({ id: "pr_1" }),
+    });
+    loadReturnedCheckout.mockResolvedValue({
+      paymentRequestId: "pr_1",
+      sessionId: "cs_done",
+    });
+    const query = { checkout: "success", session_id: "cs_done" };
+
+    await renderPage("pr_1", query);
+
+    expect(loadReturnedCheckout).toHaveBeenCalledWith("ada", query);
+    expect(screen.getByRole("status")).toHaveTextContent(/processing/);
+    expect(
+      screen.queryByRole("button", { name: "Pay $2,000" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers Pay again once that Checkout's bank debit has failed", async () => {
+    portal.findPaymentEntry.mockResolvedValue({
+      kind: "request",
+      request: aPaymentRequest({
+        id: "pr_1",
+        failedCheckoutSessionIds: ["cs_done"],
+      }),
+    });
+    loadReturnedCheckout.mockResolvedValue({
+      paymentRequestId: "pr_1",
+      sessionId: "cs_done",
+    });
+
+    await renderPage("pr_1", { checkout: "success", session_id: "cs_done" });
+
+    expect(screen.getByRole("button", { name: "Pay $2,000" })).toBeVisible();
   });
 
   it("shows a payment made outside a request", async () => {

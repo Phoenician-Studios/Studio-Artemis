@@ -105,6 +105,14 @@ export const checkoutOutcomes = ["success", "canceled"] as const;
 
 export type CheckoutOutcome = (typeof checkoutOutcomes)[number];
 
+// Stripe replaces the placeholder with the finished Checkout's id, so the
+// page can ask Stripe which request was just paid. Appended raw: encoding
+// the braces would stop Stripe from filling it in.
+export const checkoutSessionIdParam = "session_id";
+
+export const withCheckoutSessionId = (href: string) =>
+  `${href}&${checkoutSessionIdParam}={CHECKOUT_SESSION_ID}`;
+
 export const checkoutReturnHref = (outcome: CheckoutOutcome) =>
   `${routes.portalBilling}?${new URLSearchParams({ checkout: outcome })}`;
 

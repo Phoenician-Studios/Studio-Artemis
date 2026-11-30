@@ -87,8 +87,10 @@ const urls = {
   checkoutCancel: "https://studio.test/portal/billing?checkout=canceled",
   portalReturn: "https://studio.test/portal/billing",
   guestCheckoutReturn: "https://studio.test/",
+  subscriptionRequestReturn:
+    "https://studio.test/portal/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}",
   paymentRequestReturn: (id: string) =>
-    `https://studio.test/portal/payments/${id}?checkout=success`,
+    `https://studio.test/portal/payments/${id}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
 };
 
 const paymentRequest: PaymentRequest = {
@@ -151,6 +153,9 @@ const setup = ({
     findReceiptUrl: vi
       .fn()
       .mockResolvedValue("https://pay.stripe.com/receipts/ch_1"),
+    findCompletedCheckout: vi
+      .fn()
+      .mockResolvedValue({ subscriptionRequestId: "sr_1" }),
   };
   const users = {
     findById: vi.fn().mockResolvedValue(user ?? undefined),
@@ -324,7 +329,7 @@ describe("startPaymentRequestCheckout", () => {
       failedSessionIds: [],
       description: "Homepage design and 1 more service",
       items: paymentRequest.items,
-      returnUrl: "https://studio.test/portal/payments/pr_1?checkout=success",
+      returnUrl: urls.paymentRequestReturn("pr_1"),
     });
   });
 
@@ -406,7 +411,9 @@ describe("startSubscriptionRequestCheckout", () => {
       planName: "Website care",
       monthlyAmount: 4900,
       autoPay: true,
-      returnUrl: urls.checkoutSuccess,
+      // Stripe fills in the session id, so the page can tell which request
+      // was just started.
+      returnUrl: urls.subscriptionRequestReturn,
     });
   });
 
@@ -756,6 +763,31 @@ describe("setPlanAutoPay", () => {
       PlanEndedError,
     );
     expect(context.stripe.setAutoPay).not.toHaveBeenCalled();
+  });
+});
+
+describe("findReturnedCheckout", () => {
+  const returned = { uid: "client-uid", sessionId: "cs_done" };
+
+  it("asks Stripe which request the client's Checkout was for", async () => {
+    context = setup({ user: { ...profile, stripeCustomerId: "cus_1" } });
+
+    await expect(
+      context.service.findReturnedCheckout(returned),
+    ).resolves.toEqual({ subscriptionRequestId: "sr_1" });
+    expect(context.stripe.findCompletedCheckout).toHaveBeenCalledWith({
+      sessionId: "cs_done",
+      customerId: "cus_1",
+    });
+  });
+
+  it("finds nothing for a client with no Stripe customer", async () => {
+    context = setup({ user: { ...profile, stripeCustomerId: null } });
+
+    await expect(
+      context.service.findReturnedCheckout(returned),
+    ).resolves.toBeNull();
+    expect(context.stripe.findCompletedCheckout).not.toHaveBeenCalled();
   });
 });
 

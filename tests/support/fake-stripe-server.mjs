@@ -92,6 +92,18 @@ const fakeSubscription = (id) => ({
 const subscriptionPath = /^\/v1\/subscriptions\/([^/]+)$/;
 const customerPaymentMethodsPath = /^\/v1\/customers\/[^/]+\/payment_methods$/;
 const paymentIntentPath = /^\/v1\/payment_intents\/([^/]+)$/;
+// e2e specs name the client and the plan request in the session id, so the
+// fake can answer as a finished Checkout on that client's customer.
+const completedCheckoutPath =
+  /^\/v1\/checkout\/sessions\/(cs_e2e__(\w+?)__(\w+))$/;
+
+const fakeCompletedCheckout = ([, id, uid, subscriptionRequestId]) => ({
+  id,
+  object: "checkout.session",
+  status: "complete",
+  customer: `cus_e2e_${uid}`,
+  metadata: { uid, subscriptionRequestId },
+});
 
 // Every e2e payment has gone through, so each has a receipt.
 const fakePaymentIntent = (id) => ({
@@ -108,6 +120,10 @@ const routeWithId = (method, path) => {
   // Every e2e customer has a saved card, so the billing page offers Update.
   if (method === "GET" && customerPaymentMethodsPath.test(path)) {
     return () => list([{ id: "pm_e2e_card", object: "payment_method" }]);
+  }
+  const completedCheckout = completedCheckoutPath.exec(path);
+  if (method === "GET" && completedCheckout) {
+    return () => fakeCompletedCheckout(completedCheckout);
   }
   const paymentIntentId = paymentIntentPath.exec(path)?.[1];
   if (method === "GET" && paymentIntentId) {
