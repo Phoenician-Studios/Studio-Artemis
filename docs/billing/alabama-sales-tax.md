@@ -45,11 +45,11 @@ Each line also carries `tax_category` and `tax_treatment` metadata, and each pay
 
 ## Guards in the code
 
-- **Itemized links.** The admin's "Request payment" dialog bills up to 8 lines, each with a category. "Use SOW phases" fills in the four standard phases.
+- **Itemized links and requests.** Both one-time billing paths itemize by category: the payment link dialog (up to 8 lines, with "Use SOW phases" for the four standard phases) and the payment request a client pays from their portal (up to 20 services). Each line becomes its own coded Checkout line.
 - **No handovers inside service lines.** A service line whose description mentions source code, a zip, a binary, a license or a download is rejected; so is one billed as "software". The admin is told to add a separate transfer line.
-- **No taxable sale without tax.** A link with a taxable line is refused while `STRIPE_AUTOMATIC_TAX` is off, so a transfer is never sold with $0 tax.
+- **No taxable sale without tax.** A link or payment request with a taxable line is refused while `STRIPE_AUTOMATIC_TAX` is off, so a transfer is never sold with $0 tax. Payment requests are checked when the admin sends them, so the client never meets a Checkout that won't start; Checkout checks again in case Stripe Tax was turned off in between.
 - **No recurring transfers.** Monthly plans can only bill `hosting`, `saas_ai_assistant`, `maintenance` or `programming`.
-- **Tax on top.** Every inline and catalog price is `tax_behavior: exclusive`, and automatic tax now applies to catalog plan Checkouts too, not only custom plans.
+- **Tax on top.** Every inline and catalog price is `tax_behavior: exclusive`, and automatic tax applies to every Checkout: catalog plans, custom plans, payment links and payment requests.
 - **Managed-service note.** Hosting and AI assistant lines show "Provided as a managed service we host and run for you. No software is transferred." on Checkout and the receipt.
 
 ## Owner checklist before collecting tax
@@ -68,4 +68,5 @@ Each line also carries `tax_category` and `tax_treatment` metadata, and each pay
 - **Deposits.** A 50% deposit should be itemized as half of each SOW phase, not one "Project deposit" line. The dialog no longer suggests a lump-sum deposit description.
 - **One-off payments produce receipts, not invoices.** Turning on Checkout invoice creation would give clients itemized invoice PDFs, but the `invoice.paid` webhook would then record each payment twice; it needs a guard first.
 - **Subscriptions started before this change** keep their old prices and products until the client changes plan. The re-coded product applies to them; the old price keeps its unspecified tax behavior.
+- **Payment requests sent before categories existed** have uncategorized items. They still pay, under the account's preset tax code; cancel and resend any that are still open.
 - **No template store exists.** If The Daily Grind is ever sold as a download from the site, it must use the `downloadable_template` category.

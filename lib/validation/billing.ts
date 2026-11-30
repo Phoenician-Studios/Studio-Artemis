@@ -146,10 +146,13 @@ export const monthlyPlanLinkSchema = z
 export const paymentRequestFormSchema = z.object({
   items: z
     .array(
-      z.object({
-        description: checkoutLabelSchema("Describe the service."),
-        amount: amountInCentsSchema,
-      }),
+      z
+        .object({
+          category: categorySchema(lineItemCategories),
+          description: checkoutLabelSchema("Describe the service."),
+          amount: amountInCentsSchema,
+        })
+        .superRefine(refineServiceWording),
     )
     .min(1, { error: "Add at least one service." })
     .max(maxPaymentRequestItems, {

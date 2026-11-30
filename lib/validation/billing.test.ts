@@ -166,10 +166,11 @@ describe("monthlyPlanLinkSchema", () => {
 });
 
 describe("paymentRequestFormSchema", () => {
-  const item = (description: string, amount: string) => ({
-    description,
-    amount,
-  });
+  const item = (
+    description: string,
+    amount: string,
+    category: LineItemCategory | "" = "design",
+  ) => ({ category, description, amount });
 
   it("parses each service into cents and trims the note", () => {
     expect(
@@ -182,8 +183,12 @@ describe("paymentRequestFormSchema", () => {
       }),
     ).toEqual({
       items: [
-        { description: "Homepage design", amount: 120000 },
-        { description: "Booking integration", amount: 80050 },
+        { category: "design", description: "Homepage design", amount: 120000 },
+        {
+          category: "design",
+          description: "Booking integration",
+          amount: 80050,
+        },
       ],
       note: "Due before kickoff.",
     });
@@ -219,6 +224,32 @@ describe("paymentRequestFormSchema", () => {
         note: "",
       }).success,
     ).toBe(false);
+  });
+
+  it("needs a category for every service", () => {
+    const result = paymentRequestFormSchema.safeParse({
+      items: [item("Homepage design", "100", "")],
+      note: "",
+    });
+    expect(result.error?.issues[0]?.message).toBe("Pick a category.");
+  });
+
+  it("keeps a code handover off a service line", () => {
+    const result = paymentRequestFormSchema.safeParse({
+      items: [item("App build and source code", "5000", "programming")],
+      note: "",
+    });
+    expect(result.error?.issues[0]?.path).toEqual(["items", 0, "description"]);
+    expect(result.error?.issues[0]?.message).toMatch(/handing over/);
+  });
+
+  it("lets a transfer line name what is transferred", () => {
+    expect(
+      paymentRequestFormSchema.safeParse({
+        items: [item("Source code transfer", "500", "software_transfer")],
+        note: "",
+      }).success,
+    ).toBe(true);
   });
 
   it("refuses a total above what Checkout can charge", () => {

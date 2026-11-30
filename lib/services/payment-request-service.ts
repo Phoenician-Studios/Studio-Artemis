@@ -20,7 +20,10 @@ import {
 } from "@/lib/services/payment-request-errors";
 import { findProjectRequestOrThrow } from "@/lib/services/project-request-errors";
 import { billingCurrency } from "@/lib/stripe/catalog";
+import { TaxCollectionOffError } from "@/lib/stripe/errors";
 import type { PaymentRequest, PaymentRequestItem } from "@/lib/types/models";
+import { getServerEnv } from "@/lib/env";
+import { isTaxableDeliverable } from "@/lib/validation/line-item-category";
 import {
   canCancelPaymentRequest,
   totalOf,
@@ -30,6 +33,9 @@ type PaymentRequestServiceDependencies = {
   paymentRequests: Pick<PaymentRequestsRepository, "create" | "update">;
   users: Pick<UsersRepository, "findById">;
   projectRequests: Pick<ProjectRequestsRepository, "findById">;
+  // Whether Checkout adds sales tax (Stripe Tax). A taxable item can't be
+  // requested without it, or the client would later pay no tax on it.
+  collectsTax: boolean;
   now: () => Date;
 };
 
@@ -49,8 +55,18 @@ export const createPaymentRequestService = ({
   paymentRequests,
   users,
   projectRequests,
+  collectsTax,
   now,
 }: PaymentRequestServiceDependencies) => {
+  // Checked when the admin sends the request, not when the client pays, so
+  // the client never meets a Checkout that refuses to start.
+  const ensureTaxCollected = (items: readonly PaymentRequestItem[]) => {
+    const hasTaxable = items.some(
+      ({ category }) => category && isTaxableDeliverable(category),
+    );
+    if (hasTaxable && !collectsTax) throw new TaxCollectionOffError();
+  };
+
   const store = ({
     uid,
     items,
@@ -58,8 +74,9 @@ export const createPaymentRequestService = ({
     projectRequestId,
   }: ClientPaymentRequest & {
     projectRequestId?: string;
-  }): Promise<PaymentRequest> =>
-    paymentRequests.create({
+  }): Promise<PaymentRequest> => {
+    ensureTaxCollected(items);
+    return paymentRequests.create({
       uid,
       ...(projectRequestId && { projectRequestId }),
       items: [...items],
@@ -69,6 +86,7 @@ export const createPaymentRequestService = ({
       status: "open",
       createdAt: now(),
     });
+  };
 
   const ensureClientExists = async (uid: string) => {
     if (!(await users.findById(uid))) {
@@ -121,6 +139,7 @@ export const getPaymentRequestService = (): PaymentRequestService => {
     paymentRequests: createPaymentRequestsRepository(db),
     users: createUsersRepository(db),
     projectRequests: createProjectRequestsRepository(db),
+    collectsTax: getServerEnv().STRIPE_AUTOMATIC_TAX,
     now: () => new Date(),
   });
 };

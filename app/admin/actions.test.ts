@@ -379,8 +379,12 @@ describe("createClientMonthlyPlanLink", () => {
 describe("createClientPaymentRequest", () => {
   const form = {
     items: [
-      { description: "Homepage design", amount: "1,200" },
-      { description: "Booking integration", amount: "800" },
+      { category: "design", description: "Homepage design", amount: "1,200" },
+      {
+        category: "programming",
+        description: "Booking integration",
+        amount: "800",
+      },
     ],
     note: " Due before kickoff. ",
   };
@@ -397,8 +401,12 @@ describe("createClientPaymentRequest", () => {
     expect(paymentRequests.createForClient).toHaveBeenCalledWith({
       uid: "ada-uid",
       items: [
-        { description: "Homepage design", amount: 120000 },
-        { description: "Booking integration", amount: 80000 },
+        { category: "design", description: "Homepage design", amount: 120000 },
+        {
+          category: "programming",
+          description: "Booking integration",
+          amount: 80000,
+        },
       ],
       note: "Due before kickoff.",
     });
@@ -416,7 +424,7 @@ describe("createClientPaymentRequest", () => {
 
   it("rejects a form without a valid service", async () => {
     const result = await createClientPaymentRequest("ada-uid", {
-      items: [{ description: "", amount: "1" }],
+      items: [{ category: "design", description: "", amount: "1" }],
       note: "",
     });
 
@@ -433,6 +441,17 @@ describe("createClientPaymentRequest", () => {
     );
   });
 
+  it("explains that a taxable transfer needs Stripe Tax on", async () => {
+    paymentRequests.createForClient.mockRejectedValue(
+      new TaxCollectionOffError(),
+    );
+
+    expect(await createClientPaymentRequest("ada-uid", form)).toEqual({
+      status: "error",
+      message: expect.stringMatching(/Stripe Tax is off/),
+    });
+  });
+
   it("explains that the client's account is gone", async () => {
     paymentRequests.createForClient.mockRejectedValue(
       new BillingProfileNotFoundError("ada-uid"),
@@ -447,7 +466,9 @@ describe("createClientPaymentRequest", () => {
 
 describe("createProjectPaymentRequest", () => {
   const form = {
-    items: [{ description: "Homepage design", amount: "1,200" }],
+    items: [
+      { category: "design", description: "Homepage design", amount: "1,200" },
+    ],
     note: "",
   };
 
@@ -460,7 +481,9 @@ describe("createProjectPaymentRequest", () => {
     });
     expect(paymentRequests.createForProjectRequest).toHaveBeenCalledWith({
       projectRequestId: "request-1",
-      items: [{ description: "Homepage design", amount: 120000 }],
+      items: [
+        { category: "design", description: "Homepage design", amount: 120000 },
+      ],
     });
   });
 

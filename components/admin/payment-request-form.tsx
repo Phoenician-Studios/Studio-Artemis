@@ -9,10 +9,12 @@ import {
   useWatch,
   type Control,
 } from "react-hook-form";
+import { AdminSelectField } from "@/components/admin/admin-select-field";
 import { AdminTextField } from "@/components/admin/admin-text-field";
 import { useMountedRef } from "@/components/admin/use-mounted-ref";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
+import { lineItemCategoryOptions } from "@/lib/content/line-item-categories";
 import { formatUsd } from "@/lib/format/currency";
 import type { ActionResult } from "@/lib/types/action-result";
 import {
@@ -38,7 +40,7 @@ type FormControl = Control<
   ParsedPaymentRequestForm
 >;
 
-const emptyItem = { description: "", amount: "" };
+const emptyItem = { category: "", description: "", amount: "" };
 
 const RunningTotal = ({ control }: { control: FormControl }) => {
   const items = useWatch({ control, name: "items" });
@@ -98,6 +100,15 @@ export const PaymentRequestForm = ({
               key={service.id}
               className="grid gap-3 sm:grid-cols-[1fr_9rem_auto] sm:items-start"
             >
+              <div className="sm:col-span-3">
+                <AdminSelectField
+                  control={form.control}
+                  name={`items.${index}.category`}
+                  label={`Category ${index + 1}`}
+                  placeholder="Choose a category"
+                  options={lineItemCategoryOptions}
+                />
+              </div>
               <AdminTextField
                 control={form.control}
                 name={`items.${index}.description`}

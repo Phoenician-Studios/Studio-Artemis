@@ -314,11 +314,15 @@ describe("createPaymentRequestCheckout", () => {
     failedSessionIds: [],
     description: "Homepage design and 1 more service",
     items: [
-      { description: "Homepage design", amount: 120000 },
-      { description: "Booking integration", amount: 80000 },
+      { category: "design", description: "Homepage design", amount: 120000 },
+      {
+        category: "programming",
+        description: "Booking integration",
+        amount: 80000,
+      },
     ],
     returnUrl: "https://studio.test/portal/payments/pr_1?checkout=success",
-  };
+  } as const;
 
   const session = (overrides: Record<string, unknown>) => ({
     id: "cs_listed",
@@ -329,7 +333,7 @@ describe("createPaymentRequestCheckout", () => {
     ...overrides,
   });
 
-  it("starts an embedded Checkout with one line per service", async () => {
+  it("starts an embedded Checkout with one coded line per service", async () => {
     const checkout =
       await gateway.createPaymentRequestCheckout(requestCheckout);
 
@@ -337,7 +341,12 @@ describe("createPaymentRequestCheckout", () => {
       id: "cs_test_1",
       clientSecret: "cs_test_1_secret",
     });
-    const owner = { uid: "client-uid", paymentRequestId: "pr_1" };
+    const owner = {
+      uid: "client-uid",
+      paymentRequestId: "pr_1",
+      tax_categories: "design,programming",
+      has_taxable_deliverable: "false",
+    };
     expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
       {
         mode: "payment",
@@ -350,7 +359,15 @@ describe("createPaymentRequestCheckout", () => {
             price_data: {
               currency: "usd",
               unit_amount: 120000,
-              product_data: { name: "Homepage design" },
+              tax_behavior: "exclusive",
+              product_data: {
+                name: "Homepage design",
+                tax_code: "txcd_10701200",
+                metadata: {
+                  tax_category: "design",
+                  tax_treatment: "exempt_service",
+                },
+              },
             },
           },
           {
@@ -358,7 +375,15 @@ describe("createPaymentRequestCheckout", () => {
             price_data: {
               currency: "usd",
               unit_amount: 80000,
-              product_data: { name: "Booking integration" },
+              tax_behavior: "exclusive",
+              product_data: {
+                name: "Booking integration",
+                tax_code: "txcd_20060017",
+                metadata: {
+                  tax_category: "programming",
+                  tax_treatment: "exempt_service",
+                },
+              },
             },
           },
         ],
@@ -371,6 +396,45 @@ describe("createPaymentRequestCheckout", () => {
       },
       { idempotencyKey: "payment-request-checkout-pr_1-1" },
     );
+  });
+
+  it("bills a request sent before categories under the preset tax code", async () => {
+    await gateway.createPaymentRequestCheckout({
+      ...requestCheckout,
+      items: [{ description: "Homepage design", amount: 120000 }],
+    });
+
+    const [params] = stripe.checkout.sessions.create.mock.calls[0] ?? [];
+    expect(params?.line_items?.[0]?.price_data?.product_data).toEqual({
+      name: "Homepage design",
+    });
+    expect(params?.metadata).not.toHaveProperty("tax_categories");
+  });
+
+  it("refuses a taxable transfer while Stripe Tax is off", async () => {
+    await expect(
+      gateway.createPaymentRequestCheckout({
+        ...requestCheckout,
+        items: [
+          {
+            category: "software_transfer",
+            description: "Source code transfer",
+            amount: 50000,
+          },
+        ],
+      }),
+    ).rejects.toThrow(TaxCollectionOffError);
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("adds tax with Stripe Tax when it is turned on", async () => {
+    gateway = createGateway(true);
+
+    await gateway.createPaymentRequestCheckout(requestCheckout);
+
+    const [params] = stripe.checkout.sessions.create.mock.calls[0] ?? [];
+    expect(params?.automatic_tax).toEqual({ enabled: true });
+    expect(params?.customer_update).toEqual({ address: "auto", name: "auto" });
   });
 
   it("reuses the open Checkout for the same request, so two tabs can't pay twice", async () => {

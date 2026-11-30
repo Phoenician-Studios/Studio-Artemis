@@ -228,30 +228,49 @@ const toEmbeddedCheckout = ({
 // Exclusive: tax, where it applies, is added on top of the admin's amount.
 const inlineTaxBehavior = "exclusive";
 
+// A billed line. Payment links always set a category; a payment request
+// sent before items had categories has none and bills under the account's
+// preset tax code.
+type BillableLine = Omit<CheckoutLineItem, "category"> & {
+  category?: LineItemCategory;
+};
+
 const toCheckoutPriceLine = ({
   category,
   description,
   amount,
-}: CheckoutLineItem): Stripe.Checkout.SessionCreateParams.LineItem => ({
+}: BillableLine): Stripe.Checkout.SessionCreateParams.LineItem => ({
   quantity: 1,
   price_data: {
     currency: billingCurrency,
     unit_amount: amount,
     tax_behavior: inlineTaxBehavior,
-    product_data: lineItemProductData(category, description),
+    product_data: category
+      ? lineItemProductData(category, description)
+      : { name: description },
   },
 });
 
-const hasTaxableDeliverable = (lineItems: readonly CheckoutLineItem[]) =>
-  lineItems.some(({ category }) => isTaxableDeliverable(category));
+const hasTaxableDeliverable = (lineItems: readonly BillableLine[]) =>
+  lineItems.some(
+    ({ category }) => category !== undefined && isTaxableDeliverable(category),
+  );
+
+const categoriesOf = (lineItems: readonly BillableLine[]) => [
+  ...new Set(lineItems.flatMap(({ category }) => (category ? [category] : []))),
+];
 
 // Lets the dashboard and exports filter Checkouts by what they billed.
-const taxMetadataFor = (lineItems: readonly CheckoutLineItem[]) => ({
-  tax_categories: [...new Set(lineItems.map(({ category }) => category))].join(
-    ",",
-  ),
-  has_taxable_deliverable: String(hasTaxableDeliverable(lineItems)),
-});
+// Stripe rejects empty metadata values, so a Checkout with no categorized
+// line leaves the list out.
+const taxMetadataFor = (lineItems: readonly BillableLine[]) => {
+  const categories = categoriesOf(lineItems);
+  return {
+    ...(categories.length > 0 && { tax_categories: categories.join(",") }),
+    has_taxable_deliverable: String(hasTaxableDeliverable(lineItems)),
+  };
+};
+
 // Hosted sessions from before the switch to embedded can't be mounted.
 const isMountable = (session: Stripe.Checkout.Session) =>
   session.ui_mode === "embedded_page" && Boolean(session.client_secret);
@@ -429,28 +448,28 @@ export const createStripeGateway = ({
       (session) => session.status === "open" && isMountable(session),
     );
     if (open) return toEmbeddedCheckout(open);
+    // The service refuses such a request when it is sent; this guards one
+    // sent while Stripe Tax was on that is paid after it was turned off.
+    if (hasTaxableDeliverable(items) && !automaticTax) {
+      throw new TaxCollectionOffError();
+    }
 
     const owner = {
       uid,
       paymentRequestId,
       ...(projectRequestId && { projectRequestId }),
     };
+    const paymentMetadata = { ...owner, ...taxMetadataFor(items) };
     const session = await stripe.checkout.sessions.create(
       {
         mode: "payment",
         ui_mode: "embedded_page",
         customer: customerId,
         client_reference_id: uid,
-        line_items: items.map((item) => ({
-          quantity: 1,
-          price_data: {
-            currency: billingCurrency,
-            unit_amount: item.amount,
-            product_data: { name: item.description },
-          },
-        })),
-        metadata: { ...owner, description },
-        payment_intent_data: { description, metadata: owner },
+        line_items: items.map(toCheckoutPriceLine),
+        metadata: { ...paymentMetadata, description },
+        payment_intent_data: { description, metadata: paymentMetadata },
+        ...taxParams,
         return_url: returnUrl,
       },
       {
