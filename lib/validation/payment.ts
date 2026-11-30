@@ -40,3 +40,10 @@ const nextPaymentStatuses: Record<PaymentStatus, readonly PaymentStatus[]> = {
 
 export const canTransitionPayment = (from: PaymentStatus, to: PaymentStatus) =>
   nextPaymentStatuses[from].includes(to);
+
+// Stripe keeps a receipt for every charge that went through, refunded ones
+// included; a pending or failed payment has none yet.
+const statusesWithReceipt: readonly PaymentStatus[] = ["paid", "refunded"];
+
+export const hasReceipt = (status: PaymentStatus) =>
+  statusesWithReceipt.includes(status);

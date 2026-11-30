@@ -23,6 +23,10 @@ export const createPaymentsRepository = (db: Firestore) => {
         .orderBy("createdAt", "desc"),
     );
 
+  // At most a few: one per Checkout attempt on the request.
+  const listByPaymentRequestId = (paymentRequestId: string) =>
+    payments.list(collection.where("paymentRequestId", "==", paymentRequestId));
+
   return {
     findById: payments.findById,
     save: payments.save,
@@ -30,6 +34,7 @@ export const createPaymentsRepository = (db: Firestore) => {
     listAll,
     listByUid,
     listByProjectRequestId,
+    listByPaymentRequestId,
   };
 };
 

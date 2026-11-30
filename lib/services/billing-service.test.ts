@@ -10,6 +10,8 @@ import {
   NoBillingAccountError,
   PlanEndedError,
   PlanNotFoundError,
+  ReceiptNotFoundError,
+  ReceiptUnavailableError,
 } from "@/lib/services/billing-service";
 import {
   PaymentRequestClosedError,
@@ -146,6 +148,9 @@ const setup = ({
     createPortalSession: vi
       .fn()
       .mockResolvedValue("https://billing.stripe.com/p/1"),
+    findReceiptUrl: vi
+      .fn()
+      .mockResolvedValue("https://pay.stripe.com/receipts/ch_1"),
   };
   const users = {
     findById: vi.fn().mockResolvedValue(user ?? undefined),
@@ -163,6 +168,12 @@ const setup = ({
   };
   const storedPayments = new Map(payments.map((p) => [p.id, p]));
   const paymentsRepository = {
+    findById: vi.fn(async (id: string) => storedPayments.get(id)),
+    listByPaymentRequestId: vi.fn(async (paymentRequestId: string) =>
+      [...storedPayments.values()].filter(
+        (stored) => stored.paymentRequestId === paymentRequestId,
+      ),
+    ),
     replaceIf: vi.fn(
       async (
         payment: Payment,
@@ -745,6 +756,96 @@ describe("setPlanAutoPay", () => {
       PlanEndedError,
     );
     expect(context.stripe.setAutoPay).not.toHaveBeenCalled();
+  });
+});
+
+describe("findReceiptUrl", () => {
+  const paidPayment: Payment = {
+    id: "cs_1",
+    uid: "client-uid",
+    checkoutSessionId: "cs_1",
+    invoiceId: null,
+    paymentIntentId: "pi_1",
+    amount: 200000,
+    currency: "usd",
+    description: "Homepage design",
+    status: "paid",
+    createdAt: new Date("2026-11-01T00:00:00.000Z"),
+  };
+
+  it("returns the receipt of the client's paid payment", async () => {
+    context = setup({ payments: [paidPayment] });
+
+    await expect(
+      context.service.findReceiptUrl({ uid: "client-uid", paymentId: "cs_1" }),
+    ).resolves.toBe("https://pay.stripe.com/receipts/ch_1");
+    expect(context.stripe.findReceiptUrl).toHaveBeenCalledWith({
+      paymentIntentId: "pi_1",
+      invoiceId: null,
+    });
+  });
+
+  it("finds the paid payment behind a payment request", async () => {
+    context = setup({
+      payments: [
+        {
+          ...paidPayment,
+          id: "cs_failed",
+          paymentRequestId: "pr_1",
+          status: "failed",
+        },
+        { ...paidPayment, paymentRequestId: "pr_1" },
+      ],
+    });
+
+    await context.service.findReceiptUrl({
+      uid: "client-uid",
+      paymentId: "pr_1",
+    });
+
+    expect(context.stripe.findReceiptUrl).toHaveBeenCalledWith({
+      paymentIntentId: "pi_1",
+      invoiceId: null,
+    });
+  });
+
+  it("asks to try again while a paid request's payment is still settling", async () => {
+    context = setup({
+      payments: [
+        { ...paidPayment, paymentRequestId: "pr_1", status: "pending" },
+      ],
+    });
+
+    await expect(
+      context.service.findReceiptUrl({ uid: "client-uid", paymentId: "pr_1" }),
+    ).rejects.toThrow(ReceiptUnavailableError);
+  });
+
+  it("hides another client's payment", async () => {
+    context = setup({ payments: [{ ...paidPayment, uid: "someone-else" }] });
+
+    await expect(
+      context.service.findReceiptUrl({ uid: "client-uid", paymentId: "cs_1" }),
+    ).rejects.toThrow(ReceiptNotFoundError);
+    expect(context.stripe.findReceiptUrl).not.toHaveBeenCalled();
+  });
+
+  it("has no receipt for a payment that hasn't gone through", async () => {
+    context = setup({ payments: [{ ...paidPayment, status: "pending" }] });
+
+    await expect(
+      context.service.findReceiptUrl({ uid: "client-uid", paymentId: "cs_1" }),
+    ).rejects.toThrow(ReceiptUnavailableError);
+    expect(context.stripe.findReceiptUrl).not.toHaveBeenCalled();
+  });
+
+  it("reports a receipt Stripe doesn't have yet", async () => {
+    context = setup({ payments: [paidPayment] });
+    context.stripe.findReceiptUrl.mockResolvedValue(null);
+
+    await expect(
+      context.service.findReceiptUrl({ uid: "client-uid", paymentId: "cs_1" }),
+    ).rejects.toThrow(ReceiptUnavailableError);
   });
 });
 

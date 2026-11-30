@@ -93,6 +93,26 @@ const fakeStripe = () => ({
       has_more: false,
     }),
   },
+  paymentIntents: {
+    retrieve: vi.fn().mockResolvedValue({
+      id: "pi_1",
+      latest_charge: {
+        id: "ch_1",
+        receipt_url: "https://pay.stripe.com/receipts/ch_1",
+      },
+    }),
+  },
+  invoicePayments: {
+    list: vi.fn().mockResolvedValue({
+      data: [{ payment: { type: "payment_intent", payment_intent: "pi_2" } }],
+    }),
+  },
+  charges: {
+    retrieve: vi.fn().mockResolvedValue({
+      id: "ch_direct",
+      receipt_url: "https://pay.stripe.com/receipts/ch_direct",
+    }),
+  },
   billingPortal: {
     sessions: {
       create: vi
@@ -1100,6 +1120,58 @@ describe("listCustomPlanEvents", () => {
       name: "Website care",
       projectRequestId: "request-1",
     });
+  });
+});
+
+describe("findReceiptUrl", () => {
+  it("reads the receipt of a Checkout payment's charge", async () => {
+    await expect(
+      gateway.findReceiptUrl({ paymentIntentId: "pi_1", invoiceId: null }),
+    ).resolves.toBe("https://pay.stripe.com/receipts/ch_1");
+    expect(stripe.paymentIntents.retrieve).toHaveBeenCalledWith("pi_1", {
+      expand: ["latest_charge"],
+    });
+  });
+
+  it("finds a plan charge's payment through its invoice", async () => {
+    await gateway.findReceiptUrl({ paymentIntentId: null, invoiceId: "in_1" });
+
+    expect(stripe.invoicePayments.list).toHaveBeenCalledWith({
+      invoice: "in_1",
+      status: "paid",
+    });
+    expect(stripe.paymentIntents.retrieve).toHaveBeenCalledWith("pi_2", {
+      expand: ["latest_charge"],
+    });
+  });
+
+  it("reads a charge paid on an invoice without a PaymentIntent", async () => {
+    stripe.invoicePayments.list.mockResolvedValue({
+      data: [{ payment: { type: "charge", charge: { id: "ch_direct" } } }],
+    });
+
+    await expect(
+      gateway.findReceiptUrl({ paymentIntentId: null, invoiceId: "in_1" }),
+    ).resolves.toBe("https://pay.stripe.com/receipts/ch_direct");
+    expect(stripe.charges.retrieve).toHaveBeenCalledWith("ch_direct");
+  });
+
+  it("has no receipt before anything was charged", async () => {
+    stripe.paymentIntents.retrieve.mockResolvedValue({
+      id: "pi_1",
+      latest_charge: null,
+    });
+    stripe.invoicePayments.list.mockResolvedValue({ data: [] });
+
+    await expect(
+      gateway.findReceiptUrl({ paymentIntentId: "pi_1", invoiceId: null }),
+    ).resolves.toBeNull();
+    await expect(
+      gateway.findReceiptUrl({ paymentIntentId: null, invoiceId: "in_1" }),
+    ).resolves.toBeNull();
+    await expect(
+      gateway.findReceiptUrl({ paymentIntentId: null, invoiceId: null }),
+    ).resolves.toBeNull();
   });
 });
 

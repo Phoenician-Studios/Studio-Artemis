@@ -114,6 +114,14 @@ export const portalRequestHref = (requestId: string) =>
 export const portalPaymentHref = (paymentId: string) =>
   `${routes.portalPayments}/${encodeURIComponent(paymentId)}`;
 
+// Redirects to Stripe's receipt, which offers the PDF download.
+export const portalPaymentReceiptHref = (paymentId: string) =>
+  `${portalPaymentHref(paymentId)}/receipt`;
+
+// Back on the payment page with a notice when Stripe has no receipt yet.
+export const receiptUnavailableHref = (paymentId: string) =>
+  `${portalPaymentHref(paymentId)}?${new URLSearchParams({ receipt: "unavailable" })}`;
+
 // Embedded Checkout always completes before returning, so only success
 // comes back. A notice only: the request's state comes from the webhook.
 export const paymentRequestCheckoutReturnHref = (paymentRequestId: string) =>

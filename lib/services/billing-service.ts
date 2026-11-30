@@ -54,12 +54,14 @@ import {
 import type {
   CatalogPlanId,
   InvoiceHistory,
+  Payment,
   PaymentRequest,
   ProjectRequest,
   SubscriptionPlan,
   SubscriptionRequest,
   User,
 } from "@/lib/types/models";
+import { hasReceipt } from "@/lib/validation/payment";
 import { isPaymentRequestDue, totalOf } from "@/lib/validation/payment-request";
 import { isSubscriptionRequestDue } from "@/lib/validation/subscription-request";
 import { isSubscriptionEnded } from "@/lib/validation/subscription";
@@ -107,6 +109,21 @@ export class PlanEndedError extends Error {
   }
 }
 
+// Also thrown for another client's payment, so ids reveal nothing.
+export class ReceiptNotFoundError extends Error {
+  constructor(paymentId: string) {
+    super(`No payment ${paymentId} for this client.`);
+    this.name = "ReceiptNotFoundError";
+  }
+}
+
+export class ReceiptUnavailableError extends Error {
+  constructor(paymentId: string) {
+    super(`Payment ${paymentId} has no receipt yet.`);
+    this.name = "ReceiptUnavailableError";
+  }
+}
+
 export class NoBillingAccountError extends Error {
   constructor() {
     super("The client has no Stripe customer yet.");
@@ -137,6 +154,7 @@ type BillingServiceDependencies = {
     | "changeMonthlyPlanAmount"
     | "setAutoPay"
     | "listInvoices"
+    | "findReceiptUrl"
     | "hasPaymentMethod"
     | "createPortalSession"
   >;
@@ -146,7 +164,10 @@ type BillingServiceDependencies = {
     ProjectRequestsRepository,
     "findById" | "setStripeCustomerId"
   >;
-  payments: Pick<PaymentsRepository, "replaceIf">;
+  payments: Pick<
+    PaymentsRepository,
+    "findById" | "listByPaymentRequestId" | "replaceIf"
+  >;
   paymentRequests: Pick<PaymentRequestsRepository, "findById">;
   subscriptionRequests: Pick<SubscriptionRequestsRepository, "findById">;
   urls: BillingUrls;
@@ -162,6 +183,8 @@ type SubscriptionRequestCheckout = {
   subscriptionRequestId: string;
   autoPay: boolean;
 };
+
+type ReceiptLookup = { uid: string; paymentId: string };
 
 type PlanAutoPayChange = {
   uid: string;
@@ -474,6 +497,43 @@ export const createBillingService = ({
     });
   };
 
+  // A paid request's page asks by the request id, so its payment is found
+  // through the request when the id isn't a payment's own.
+  const findOwnedPayment = async ({
+    uid,
+    paymentId,
+  }: ReceiptLookup): Promise<Payment | undefined> => {
+    const payment = await payments.findById(paymentId);
+    if (payment) return payment.uid === uid ? payment : undefined;
+    const ownedRequestPayments = (
+      await payments.listByPaymentRequestId(paymentId)
+    ).filter((requestPayment) => requestPayment.uid === uid);
+    // One still settling is returned too, so the client is asked to try
+    // again rather than told the payment doesn't exist.
+    return (
+      ownedRequestPayments.find(({ status }) => hasReceipt(status)) ??
+      ownedRequestPayments[0]
+    );
+  };
+
+  const findReceiptUrl = async (lookup: ReceiptLookup): Promise<string> => {
+    const payment = await findOwnedPayment(lookup);
+    if (!payment) {
+      throw new ReceiptNotFoundError(lookup.paymentId);
+    }
+    if (!hasReceipt(payment.status)) {
+      throw new ReceiptUnavailableError(lookup.paymentId);
+    }
+    const receiptUrl = await stripe.findReceiptUrl({
+      paymentIntentId: payment.paymentIntentId,
+      invoiceId: payment.invoiceId,
+    });
+    if (!receiptUrl) {
+      throw new ReceiptUnavailableError(lookup.paymentId);
+    }
+    return receiptUrl;
+  };
+
   // A client who has never paid has no Stripe customer, so no invoices.
   const listInvoices = async (uid: string): Promise<InvoiceHistory> => {
     const { stripeCustomerId } = await findProfile(uid);
@@ -516,6 +576,7 @@ export const createBillingService = ({
     changeCustomPlanAmount,
     setPlanAutoPay,
     listInvoices,
+    findReceiptUrl,
     createPortalSession,
     createPaymentMethodSession,
     hasPaymentMethod,

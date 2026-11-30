@@ -12,4 +12,25 @@ describe("PaymentDetails", () => {
     expect(screen.getByText("Oct 22, 2026")).toBeInTheDocument();
     expect(screen.getByText("Paid")).toBeInTheDocument();
   });
+
+  it("offers the receipt of a paid payment", () => {
+    render(
+      <PaymentDetails payment={aPayment({ id: "cs_1", status: "paid" })} />,
+    );
+
+    expect(
+      screen.getByRole("link", { name: "Download receipt" }),
+    ).toHaveAttribute("href", "/portal/payments/cs_1/receipt");
+  });
+
+  it.each(["pending", "failed"] as const)(
+    "has no receipt while %s",
+    (status) => {
+      render(<PaymentDetails payment={aPayment({ status })} />);
+
+      expect(
+        screen.queryByRole("link", { name: "Download receipt" }),
+      ).not.toBeInTheDocument();
+    },
+  );
 });
