@@ -4,6 +4,7 @@ import {
   checkoutLookupKeysFor,
   fixedTermEndFor,
   planForLookupKey,
+  planForProductId,
 } from "@/lib/stripe/catalog";
 
 describe("catalog", () => {
@@ -59,6 +60,11 @@ describe("catalog", () => {
   it("maps a recurring lookup key back to its plan", () => {
     expect(planForLookupKey("care_essential")).toBe("care_essential");
     expect(planForLookupKey("ai_assistant")).toBe("ai_assistant");
+  });
+
+  it("maps a catalog product back to its plan", () => {
+    expect(planForProductId("studio_artemis_care_pro")).toBe("care_pro");
+    expect(planForProductId("prod_custom")).toBeUndefined();
   });
 
   it("maps anything else to no plan", () => {

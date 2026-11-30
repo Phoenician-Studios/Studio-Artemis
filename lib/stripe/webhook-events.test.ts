@@ -54,7 +54,11 @@ const subscription = (
     data: [
       {
         current_period_end: created,
-        price: { lookup_key: "care_pro", unit_amount: 9900 },
+        price: {
+          lookup_key: "care_pro",
+          unit_amount: 9900,
+          product: "studio_artemis_care_pro",
+        },
       },
     ],
   },
@@ -226,7 +230,11 @@ describe("billingEventFromSubscription", () => {
           data: [
             {
               current_period_end: created,
-              price: { lookup_key: null, unit_amount: 44900 },
+              price: {
+                lookup_key: null,
+                unit_amount: 44900,
+                product: "studio_artemis_care_pro",
+              },
             },
           ],
         },
@@ -265,7 +273,11 @@ describe("billingEventFromSubscription", () => {
           data: [
             {
               current_period_end: created,
-              price: { lookup_key: null, unit_amount: 9900 },
+              price: {
+                lookup_key: null,
+                unit_amount: 9900,
+                product: "prod_retired",
+              },
             },
           ],
         },
@@ -288,6 +300,30 @@ describe("billingEventFromSubscription", () => {
     );
   });
 
+  it("follows a Portal plan change after the seed moved the lookup key", () => {
+    const event = billingEventFromSubscription(
+      subscription({
+        metadata: { uid: "client-uid", plan: "care_essential" },
+        items: {
+          data: [
+            {
+              current_period_end: created,
+              price: {
+                lookup_key: null,
+                unit_amount: 9900,
+                product: { id: "studio_artemis_care_pro" },
+              },
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(event.kind === "subscription" && event.subscription.plan).toBe(
+      "care_pro",
+    );
+  });
+
   it("ignores a subscription that is not one of the catalog plans", () => {
     const event = billingEventFromSubscription(
       subscription({
@@ -296,7 +332,11 @@ describe("billingEventFromSubscription", () => {
           data: [
             {
               current_period_end: created,
-              price: { lookup_key: "other", unit_amount: 100 },
+              price: {
+                lookup_key: "other",
+                unit_amount: 100,
+                product: "prod_other",
+              },
             },
           ],
         },
@@ -319,7 +359,11 @@ describe("billingEventFromSubscription", () => {
           data: [
             {
               current_period_end: created,
-              price: { lookup_key: null, unit_amount: 8000 },
+              price: {
+                lookup_key: null,
+                unit_amount: 8000,
+                product: "prod_website_care",
+              },
             },
           ],
         },

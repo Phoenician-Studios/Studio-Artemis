@@ -73,6 +73,7 @@ export const carePlanSubscription = (
           id: "price_care_pro",
           lookup_key: "care_pro",
           unit_amount: 9900,
+          product: "studio_artemis_care_pro",
         },
       },
     ],

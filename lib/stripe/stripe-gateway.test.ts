@@ -659,6 +659,7 @@ describe("listCustomPlanEvents", () => {
           price: {
             lookup_key: plan === "custom" ? null : plan,
             unit_amount: 8000,
+            product: "prod_website_care",
           },
         },
       ],

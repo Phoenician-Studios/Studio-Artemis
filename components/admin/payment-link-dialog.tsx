@@ -48,6 +48,9 @@ const sowPhaseInputs: PaymentLineItemInput[] = sowPhaseLines.map(
   ({ category, description }) => ({ category, description, amount: "" }),
 );
 
+const isBlankLine = ({ category, description, amount }: PaymentLineItemInput) =>
+  !category && !description.trim() && !amount.trim();
+
 type LineItemFieldsProps = {
   control: Control<PaymentLinkInput, unknown, PaymentLink>;
   index: number;
@@ -111,6 +114,17 @@ const PaymentLinkForm = ({ onCreate, onCreated }: PaymentLinkFormProps) => {
   const lines = useFieldArray({ control: form.control, name: "lineItems" });
   const listError = form.formState.errors.lineItems?.root?.message;
 
+  // Fills a blank form, but adds to one the admin has started, so nothing
+  // already entered is lost.
+  const addSowPhases = () => {
+    const current = form.getValues("lineItems");
+    if (current.every(isBlankLine)) {
+      lines.replace(sowPhaseInputs);
+      return;
+    }
+    lines.append(sowPhaseInputs);
+  };
+
   const submit = (event: FormEvent<HTMLFormElement>) =>
     form.handleSubmit(() => createLink(form.getValues()))(event);
 
@@ -121,11 +135,7 @@ const PaymentLinkForm = ({ onCreate, onCreated }: PaymentLinkFormProps) => {
           Bill each service on its own line. Put any source code, app file or
           template handover on a separate, taxable line.
         </p>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => lines.replace(sowPhaseInputs)}
-        >
+        <Button type="button" variant="outline" onClick={addSowPhases}>
           <QueueListIcon aria-hidden />
           Use SOW phases
         </Button>

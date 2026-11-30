@@ -78,6 +78,23 @@ describe("PaymentLinkDialog", () => {
     );
   });
 
+  it("adds the SOW phases after lines already entered, losing nothing", async () => {
+    const user = renderDialog(vi.fn());
+
+    await openAndFill(user, "875");
+    await user.click(screen.getByRole("button", { name: "Use SOW phases" }));
+
+    expect(line(1).getByLabelText("Amount (USD, before tax)")).toHaveValue(
+      "875",
+    );
+    expect(line(2).getByLabelText("Description")).toHaveValue(
+      "Discovery & UI/UX Design",
+    );
+    expect(line(5).getByLabelText("Description")).toHaveValue(
+      "Deployment & Training",
+    );
+  });
+
   it("sends every line, with its category, and offers to copy the link", async () => {
     const onCreate = vi.fn<CreatePaymentLink>(async () => ({
       status: "success",

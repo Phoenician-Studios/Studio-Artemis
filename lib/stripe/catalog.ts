@@ -125,6 +125,13 @@ export const checkoutLookupKeysFor = (plan: CatalogPlanId): string[] => [
   priceForPlan(plan).lookupKey,
 ];
 
+// Catalog products keep fixed ids, so a subscription item names its plan
+// even after the seed moves the lookup key to a replacement price.
+export const planForProductId = (
+  productId: string | null,
+): CatalogPlanId | undefined =>
+  catalogPlanIds.find((plan) => catalogPlans[plan].product.id === productId);
+
 export const planForLookupKey = (
   lookupKey: string | null,
 ): CatalogPlanId | undefined => toCatalogPlanId(lookupKey);
