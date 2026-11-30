@@ -10,6 +10,30 @@ type StoredPrice = {
   unit_amount: number;
   currency: string;
   recurring: { interval: string } | null;
+  tax_behavior: string | null;
+};
+
+type StoredProduct = { id: string; tax_code: string | null };
+
+const codedProducts: Record<string, Omit<StoredProduct, "id">> = {
+  studio_artemis_care_essential: {
+    tax_code: "txcd_10701100",
+  },
+  studio_artemis_care_pro: {
+    tax_code: "txcd_10701100",
+  },
+  studio_artemis_ai_assistant: {
+    tax_code: "txcd_10105002",
+  },
+  studio_artemis_website_monthly: {
+    tax_code: "txcd_10701100",
+  },
+};
+
+const codedProduct = (id: string): StoredProduct => {
+  const coded = codedProducts[id];
+  if (!coded) throw new Error(`No catalog product ${id}`);
+  return { id, ...coded };
 };
 
 const storedPrice = (lookupKey: string): StoredPrice => {
@@ -22,18 +46,20 @@ const storedPrice = (lookupKey: string): StoredPrice => {
     unit_amount: price.unitAmount,
     currency: "usd",
     recurring: price.interval ? { interval: price.interval } : null,
+    tax_behavior: "exclusive",
   };
 };
 
 const fakeStripe = ({
-  productIds = [] as string[],
+  products = [] as StoredProduct[],
   prices = [] as StoredPrice[],
 } = {}) => ({
   products: {
     list: vi.fn(async ({ ids }: { ids: string[] }) => ({
-      data: productIds.filter((id) => ids.includes(id)).map((id) => ({ id })),
+      data: products.filter(({ id }) => ids.includes(id)),
     })),
     create: vi.fn(async () => ({ id: "prod_new" })),
+    update: vi.fn(async () => ({ id: "prod_updated" })),
   },
   prices: {
     list: vi.fn(async ({ lookup_keys }: { lookup_keys: string[] }) => ({
@@ -84,7 +110,7 @@ describe("seedCatalog", () => {
   it("creates every product and price in an empty account", async () => {
     const results = await seedCatalog(stripe);
 
-    expect(results).toEqual([
+    expect(results.prices).toEqual([
       { lookupKey: "care_essential", outcome: "created" },
       { lookupKey: "care_pro", outcome: "created" },
       { lookupKey: "ai_assistant", outcome: "created" },
@@ -95,6 +121,7 @@ describe("seedCatalog", () => {
       id: "studio_artemis_care_pro",
       name: "Care Pro",
       description: "Care Essential plus monthly dev hours and reports.",
+      tax_code: "txcd_10701100",
     });
     expect(stripe.prices.create).toHaveBeenCalledWith({
       product: "studio_artemis_care_pro",
@@ -102,25 +129,31 @@ describe("seedCatalog", () => {
       unit_amount: 9900,
       lookup_key: "care_pro",
       recurring: { interval: "month" },
+      tax_behavior: "exclusive",
     });
   });
 
   it("changes nothing on a second run", async () => {
     stripe = fakeStripe({
-      productIds: everyProductId,
+      products: everyProductId.map(codedProduct),
       prices: catalogPrices.map(({ lookupKey }) => storedPrice(lookupKey)),
     });
 
     const results = await seedCatalog(stripe);
 
-    expect(results.every(({ outcome }) => outcome === "unchanged")).toBe(true);
+    expect(
+      [...results.products, ...results.prices].every(
+        ({ outcome }) => outcome === "unchanged",
+      ),
+    ).toBe(true);
     expect(stripe.products.create).not.toHaveBeenCalled();
+    expect(stripe.products.update).not.toHaveBeenCalled();
     expect(stripe.prices.create).not.toHaveBeenCalled();
   });
 
   it("moves the lookup key to a new price when the amount changed", async () => {
     stripe = fakeStripe({
-      productIds: everyProductId,
+      products: everyProductId.map(codedProduct),
       prices: [
         ...catalogPrices.map(({ lookupKey }) => storedPrice(lookupKey)),
       ].map((price) =>
@@ -132,7 +165,7 @@ describe("seedCatalog", () => {
 
     const results = await seedCatalog(stripe);
 
-    expect(results).toContainEqual({
+    expect(results.prices).toContainEqual({
       lookupKey: "care_pro",
       outcome: "replaced",
     });
@@ -141,6 +174,53 @@ describe("seedCatalog", () => {
       expect.objectContaining({
         lookup_key: "care_pro",
         unit_amount: 9900,
+        transfer_lookup_key: true,
+      }),
+    );
+  });
+
+  it("codes products created before tax codes, keeping their copy", async () => {
+    stripe = fakeStripe({
+      products: everyProductId.map((id) => ({
+        id,
+        tax_code: "txcd_10000000",
+      })),
+      prices: catalogPrices.map(({ lookupKey }) => storedPrice(lookupKey)),
+    });
+
+    const results = await seedCatalog(stripe);
+
+    expect(results.products).toContainEqual({
+      productId: "studio_artemis_ai_assistant",
+      taxCode: "txcd_10105002",
+      outcome: "recoded",
+    });
+    expect(stripe.products.update).toHaveBeenCalledTimes(4);
+    expect(stripe.products.update).toHaveBeenCalledWith(
+      "studio_artemis_ai_assistant",
+      {
+        tax_code: "txcd_10105002",
+      },
+    );
+  });
+
+  it("replaces a price that has no tax behavior, so tax is added on top", async () => {
+    stripe = fakeStripe({
+      products: everyProductId.map(codedProduct),
+      prices: catalogPrices.map(({ lookupKey }) => ({
+        ...storedPrice(lookupKey),
+        tax_behavior: "unspecified",
+      })),
+    });
+
+    const results = await seedCatalog(stripe);
+
+    expect(results.prices.every(({ outcome }) => outcome === "replaced")).toBe(
+      true,
+    );
+    expect(stripe.prices.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tax_behavior: "exclusive",
         transfer_lookup_key: true,
       }),
     );

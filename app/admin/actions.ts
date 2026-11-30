@@ -34,14 +34,14 @@ import {
   subscriptionIdSchema,
   subscriptionRequestIdSchema,
 } from "@/lib/validation/admin";
+import type { z } from "zod";
 import {
   monthlyPlanLinkSchema,
   paymentLinkSchema,
   paymentRequestFormSchema,
   planAmountSchema,
+  type MonthlyPlanLink,
   type ParsedPaymentRequestForm,
-  type CheckoutLinkForm,
-  type CheckoutLinkSchema,
 } from "@/lib/validation/billing";
 
 const invalidRequestMessage = "That request or status isn't valid.";
@@ -143,20 +143,20 @@ export const changeRequestStatus = async (
   return { status: "success" };
 };
 
-type CheckoutLinkRequest = {
+type CheckoutLinkRequest<Schema extends z.ZodType> = {
   // The project request or client account the link bills.
   ownerId: unknown;
   form: unknown;
-  schema: CheckoutLinkSchema;
-  create: (ownerId: string, form: CheckoutLinkForm) => Promise<string>;
+  schema: Schema;
+  create: (ownerId: string, form: z.output<Schema>) => Promise<string>;
 };
 
-const createCheckoutLink = async ({
+const createCheckoutLink = async <Schema extends z.ZodType>({
   ownerId,
   form,
   schema,
   create,
-}: CheckoutLinkRequest): Promise<ActionResult<{ url: string }>> => {
+}: CheckoutLinkRequest<Schema>): Promise<ActionResult<{ url: string }>> => {
   await requireAdmin(routes.admin);
   // Request ids and uids are both document ids.
   const parsedId = documentIdSchema.safeParse(ownerId);
@@ -183,10 +183,10 @@ export const createPaymentLink = async (requestId: unknown, form: unknown) =>
     ownerId: requestId,
     form,
     schema: paymentLinkSchema,
-    create: async (projectRequestId, payment) => {
+    create: async (projectRequestId, { lineItems }) => {
       const { url } = await getBillingService().createRequestPaymentLink({
         projectRequestId,
-        ...payment,
+        lineItems,
       });
       return url;
     },
@@ -325,7 +325,7 @@ type SubscriptionRequestCreation = {
   // The client account or project request the plan bills.
   ownerId: unknown;
   form: unknown;
-  create: (ownerId: string, plan: CheckoutLinkForm) => Promise<void>;
+  create: (ownerId: string, plan: MonthlyPlanLink) => Promise<void>;
 };
 
 // Returns the client's billing page, where the request waits, so the admin

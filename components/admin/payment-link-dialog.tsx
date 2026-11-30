@@ -1,28 +1,169 @@
 "use client";
 
-import { BanknotesIcon, LinkIcon } from "@heroicons/react/24/outline";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  CheckoutLinkDialog,
+  BanknotesIcon,
+  LinkIcon,
+  PlusIcon,
+  QueueListIcon,
+  TrashIcon,
+} from "@heroicons/react/24/outline";
+import type { FormEvent } from "react";
+import { useFieldArray, useForm, type Control } from "react-hook-form";
+import { AdminTextField } from "@/components/admin/admin-text-field";
+import { CheckoutLinkDialog } from "@/components/admin/checkout-link-dialog";
+import {
+  useCreateLink,
   type CreateCheckoutLink,
-} from "@/components/admin/checkout-link-dialog";
-import type { CheckoutLinkFormCopy } from "@/components/admin/checkout-link-form";
-import { paymentLinkSchema } from "@/lib/validation/billing";
+} from "@/components/admin/use-create-link";
+import { Button } from "@/components/ui/button";
+import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
+import { sowPhaseDescriptions } from "@/lib/content/sow-phases";
+import {
+  paymentLinkSchema,
+  type PaymentLineItemInput,
+  type PaymentLink,
+  type PaymentLinkInput,
+} from "@/lib/validation/billing";
+
+export type CreatePaymentLink = CreateCheckoutLink<PaymentLinkInput>;
 
 type PaymentLinkDialogProps = {
   clientName: string;
-  onCreate: CreateCheckoutLink;
+  onCreate: CreatePaymentLink;
   // A client with an account is asked through a payment request instead,
   // so the link becomes the secondary option.
   isSecondary?: boolean;
 };
 
-const paymentLinkForm: CheckoutLinkFormCopy = {
-  schema: paymentLinkSchema,
-  // The terms ask for a 50% deposit up front, the most common request.
-  defaultValues: { amount: "", description: "Project deposit (50%)" },
-  amountLabel: "Amount (USD)",
-  descriptionLabel: "Description",
-  descriptionHint: "Shown to the client on Checkout and their receipt.",
+const blankLine: PaymentLineItemInput = {
+  description: "",
+  amount: "",
+};
+
+// The phases keep their names; the admin fills in each amount (half of each
+// for a 50% deposit, per the terms).
+const sowPhaseInputs: PaymentLineItemInput[] = sowPhaseDescriptions.map(
+  (description) => ({ description, amount: "" }),
+);
+
+const isBlankLine = ({ description, amount }: PaymentLineItemInput) =>
+  !description.trim() && !amount.trim();
+
+type LineItemFieldsProps = {
+  control: Control<PaymentLinkInput, unknown, PaymentLink>;
+  index: number;
+  onRemove?: () => void;
+};
+
+const LineItemFields = ({ control, index, onRemove }: LineItemFieldsProps) => (
+  // The legend must be the fieldset's first child to name the group.
+  <FieldSet className="relative rounded-2xl border border-border p-4">
+    <FieldLegend variant="label" className="float-left">
+      Line {index + 1}
+    </FieldLegend>
+    {onRemove && (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="absolute top-3 right-3"
+        onClick={onRemove}
+        aria-label={`Remove line ${index + 1}`}
+      >
+        <TrashIcon aria-hidden />
+      </Button>
+    )}
+    <AdminTextField
+      control={control}
+      name={`lineItems.${index}.description`}
+      label="Description"
+    />
+    <AdminTextField
+      control={control}
+      name={`lineItems.${index}.amount`}
+      label="Amount (USD, before tax)"
+      inputMode="decimal"
+      placeholder="2,375.00"
+    />
+  </FieldSet>
+);
+
+type PaymentLinkFormProps = {
+  onCreate: CreatePaymentLink;
+  onCreated: (url: string) => void;
+};
+
+const PaymentLinkForm = ({ onCreate, onCreated }: PaymentLinkFormProps) => {
+  const { isPending, formError, createLink } = useCreateLink(
+    onCreate,
+    onCreated,
+  );
+  const form = useForm<PaymentLinkInput, unknown, PaymentLink>({
+    resolver: zodResolver(paymentLinkSchema),
+    defaultValues: { lineItems: [blankLine] },
+  });
+  const lines = useFieldArray({ control: form.control, name: "lineItems" });
+  const listError = form.formState.errors.lineItems?.root?.message;
+
+  // Fills a blank form, but adds to one the admin has started, so nothing
+  // already entered is lost.
+  const addSowPhases = () => {
+    const current = form.getValues("lineItems");
+    if (current.every(isBlankLine)) {
+      lines.replace(sowPhaseInputs);
+      return;
+    }
+    lines.append(sowPhaseInputs);
+  };
+
+  const submit = (event: FormEvent<HTMLFormElement>) =>
+    form.handleSubmit(() => createLink(form.getValues()))(event);
+
+  return (
+    <form noValidate onSubmit={submit}>
+      <FieldGroup>
+        <p className="text-sm text-muted-foreground">
+          Bill each service on its own line, such as each phase of the SOW.
+        </p>
+        <Button type="button" variant="outline" onClick={addSowPhases}>
+          <QueueListIcon aria-hidden />
+          Use SOW phases
+        </Button>
+        {lines.fields.map((line, index) => (
+          <LineItemFields
+            key={line.id}
+            control={form.control}
+            index={index}
+            onRemove={
+              lines.fields.length > 1 ? () => lines.remove(index) : undefined
+            }
+          />
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => lines.append(blankLine)}
+        >
+          <PlusIcon aria-hidden />
+          Add line
+        </Button>
+        {listError && (
+          <p role="alert" className="text-sm text-destructive">
+            {listError}
+          </p>
+        )}
+        {formError && (
+          <p role="alert" className="text-sm text-destructive">
+            {formError}
+          </p>
+        )}
+        <Button type="submit" disabled={isPending}>
+          {isPending ? "Creating link…" : "Create link"}
+        </Button>
+      </FieldGroup>
+    </form>
+  );
 };
 
 export const PaymentLinkDialog = ({
@@ -35,8 +176,10 @@ export const PaymentLinkDialog = ({
     triggerIcon={isSecondary ? LinkIcon : BanknotesIcon}
     triggerVariant={isSecondary ? "outline" : "default"}
     title="Request a payment"
-    description={`Creates a Stripe Checkout link for ${clientName}. Send it to them yourself; it expires after 24 hours.`}
-    form={paymentLinkForm}
-    onCreate={onCreate}
-  />
+    description={`Creates a Stripe Checkout link for ${clientName}, itemized line by line. Send it to them yourself; it expires after 24 hours.`}
+  >
+    {(onCreated) => (
+      <PaymentLinkForm onCreate={onCreate} onCreated={onCreated} />
+    )}
+  </CheckoutLinkDialog>
 );

@@ -122,7 +122,19 @@ test.describe("an admin", () => {
     );
 
     await page.getByRole("button", { name: "Request payment" }).click();
-    await page.getByLabel("Amount (USD)").fill("2,375");
+    await page.getByRole("button", { name: "Use SOW phases" }).click();
+    const depositLines = [
+      { number: 1, amount: "875" },
+      { number: 2, amount: "1,000" },
+      { number: 3, amount: "300" },
+      { number: 4, amount: "200" },
+    ];
+    for (const { number, amount } of depositLines) {
+      await page
+        .getByRole("group", { name: `Line ${number}` })
+        .getByLabel("Amount (USD, before tax)")
+        .fill(amount);
+    }
     await page.getByRole("button", { name: "Create link" }).click();
 
     const link = page.getByLabel("Checkout link");
@@ -133,7 +145,9 @@ test.describe("an admin", () => {
     await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();
 
-    const payment = page.getByRole("row", { name: /Project deposit \(50%\)/ });
+    const payment = page.getByRole("row", {
+      name: /Discovery & UI\/UX Design \+ Custom Engineering/,
+    });
     await expect(payment).toContainText("$2,375");
     await expect(payment).toContainText("Awaiting payment");
 

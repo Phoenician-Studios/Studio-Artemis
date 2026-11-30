@@ -91,7 +91,12 @@ export const createStripeWebhookService = ({
   // so a request settles even if an earlier attempt failed after that write.
   // A request deleted since is no reason to refuse the money.
   const settlePaymentRequest = async (
-    { paymentRequestId, status, checkoutSessionId }: PaymentEvent["payment"],
+    {
+      paymentRequestId,
+      status,
+      checkoutSessionId,
+      amount,
+    }: PaymentEvent["payment"],
     eventAt: Date,
   ) => {
     if (!paymentRequestId || !checkoutSessionId) return;
@@ -99,6 +104,7 @@ export const createStripeWebhookService = ({
       paymentRequestAfterPayment(stored, {
         status,
         checkoutSessionId,
+        amount,
         at: eventAt,
       }),
     );

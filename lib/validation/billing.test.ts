@@ -1,14 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
+  monthlyPlanLinkSchema,
   paymentLinkSchema,
   paymentRequestFormSchema,
   previewTotalCents,
 } from "@/lib/validation/billing";
 
-const parse = (amount: string, description = "Project deposit (50%)") =>
-  paymentLinkSchema.safeParse({ amount, description });
+const line = (amount: string, description = "Discovery & UI/UX Design") => ({
+  description,
+  amount,
+});
 
-describe("paymentLinkSchema", () => {
+const parse = (amount: string, description?: string) =>
+  paymentLinkSchema.safeParse({ lineItems: [line(amount, description)] });
+
+const firstMessage = (lineItems: ReturnType<typeof line>[]) =>
+  paymentLinkSchema.safeParse({ lineItems }).error?.issues[0]?.message;
+
+describe("paymentLinkSchema amounts", () => {
   it.each([
     ["2375", 237500],
     ["2,375.50", 237550],
@@ -17,7 +26,7 @@ describe("paymentLinkSchema", () => {
     ["100,000", 10000000],
     ["19.9", 1990],
   ])("reads %s dollars as %i cents", (amount, cents) => {
-    expect(parse(amount).data?.amount).toBe(cents);
+    expect(parse(amount).data?.lineItems[0]?.amount).toBe(cents);
   });
 
   it.each([
@@ -43,11 +52,87 @@ describe("paymentLinkSchema", () => {
     expect(parse("999999.99").success).toBe(true);
   });
 
-  it("trims the description and requires one", () => {
-    expect(parse("100", "  Final invoice  ").data?.description).toBe(
-      "Final invoice",
+  it("caps the total across lines, not just each line", () => {
+    expect(firstMessage([line("600000"), line("600000")])).toMatch(
+      /\$999,999\.99/,
     );
+  });
+});
+
+describe("paymentLinkSchema line items", () => {
+  it("trims the description and requires one", () => {
+    expect(parse("100", "  Final invoice  ").data?.lineItems[0]).toEqual({
+      description: "Final invoice",
+      amount: 10000,
+    });
     expect(parse("100", "   ").success).toBe(false);
+  });
+
+  it("keeps each SOW phase as its own line", () => {
+    const parsed = paymentLinkSchema.parse({
+      lineItems: [
+        line("1000", "Discovery & UI/UX Design"),
+        line("4000", "Custom Engineering & Programming"),
+      ],
+    });
+    expect(parsed.lineItems).toEqual([
+      { description: "Discovery & UI/UX Design", amount: 100000 },
+      { description: "Custom Engineering & Programming", amount: 400000 },
+    ]);
+  });
+
+  it("needs at least one line and at most eight", () => {
+    expect(paymentLinkSchema.safeParse({ lineItems: [] }).success).toBe(false);
+    expect(
+      paymentLinkSchema.safeParse({
+        lineItems: Array.from({ length: 9 }, () => line("100")),
+      }).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    "Mobile app source code",
+    "Theme zip",
+    "iOS binary",
+    "Downloadable template",
+    "Software license",
+  ])("keeps a handover (%s) out of a service line", (description) => {
+    expect(firstMessage([line("100", description)])).toMatch(
+      /handover of code or files/,
+    );
+  });
+
+  it("refuses a service line billed as a software product", () => {
+    expect(firstMessage([line("10000", "Mobile app software")])).toMatch(
+      /describe the service/i,
+    );
+  });
+
+  it("points the error at the line that caused it", () => {
+    const result = paymentLinkSchema.safeParse({
+      lineItems: [line("100"), line("100", "Theme zip")],
+    });
+    expect(result.error?.issues[0]?.path).toEqual([
+      "lineItems",
+      1,
+      "description",
+    ]);
+  });
+});
+
+describe("monthlyPlanLinkSchema", () => {
+  const plan = (description: string) =>
+    monthlyPlanLinkSchema.safeParse({ description, amount: "80" });
+
+  it("bills a recurring service", () => {
+    expect(plan("Website care").data).toEqual({
+      description: "Website care",
+      amount: 8000,
+    });
+  });
+
+  it("keeps a downloadable upgrade out of a care plan", () => {
+    expect(plan("Care plan with downloadable upgrades").success).toBe(false);
   });
 });
 
@@ -69,7 +154,10 @@ describe("paymentRequestFormSchema", () => {
     ).toEqual({
       items: [
         { description: "Homepage design", amount: 120000 },
-        { description: "Booking integration", amount: 80050 },
+        {
+          description: "Booking integration",
+          amount: 80050,
+        },
       ],
       note: "Due before kickoff.",
     });
@@ -105,6 +193,17 @@ describe("paymentRequestFormSchema", () => {
         note: "",
       }).success,
     ).toBe(false);
+  });
+
+  it("keeps a code handover off a service line", () => {
+    const result = paymentRequestFormSchema.safeParse({
+      items: [item("App build and source code", "5000")],
+      note: "",
+    });
+    expect(result.error?.issues[0]?.path).toEqual(["items", 0, "description"]);
+    expect(result.error?.issues[0]?.message).toMatch(
+      /handover of code or files/,
+    );
   });
 
   it("refuses a total above what Checkout can charge", () => {

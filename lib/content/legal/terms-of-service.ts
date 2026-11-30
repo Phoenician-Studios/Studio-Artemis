@@ -7,7 +7,7 @@ export const termsOfService: LegalDocument = {
   description:
     "The terms that govern your use of studioartemis.io and the design, development and AI assistant services provided by Studio Artemis LLC.",
   path: routes.terms,
-  effectiveDate: "2026-11-02",
+  effectiveDate: "2026-11-30",
   intro: [
     {
       kind: "paragraph",
@@ -46,10 +46,13 @@ export const termsOfService: LegalDocument = {
               text: "Invoices are due within 15 days. Late balances may pause work and accrue a late fee of 1.5% per month or the maximum allowed by law, whichever is lower.",
             },
             {
-              text: "Monthly plans (care plans and AI assistants) bill in advance and renew automatically until cancelled with 30 days' notice.",
+              text: "Monthly plans (care plans and AI assistants) bill in advance and renew automatically until cancelled with 30 days' notice. Care plans are optional: you never need one to own or use your deliverables.",
             },
             {
               text: "Pay-monthly websites need no deposit. They bill monthly in advance for a minimum term of 12 months. If you cancel before the 12th payment, you can pay the remaining months to keep the site; otherwise we take the site offline and it remains ours.",
+            },
+            {
+              text: "Prices exclude sales tax. Proposals, SOWs and invoices list each service, such as design, engineering, integration, deployment, hosting, care and AI assistant service, as a separate line. Hosting, care plans and AI assistants are managed services we run for you; no software is sold or transferred with them. If you ask us to hand over source code, app files or a template for you to host yourself, that transfer is billed as its own line, with Alabama state and local sales tax where the law requires it.",
             },
           ],
         },

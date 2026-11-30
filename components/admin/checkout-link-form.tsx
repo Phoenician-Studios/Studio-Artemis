@@ -1,24 +1,26 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState, useTransition, type FormEvent } from "react";
+import type { FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { AdminTextField } from "@/components/admin/admin-text-field";
-import { useMountedRef } from "@/components/admin/use-mounted-ref";
+import {
+  useCreateLink,
+  type CreateCheckoutLink,
+} from "@/components/admin/use-create-link";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
-import type { ActionResult } from "@/lib/types/action-result";
 import type {
-  CheckoutLinkSchema,
-  PaymentLink,
-  PaymentLinkInput,
+  MonthlyPlanLink,
+  MonthlyPlanLinkInput,
+  monthlyPlanLinkSchema,
 } from "@/lib/validation/billing";
 
-// The labels and starting values that make the form a deposit request or a
-// monthly plan; the fields are the same.
+// The labels and starting values of a monthly plan form: an amount and the
+// plan's name.
 export type CheckoutLinkFormCopy = {
-  schema: CheckoutLinkSchema;
-  defaultValues: PaymentLinkInput;
+  schema: typeof monthlyPlanLinkSchema;
+  defaultValues: MonthlyPlanLinkInput;
   amountLabel: string;
   amountHint?: string;
   descriptionLabel: string;
@@ -31,7 +33,7 @@ const createLinkLabel = { idle: "Create link", pending: "Creating link…" };
 
 type CheckoutLinkFormProps = {
   copy: CheckoutLinkFormCopy;
-  onCreate: (form: PaymentLinkInput) => Promise<ActionResult<{ url: string }>>;
+  onCreate: CreateCheckoutLink<MonthlyPlanLinkInput>;
   onCreated: (url: string) => void;
 };
 
@@ -40,32 +42,18 @@ export const CheckoutLinkForm = ({
   onCreate,
   onCreated,
 }: CheckoutLinkFormProps) => {
-  const [isPending, startTransition] = useTransition();
-  const [formError, setFormError] = useState<string>();
-  const isMounted = useMountedRef();
+  const { isPending, formError, createLink } = useCreateLink(
+    onCreate,
+    onCreated,
+  );
   const submitLabel = copy.submitLabel ?? createLinkLabel;
-  const form = useForm<PaymentLinkInput, unknown, PaymentLink>({
+  const form = useForm<MonthlyPlanLinkInput, unknown, MonthlyPlanLink>({
     resolver: zodResolver(copy.schema),
     defaultValues: copy.defaultValues,
   });
 
-  // The server parses the raw input with the same schema, so it gets the
-  // values as typed rather than the client's parsed cents.
-  const createLink = () => {
-    setFormError(undefined);
-    startTransition(async () => {
-      const result = await onCreate(form.getValues());
-      if (!isMounted.current) return;
-      if (result.status === "error") {
-        setFormError(result.message);
-        return;
-      }
-      onCreated(result.url);
-    });
-  };
-
   const submit = (event: FormEvent<HTMLFormElement>) =>
-    form.handleSubmit(createLink)(event);
+    form.handleSubmit(() => createLink(form.getValues()))(event);
 
   return (
     <form noValidate onSubmit={submit}>

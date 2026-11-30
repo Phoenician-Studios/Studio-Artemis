@@ -133,7 +133,18 @@ describe("changeRequestStatus", () => {
 });
 
 describe("createPaymentLink", () => {
-  const form = { amount: "2,375", description: "Project deposit (50%)" };
+  const form = {
+    lineItems: [
+      {
+        description: "Discovery & UI/UX Design",
+        amount: "875",
+      },
+      {
+        description: "Custom Engineering & Programming",
+        amount: "1,500",
+      },
+    ],
+  };
 
   it("creates a Checkout link for the request and returns its URL", async () => {
     billing.createRequestPaymentLink.mockResolvedValue({
@@ -147,8 +158,16 @@ describe("createPaymentLink", () => {
     });
     expect(billing.createRequestPaymentLink).toHaveBeenCalledWith({
       projectRequestId: "request-1",
-      amount: 237500,
-      description: "Project deposit (50%)",
+      lineItems: [
+        {
+          description: "Discovery & UI/UX Design",
+          amount: 87500,
+        },
+        {
+          description: "Custom Engineering & Programming",
+          amount: 150000,
+        },
+      ],
     });
     expect(refresh).toHaveBeenCalled();
   });
@@ -161,8 +180,11 @@ describe("createPaymentLink", () => {
   });
 
   it("returns the first validation problem", async () => {
+    const [first, second] = form.lineItems;
     expect(
-      await createPaymentLink("request-1", { ...form, amount: "0.10" }),
+      await createPaymentLink("request-1", {
+        lineItems: [first, { ...second, amount: "0.10" }],
+      }),
     ).toEqual({ status: "error", message: expect.stringMatching(/\$0\.50/) });
     expect(billing.createRequestPaymentLink).not.toHaveBeenCalled();
   });
@@ -204,7 +226,10 @@ describe("createPaymentLink", () => {
 });
 
 describe("createMonthlyPlanLink", () => {
-  const form = { amount: "80", description: "Website care" };
+  const form = {
+    amount: "80",
+    description: "Website care",
+  };
 
   it("creates a monthly plan Checkout for the request at the admin's price", async () => {
     billing.createRequestMonthlyPlanLink.mockResolvedValue({
@@ -423,7 +448,10 @@ describe("createClientPaymentRequest", () => {
   const form = {
     items: [
       { description: "Homepage design", amount: "1,200" },
-      { description: "Booking integration", amount: "800" },
+      {
+        description: "Booking integration",
+        amount: "800",
+      },
     ],
     note: " Due before kickoff. ",
   };
@@ -441,7 +469,10 @@ describe("createClientPaymentRequest", () => {
       uid: "ada-uid",
       items: [
         { description: "Homepage design", amount: 120000 },
-        { description: "Booking integration", amount: 80000 },
+        {
+          description: "Booking integration",
+          amount: 80000,
+        },
       ],
       note: "Due before kickoff.",
     });

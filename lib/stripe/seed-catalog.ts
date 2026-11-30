@@ -8,18 +8,32 @@ import {
   type CatalogProduct,
 } from "@/lib/stripe/catalog";
 
+// Exclusive: tax, where it applies, is added on top of the listed price.
+// Stripe can't change a price's tax behavior later, so it is set up front.
+const catalogTaxBehavior = "exclusive";
+
 // What the seed reads back from Stripe, kept structural so tests can fake it.
 type StoredPrice = {
   unit_amount: number | null;
   currency: string;
   recurring: { interval: string } | null;
   product: string | { id: string };
+  tax_behavior: string | null;
+};
+
+type StoredProduct = {
+  id: string;
+  tax_code?: string | { id: string } | null;
 };
 
 export type SeedStripeApi = {
   products: {
-    list: (params: { ids: string[] }) => Promise<{ data: { id: string }[] }>;
+    list: (params: { ids: string[] }) => Promise<{ data: StoredProduct[] }>;
     create: (params: Stripe.ProductCreateParams) => Promise<unknown>;
+    update: (
+      id: string,
+      params: Stripe.ProductUpdateParams,
+    ) => Promise<unknown>;
   };
   prices: {
     list: (params: {
@@ -33,6 +47,19 @@ export type SeedStripeApi = {
 export type SeedOutcome = "created" | "unchanged" | "replaced";
 
 export type SeedResult = { lookupKey: string; outcome: SeedOutcome };
+
+export type ProductSeedOutcome = "created" | "unchanged" | "recoded";
+
+export type ProductSeedResult = {
+  productId: string;
+  taxCode: string;
+  outcome: ProductSeedOutcome;
+};
+
+export type CatalogSeedResult = {
+  products: ProductSeedResult[];
+  prices: SeedResult[];
+};
 
 export type SeedMode = "test" | "live";
 
@@ -50,31 +77,53 @@ export const assertSeedKey = (
   }
 };
 
+const idOf = (value: string | { id: string }) =>
+  typeof value === "string" ? value : value.id;
+
+const isCoded = (stored: StoredProduct, { taxCode }: CatalogProduct) =>
+  stored.tax_code != null && idOf(stored.tax_code) === taxCode;
+
+// Products made before tax codes existed fall back to the account's preset
+// code, so a re-run codes them in place. Name and description stay as the
+// owner may have edited them in the dashboard.
 const ensureProduct = async (
   stripe: SeedStripeApi,
   product: CatalogProduct,
-) => {
-  const { data: existing } = await stripe.products.list({ ids: [product.id] });
-  if (existing.length > 0) return;
-
-  await stripe.products.create({
-    id: product.id,
-    name: product.name,
-    description: product.description,
+): Promise<ProductSeedResult> => {
+  const taxFields = { tax_code: product.taxCode };
+  const result = (outcome: ProductSeedOutcome): ProductSeedResult => ({
+    productId: product.id,
+    taxCode: taxFields.tax_code,
+    outcome,
   });
-};
 
-const productIdOf = (product: StoredPrice["product"]) =>
-  typeof product === "string" ? product : product.id;
+  const { data: existing } = await stripe.products.list({ ids: [product.id] });
+  const [stored] = existing;
+  if (!stored) {
+    await stripe.products.create({
+      id: product.id,
+      name: product.name,
+      description: product.description,
+      ...taxFields,
+    });
+    return result("created");
+  }
+  if (isCoded(stored, product)) return result("unchanged");
+
+  await stripe.products.update(product.id, taxFields);
+  return result("recoded");
+};
 
 const matchesCatalog = (stored: StoredPrice, price: CatalogPrice) =>
   stored.unit_amount === price.unitAmount &&
   stored.currency === billingCurrency &&
   stored.recurring?.interval === price.interval &&
-  productIdOf(stored.product) === price.product.id;
+  stored.tax_behavior === catalogTaxBehavior &&
+  idOf(stored.product) === price.product.id;
 
-// Prices are immutable in Stripe, so a changed amount gets a new price that
-// takes over the lookup key; existing subscriptions keep the old one.
+// Prices are immutable in Stripe, so a changed amount or tax behavior gets a
+// new price that takes over the lookup key; existing subscriptions keep the
+// old one.
 const ensurePrice = async (
   stripe: SeedStripeApi,
   price: CatalogPrice,
@@ -94,6 +143,7 @@ const ensurePrice = async (
     unit_amount: price.unitAmount,
     lookup_key: price.lookupKey,
     recurring: { interval: price.interval },
+    tax_behavior: catalogTaxBehavior,
     ...(current && { transfer_lookup_key: true }),
   });
   return {
@@ -105,14 +155,15 @@ const ensurePrice = async (
 // Safe to re-run: products are found by their fixed ids, prices by lookup key.
 export const seedCatalog = async (
   stripe: SeedStripeApi,
-): Promise<SeedResult[]> => {
+): Promise<CatalogSeedResult> => {
+  const products: ProductSeedResult[] = [];
   for (const { product } of Object.values(catalogPlans)) {
-    await ensureProduct(stripe, product);
+    products.push(await ensureProduct(stripe, product));
   }
 
-  const results: SeedResult[] = [];
+  const prices: SeedResult[] = [];
   for (const price of catalogPrices) {
-    results.push(await ensurePrice(stripe, price));
+    prices.push(await ensurePrice(stripe, price));
   }
-  return results;
+  return { products, prices };
 };

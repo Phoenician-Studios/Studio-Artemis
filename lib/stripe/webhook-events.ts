@@ -1,5 +1,9 @@
 import type Stripe from "stripe";
-import { billingCurrency, planForLookupKey } from "@/lib/stripe/catalog";
+import {
+  billingCurrency,
+  planForLookupKey,
+  planForProductId,
+} from "@/lib/stripe/catalog";
 import type { Payment, PaymentStatus, Subscription } from "@/lib/types/models";
 import {
   customPlanId,
@@ -70,7 +74,11 @@ export type SubscriptionFields = Pick<
   items: {
     data: {
       current_period_end: number;
-      price: { lookup_key: string | null; unit_amount: number | null };
+      price: {
+        lookup_key: string | null;
+        unit_amount: number | null;
+        product: string | { id: string };
+      };
     }[];
   };
 };
@@ -157,18 +165,24 @@ export const billingEventFromInvoice = (
   };
 };
 
-const findLookupKeyMatch = (subscription: SubscriptionFields) =>
+type SubscriptionItem = SubscriptionFields["items"]["data"][number];
+
+const catalogPlanOf = ({ price }: SubscriptionItem) =>
+  planForLookupKey(price.lookup_key) ?? planForProductId(idOf(price.product));
+
+const findCatalogItem = (subscription: SubscriptionFields) =>
   subscription.items.data
-    .map((item) => ({ item, plan: planForLookupKey(item.price.lookup_key) }))
+    .map((item) => ({ item, plan: catalogPlanOf(item) }))
     .find(({ plan }) => plan !== undefined);
 
-// The current price's lookup key wins, so a plan change made in the Customer
-// Portal is recorded. Checkout's metadata covers a price whose lookup key the
-// seed has since moved to a newer price.
+// The current price's lookup key, or else its catalog product, wins, so a
+// plan change made in the Customer Portal is recorded even after the seed
+// moved the lookup key to a replacement price. Checkout's metadata covers
+// custom plans, whose products aren't in the catalog.
 const findPlanItem = (subscription: SubscriptionFields) => {
-  const lookupKeyMatch = findLookupKeyMatch(subscription);
-  if (lookupKeyMatch?.plan) {
-    return { plan: lookupKeyMatch.plan, item: lookupKeyMatch.item };
+  const catalogItem = findCatalogItem(subscription);
+  if (catalogItem?.plan) {
+    return { plan: catalogItem.plan, item: catalogItem.item };
   }
 
   const plan = toSubscriptionPlan(subscription.metadata.plan);

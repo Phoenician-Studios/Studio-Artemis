@@ -8,6 +8,7 @@ import {
   CheckoutAlreadyCompletedError,
   WebhookSignatureError,
 } from "@/lib/stripe/errors";
+import { serviceLineProductData } from "@/lib/stripe/tax-codes";
 import {
   billingEventFromStripeEvent,
   billingEventFromSubscription,
@@ -65,14 +66,21 @@ type NewRequestCustomer = {
   name: string;
 };
 
+// One separately stated service or deliverable on a Checkout.
+export type CheckoutLineItem = {
+  description: string;
+  // Smallest currency unit (cents), before tax.
+  amount: number;
+};
+
 type PaymentCheckout = ReturnUrls & {
   customerId: string;
   // Null when the client has no account yet.
   uid: string | null;
   projectRequestId?: string;
+  // The lines in one sentence, for the payment record and the dashboard.
   description: string;
-  // Smallest currency unit (cents).
-  amount: number;
+  lineItems: readonly CheckoutLineItem[];
 };
 
 type PaymentRequestCheckout = {
@@ -229,6 +237,22 @@ const toEmbeddedCheckout = ({
   return { id, clientSecret };
 };
 
+// Exclusive: tax, where it applies, is added on top of the admin's amount.
+const inlineTaxBehavior = "exclusive";
+
+const toCheckoutPriceLine = ({
+  description,
+  amount,
+}: CheckoutLineItem): Stripe.Checkout.SessionCreateParams.LineItem => ({
+  quantity: 1,
+  price_data: {
+    currency: billingCurrency,
+    unit_amount: amount,
+    tax_behavior: inlineTaxBehavior,
+    product_data: serviceLineProductData(description),
+  },
+});
+
 // Hosted sessions from before the switch to embedded can't be mounted.
 const isMountable = (session: Stripe.Checkout.Session) =>
   session.ui_mode === "embedded_page" && Boolean(session.client_secret);
@@ -246,6 +270,18 @@ export const createStripeGateway = ({
   now,
   automaticTax,
 }: StripeGatewayDependencies) => {
+  // Checkout collects the billing address Stripe Tax needs and saves it on
+  // the customer, so renewals are taxed the same way.
+  const taxParams: Pick<
+    Stripe.Checkout.SessionCreateParams,
+    "automatic_tax" | "customer_update"
+  > = automaticTax
+    ? {
+        automatic_tax: { enabled: true },
+        customer_update: { address: "auto", name: "auto" },
+      }
+    : {};
+
   const findPriceIds = async (lookupKeys: string[]): Promise<string[]> => {
     const { data: prices } = await stripe.prices.list({
       lookup_keys: lookupKeys,
@@ -333,6 +369,7 @@ export const createStripeGateway = ({
         line_items: priceIds.map((price) => ({ price, quantity: 1 })),
         metadata,
         subscription_data: { metadata },
+        ...taxParams,
         return_url: returnUrl,
         expires_at: checkoutWindow.expiresAt,
       },
@@ -424,16 +461,10 @@ export const createStripeGateway = ({
         ui_mode: "embedded_page",
         customer: customerId,
         client_reference_id: uid,
-        line_items: items.map((item) => ({
-          quantity: 1,
-          price_data: {
-            currency: billingCurrency,
-            unit_amount: item.amount,
-            product_data: { name: item.description },
-          },
-        })),
+        line_items: items.map(toCheckoutPriceLine),
         metadata: { ...owner, description },
         payment_intent_data: { description, metadata: owner },
+        ...taxParams,
         return_url: returnUrl,
       },
       {
@@ -448,7 +479,7 @@ export const createStripeGateway = ({
     uid,
     projectRequestId,
     description,
-    amount,
+    lineItems,
     successUrl,
     cancelUrl,
   }: PaymentCheckout): Promise<CheckoutLink> => {
@@ -461,35 +492,15 @@ export const createStripeGateway = ({
       mode: "payment",
       customer: customerId,
       ...(uid && { client_reference_id: uid }),
-      line_items: [
-        {
-          quantity: 1,
-          price_data: {
-            currency: billingCurrency,
-            unit_amount: amount,
-            product_data: { name: description },
-          },
-        },
-      ],
+      line_items: lineItems.map(toCheckoutPriceLine),
       metadata: { ...owner, description },
       payment_intent_data: { description, metadata: owner },
+      ...taxParams,
       success_url: successUrl,
       cancel_url: cancelUrl,
     });
     return toCheckoutLink(session);
   };
-
-  // Checkout collects the billing address Stripe Tax needs and saves it on
-  // the customer, so renewals are taxed the same way.
-  const taxParams: Pick<
-    Stripe.Checkout.SessionCreateParams,
-    "automatic_tax" | "customer_update"
-  > = automaticTax
-    ? {
-        automatic_tax: { enabled: true },
-        customer_update: { address: "auto", name: "auto" },
-      }
-    : {};
 
   // The price is created inline on the subscription, so each client can pay
   // a different amount without adding to the catalog. Checkout saves the
@@ -504,8 +515,8 @@ export const createStripeGateway = ({
         currency: billingCurrency,
         unit_amount: monthlyAmount,
         recurring: { interval: "month" },
-        tax_behavior: "exclusive",
-        product_data: { name: planName },
+        tax_behavior: inlineTaxBehavior,
+        product_data: serviceLineProductData(planName),
       },
     },
   ];
@@ -634,7 +645,7 @@ export const createStripeGateway = ({
               product: productId,
               unit_amount: monthlyAmount,
               recurring: { interval: "month" },
-              tax_behavior: "exclusive",
+              tax_behavior: inlineTaxBehavior,
             },
           },
         ],

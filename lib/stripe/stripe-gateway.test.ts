@@ -262,6 +262,20 @@ describe("createSubscriptionCheckout", () => {
     });
   });
 
+  it("adds tax with Stripe Tax when it is turned on", async () => {
+    gateway = createGateway(true);
+
+    await gateway.createSubscriptionCheckout(planCheckout);
+
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        automatic_tax: { enabled: true },
+        customer_update: { address: "auto", name: "auto" },
+      }),
+      expect.anything(),
+    );
+  });
+
   it("explains how to fix a catalog that was never seeded", async () => {
     stripe.prices.list.mockResolvedValue({ data: [] });
 
@@ -271,6 +285,18 @@ describe("createSubscriptionCheckout", () => {
   });
 });
 
+const designLine = {
+  description: "Discovery & UI/UX Design (50% deposit)",
+  amount: 150000,
+} as const;
+
+const engineeringLine = {
+  description: "Custom Engineering & Programming (50% deposit)",
+  amount: 325000,
+} as const;
+
+const depositSummary =
+  "Discovery & UI/UX Design (50% deposit) + Custom Engineering & Programming (50% deposit)";
 describe("createPaymentRequestCheckout", () => {
   const requestCheckout = {
     customerId: "cus_1",
@@ -280,10 +306,13 @@ describe("createPaymentRequestCheckout", () => {
     description: "Homepage design and 1 more service",
     items: [
       { description: "Homepage design", amount: 120000 },
-      { description: "Booking integration", amount: 80000 },
+      {
+        description: "Booking integration",
+        amount: 80000,
+      },
     ],
     returnUrl: "https://studio.test/portal/payments/pr_1?checkout=success",
-  };
+  } as const;
 
   const session = (overrides: Record<string, unknown>) => ({
     id: "cs_listed",
@@ -294,7 +323,7 @@ describe("createPaymentRequestCheckout", () => {
     ...overrides,
   });
 
-  it("starts an embedded Checkout with one line per service", async () => {
+  it("starts an embedded Checkout with one coded line per service", async () => {
     const checkout =
       await gateway.createPaymentRequestCheckout(requestCheckout);
 
@@ -302,7 +331,10 @@ describe("createPaymentRequestCheckout", () => {
       id: "cs_test_1",
       clientSecret: "cs_test_1_secret",
     });
-    const owner = { uid: "client-uid", paymentRequestId: "pr_1" };
+    const owner = {
+      uid: "client-uid",
+      paymentRequestId: "pr_1",
+    };
     expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
       {
         mode: "payment",
@@ -315,7 +347,11 @@ describe("createPaymentRequestCheckout", () => {
             price_data: {
               currency: "usd",
               unit_amount: 120000,
-              product_data: { name: "Homepage design" },
+              tax_behavior: "exclusive",
+              product_data: {
+                name: "Homepage design",
+                tax_code: "txcd_20030000",
+              },
             },
           },
           {
@@ -323,7 +359,11 @@ describe("createPaymentRequestCheckout", () => {
             price_data: {
               currency: "usd",
               unit_amount: 80000,
-              product_data: { name: "Booking integration" },
+              tax_behavior: "exclusive",
+              product_data: {
+                name: "Booking integration",
+                tax_code: "txcd_20030000",
+              },
             },
           },
         ],
@@ -336,6 +376,16 @@ describe("createPaymentRequestCheckout", () => {
       },
       { idempotencyKey: "payment-request-checkout-pr_1-1" },
     );
+  });
+
+  it("adds tax with Stripe Tax when it is turned on", async () => {
+    gateway = createGateway(true);
+
+    await gateway.createPaymentRequestCheckout(requestCheckout);
+
+    const [params] = stripe.checkout.sessions.create.mock.calls[0] ?? [];
+    expect(params?.automatic_tax).toEqual({ enabled: true });
+    expect(params?.customer_update).toEqual({ address: "auto", name: "auto" });
   });
 
   it("reuses the open Checkout for the same request, so two tabs can't pay twice", async () => {
@@ -456,7 +506,7 @@ describe("createSubscriptionRequestCheckout", () => {
               unit_amount: 4900,
               recurring: { interval: "month" },
               tax_behavior: "exclusive",
-              product_data: { name: "Website care" },
+              product_data: { name: "Website care", tax_code: "txcd_20030000" },
             },
           },
         ],
@@ -585,12 +635,12 @@ describe("createSubscriptionRequestCheckout", () => {
 });
 
 describe("createPaymentCheckout", () => {
-  it("charges the given amount once, labelled with the description", async () => {
+  it("bills each service as its own coded line, never one lump sum", async () => {
     await gateway.createPaymentCheckout({
       customerId: "cus_1",
       uid: "client-uid",
-      description: "Project deposit (50%)",
-      amount: 475000,
+      description: depositSummary,
+      lineItems: [designLine, engineeringLine],
       ...urls,
     });
 
@@ -603,14 +653,33 @@ describe("createPaymentCheckout", () => {
           quantity: 1,
           price_data: {
             currency: "usd",
-            unit_amount: 475000,
-            product_data: { name: "Project deposit (50%)" },
+            unit_amount: 150000,
+            tax_behavior: "exclusive",
+            product_data: {
+              name: "Discovery & UI/UX Design (50% deposit)",
+              tax_code: "txcd_20030000",
+            },
+          },
+        },
+        {
+          quantity: 1,
+          price_data: {
+            currency: "usd",
+            unit_amount: 325000,
+            tax_behavior: "exclusive",
+            product_data: {
+              name: "Custom Engineering & Programming (50% deposit)",
+              tax_code: "txcd_20030000",
+            },
           },
         },
       ],
-      metadata: { uid: "client-uid", description: "Project deposit (50%)" },
+      metadata: {
+        uid: "client-uid",
+        description: depositSummary,
+      },
       payment_intent_data: {
-        description: "Project deposit (50%)",
+        description: depositSummary,
         metadata: { uid: "client-uid" },
       },
       success_url: urls.successUrl,
@@ -645,8 +714,8 @@ describe("createPaymentCheckout for a project request", () => {
       customerId: "cus_1",
       uid: null,
       projectRequestId: "request-1",
-      description: "Project deposit (50%)",
-      amount: 237500,
+      description: designLine.description,
+      lineItems: [designLine],
       ...urls,
     });
 
@@ -654,10 +723,10 @@ describe("createPaymentCheckout for a project request", () => {
       expect.objectContaining({
         metadata: {
           projectRequestId: "request-1",
-          description: "Project deposit (50%)",
+          description: designLine.description,
         },
         payment_intent_data: {
-          description: "Project deposit (50%)",
+          description: designLine.description,
           metadata: { projectRequestId: "request-1" },
         },
       }),
@@ -676,7 +745,7 @@ describe("createMonthlyPlanCheckout", () => {
     planName: "Website care",
     monthlyAmount: 8000,
     ...urls,
-  };
+  } as const;
 
   it("bills the admin's amount monthly, before tax, with its own product", async () => {
     const link = await gateway.createMonthlyPlanCheckout(monthlyPlan);
@@ -703,7 +772,10 @@ describe("createMonthlyPlanCheckout", () => {
             unit_amount: 8000,
             recurring: { interval: "month" },
             tax_behavior: "exclusive",
-            product_data: { name: "Website care" },
+            product_data: {
+              name: "Website care",
+              tax_code: "txcd_20030000",
+            },
           },
         },
       ],
@@ -837,6 +909,7 @@ describe("listCustomPlanEvents", () => {
           price: {
             lookup_key: plan === "custom" ? null : plan,
             unit_amount: 8000,
+            product: "prod_website_care",
           },
         },
       ],

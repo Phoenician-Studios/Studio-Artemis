@@ -1,4 +1,5 @@
 import type { CatalogPlanId, SubscriptionPlan } from "@/lib/types/models";
+import { aiAssistantTaxCode, hostingTaxCode } from "@/lib/stripe/tax-codes";
 import {
   catalogPlanIds,
   customPlanId,
@@ -14,6 +15,9 @@ export type CatalogProduct = {
   id: string;
   name: string;
   description: string;
+  // Stripe tax code. Every catalog plan is a service the studio runs;
+  // nothing in the catalog transfers software.
+  taxCode: string;
 };
 
 export type CatalogPlan = {
@@ -37,7 +41,8 @@ export const catalogPlans: Record<CatalogPlanId, CatalogPlan> = {
     product: {
       id: "studio_artemis_care_essential",
       name: "Care Essential",
-      description: "Hosting, updates and backups.",
+      description: "Managed hosting on our servers, with updates and backups.",
+      taxCode: hostingTaxCode,
     },
     monthlyAmount: 2900,
   },
@@ -46,6 +51,9 @@ export const catalogPlans: Record<CatalogPlanId, CatalogPlan> = {
       id: "studio_artemis_care_pro",
       name: "Care Pro",
       description: "Care Essential plus monthly dev hours and reports.",
+      // Hosting and optional labor share one price until the owner sets
+      // how the $99 divides; both are exempt services.
+      taxCode: hostingTaxCode,
     },
     monthlyAmount: 9900,
   },
@@ -53,7 +61,8 @@ export const catalogPlans: Record<CatalogPlanId, CatalogPlan> = {
     product: {
       id: "studio_artemis_ai_assistant",
       name: "AI Assistant",
-      description: "A phone or chat assistant trained on your business.",
+      description: "A hosted phone or chat assistant trained on your business.",
+      taxCode: aiAssistantTaxCode,
     },
     monthlyAmount: 9900,
   },
@@ -62,7 +71,10 @@ export const catalogPlans: Record<CatalogPlanId, CatalogPlan> = {
       id: "studio_artemis_website_monthly",
       name: "Pay-monthly website",
       description:
-        "A business site with hosting and care, paid monthly over 12 months.",
+        "A business site we design, build and host for you, paid monthly over 12 months.",
+      // Delivered as a hosted site: the client never receives its files
+      // unless a separate transfer is billed.
+      taxCode: hostingTaxCode,
     },
     monthlyAmount: 7900,
     termMonths: 12,
@@ -112,6 +124,13 @@ export const catalogPrices: readonly CatalogPrice[] =
 export const checkoutLookupKeysFor = (plan: CatalogPlanId): string[] => [
   priceForPlan(plan).lookupKey,
 ];
+
+// Catalog products keep fixed ids, so a subscription item names its plan
+// even after the seed moves the lookup key to a replacement price.
+export const planForProductId = (
+  productId: string | null,
+): CatalogPlanId | undefined =>
+  catalogPlanIds.find((plan) => catalogPlans[plan].product.id === productId);
 
 export const planForLookupKey = (
   lookupKey: string | null,

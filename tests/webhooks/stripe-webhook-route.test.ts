@@ -102,6 +102,8 @@ describe("POST /api/stripe/webhook", () => {
       status: "paid",
       checkoutSessionId: "cs_test_deposit",
       paidAt: new Date(created * 1000),
+      // What Checkout charged, tax included.
+      paidAmount: 475000,
     });
     expect((await payments.findById("cs_test_deposit"))?.paymentRequestId).toBe(
       request.id,

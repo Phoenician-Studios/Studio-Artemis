@@ -126,6 +126,8 @@ test("the admin view has no serious accessibility violations", async ({
 
   await page.getByRole("button", { name: "Request payment" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "Use SOW phases" }).click();
+  await expect(page.getByRole("group", { name: "Line 4" })).toBeVisible();
   await expectNoBlockingA11yViolations(page, testInfo);
 });
 

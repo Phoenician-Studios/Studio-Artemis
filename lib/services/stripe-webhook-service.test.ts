@@ -170,7 +170,7 @@ describe("payment requests", () => {
   const storedRequest = () =>
     context.deps.paymentRequests.store.get(openRequest.id);
 
-  it("marks the request paid and records the payment", async () => {
+  it("marks the request paid, with what Stripe charged, and records the payment", async () => {
     const outcome = await context.deliver(requestPayment("paid"));
 
     expect(outcome).toEqual({ status: "processed" });
@@ -179,6 +179,7 @@ describe("payment requests", () => {
       status: "paid",
       checkoutSessionId: "cs_1",
       paidAt: eventAt,
+      paidAmount: 120000,
     });
     expect(context.deps.payments.store.get("cs_1")).toMatchObject({
       uid: "client-uid",
