@@ -394,3 +394,40 @@ export const seedSubscriptionRequest = async ({
   });
   return document.id;
 };
+
+// What the webhook does once a plan request's subscription is running: the
+// request is paid and the plan is stored.
+export const settleSubscriptionRequest = async ({
+  uid,
+  subscriptionRequestId,
+  planName,
+}: {
+  uid: string;
+  subscriptionRequestId: string;
+  planName: string;
+}) => {
+  const settledAt = new Date();
+  const subscriptionId = `sub_e2e_${subscriptionRequestId}`;
+  await db()
+    .collection("subscriptionRequests")
+    .doc(subscriptionRequestId)
+    .update({
+      status: "paid",
+      subscriptionId,
+      paidAt: settledAt,
+    });
+  await db()
+    .collection("subscriptions")
+    .doc(subscriptionId)
+    .set({
+      uid,
+      stripeSubscriptionId: subscriptionId,
+      plan: "custom",
+      name: planName,
+      status: "active",
+      currentPeriodEnd: new Date(settledAt.getTime() + oneMonthMs),
+      monthlyAmount: 4900,
+      autoPay: true,
+      lastEventAt: settledAt,
+    });
+};

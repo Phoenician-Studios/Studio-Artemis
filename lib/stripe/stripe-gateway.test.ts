@@ -1123,6 +1123,68 @@ describe("listCustomPlanEvents", () => {
   });
 });
 
+describe("findCompletedCheckout", () => {
+  const completed = (overrides: Record<string, unknown> = {}) => ({
+    id: "cs_done",
+    status: "complete",
+    customer: "cus_1",
+    metadata: { uid: "client-uid", subscriptionRequestId: "sr_1" },
+    ...overrides,
+  });
+  const lookup = { sessionId: "cs_done", customerId: "cus_1" };
+
+  it("names the request and plan a completed Checkout was for", async () => {
+    stripe.checkout.sessions.retrieve.mockResolvedValue(
+      completed({ subscription: "sub_1" }),
+    );
+
+    await expect(gateway.findCompletedCheckout(lookup)).resolves.toEqual({
+      subscriptionRequestId: "sr_1",
+      subscriptionId: "sub_1",
+    });
+    expect(stripe.checkout.sessions.retrieve).toHaveBeenCalledWith("cs_done");
+  });
+
+  it("reads a payment request's Checkout too", async () => {
+    stripe.checkout.sessions.retrieve.mockResolvedValue(
+      completed({ metadata: { paymentRequestId: "pr_1" } }),
+    );
+
+    await expect(gateway.findCompletedCheckout(lookup)).resolves.toEqual({
+      paymentRequestId: "pr_1",
+    });
+  });
+
+  it("finds nothing for a session id Stripe doesn't know", async () => {
+    stripe.checkout.sessions.retrieve.mockRejectedValue(
+      new Stripe.errors.StripeInvalidRequestError({
+        type: "invalid_request_error",
+        code: "resource_missing",
+        message: "No such checkout.session",
+      }),
+    );
+
+    await expect(gateway.findCompletedCheckout(lookup)).resolves.toBeNull();
+  });
+
+  it("lets a real outage through", async () => {
+    stripe.checkout.sessions.retrieve.mockRejectedValue(new Error("timeout"));
+
+    await expect(gateway.findCompletedCheckout(lookup)).rejects.toThrow(
+      "timeout",
+    );
+  });
+
+  it.each([
+    ["still open", { status: "open" }],
+    ["another customer's", { customer: { id: "cus_other" } }],
+  ])("ignores a Checkout that is %s", async (_case, overrides) => {
+    stripe.checkout.sessions.retrieve.mockResolvedValue(completed(overrides));
+
+    await expect(gateway.findCompletedCheckout(lookup)).resolves.toBeNull();
+  });
+});
+
 describe("findReceiptUrl", () => {
   it("reads the receipt of a Checkout payment's charge", async () => {
     await expect(

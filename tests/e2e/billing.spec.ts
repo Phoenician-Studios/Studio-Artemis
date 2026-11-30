@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { newAccount, signIn, signUp, testPassword } from "./support/accounts";
-import { seedBilledClient } from "./support/emulators";
+import {
+  seedBilledClient,
+  seedSubscriptionRequest,
+  settleSubscriptionRequest,
+} from "./support/emulators";
 
 // Stripe calls go to the stand-in started by playwright.config.ts.
 test("a client on a custom plan sets auto pay, downloads invoices and updates their card", async ({
@@ -87,4 +91,36 @@ test("a client downloads the receipt of a payment", async ({ page }) => {
   expect(response.headers().location).toBe(
     `https://pay.stripe.com/receipts/e2e/pi_${client.paymentId.slice(3)}`,
   );
+});
+
+test("a plan just started from Checkout hides its banner and shows up without a reload", async ({
+  page,
+}) => {
+  const client = await seedBilledClient("Grace");
+  const subscriptionRequestId = await seedSubscriptionRequest({
+    uid: client.uid,
+  });
+  // As Stripe returns from Checkout, before the webhook has landed.
+  const sessionId = `cs_e2e__${client.uid}__${subscriptionRequestId}`;
+  await signIn(
+    page,
+    { email: client.email, password: testPassword },
+    `/portal/billing?checkout=success&session_id=${sessionId}`,
+  );
+
+  await expect(page.getByRole("status")).toContainText(/processing/);
+  await expect(
+    page.getByRole("button", { name: "Start subscription" }),
+  ).toHaveCount(0);
+
+  await settleSubscriptionRequest({
+    uid: client.uid,
+    subscriptionRequestId,
+    planName: "Hosting care",
+  });
+
+  await expect(page.getByText("Hosting care")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Start subscription" }),
+  ).toHaveCount(0);
 });

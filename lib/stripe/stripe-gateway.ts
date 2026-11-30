@@ -155,6 +155,17 @@ export type ReceiptSource = {
   invoiceId: string | null;
 };
 
+type CheckoutLookup = { sessionId: string; customerId: string };
+
+// The portal request a completed Checkout was for, read from its metadata.
+export type CompletedCheckout = {
+  paymentRequestId?: string;
+  subscriptionRequestId?: string;
+  // The plan a subscription Checkout started, so a page can tell one whose
+  // first payment later failed.
+  subscriptionId?: string;
+};
+
 export type MonthlyPlanAmountChange = {
   subscriptionId: string;
   // Smallest currency unit (cents), before tax.
@@ -188,6 +199,10 @@ const manualPayDaysUntilDue = 15;
 // Checkouts made before clients could choose had auto pay, the default.
 const autoPayOfCheckout = (session: Stripe.Checkout.Session) =>
   session.metadata?.autoPay !== autoPayMetadataValue(false);
+
+const isMissingResource = (error: unknown) =>
+  error instanceof Stripe.errors.StripeInvalidRequestError &&
+  error.code === "resource_missing";
 
 // Stripe's page maximum, so a backfill makes as few calls as it can.
 const subscriptionPageSize = 100;
@@ -608,6 +623,35 @@ export const createStripeGateway = ({
     await stripe.checkout.sessions.expire(sessionId);
   };
 
+  // A session id edited in the URL is simply not found, not an outage.
+  const retrieveCheckoutIfExists = async (sessionId: string) => {
+    try {
+      return await stripe.checkout.sessions.retrieve(sessionId);
+    } catch (error) {
+      if (isMissingResource(error)) return null;
+      throw error;
+    }
+  };
+
+  // Another customer's or an unfinished Checkout is ignored: the session id
+  // comes back in the return URL, so it can't be taken on trust.
+  const findCompletedCheckout = async ({
+    sessionId,
+    customerId,
+  }: CheckoutLookup): Promise<CompletedCheckout | null> => {
+    const session = await retrieveCheckoutIfExists(sessionId);
+    if (session?.status !== "complete") return null;
+    if (idOf(session.customer) !== customerId) return null;
+    const paymentRequestId = session.metadata?.paymentRequestId;
+    const subscriptionRequestId = session.metadata?.subscriptionRequestId;
+    const subscriptionId = idOf(session.subscription ?? null);
+    return {
+      ...(paymentRequestId && { paymentRequestId }),
+      ...(subscriptionRequestId && { subscriptionRequestId }),
+      ...(subscriptionId && { subscriptionId }),
+    };
+  };
+
   // Like a payment request, a plan request starts at most one subscription:
   // an open Checkout is handed back, and a completed one (its webhook still
   // on the way) blocks a second, unless its first payment already failed.
@@ -933,6 +977,7 @@ export const createStripeGateway = ({
     hasPaymentMethod,
     listInvoices,
     findReceiptUrl,
+    findCompletedCheckout,
     createPortalSession,
     endSubscriptionAt,
     parseWebhookEvent,

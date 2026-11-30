@@ -6,6 +6,7 @@ import {
   checkoutReturnHref,
   paymentRequestCheckoutReturnHref,
   portalPaymentHref,
+  withCheckoutSessionId,
   portalRequestHref,
   blogPostHref,
   demoHref,
@@ -118,6 +119,16 @@ describe("twilioVoiceHref", () => {
   it("names the step of the call in the query", () => {
     expect(twilioVoiceHref("code")).toBe(
       "/api/receptionist/twilio/voice?step=code",
+    );
+  });
+});
+
+describe("withCheckoutSessionId", () => {
+  it("leaves Stripe's placeholder unencoded so Stripe fills it in", () => {
+    expect(
+      withCheckoutSessionId(paymentRequestCheckoutReturnHref("pr_1")),
+    ).toBe(
+      "/portal/payments/pr_1?checkout=success&session_id={CHECKOUT_SESSION_ID}",
     );
   });
 });

@@ -8,3 +8,10 @@ const checkoutOutcomeSchema = z.enum(checkoutOutcomes);
 export const parseCheckoutOutcome = (
   value: unknown,
 ): CheckoutOutcome | undefined => checkoutOutcomeSchema.safeParse(value).data;
+
+// Checkout Session ids are "cs_" plus letters, digits and underscores; any
+// other value in the URL is dropped before it reaches Stripe.
+const checkoutSessionIdSchema = z.string().regex(/^cs_\w{1,250}$/);
+
+export const parseCheckoutSessionId = (value: unknown): string | undefined =>
+  checkoutSessionIdSchema.safeParse(value).data;
