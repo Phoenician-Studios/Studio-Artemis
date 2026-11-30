@@ -100,6 +100,34 @@ describe("paymentRequestAfterPayment", () => {
     ).toBeUndefined();
   });
 
+  it("remembers a failure that arrives before its pending event", () => {
+    expect(
+      paymentRequestAfterPayment(openRequest, {
+        status: "failed",
+        checkoutSessionId: "cs_1",
+        at: paidAt,
+      }),
+    ).toEqual({ ...openRequest, failedCheckoutSessionIds: ["cs_1"] });
+  });
+
+  it("ignores a late pending event from a session that already failed", () => {
+    expect(
+      paymentRequestAfterPayment(
+        { ...openRequest, failedCheckoutSessionIds: ["cs_1"] },
+        { status: "pending", checkoutSessionId: "cs_1", at: paidAt },
+      ),
+    ).toBeUndefined();
+  });
+
+  it("ignores a failure it already recorded", () => {
+    expect(
+      paymentRequestAfterPayment(
+        { ...openRequest, failedCheckoutSessionIds: ["cs_1"] },
+        { status: "failed", checkoutSessionId: "cs_1", at: paidAt },
+      ),
+    ).toBeUndefined();
+  });
+
   it("reopens a request when its processing payment fails", () => {
     const processing = {
       ...openRequest,
@@ -112,10 +140,10 @@ describe("paymentRequestAfterPayment", () => {
         checkoutSessionId: "cs_1",
         at: paidAt,
       }),
-    ).toEqual(openRequest);
+    ).toEqual({ ...openRequest, failedCheckoutSessionIds: ["cs_1"] });
   });
 
-  it("ignores a failure from a session other than the processing one", () => {
+  it("keeps processing when another session fails", () => {
     const processing = {
       ...openRequest,
       status: "processing" as const,
@@ -127,7 +155,7 @@ describe("paymentRequestAfterPayment", () => {
         checkoutSessionId: "cs_other",
         at: paidAt,
       }),
-    ).toBeUndefined();
+    ).toEqual({ ...processing, failedCheckoutSessionIds: ["cs_other"] });
   });
 
   it("still records money that arrives after the admin canceled", () => {

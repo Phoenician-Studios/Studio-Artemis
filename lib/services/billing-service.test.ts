@@ -282,10 +282,32 @@ describe("startPaymentRequestCheckout", () => {
       customerId: "cus_new",
       uid: "client-uid",
       paymentRequestId: "pr_1",
+      failedSessionIds: [],
       description: "Homepage design and 1 more service",
       items: paymentRequest.items,
       returnUrl: "https://studio.test/portal/payments/pr_1?checkout=success",
     });
+  });
+
+  it("carries the project link and the failed attempts to Checkout", async () => {
+    const { service, stripe } = setup({
+      paymentRequests: [
+        {
+          ...paymentRequest,
+          projectRequestId: "request-1",
+          failedCheckoutSessionIds: ["cs_failed"],
+        },
+      ],
+    });
+
+    await service.startPaymentRequestCheckout(start);
+
+    expect(stripe.createPaymentRequestCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectRequestId: "request-1",
+        failedSessionIds: ["cs_failed"],
+      }),
+    );
   });
 
   it("hides another client's request", async () => {

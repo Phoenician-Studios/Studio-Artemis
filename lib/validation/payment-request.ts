@@ -46,6 +46,9 @@ export const paymentRequestSchema = z
     createdAt: z.date(),
     // The Checkout Session that paid it (or is still paying it).
     checkoutSessionId: z.string().min(1).optional(),
+    // Checkouts whose bank debit failed. They stay "complete" in Stripe, so
+    // a new attempt must look past them, and their late events are ignored.
+    failedCheckoutSessionIds: z.array(z.string().min(1)).optional(),
     paidAt: z.date().optional(),
     canceledAt: z.date().optional(),
   })
@@ -68,24 +71,31 @@ export const paymentRequestAfterPayment = (
   stored: PaymentRequest,
   { status, checkoutSessionId, at }: CheckoutPayment,
 ): PaymentRequest | undefined => {
+  const failedSessionIds = stored.failedCheckoutSessionIds ?? [];
+  const hasFailed = failedSessionIds.includes(checkoutSessionId);
   switch (status) {
     case "paid":
       if (stored.status === "paid") return undefined;
       return { ...stored, status: "paid", checkoutSessionId, paidAt: at };
     case "pending":
+      if (hasFailed) return undefined;
       if (stored.status !== "open" && stored.status !== "canceled") {
         return undefined;
       }
       return { ...stored, status: "processing", checkoutSessionId };
-    case "failed":
-      if (
-        stored.status !== "processing" ||
-        stored.checkoutSessionId !== checkoutSessionId
-      ) {
-        return undefined;
-      }
+    case "failed": {
+      if (hasFailed || stored.status === "paid") return undefined;
+      const withFailure = {
+        ...stored,
+        failedCheckoutSessionIds: [...failedSessionIds, checkoutSessionId],
+      };
+      const wasProcessingThisSession =
+        stored.status === "processing" &&
+        stored.checkoutSessionId === checkoutSessionId;
+      if (!wasProcessingThisSession) return withFailure;
       // The repository drops undefined fields, so the failed session goes.
-      return { ...stored, status: "open", checkoutSessionId: undefined };
+      return { ...withFailure, status: "open", checkoutSessionId: undefined };
+    }
     case "refunded":
       return undefined;
   }

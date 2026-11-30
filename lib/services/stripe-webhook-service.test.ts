@@ -203,7 +203,17 @@ describe("payment requests", () => {
     await context.deliver(requestPayment("pending"), { id: "evt_1" });
     await context.deliver(requestPayment("failed"), { id: "evt_2" });
 
-    expect(storedRequest()).toEqual(openRequest);
+    expect(storedRequest()).toEqual({
+      ...openRequest,
+      failedCheckoutSessionIds: ["cs_1"],
+    });
+  });
+
+  it("keeps the request open when the failure arrives before the pending event", async () => {
+    await context.deliver(requestPayment("failed"), { id: "evt_1" });
+    await context.deliver(requestPayment("pending"), { id: "evt_2" });
+
+    expect(storedRequest()?.status).toBe("open");
   });
 
   it("still records a payment whose request no longer exists", async () => {

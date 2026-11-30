@@ -80,6 +80,11 @@ type PaymentRequestCheckout = {
   customerId: string;
   uid: string;
   paymentRequestId: string;
+  // Set when the request was made from a project request, so the payment
+  // shows on it too.
+  projectRequestId?: string;
+  // Completed Checkouts whose bank debit failed, which a retry may follow.
+  failedSessionIds: readonly string[];
   // Shown on the client's receipt and the Stripe dashboard.
   description: string;
   // One Checkout line each.
@@ -182,7 +187,7 @@ const toInvoice = (invoice: ListedStripeInvoice): Invoice => ({
 const embeddedCheckoutWindowSeconds = 30 * 60;
 
 // Calls in the same window share an idempotency key, so two tabs clicking
-// Subscribe or Pay at once get one Checkout instead of two charges. The
+// Subscribe at once get one Checkout instead of two subscriptions. The
 // expiry is derived from the window too, because a replayed key must send
 // identical parameters; it lands 30 to 60 minutes out.
 const embeddedCheckoutWindow = (now: Date) => {
@@ -338,11 +343,20 @@ export const createStripeGateway = ({
   };
 
   // A request is paid at most once: an open Checkout is handed back, and a
-  // completed one (its webhook still on the way) stops a second charge.
+  // completed one (its webhook still on the way) stops a second charge,
+  // unless its bank debit already failed.
+  //
+  // Each attempt is keyed by how many came before it, so two tabs clicking
+  // Pay at once send the same key and get one session. The key moves on only
+  // once the earlier session has ended (expired or failed). Sessions keep
+  // Stripe's default 24 hour lifetime, so a replayed key sends identical
+  // parameters.
   const createPaymentRequestCheckout = async ({
     customerId,
     uid,
     paymentRequestId,
+    projectRequestId,
+    failedSessionIds,
     description,
     items,
     returnUrl,
@@ -351,15 +365,21 @@ export const createStripeGateway = ({
       customerId,
       paymentRequestId,
     );
-    const completed = earlier.find(({ status }) => status === "complete");
+    const completed = earlier.find(
+      ({ id, status }) =>
+        status === "complete" && !failedSessionIds.includes(id),
+    );
     if (completed) throw new CheckoutAlreadyCompletedError(completed.id);
     const open = earlier.find(
       (session) => session.status === "open" && isMountable(session),
     );
     if (open) return toEmbeddedCheckout(open);
 
-    const owner = { uid, paymentRequestId };
-    const checkoutWindow = embeddedCheckoutWindow(now());
+    const owner = {
+      uid,
+      paymentRequestId,
+      ...(projectRequestId && { projectRequestId }),
+    };
     const session = await stripe.checkout.sessions.create(
       {
         mode: "payment",
@@ -377,10 +397,9 @@ export const createStripeGateway = ({
         metadata: { ...owner, description },
         payment_intent_data: { description, metadata: owner },
         return_url: returnUrl,
-        expires_at: checkoutWindow.expiresAt,
       },
       {
-        idempotencyKey: `embedded-payment-request-checkout-${paymentRequestId}-${checkoutWindow.index}`,
+        idempotencyKey: `payment-request-checkout-${paymentRequestId}-${earlier.length + 1}`,
       },
     );
     return toEmbeddedCheckout(session);

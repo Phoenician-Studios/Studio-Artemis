@@ -240,6 +240,10 @@ export const createBillingService = ({
       customerId,
       uid: checkout.uid,
       paymentRequestId: request.id,
+      ...(request.projectRequestId && {
+        projectRequestId: request.projectRequestId,
+      }),
+      failedSessionIds: request.failedCheckoutSessionIds ?? [],
       description: describePaymentRequest(request.items),
       items: request.items,
       returnUrl: urls.paymentRequestReturn(request.id),

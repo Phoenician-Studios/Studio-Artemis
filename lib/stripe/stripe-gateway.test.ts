@@ -276,6 +276,7 @@ describe("createPaymentRequestCheckout", () => {
     customerId: "cus_1",
     uid: "client-uid",
     paymentRequestId: "pr_1",
+    failedSessionIds: [],
     description: "Homepage design and 1 more service",
     items: [
       { description: "Homepage design", amount: 120000 },
@@ -332,9 +333,8 @@ describe("createPaymentRequestCheckout", () => {
           metadata: owner,
         },
         return_url: requestCheckout.returnUrl,
-        expires_at: planCheckoutExpiresAt,
       },
-      { idempotencyKey: "embedded-payment-request-checkout-pr_1-996408" },
+      { idempotencyKey: "payment-request-checkout-pr_1-1" },
     );
   });
 
@@ -368,14 +368,42 @@ describe("createPaymentRequestCheckout", () => {
     expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
   });
 
-  it("starts a new Checkout after an earlier one expired", async () => {
+  it("starts the next attempt after an earlier one expired", async () => {
     stripe.checkout.sessions.list.mockResolvedValue({
       data: [session({ id: "cs_old", status: "expired" })],
     });
 
     await gateway.createPaymentRequestCheckout(requestCheckout);
 
+    expect(stripe.checkout.sessions.create.mock.calls[0]?.[1]).toEqual({
+      idempotencyKey: "payment-request-checkout-pr_1-2",
+    });
+  });
+
+  it("lets the client retry after a bank debit failed", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [session({ id: "cs_failed", status: "complete" })],
+    });
+
+    await gateway.createPaymentRequestCheckout({
+      ...requestCheckout,
+      failedSessionIds: ["cs_failed"],
+    });
+
     expect(stripe.checkout.sessions.create).toHaveBeenCalledOnce();
+  });
+
+  it("links the payment to the project request it came from", async () => {
+    await gateway.createPaymentRequestCheckout({
+      ...requestCheckout,
+      projectRequestId: "request-1",
+    });
+
+    const [params] = stripe.checkout.sessions.create.mock.calls[0] ?? [];
+    expect(params?.metadata).toMatchObject({ projectRequestId: "request-1" });
+    expect(params?.payment_intent_data?.metadata).toMatchObject({
+      projectRequestId: "request-1",
+    });
   });
 });
 
