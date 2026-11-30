@@ -3,6 +3,7 @@ import type {
   PaymentRequestStatus,
   PaymentStatus,
   ProjectRequestStatus,
+  SubscriptionRequestStatus,
 } from "@/lib/types/models";
 import { projectRequestStatuses } from "@/lib/validation/project-request";
 
@@ -40,3 +41,18 @@ const paymentRequestStatusLabels: Record<PaymentRequestStatus, string> = {
 
 export const paymentRequestStatusLabel = (status: PaymentRequestStatus) =>
   paymentRequestStatusLabels[status];
+
+// "Paid" once the plan's first payment cleared and the subscription runs.
+const subscriptionRequestStatusLabels: Record<
+  SubscriptionRequestStatus,
+  string
+> = {
+  open: "Pending",
+  processing: "Processing",
+  paid: "Paid",
+  canceled: "Canceled",
+};
+
+export const subscriptionRequestStatusLabel = (
+  status: SubscriptionRequestStatus,
+) => subscriptionRequestStatusLabels[status];

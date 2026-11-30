@@ -1,3 +1,4 @@
+import { startFor } from "@/app/portal/billing/start-for";
 import { payFor } from "@/app/portal/payments/pay-for";
 import { BillingActionButton } from "@/components/billing/billing-action-button";
 import {
@@ -13,6 +14,7 @@ import { PaymentHistory } from "@/components/portal/payment-history";
 import { DuePaymentRequests } from "@/components/portal/payment-request-banner";
 import { PortalPage } from "@/components/portal/portal-page";
 import { PortalSection } from "@/components/portal/portal-section";
+import { DueSubscriptionRequests } from "@/components/portal/subscription-request-banner";
 import { requireUser } from "@/lib/auth/current-user";
 import { routes } from "@/lib/routes";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
@@ -83,6 +85,7 @@ const PortalBillingPage = async ({
     payments,
     activePlans,
     duePaymentRequests,
+    dueSubscriptionRequests,
     invoiceListing,
     hasPaymentMethod,
     { checkout },
@@ -90,6 +93,7 @@ const PortalBillingPage = async ({
     portal.listPayments(user.uid),
     portal.listActivePlans(user.uid),
     portal.listDuePaymentRequests(user.uid),
+    portal.listDueSubscriptionRequests(user.uid),
     loadInvoices(user.uid),
     loadHasPaymentMethod(user.uid),
     searchParams,
@@ -103,6 +107,10 @@ const PortalBillingPage = async ({
     >
       {isBillingTestMode() && <TestModeBanner />}
       {checkoutOutcome && <CheckoutNotice outcome={checkoutOutcome} />}
+      <DueSubscriptionRequests
+        requests={dueSubscriptionRequests}
+        startFor={startFor}
+      />
       <DuePaymentRequests requests={duePaymentRequests} payFor={payFor} />
       <div className="grid gap-8 lg:grid-cols-3">
         <PortalSection

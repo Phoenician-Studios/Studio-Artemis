@@ -46,6 +46,14 @@ describe("PortalNav", () => {
     ).toHaveAttribute("href", "/portal/payments");
   });
 
+  it("badges Billing with the monthly plans waiting to start", () => {
+    render(<PortalNav counts={{ "/portal/billing": 1 }} />);
+
+    expect(
+      screen.getByRole("link", { name: "Billing (1 due)" }),
+    ).toHaveAttribute("href", "/portal/billing");
+  });
+
   it("keeps a section current on its detail pages", () => {
     navigation.pathname = "/portal/requests/req_1";
     render(<PortalNav />);

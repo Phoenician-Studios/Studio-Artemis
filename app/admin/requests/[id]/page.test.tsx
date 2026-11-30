@@ -6,6 +6,7 @@ import {
   buildProjectRequest,
   buildRequestPayment,
 } from "@/tests/support/billing-fixtures";
+import { aSubscriptionRequest } from "@/tests/support/portal-fixtures";
 
 const adminRequests = vi.hoisted(() => ({ getRequestDetail: vi.fn() }));
 const requireAdmin = vi.hoisted(() => vi.fn());
@@ -19,7 +20,9 @@ vi.mock("next/navigation", () => ({ notFound }));
 vi.mock("@/lib/auth/current-user", () => ({ requireAdmin }));
 vi.mock("@/app/admin/actions", () => ({
   cancelPaymentRequest: vi.fn(),
+  cancelSubscriptionRequest: vi.fn(),
   createProjectPaymentRequest: vi.fn(),
+  createProjectSubscriptionRequest: vi.fn(),
   changeRequestStatus: vi.fn(),
   createPaymentLink: vi.fn(),
   createMonthlyPlanLink: vi.fn(),
@@ -44,6 +47,7 @@ beforeEach(() => {
     request: buildProjectRequest({ status: "quoted" }),
     payments: [buildRequestPayment()],
     paymentRequests: [],
+    subscriptionRequests: [],
     plans: [],
   });
 });
@@ -54,6 +58,7 @@ describe("AdminRequestPage", () => {
       request: buildProjectRequest({ uid: "ada-uid" }),
       payments: [],
       paymentRequests: [],
+      subscriptionRequests: [aSubscriptionRequest()],
       plans: [],
     });
 
@@ -68,6 +73,16 @@ describe("AdminRequestPage", () => {
     expect(
       screen.getByRole("button", { name: "Create payment link" }),
     ).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Plan requests" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Withdraw Website care" }),
+    ).toBeVisible();
+    // One way to set up a plan: through the portal.
+    expect(
+      screen.getAllByRole("button", { name: "Set up monthly plan" }),
+    ).toHaveLength(1);
   });
 
   it("leaves payment requests out for a guest, who has no portal", async () => {
@@ -76,6 +91,13 @@ describe("AdminRequestPage", () => {
     expect(
       screen.queryByRole("heading", { name: "Payment requests" }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Plan requests" }),
+    ).not.toBeInTheDocument();
+    // The guest still gets a plan, through a Checkout link.
+    expect(
+      screen.getByRole("button", { name: "Set up monthly plan" }),
+    ).toBeVisible();
   });
 
   it("lets only admins in, before reading the request", async () => {

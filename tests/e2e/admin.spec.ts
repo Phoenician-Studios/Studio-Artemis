@@ -67,12 +67,24 @@ test("an admin sets up a monthly plan from a client's page", async ({
   await expect(plan).toContainText("$80/mo");
 
   await page.getByRole("button", { name: "Set up monthly plan" }).click();
-  await page.getByLabel("Monthly amount (USD, before tax)").fill("120");
-  await page.getByLabel("Plan name").fill("AI assistant care");
-  await page.getByRole("button", { name: "Create link" }).click();
-  await expect(page.getByLabel("Checkout link")).toHaveValue(
-    /^https:\/\/checkout\.stripe\.com\/c\/pay\/cs_test_e2e_\d+$/,
+  const dialog = page.getByRole("dialog", { name: "Set up a monthly plan" });
+  await dialog.getByLabel("Monthly amount (USD, before tax)").fill("120");
+  await dialog.getByLabel("Plan name").fill("AI assistant care");
+  await dialog.getByRole("button", { name: "Send to portal" }).click();
+  await expect(dialog.getByLabel("Billing page")).toHaveValue(
+    /\/portal\/billing$/,
   );
+  await dialog.getByRole("button", { name: "Done" }).click();
+
+  const request = page.getByRole("row", { name: /AI assistant care/ });
+  await expect(request).toContainText("$120/mo");
+  await expect(request).toContainText("Pending");
+
+  await request
+    .getByRole("button", { name: "Withdraw AI assistant care" })
+    .click();
+  await expect(request).toContainText("Canceled");
+  await expect(request.getByRole("button")).toHaveCount(0);
 });
 
 test.describe("an admin", () => {

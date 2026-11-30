@@ -23,7 +23,11 @@ export type CheckoutLinkFormCopy = {
   amountHint?: string;
   descriptionLabel: string;
   descriptionHint: string;
+  // What the submit button says; a link unless the form makes something else.
+  submitLabel?: { idle: string; pending: string };
 };
+
+const createLinkLabel = { idle: "Create link", pending: "Creating link…" };
 
 type CheckoutLinkFormProps = {
   copy: CheckoutLinkFormCopy;
@@ -39,6 +43,7 @@ export const CheckoutLinkForm = ({
   const [isPending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string>();
   const isMounted = useMountedRef();
+  const submitLabel = copy.submitLabel ?? createLinkLabel;
   const form = useForm<PaymentLinkInput, unknown, PaymentLink>({
     resolver: zodResolver(copy.schema),
     defaultValues: copy.defaultValues,
@@ -85,7 +90,7 @@ export const CheckoutLinkForm = ({
           </p>
         )}
         <Button type="submit" disabled={isPending}>
-          {isPending ? "Creating link…" : "Create link"}
+          {isPending ? submitLabel.pending : submitLabel.idle}
         </Button>
       </FieldGroup>
     </form>

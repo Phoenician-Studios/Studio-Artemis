@@ -21,6 +21,8 @@ export type BillingEvent =
       subscription: Omit<Subscription, "uid" | "lastEventAt">;
       billingCycle: BillingCycle;
       owner: BillingOwner;
+      // Set when the client started the plan from a request in their portal.
+      subscriptionRequestId?: string;
     }
   | { kind: "ignored"; reason: string };
 
@@ -75,7 +77,7 @@ export type SubscriptionFields = Pick<
 
 type ExpandableId = string | { id: string } | null;
 
-const idOf = (value: ExpandableId): string | null =>
+export const idOf = (value: ExpandableId): string | null =>
   typeof value === "string" ? value : (value?.id ?? null);
 
 const fromUnixSeconds = (seconds: number) => new Date(seconds * 1000);
@@ -196,6 +198,9 @@ export const billingEventFromSubscription = (
   const projectRequestId = isCustomPlan
     ? subscription.metadata.projectRequestId
     : undefined;
+  const subscriptionRequestId = isCustomPlan
+    ? subscription.metadata.subscriptionRequestId
+    : undefined;
   return {
     kind: "subscription",
     owner: {
@@ -219,6 +224,7 @@ export const billingEventFromSubscription = (
           ? null
           : fromUnixSeconds(subscription.cancel_at),
     },
+    ...(subscriptionRequestId && { subscriptionRequestId }),
   };
 };
 

@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createStripeWebhookService } from "@/lib/services/stripe-webhook-service";
 import type { ParsedWebhookEvent } from "@/lib/stripe/stripe-gateway";
 import type { BillingEvent } from "@/lib/stripe/webhook-events";
-import type { Payment, PaymentRequest, Subscription } from "@/lib/types/models";
+import type {
+  Payment,
+  PaymentRequest,
+  Subscription,
+  SubscriptionRequest,
+} from "@/lib/types/models";
+import { aSubscriptionRequest } from "@/tests/support/portal-fixtures";
 
 const processedAt = new Date("2026-11-01T12:00:00.000Z");
 const owner = { uid: "client-uid", customerId: "cus_1" };
@@ -57,15 +63,13 @@ const inMemory = <Entity extends { id: string }>(seed: Entity[] = []) => {
   };
 };
 
-const inMemoryPaymentRequests = (seed: PaymentRequest[]) => {
+// Portal requests (payment and subscription) change through update().
+const inMemoryRequests = <Request extends { id: string }>(seed: Request[]) => {
   const store = new Map(seed.map((request) => [request.id, request]));
   return {
     store,
     update: vi.fn(
-      async (
-        id: string,
-        change: (stored: PaymentRequest) => PaymentRequest | undefined,
-      ) => {
+      async (id: string, change: (stored: Request) => Request | undefined) => {
         const stored = store.get(id);
         const changed = stored && change(stored);
         if (changed) store.set(id, changed);
@@ -79,6 +83,7 @@ const setup = ({
   payments = [] as Payment[],
   subscriptions = [] as Subscription[],
   paymentRequests = [] as PaymentRequest[],
+  subscriptionRequests = [] as SubscriptionRequest[],
 } = {}) => {
   let nextEvent: ParsedWebhookEvent;
   const processed = new Set<string>();
@@ -94,7 +99,8 @@ const setup = ({
     },
     payments: inMemory(payments),
     subscriptions: inMemory(subscriptions),
-    paymentRequests: inMemoryPaymentRequests(paymentRequests),
+    paymentRequests: inMemoryRequests(paymentRequests),
+    subscriptionRequests: inMemoryRequests(subscriptionRequests),
     users: {
       findByStripeCustomerId: vi.fn(async (customerId: string) =>
         customerId === "cus_known"
@@ -316,6 +322,104 @@ describe("custom plans", () => {
       lastEventAt: eventAt,
     });
     expect(context.deps.stripe.endSubscriptionAt).not.toHaveBeenCalled();
+  });
+});
+
+describe("subscription requests", () => {
+  const customPlan = {
+    ...subscription,
+    plan: "custom" as const,
+    name: "Website care",
+    monthlyAmount: 4900,
+  };
+
+  const deliverPlan = (
+    status: Subscription["status"],
+    { id = "evt_1", subscriptionRequestId = "sr_1" } = {},
+  ) =>
+    context.deliver(
+      {
+        kind: "subscription",
+        subscription: { ...customPlan, status },
+        billingCycle,
+        owner,
+        subscriptionRequestId,
+      },
+      { id },
+    );
+
+  const storedRequest = () =>
+    context.deps.subscriptionRequests.store.get("sr_1");
+
+  beforeEach(() => {
+    context = setup({
+      subscriptionRequests: [aSubscriptionRequest({ uid: "client-uid" })],
+    });
+  });
+
+  it("fulfils the request once the plan is active and records the plan", async () => {
+    await expect(deliverPlan("active")).resolves.toEqual({
+      status: "processed",
+    });
+
+    expect(storedRequest()).toMatchObject({
+      status: "paid",
+      subscriptionId: "sub_1",
+      paidAt: eventAt,
+    });
+    expect(context.deps.subscriptions.store.get("sub_1")).toMatchObject({
+      plan: "custom",
+      name: "Website care",
+    });
+  });
+
+  it("changes nothing on a replayed or later event", async () => {
+    await deliverPlan("active");
+    await deliverPlan("active", { id: "evt_2" });
+    await deliverPlan("canceled", { id: "evt_3" });
+
+    expect(storedRequest()).toMatchObject({ status: "paid", paidAt: eventAt });
+  });
+
+  it("holds the request while the first payment clears, then fulfils it", async () => {
+    await deliverPlan("incomplete");
+    expect(storedRequest()?.status).toBe("processing");
+
+    await deliverPlan("active", { id: "evt_2" });
+    expect(storedRequest()?.status).toBe("paid");
+  });
+
+  it("reopens the request when the first payment never clears", async () => {
+    await deliverPlan("incomplete");
+    await deliverPlan("incomplete_expired", { id: "evt_2" });
+
+    expect(storedRequest()).toMatchObject({
+      status: "open",
+      failedSubscriptionIds: ["sub_1"],
+    });
+  });
+
+  it("settles the request even when the plan event itself is stale", async () => {
+    context = setup({
+      subscriptions: [
+        {
+          ...customPlan,
+          uid: "client-uid",
+          lastEventAt: new Date("2026-12-01T00:00:00.000Z"),
+        },
+      ],
+      subscriptionRequests: [aSubscriptionRequest({ uid: "client-uid" })],
+    });
+
+    await deliverPlan("active");
+
+    expect(storedRequest()?.status).toBe("paid");
+  });
+
+  it("still records a plan whose request no longer exists", async () => {
+    await deliverPlan("active", { subscriptionRequestId: "sr_missing" });
+
+    expect(context.deps.subscriptions.store.get("sub_1")).toBeDefined();
   });
 });
 

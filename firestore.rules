@@ -34,6 +34,11 @@ service cloud.firestore {
       allow read: if isAdmin() || ownsDocument();
     }
 
+    // Monthly plans the studio asks a client to start from their portal.
+    match /subscriptionRequests/{subscriptionRequestId} {
+      allow read: if isAdmin() || ownsDocument();
+    }
+
     match /subscriptions/{subscriptionId} {
       allow read: if isAdmin() || ownsDocument();
     }

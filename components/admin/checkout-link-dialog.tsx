@@ -29,9 +29,14 @@ type CheckoutLinkDialogProps = {
   title: string;
   description: string;
   form: CheckoutLinkFormCopy;
-  // A server action that creates the Checkout link and returns its URL.
+  // A server action that creates the link and returns its URL.
   onCreate: CreateCheckoutLink;
+  // Labels the created link, a Checkout link unless it points elsewhere, and
+  // says what happens next.
+  createdLink?: { label: string; message?: string };
 };
+
+const checkoutLink = { label: "Checkout link" };
 
 export const CheckoutLinkDialog = ({
   triggerLabel,
@@ -41,6 +46,7 @@ export const CheckoutLinkDialog = ({
   description,
   form,
   onCreate,
+  createdLink = checkoutLink,
 }: CheckoutLinkDialogProps) => {
   const [createdUrl, setCreatedUrl] = useState<string>();
 
@@ -63,7 +69,9 @@ export const CheckoutLinkDialog = ({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         {createdUrl ? (
-          <CreatedLink label="Checkout link" url={createdUrl} />
+          <CreatedLink label={createdLink.label} url={createdUrl}>
+            {createdLink.message && <p role="status">{createdLink.message}</p>}
+          </CreatedLink>
         ) : (
           <CheckoutLinkForm
             copy={form}
