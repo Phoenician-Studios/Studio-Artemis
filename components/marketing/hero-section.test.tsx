@@ -46,9 +46,8 @@ describe("HeroSection", () => {
   it("links the secondary CTA to the work section", () => {
     render(<HeroSection />);
 
-    expect(screen.getByRole("link", { name: "See our work" })).toHaveAttribute(
-      "href",
-      "/work",
-    );
+    expect(
+      screen.getByRole("link", { name: "See our projects" }),
+    ).toHaveAttribute("href", "/work");
   });
 });

@@ -40,7 +40,7 @@ export const siteConfig = {
 
 export const mainNavLinks: readonly NavLink[] = [
   { label: "Services", href: routes.services },
-  { label: "Work", href: routes.work },
+  { label: "Projects", href: routes.work },
   { label: "AI assistants", href: routes.aiAssistants },
   { label: "Blog", href: routes.blog },
 ];
