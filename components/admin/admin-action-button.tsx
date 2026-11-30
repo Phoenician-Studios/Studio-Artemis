@@ -6,7 +6,7 @@ import type { ActionResult } from "@/lib/types/action-result";
 
 type AdminActionButtonProps = Pick<
   ComponentProps<typeof Button>,
-  "variant" | "size"
+  "variant" | "size" | "aria-label"
 > & {
   label: string;
   // A server action that saves the change and refreshes the page.
@@ -19,6 +19,7 @@ export const AdminActionButton = ({
   onAction,
   variant = "outline",
   size,
+  "aria-label": ariaLabel,
 }: AdminActionButtonProps) => {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
@@ -37,6 +38,7 @@ export const AdminActionButton = ({
         type="button"
         variant={variant}
         size={size}
+        aria-label={ariaLabel}
         disabled={isPending}
         onClick={run}
       >

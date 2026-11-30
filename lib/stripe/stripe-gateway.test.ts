@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CatalogPriceMissingError,
   TaxCollectionOffError,
+  CheckoutAlreadyCompletedError,
   WebhookSignatureError,
 } from "@/lib/stripe/errors";
 import { createStripeGateway } from "@/lib/stripe/stripe-gateway";
@@ -13,7 +14,10 @@ const webhookSecret = "whsec_gateway_test";
 const realStripe = new Stripe("sk_test_offline");
 
 const fakeStripe = () => ({
-  customers: { create: vi.fn().mockResolvedValue({ id: "cus_new" }) },
+  customers: {
+    create: vi.fn().mockResolvedValue({ id: "cus_new" }),
+    listPaymentMethods: vi.fn().mockResolvedValue({ data: [] }),
+  },
   prices: {
     list: vi.fn().mockResolvedValue({
       data: [
@@ -302,6 +306,141 @@ const transferLine = {
 
 const depositSummary =
   "Discovery & UI/UX Design (50% deposit) + Custom Engineering & Programming (50% deposit)";
+describe("createPaymentRequestCheckout", () => {
+  const requestCheckout = {
+    customerId: "cus_1",
+    uid: "client-uid",
+    paymentRequestId: "pr_1",
+    failedSessionIds: [],
+    description: "Homepage design and 1 more service",
+    items: [
+      { description: "Homepage design", amount: 120000 },
+      { description: "Booking integration", amount: 80000 },
+    ],
+    returnUrl: "https://studio.test/portal/payments/pr_1?checkout=success",
+  };
+
+  const session = (overrides: Record<string, unknown>) => ({
+    id: "cs_listed",
+    status: "open",
+    client_secret: "listed_secret",
+    ui_mode: "embedded_page",
+    metadata: { paymentRequestId: "pr_1" },
+    ...overrides,
+  });
+
+  it("starts an embedded Checkout with one line per service", async () => {
+    const checkout =
+      await gateway.createPaymentRequestCheckout(requestCheckout);
+
+    expect(checkout).toEqual({
+      id: "cs_test_1",
+      clientSecret: "cs_test_1_secret",
+    });
+    const owner = { uid: "client-uid", paymentRequestId: "pr_1" };
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
+      {
+        mode: "payment",
+        ui_mode: "embedded_page",
+        customer: "cus_1",
+        client_reference_id: "client-uid",
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: "usd",
+              unit_amount: 120000,
+              product_data: { name: "Homepage design" },
+            },
+          },
+          {
+            quantity: 1,
+            price_data: {
+              currency: "usd",
+              unit_amount: 80000,
+              product_data: { name: "Booking integration" },
+            },
+          },
+        ],
+        metadata: { ...owner, description: requestCheckout.description },
+        payment_intent_data: {
+          description: requestCheckout.description,
+          metadata: owner,
+        },
+        return_url: requestCheckout.returnUrl,
+      },
+      { idempotencyKey: "payment-request-checkout-pr_1-1" },
+    );
+  });
+
+  it("reuses the open Checkout for the same request, so two tabs can't pay twice", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [
+        session({ id: "cs_other", metadata: { paymentRequestId: "pr_2" } }),
+        session({ id: "cs_open", client_secret: "open_secret" }),
+      ],
+    });
+
+    const checkout =
+      await gateway.createPaymentRequestCheckout(requestCheckout);
+
+    expect(checkout).toEqual({ id: "cs_open", clientSecret: "open_secret" });
+    expect(stripe.checkout.sessions.list).toHaveBeenCalledWith({
+      customer: "cus_1",
+      limit: 100,
+    });
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a new Checkout once one for the request has completed", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [session({ id: "cs_done", status: "complete" })],
+    });
+
+    await expect(
+      gateway.createPaymentRequestCheckout(requestCheckout),
+    ).rejects.toThrow(CheckoutAlreadyCompletedError);
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("starts the next attempt after an earlier one expired", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [session({ id: "cs_old", status: "expired" })],
+    });
+
+    await gateway.createPaymentRequestCheckout(requestCheckout);
+
+    expect(stripe.checkout.sessions.create.mock.calls[0]?.[1]).toEqual({
+      idempotencyKey: "payment-request-checkout-pr_1-2",
+    });
+  });
+
+  it("lets the client retry after a bank debit failed", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [session({ id: "cs_failed", status: "complete" })],
+    });
+
+    await gateway.createPaymentRequestCheckout({
+      ...requestCheckout,
+      failedSessionIds: ["cs_failed"],
+    });
+
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledOnce();
+  });
+
+  it("links the payment to the project request it came from", async () => {
+    await gateway.createPaymentRequestCheckout({
+      ...requestCheckout,
+      projectRequestId: "request-1",
+    });
+
+    const [params] = stripe.checkout.sessions.create.mock.calls[0] ?? [];
+    expect(params?.metadata).toMatchObject({ projectRequestId: "request-1" });
+    expect(params?.payment_intent_data?.metadata).toMatchObject({
+      projectRequestId: "request-1",
+    });
+  });
+});
 
 describe("createPaymentCheckout", () => {
   it("bills each service as its own coded line, never one lump sum", async () => {
@@ -700,6 +839,23 @@ describe("listCustomPlanEvents", () => {
       name: "Website care",
       projectRequestId: "request-1",
     });
+  });
+});
+
+describe("hasPaymentMethod", () => {
+  it("is true once the customer has a saved payment method", async () => {
+    stripe.customers.listPaymentMethods.mockResolvedValue({
+      data: [{ id: "pm_1" }],
+    });
+
+    expect(await gateway.hasPaymentMethod("cus_1")).toBe(true);
+    expect(stripe.customers.listPaymentMethods).toHaveBeenCalledWith("cus_1", {
+      limit: 1,
+    });
+  });
+
+  it("is false for a customer with nothing saved", async () => {
+    expect(await gateway.hasPaymentMethod("cus_1")).toBe(false);
   });
 });
 

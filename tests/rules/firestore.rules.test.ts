@@ -82,65 +82,67 @@ describe("users", () => {
   });
 });
 
-describe.each(["projectRequests", "payments", "subscriptions"])(
-  "%s",
-  (collectionName) => {
-    const ownedPath = `${collectionName}/owned`;
-    const otherPath = `${collectionName}/other`;
+describe.each([
+  "projectRequests",
+  "payments",
+  "paymentRequests",
+  "subscriptions",
+])("%s", (collectionName) => {
+  const ownedPath = `${collectionName}/owned`;
+  const otherPath = `${collectionName}/other`;
 
-    beforeEach(async () => {
-      await seed(ownedPath, { uid: ownerUid });
-      await seed(otherPath, { uid: otherUid });
-    });
+  beforeEach(async () => {
+    await seed(ownedPath, { uid: ownerUid });
+    await seed(otherPath, { uid: otherUid });
+  });
 
-    it("lets an owner read their own document", async () => {
-      await assertSucceeds(asOwner().doc(ownedPath).get());
-    });
+  it("lets an owner read their own document", async () => {
+    await assertSucceeds(asOwner().doc(ownedPath).get());
+  });
 
-    it("lets an owner list documents filtered to their uid", async () => {
-      const ownDocs = asOwner()
-        .collection(collectionName)
-        .where("uid", "==", ownerUid);
+  it("lets an owner list documents filtered to their uid", async () => {
+    const ownDocs = asOwner()
+      .collection(collectionName)
+      .where("uid", "==", ownerUid);
 
-      await assertSucceeds(ownDocs.get());
-    });
+    await assertSucceeds(ownDocs.get());
+  });
 
-    it("hides other users' documents", async () => {
-      await assertFails(asOwner().doc(otherPath).get());
-      await assertFails(asOwner().collection(collectionName).get());
-    });
+  it("hides other users' documents", async () => {
+    await assertFails(asOwner().doc(otherPath).get());
+    await assertFails(asOwner().collection(collectionName).get());
+  });
 
-    it("hides every document from anonymous visitors", async () => {
-      await assertFails(asAnonymous().doc(ownedPath).get());
-      await assertFails(asAnonymous().collection(collectionName).get());
-    });
+  it("hides every document from anonymous visitors", async () => {
+    await assertFails(asAnonymous().doc(ownedPath).get());
+    await assertFails(asAnonymous().collection(collectionName).get());
+  });
 
-    it("shows a document without an owner, like a guest's, only to admins", async () => {
-      const guestPath = `${collectionName}/guest`;
-      await seed(guestPath, { uid: null });
+  it("shows a document without an owner, like a guest's, only to admins", async () => {
+    const guestPath = `${collectionName}/guest`;
+    await seed(guestPath, { uid: null });
 
-      await assertFails(asOwner().doc(guestPath).get());
-      await assertSucceeds(asAdmin().doc(guestPath).get());
-    });
+    await assertFails(asOwner().doc(guestPath).get());
+    await assertSucceeds(asAdmin().doc(guestPath).get());
+  });
 
-    it("lets an admin read and list every document", async () => {
-      await assertSucceeds(asAdmin().doc(otherPath).get());
-      await assertSucceeds(asAdmin().collection(collectionName).get());
-    });
+  it("lets an admin read and list every document", async () => {
+    await assertSucceeds(asAdmin().doc(otherPath).get());
+    await assertSucceeds(asAdmin().collection(collectionName).get());
+  });
 
-    it("denies all client writes, even for the owner and admins", async () => {
-      await assertFails(
-        asOwner().doc(`${collectionName}/new`).set({ uid: ownerUid }),
-      );
-      await assertFails(asOwner().doc(ownedPath).update({ uid: otherUid }));
-      await assertFails(asOwner().doc(ownedPath).delete());
-      await assertFails(
-        asAdmin().doc(`${collectionName}/new`).set({ uid: adminUid }),
-      );
-      await assertFails(asAdmin().doc(otherPath).delete());
-    });
-  },
-);
+  it("denies all client writes, even for the owner and admins", async () => {
+    await assertFails(
+      asOwner().doc(`${collectionName}/new`).set({ uid: ownerUid }),
+    );
+    await assertFails(asOwner().doc(ownedPath).update({ uid: otherUid }));
+    await assertFails(asOwner().doc(ownedPath).delete());
+    await assertFails(
+      asAdmin().doc(`${collectionName}/new`).set({ uid: adminUid }),
+    );
+    await assertFails(asAdmin().doc(otherPath).delete());
+  });
+});
 
 describe("unknown collections", () => {
   it("denies every read and write", async () => {

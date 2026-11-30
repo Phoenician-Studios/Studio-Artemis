@@ -1,6 +1,7 @@
 // A stand-in for api.stripe.com during Playwright runs, so admin payment
-// links, plan Checkout, invoices and the Customer Portal work without a Stripe
-// account or network access. It answers only the calls those flows make.
+// links, plan and payment request Checkout, invoices and the Customer Portal
+// work without a Stripe account or network access. It answers only the calls
+// those flows make.
 import { createServer } from "node:http";
 
 const port = Number(process.env.FAKE_STRIPE_PORT ?? 12111);
@@ -41,7 +42,8 @@ const routes = {
         lookup_key: lookupKey,
       })),
     ),
-  // No open Checkout to reuse, so plan Checkout always creates a session.
+  // No earlier Checkout to reuse (plans) or that already paid (payment
+  // requests), so Checkout always creates a session.
   "GET /v1/checkout/sessions": () => list([]),
   "POST /v1/customers": () => ({
     id: `cus_e2e_${nextId++}`,
@@ -88,8 +90,13 @@ const fakeSubscription = (id) => ({
 
 // Routes with an id in the path, matched after the exact ones.
 const subscriptionPath = /^\/v1\/subscriptions\/([^/]+)$/;
+const customerPaymentMethodsPath = /^\/v1\/customers\/[^/]+\/payment_methods$/;
 
 const routeWithId = (method, path) => {
+  // Every e2e customer has a saved card, so the billing page offers Update.
+  if (method === "GET" && customerPaymentMethodsPath.test(path)) {
+    return () => list([{ id: "pm_e2e_card", object: "payment_method" }]);
+  }
   const subscriptionId = subscriptionPath.exec(path)?.[1];
   if (!subscriptionId) return undefined;
   if (method === "GET" || method === "POST") {

@@ -5,6 +5,10 @@ import {
   type PaymentsRepository,
 } from "@/lib/repositories/payments-repository";
 import {
+  createPaymentRequestsRepository,
+  type PaymentRequestsRepository,
+} from "@/lib/repositories/payment-requests-repository";
+import {
   createStripeEventsRepository,
   type StripeEventsRepository,
 } from "@/lib/repositories/stripe-events-repository";
@@ -25,6 +29,7 @@ import { fixedTermEndFor } from "@/lib/stripe/catalog";
 import type { BillingEvent, BillingOwner } from "@/lib/stripe/webhook-events";
 import type { Subscription } from "@/lib/types/models";
 import { canTransitionPayment } from "@/lib/validation/payment";
+import { paymentRequestAfterPayment } from "@/lib/validation/payment-request";
 import { isSubscriptionEnded } from "@/lib/validation/subscription";
 
 export type WebhookOutcome =
@@ -42,6 +47,7 @@ type StripeWebhookServiceDependencies = {
   >;
   payments: Pick<PaymentsRepository, "replaceIf">;
   subscriptions: Pick<SubscriptionsRepository, "replaceIf">;
+  paymentRequests: Pick<PaymentRequestsRepository, "update">;
   users: Pick<UsersRepository, "findByStripeCustomerId">;
   stripeEvents: Pick<StripeEventsRepository, "hasProcessed" | "markProcessed">;
   now: () => Date;
@@ -58,6 +64,7 @@ export const createStripeWebhookService = ({
   stripe,
   payments,
   subscriptions,
+  paymentRequests,
   users,
   stripeEvents,
   now,
@@ -73,10 +80,27 @@ export const createStripeWebhookService = ({
     return (await users.findByStripeCustomerId(customerId))?.id;
   };
 
-  const recordPayment = async ({
-    payment,
-    owner,
-  }: PaymentEvent): Promise<WebhookOutcome> => {
+  // Runs on every delivery, even when the payment itself was already stored,
+  // so a request settles even if an earlier attempt failed after that write.
+  // A request deleted since is no reason to refuse the money.
+  const settlePaymentRequest = async (
+    { paymentRequestId, status, checkoutSessionId }: PaymentEvent["payment"],
+    eventAt: Date,
+  ) => {
+    if (!paymentRequestId || !checkoutSessionId) return;
+    await paymentRequests.update(paymentRequestId, (stored) =>
+      paymentRequestAfterPayment(stored, {
+        status,
+        checkoutSessionId,
+        at: eventAt,
+      }),
+    );
+  };
+
+  const recordPayment = async (
+    { payment, owner }: PaymentEvent,
+    eventAt: Date,
+  ): Promise<WebhookOutcome> => {
     // A payment requested from a project request is kept even when its
     // client has no account, so the admin still sees it settle.
     const uid = (await resolveUid(owner)) ?? null;
@@ -89,6 +113,7 @@ export const createStripeWebhookService = ({
       (stored) =>
         !stored || canTransitionPayment(stored.status, payment.status),
     );
+    await settlePaymentRequest(payment, eventAt);
     return written
       ? processed
       : ignored(`Payment ${payment.id} already has a later status.`);
@@ -154,7 +179,7 @@ export const createStripeWebhookService = ({
   }: ParsedWebhookEvent): Promise<WebhookOutcome> => {
     switch (billingEvent.kind) {
       case "payment":
-        return recordPayment(billingEvent);
+        return recordPayment(billingEvent, createdAt);
       case "subscription":
         return recordSubscription(billingEvent, createdAt);
       case "ignored":
@@ -210,6 +235,7 @@ export const getStripeWebhookService = (): StripeWebhookService => {
     stripe: getStripeGateway(),
     payments: createPaymentsRepository(db),
     subscriptions: createSubscriptionsRepository(db),
+    paymentRequests: createPaymentRequestsRepository(db),
     users: createUsersRepository(db),
     stripeEvents: createStripeEventsRepository(db),
     now: () => new Date(),

@@ -5,6 +5,10 @@ import {
   type PaymentsRepository,
 } from "@/lib/repositories/payments-repository";
 import {
+  createPaymentRequestsRepository,
+  type PaymentRequestsRepository,
+} from "@/lib/repositories/payment-requests-repository";
+import {
   createProjectRequestsRepository,
   type ProjectRequestsRepository,
 } from "@/lib/repositories/project-requests-repository";
@@ -12,21 +16,39 @@ import {
   createSubscriptionsRepository,
   type SubscriptionsRepository,
 } from "@/lib/repositories/subscriptions-repository";
-import type { Payment, ProjectRequest, Subscription } from "@/lib/types/models";
+import type {
+  Payment,
+  PaymentEntry,
+  PaymentRequest,
+  ProjectRequest,
+  Subscription,
+} from "@/lib/types/models";
 import { isDocumentId } from "@/lib/validation/document-id";
+import { isPaymentRequestDue } from "@/lib/validation/payment-request";
 import { isSubscriptionEnded } from "@/lib/validation/subscription";
 
 type ClientPortalServiceDependencies = {
   projectRequests: Pick<ProjectRequestsRepository, "listByUid" | "findById">;
-  payments: Pick<PaymentsRepository, "listByUid">;
+  payments: Pick<PaymentsRepository, "listByUid" | "findById">;
   subscriptions: Pick<SubscriptionsRepository, "listByUid">;
+  paymentRequests: Pick<
+    PaymentRequestsRepository,
+    "listByUid" | "findById" | "countDueByUid"
+  >;
 };
 
 export type PortalOverview = {
   recentRequests: ProjectRequest[];
   recentPayments: Payment[];
   activePlans: Subscription[];
+  duePaymentRequests: PaymentRequest[];
 };
+
+const entryDate = (entry: PaymentEntry) =>
+  entry.kind === "request" ? entry.request.createdAt : entry.payment.createdAt;
+
+const newestFirst = (a: PaymentEntry, b: PaymentEntry) =>
+  entryDate(b).getTime() - entryDate(a).getTime();
 
 const overviewRequestCount = 3;
 const overviewPaymentCount = 5;
@@ -37,6 +59,7 @@ export const createClientPortalService = ({
   projectRequests,
   payments,
   subscriptions,
+  paymentRequests,
 }: ClientPortalServiceDependencies) => {
   const listRequests = (uid: string) => projectRequests.listByUid(uid);
 
@@ -57,16 +80,59 @@ export const createClientPortalService = ({
       ({ status }) => !isSubscriptionEnded(status),
     );
 
-  const getOverview = async (uid: string): Promise<PortalOverview> => {
-    const [requests, clientPayments, activePlans] = await Promise.all([
-      listRequests(uid),
+  const listDuePaymentRequests = async (
+    uid: string,
+  ): Promise<PaymentRequest[]> =>
+    (await paymentRequests.listByUid(uid)).filter(({ status }) =>
+      isPaymentRequestDue(status),
+    );
+
+  const countDuePaymentRequests = (uid: string) =>
+    paymentRequests.countDueByUid(uid);
+
+  // A payment made from a request is shown by its request, not twice.
+  const listPaymentEntries = async (uid: string): Promise<PaymentEntry[]> => {
+    const [requests, clientPayments] = await Promise.all([
+      paymentRequests.listByUid(uid),
       listPayments(uid),
-      listActivePlans(uid),
     ]);
+    return [
+      ...requests.map((request) => ({ kind: "request" as const, request })),
+      ...clientPayments
+        .filter(({ paymentRequestId }) => !paymentRequestId)
+        .map((payment) => ({ kind: "payment" as const, payment })),
+    ].sort(newestFirst);
+  };
+
+  // Requests and payments share the /portal/payments/[id] page; their ids
+  // (Firestore's and Stripe's) never collide.
+  const findPaymentEntry = async (
+    uid: string,
+    id: string,
+  ): Promise<PaymentEntry | undefined> => {
+    if (!isDocumentId(id)) return undefined;
+    const [request, payment] = await Promise.all([
+      paymentRequests.findById(id),
+      payments.findById(id),
+    ]);
+    if (request?.uid === uid) return { kind: "request", request };
+    if (payment?.uid === uid) return { kind: "payment", payment };
+    return undefined;
+  };
+
+  const getOverview = async (uid: string): Promise<PortalOverview> => {
+    const [requests, clientPayments, activePlans, duePaymentRequests] =
+      await Promise.all([
+        listRequests(uid),
+        listPayments(uid),
+        listActivePlans(uid),
+        listDuePaymentRequests(uid),
+      ]);
     return {
       recentRequests: requests.slice(0, overviewRequestCount),
       recentPayments: clientPayments.slice(0, overviewPaymentCount),
       activePlans,
+      duePaymentRequests,
     };
   };
 
@@ -75,6 +141,10 @@ export const createClientPortalService = ({
     findRequest,
     listPayments,
     listActivePlans,
+    listDuePaymentRequests,
+    countDuePaymentRequests,
+    listPaymentEntries,
+    findPaymentEntry,
     getOverview,
   };
 };
@@ -87,5 +157,6 @@ export const getClientPortalService = (): ClientPortalService => {
     projectRequests: createProjectRequestsRepository(db),
     payments: createPaymentsRepository(db),
     subscriptions: createSubscriptionsRepository(db),
+    paymentRequests: createPaymentRequestsRepository(db),
   });
 };

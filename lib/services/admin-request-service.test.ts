@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminRequestService } from "@/lib/services/admin-request-service";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import type { Payment, ProjectRequest, Subscription } from "@/lib/types/models";
+import { aPaymentRequest } from "@/tests/support/portal-fixtures";
 
 const request = (overrides: Partial<ProjectRequest> = {}): ProjectRequest => ({
   id: "request-1",
@@ -46,6 +47,8 @@ const customPlan: Subscription = {
   lastEventAt: new Date("2026-11-01T00:00:00.000Z"),
 };
 
+const itemisedRequest = aPaymentRequest({ projectRequestId: "request-1" });
+
 const setup = (stored: ProjectRequest[] = [request()]) => {
   const projectRequests = {
     listAll: vi.fn().mockResolvedValue(stored),
@@ -59,10 +62,14 @@ const setup = (stored: ProjectRequest[] = [request()]) => {
   const subscriptions = {
     listByProjectRequestId: vi.fn().mockResolvedValue([customPlan]),
   };
+  const paymentRequests = {
+    listByProjectRequestId: vi.fn().mockResolvedValue([itemisedRequest]),
+  };
   const service = createAdminRequestService({
     projectRequests,
     payments,
     subscriptions,
+    paymentRequests,
   });
   return { service, projectRequests, payments, subscriptions };
 };
@@ -95,6 +102,7 @@ describe("getRequestDetail", () => {
     expect(await context.service.getRequestDetail("request-1")).toEqual({
       request: request(),
       payments: [deposit],
+      paymentRequests: [itemisedRequest],
       plans: [customPlan],
     });
     expect(context.payments.listByProjectRequestId).toHaveBeenCalledWith(

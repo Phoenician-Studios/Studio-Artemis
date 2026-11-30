@@ -1,4 +1,9 @@
-import type { Payment, ProjectRequest, Subscription } from "@/lib/types/models";
+import type {
+  Payment,
+  PaymentRequest,
+  ProjectRequest,
+  Subscription,
+} from "@/lib/types/models";
 
 // Shared fixture records for portal unit and component tests.
 
@@ -44,5 +49,21 @@ export const aSubscription = (
   status: "active",
   currentPeriodEnd: new Date("2026-12-01T00:00:00.000Z"),
   lastEventAt: new Date("2026-11-01T00:00:00.000Z"),
+  ...overrides,
+});
+
+export const aPaymentRequest = (
+  overrides: Partial<PaymentRequest> = {},
+): PaymentRequest => ({
+  id: "pr_1",
+  uid: "ada",
+  items: [
+    { description: "Homepage design", amount: 120000 },
+    { description: "Booking integration", amount: 80000 },
+  ],
+  amount: 200000,
+  currency: "usd",
+  status: "open",
+  createdAt: new Date("2026-10-25T15:00:00.000Z"),
   ...overrides,
 });

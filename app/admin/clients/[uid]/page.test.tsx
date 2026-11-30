@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminClientPage from "@/app/admin/clients/[uid]/page";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
 import type { User } from "@/lib/types/models";
+import { aPaymentRequest } from "@/tests/support/portal-fixtures";
 
 const adminClients = vi.hoisted(() => ({ getClientDetail: vi.fn() }));
 const requireAdmin = vi.hoisted(() => vi.fn());
@@ -15,8 +16,10 @@ const notFound = vi.hoisted(() =>
 vi.mock("next/navigation", () => ({ notFound }));
 vi.mock("@/lib/auth/current-user", () => ({ requireAdmin }));
 vi.mock("@/app/admin/actions", () => ({
+  cancelPaymentRequest: vi.fn(),
   changeMonthlyPlanAmount: vi.fn(),
   createClientMonthlyPlanLink: vi.fn(),
+  createClientPaymentRequest: vi.fn(),
 }));
 vi.mock("@/lib/services/admin-client-service", async (importOriginal) => ({
   ...(await importOriginal<
@@ -49,6 +52,7 @@ beforeEach(() => {
     client: ada,
     plans: [],
     payments: [],
+    paymentRequests: [],
     requests: [],
   });
 });
@@ -76,6 +80,28 @@ describe("AdminClientPage", () => {
       "href",
       "/admin/clients",
     );
+  });
+
+  it("lists the client's payment requests with a way to send one", async () => {
+    adminClients.getClientDetail.mockResolvedValue({
+      client: ada,
+      plans: [],
+      payments: [],
+      paymentRequests: [aPaymentRequest({ uid: "ada-uid" })],
+      requests: [],
+    });
+
+    await renderPage();
+
+    expect(
+      screen.getByRole("heading", { name: "Payment requests" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Request payment" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText("Homepage design and 1 more service"),
+    ).toBeVisible();
   });
 
   it("shows a 404 for an unknown client", async () => {

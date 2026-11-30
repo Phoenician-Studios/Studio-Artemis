@@ -4,6 +4,8 @@ import {
   adminRequestHref,
   adminRequestsHref,
   checkoutReturnHref,
+  paymentRequestCheckoutReturnHref,
+  portalPaymentHref,
   portalRequestHref,
   blogPostHref,
   demoHref,
@@ -78,6 +80,20 @@ describe("adminRequestHref", () => {
 describe("portalRequestHref", () => {
   it("points at one request's detail page", () => {
     expect(portalRequestHref("req 1")).toBe("/portal/requests/req%201");
+  });
+});
+
+describe("portalPaymentHref", () => {
+  it("points at one payment's page", () => {
+    expect(portalPaymentHref("pr 1")).toBe("/portal/payments/pr%201");
+  });
+});
+
+describe("paymentRequestCheckoutReturnHref", () => {
+  it("returns from embedded Checkout to the request's own page", () => {
+    expect(paymentRequestCheckoutReturnHref("pr_1")).toBe(
+      "/portal/payments/pr_1?checkout=success",
+    );
   });
 });
 

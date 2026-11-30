@@ -57,6 +57,19 @@ const openAndFill = async (user: User, amount: string) => {
 };
 
 describe("PaymentLinkDialog", () => {
+  it("steps aside for payment requests when the client has an account", () => {
+    render(
+      <PaymentLinkDialog clientName="Ada" onCreate={vi.fn()} isSecondary />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Create payment link" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Request payment" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("fills in the four SOW phases as separate lines", async () => {
     const user = renderDialog(vi.fn());
 

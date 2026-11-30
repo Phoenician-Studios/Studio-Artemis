@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   BanknotesIcon,
+  LinkIcon,
   PlusIcon,
   QueueListIcon,
   TrashIcon,
@@ -34,6 +35,9 @@ export type CreatePaymentLink = CreateCheckoutLink<PaymentLinkInput>;
 type PaymentLinkDialogProps = {
   clientName: string;
   onCreate: CreatePaymentLink;
+  // A client with an account is asked through a payment request instead,
+  // so the link becomes the secondary option.
+  isSecondary?: boolean;
 };
 
 const blankLine: PaymentLineItemInput = {
@@ -178,10 +182,12 @@ const PaymentLinkForm = ({ onCreate, onCreated }: PaymentLinkFormProps) => {
 export const PaymentLinkDialog = ({
   clientName,
   onCreate,
+  isSecondary = false,
 }: PaymentLinkDialogProps) => (
   <CheckoutLinkDialog
-    triggerLabel="Request payment"
-    triggerIcon={BanknotesIcon}
+    triggerLabel={isSecondary ? "Create payment link" : "Request payment"}
+    triggerIcon={isSecondary ? LinkIcon : BanknotesIcon}
+    triggerVariant={isSecondary ? "outline" : "default"}
     title="Request a payment"
     description={`Creates a Stripe Checkout link for ${clientName}, itemized line by line. Send it to them yourself; it expires after 24 hours.`}
   >

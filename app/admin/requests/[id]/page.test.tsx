@@ -18,6 +18,8 @@ const notFound = vi.hoisted(() =>
 vi.mock("next/navigation", () => ({ notFound }));
 vi.mock("@/lib/auth/current-user", () => ({ requireAdmin }));
 vi.mock("@/app/admin/actions", () => ({
+  cancelPaymentRequest: vi.fn(),
+  createProjectPaymentRequest: vi.fn(),
   changeRequestStatus: vi.fn(),
   createPaymentLink: vi.fn(),
   createMonthlyPlanLink: vi.fn(),
@@ -41,11 +43,41 @@ beforeEach(() => {
   adminRequests.getRequestDetail.mockResolvedValue({
     request: buildProjectRequest({ status: "quoted" }),
     payments: [buildRequestPayment()],
+    paymentRequests: [],
     plans: [],
   });
 });
 
 describe("AdminRequestPage", () => {
+  it("offers a payment request when the client has an account", async () => {
+    adminRequests.getRequestDetail.mockResolvedValue({
+      request: buildProjectRequest({ uid: "ada-uid" }),
+      payments: [],
+      paymentRequests: [],
+      plans: [],
+    });
+
+    await renderPage();
+
+    expect(
+      screen.getByRole("heading", { name: "Payment requests" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Request payment" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Create payment link" }),
+    ).toBeVisible();
+  });
+
+  it("leaves payment requests out for a guest, who has no portal", async () => {
+    await renderPage();
+
+    expect(
+      screen.queryByRole("heading", { name: "Payment requests" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("lets only admins in, before reading the request", async () => {
     requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
 

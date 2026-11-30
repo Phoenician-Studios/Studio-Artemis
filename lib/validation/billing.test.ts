@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   monthlyPlanLinkSchema,
   paymentLinkSchema,
+  paymentRequestFormSchema,
+  previewTotalCents,
 } from "@/lib/validation/billing";
 import type { LineItemCategory } from "@/lib/validation/line-item-category";
 
@@ -160,5 +162,76 @@ describe("monthlyPlanLinkSchema", () => {
     expect(
       plan("maintenance", "Care plan with downloadable upgrades").success,
     ).toBe(false);
+  });
+});
+
+describe("paymentRequestFormSchema", () => {
+  const item = (description: string, amount: string) => ({
+    description,
+    amount,
+  });
+
+  it("parses each service into cents and trims the note", () => {
+    expect(
+      paymentRequestFormSchema.parse({
+        items: [
+          item(" Homepage design ", "1,200"),
+          item("Booking integration", "800.50"),
+        ],
+        note: "  Due before kickoff.  ",
+      }),
+    ).toEqual({
+      items: [
+        { description: "Homepage design", amount: 120000 },
+        { description: "Booking integration", amount: 80050 },
+      ],
+      note: "Due before kickoff.",
+    });
+  });
+
+  it("drops an empty note", () => {
+    expect(
+      paymentRequestFormSchema.parse({
+        items: [item("Homepage design", "100")],
+        note: "   ",
+      }).note,
+    ).toBeUndefined();
+  });
+
+  it("needs at least one service", () => {
+    expect(
+      paymentRequestFormSchema.safeParse({ items: [], note: "" }).success,
+    ).toBe(false);
+  });
+
+  it("needs a description for every service", () => {
+    const result = paymentRequestFormSchema.safeParse({
+      items: [item("", "100")],
+      note: "",
+    });
+    expect(result.error?.issues[0]?.path).toEqual(["items", 0, "description"]);
+  });
+
+  it("refuses more than 20 services", () => {
+    expect(
+      paymentRequestFormSchema.safeParse({
+        items: Array.from({ length: 21 }, () => item("Hosting", "10")),
+        note: "",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("refuses a total above what Checkout can charge", () => {
+    const result = paymentRequestFormSchema.safeParse({
+      items: [item("Build", "999,999"), item("Hosting", "1")],
+      note: "",
+    });
+    expect(result.error?.issues[0]?.message).toMatch(/\$999,999\.99/);
+  });
+});
+
+describe("previewTotalCents", () => {
+  it("adds the amounts typed so far, skipping ones that don't parse yet", () => {
+    expect(previewTotalCents(["1,200", "800.50", "", "12.3.4"])).toBe(200050);
   });
 });

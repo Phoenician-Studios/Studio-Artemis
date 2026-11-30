@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { useMountedRef } from "@/components/admin/use-mounted-ref";
 import type { ActionResult } from "@/lib/types/action-result";
 
 export type CreateCheckoutLink<Input> = (
@@ -15,15 +16,7 @@ export const useCreateLink = <Input>(
 ) => {
   const [isPending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string>();
-  // The dialog unmounts the form when it closes; a link that finishes after
-  // that belongs to a dismissed request and must not reappear on reopening.
-  const isMounted = useRef(false);
-  useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
+  const isMounted = useMountedRef();
 
   // The server parses the raw input with the same schema, so it gets the
   // values as typed rather than the client's parsed cents.

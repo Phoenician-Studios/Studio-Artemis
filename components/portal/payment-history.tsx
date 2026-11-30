@@ -1,4 +1,5 @@
 import { CreditCardIcon } from "@heroicons/react/24/outline";
+import Link from "next/link";
 import { EmptyState } from "@/components/portal/empty-state";
 import { PaymentStatusBadge } from "@/components/portal/status-badge";
 import {
@@ -11,6 +12,7 @@ import {
 } from "@/components/ui/table";
 import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
+import { portalPaymentHref } from "@/lib/routes";
 import type { Payment } from "@/lib/types/models";
 
 type PaymentHistoryProps = { payments: readonly Payment[] };
@@ -22,6 +24,10 @@ const NoPayments = () => (
     description="Deposits, invoices and plan charges will be listed here."
   />
 );
+
+// A payment made from a request opens the request, which lists its services.
+const paymentPageHref = ({ id, paymentRequestId }: Payment) =>
+  portalPaymentHref(paymentRequestId ?? id);
 
 // On phones the date moves under the description, so the table fits 375px.
 export const PaymentHistory = ({ payments }: PaymentHistoryProps) => {
@@ -51,7 +57,12 @@ export const PaymentHistory = ({ payments }: PaymentHistoryProps) => {
                 {formatDate(payment.createdAt)}
               </TableCell>
               <TableCell className="py-3 whitespace-normal">
-                <span className="block">{payment.description}</span>
+                <Link
+                  href={paymentPageHref(payment)}
+                  className="block underline-offset-4 hover:text-primary hover:underline"
+                >
+                  {payment.description}
+                </Link>
                 <span className="block text-sm text-muted-foreground sm:hidden">
                   {formatDate(payment.createdAt)}
                 </span>

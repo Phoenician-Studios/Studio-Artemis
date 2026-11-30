@@ -14,6 +14,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 type AdminTextFieldProps<
   Values extends FieldValues,
@@ -23,6 +24,8 @@ type AdminTextFieldProps<
   name: FieldPath<Values>;
   label: string;
   hint?: string;
+  // A textarea, for a note of a few lines.
+  multiline?: boolean;
 };
 
 // A labelled text input wired to react-hook-form, with its hint and
@@ -35,6 +38,7 @@ export const AdminTextField = <
   name,
   label,
   hint,
+  multiline = false,
   ...inputProps
 }: AdminTextFieldProps<Values, Parsed>) => (
   <Controller
@@ -42,10 +46,11 @@ export const AdminTextField = <
     name={name}
     render={({ field, fieldState }) => {
       const errorId = `${field.name}-error`;
+      const Control = multiline ? Textarea : Input;
       return (
         <Field data-invalid={fieldState.invalid}>
           <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
-          <Input
+          <Control
             {...field}
             {...inputProps}
             id={field.name}

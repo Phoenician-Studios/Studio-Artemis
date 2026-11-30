@@ -1,13 +1,17 @@
 import { notFound } from "next/navigation";
 import {
+  cancelPaymentRequest,
   changeMonthlyPlanAmount,
   createClientMonthlyPlanLink,
+  createClientPaymentRequest,
 } from "@/app/admin/actions";
 import { AdminEmptyMessage } from "@/components/admin/admin-empty-message";
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminSection } from "@/components/admin/admin-section";
 import { ClientSummary } from "@/components/admin/client-summary";
 import { MonthlyPlanDialog } from "@/components/admin/monthly-plan-dialog";
+import { PaymentRequestDialog } from "@/components/admin/payment-request-dialog";
+import { PaymentRequestsTable } from "@/components/admin/payment-requests-table";
 import { PlansTable } from "@/components/admin/plans-table";
 import { RequestPayments } from "@/components/admin/request-payments";
 import { RequestsTable } from "@/components/admin/requests-table";
@@ -40,7 +44,8 @@ const AdminClientPage = async ({
 }: PageProps<"/admin/clients/[uid]">) => {
   const { uid } = await params;
   await requireAdmin(adminClientHref(uid));
-  const { client, plans, payments, requests } = await findClientDetail(uid);
+  const { client, plans, payments, paymentRequests, requests } =
+    await findClientDetail(uid);
   const clientName = client.displayName ?? client.email;
 
   return (
@@ -51,6 +56,21 @@ const AdminClientPage = async ({
     >
       <AdminSection title="Account">
         <ClientSummary client={client} />
+      </AdminSection>
+      <AdminSection
+        title="Payment requests"
+        actions={
+          <PaymentRequestDialog
+            clientName={clientName}
+            onCreate={createClientPaymentRequest.bind(null, client.id)}
+          />
+        }
+      >
+        <PaymentRequestsTable
+          requests={paymentRequests}
+          cancelFor={(id) => cancelPaymentRequest.bind(null, id)}
+          emptyMessage="No payment requests yet. List the services you provided and the client pays from their portal."
+        />
       </AdminSection>
       <AdminSection
         title="Monthly plans"

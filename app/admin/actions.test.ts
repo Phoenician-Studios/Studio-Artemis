@@ -1,13 +1,21 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TaxCollectionOffError } from "@/lib/stripe/errors";
+import {
+  PaymentRequestClosedError,
+  PaymentRequestNotFoundError,
+  ProjectRequestWithoutAccountError,
+} from "@/lib/services/payment-request-errors";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import {
+  cancelPaymentRequest,
   changeMonthlyPlanAmount,
   changeRequestStatus,
   createClientMonthlyPlanLink,
+  createClientPaymentRequest,
   createMonthlyPlanLink,
   createPaymentLink,
+  createProjectPaymentRequest,
 } from "./actions";
 
 const adminRequests = vi.hoisted(() => ({ changeStatus: vi.fn() }));
@@ -17,6 +25,11 @@ const billing = vi.hoisted(() => ({
   changeCustomPlanAmount: vi.fn(),
   createClientMonthlyPlanLink: vi.fn(),
 }));
+const paymentRequests = vi.hoisted(() => ({
+  createForClient: vi.fn(),
+  createForProjectRequest: vi.fn(),
+  cancel: vi.fn(),
+}));
 const refresh = vi.hoisted(() => vi.fn());
 const requireAdmin = vi.hoisted(() => vi.fn());
 
@@ -24,6 +37,12 @@ vi.mock("next/cache", () => ({ refresh }));
 vi.mock("@/lib/auth/current-user", () => ({ requireAdmin }));
 vi.mock("@/lib/services/admin-request-service", () => ({
   getAdminRequestService: () => adminRequests,
+}));
+vi.mock("@/lib/services/payment-request-service", () => ({
+  getPaymentRequestService: () => paymentRequests,
+}));
+vi.mock("@/lib/absolute-url", () => ({
+  absoluteUrl: (path: string) => `https://studio.test${path}`,
 }));
 vi.mock("@/lib/services/billing-service", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/services/billing-service")>()),
@@ -354,5 +373,140 @@ describe("createClientMonthlyPlanLink", () => {
       status: "error",
       message: expect.stringMatching(/account no longer exists/),
     });
+  });
+});
+
+describe("createClientPaymentRequest", () => {
+  const form = {
+    items: [
+      { description: "Homepage design", amount: "1,200" },
+      { description: "Booking integration", amount: "800" },
+    ],
+    note: " Due before kickoff. ",
+  };
+
+  beforeEach(() => {
+    paymentRequests.createForClient.mockResolvedValue({ id: "pr_1" });
+  });
+
+  it("stores the itemised request in cents and returns its portal page", async () => {
+    expect(await createClientPaymentRequest("ada-uid", form)).toEqual({
+      status: "success",
+      url: "https://studio.test/portal/payments/pr_1",
+    });
+    expect(paymentRequests.createForClient).toHaveBeenCalledWith({
+      uid: "ada-uid",
+      items: [
+        { description: "Homepage design", amount: 120000 },
+        { description: "Booking integration", amount: 80000 },
+      ],
+      note: "Due before kickoff.",
+    });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("stops at the admin check for everyone else", async () => {
+    requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
+
+    await expect(createClientPaymentRequest("ada-uid", form)).rejects.toThrow(
+      "404",
+    );
+    expect(paymentRequests.createForClient).not.toHaveBeenCalled();
+  });
+
+  it("rejects a form without a valid service", async () => {
+    const result = await createClientPaymentRequest("ada-uid", {
+      items: [{ description: "", amount: "1" }],
+      note: "",
+    });
+
+    expect(result).toEqual({
+      status: "error",
+      message: "Describe the service.",
+    });
+    expect(paymentRequests.createForClient).not.toHaveBeenCalled();
+  });
+
+  it("rejects an id that isn't a document id", async () => {
+    expect((await createClientPaymentRequest("a/b", form)).status).toBe(
+      "error",
+    );
+  });
+
+  it("explains that the client's account is gone", async () => {
+    paymentRequests.createForClient.mockRejectedValue(
+      new BillingProfileNotFoundError("ada-uid"),
+    );
+
+    expect(await createClientPaymentRequest("ada-uid", form)).toEqual({
+      status: "error",
+      message: expect.stringMatching(/account no longer exists/),
+    });
+  });
+});
+
+describe("createProjectPaymentRequest", () => {
+  const form = {
+    items: [{ description: "Homepage design", amount: "1,200" }],
+    note: "",
+  };
+
+  it("links the request and bills its account", async () => {
+    paymentRequests.createForProjectRequest.mockResolvedValue({ id: "pr_2" });
+
+    expect(await createProjectPaymentRequest("request-1", form)).toEqual({
+      status: "success",
+      url: "https://studio.test/portal/payments/pr_2",
+    });
+    expect(paymentRequests.createForProjectRequest).toHaveBeenCalledWith({
+      projectRequestId: "request-1",
+      items: [{ description: "Homepage design", amount: 120000 }],
+    });
+  });
+
+  it("explains that a guest has no portal to pay from", async () => {
+    paymentRequests.createForProjectRequest.mockRejectedValue(
+      new ProjectRequestWithoutAccountError("request-1"),
+    );
+
+    expect(await createProjectPaymentRequest("request-1", form)).toEqual({
+      status: "error",
+      message: expect.stringMatching(/no account/),
+    });
+  });
+});
+
+describe("cancelPaymentRequest", () => {
+  it("cancels the request and refreshes the page", async () => {
+    expect(await cancelPaymentRequest("pr_1")).toEqual({ status: "success" });
+    expect(paymentRequests.cancel).toHaveBeenCalledWith("pr_1");
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("explains that a paid request can't be canceled", async () => {
+    paymentRequests.cancel.mockRejectedValue(
+      new PaymentRequestClosedError("pr_1", "paid"),
+    );
+
+    expect(await cancelPaymentRequest("pr_1")).toEqual({
+      status: "error",
+      message: expect.stringMatching(/already paid/),
+    });
+  });
+
+  it("explains that the request is gone", async () => {
+    paymentRequests.cancel.mockRejectedValue(
+      new PaymentRequestNotFoundError("pr_1"),
+    );
+
+    expect(await cancelPaymentRequest("pr_1")).toEqual({
+      status: "error",
+      message: expect.stringMatching(/no longer exists/),
+    });
+  });
+
+  it("rejects an id that isn't a document id", async () => {
+    expect((await cancelPaymentRequest("a/b")).status).toBe("error");
+    expect(paymentRequests.cancel).not.toHaveBeenCalled();
   });
 });

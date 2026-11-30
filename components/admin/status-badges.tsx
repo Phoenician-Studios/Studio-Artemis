@@ -7,11 +7,13 @@ import {
 import { subscriptionStatusDisplay } from "@/lib/content/portal-statuses";
 import { callStatusLabel } from "@/lib/content/receptionist-demo";
 import {
+  paymentRequestStatusLabel,
   paymentStatusLabel,
   requestStatusLabel,
 } from "@/lib/content/request-statuses";
 import type {
   DemoAccessRequestStatus,
+  PaymentRequestStatus,
   PaymentStatus,
   ProjectRequestStatus,
   ReceptionistCallStatus,
@@ -49,6 +51,24 @@ export const RequestStatusBadge = ({
 export const PaymentStatusBadge = ({ status }: { status: PaymentStatus }) => (
   <Badge variant={paymentStatusVariants[status]}>
     {paymentStatusLabel(status)}
+  </Badge>
+);
+
+const paymentRequestStatusVariants: Record<PaymentRequestStatus, BadgeVariant> =
+  {
+    open: "secondary",
+    processing: "secondary",
+    paid: "default",
+    canceled: "outline",
+  };
+
+export const PaymentRequestStatusBadge = ({
+  status,
+}: {
+  status: PaymentRequestStatus;
+}) => (
+  <Badge variant={paymentRequestStatusVariants[status]}>
+    {paymentRequestStatusLabel(status)}
   </Badge>
 );
 

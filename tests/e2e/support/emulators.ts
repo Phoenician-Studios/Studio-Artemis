@@ -67,6 +67,7 @@ export type SeededClient = {
   requestId: string;
   email: string;
   company: string;
+  paymentId: string;
   paymentDescription: string;
 };
 
@@ -115,7 +116,14 @@ export const seedClient = async (name: string): Promise<SeededClient> => {
       createdAt,
     });
 
-  return { uid, requestId, email, company, paymentDescription };
+  return {
+    uid,
+    requestId,
+    email,
+    company,
+    paymentId: `cs_${suffix}`,
+    paymentDescription,
+  };
 };
 
 const oneMonthMs = 30 * 24 * 60 * 60 * 1000;
@@ -172,6 +180,40 @@ export const seedGuestCustomPlan = async (projectRequestId: string) => {
       monthlyAmount: e2eCustomPlan.monthlyAmount,
       lastEventAt: createdAt,
     });
+};
+
+export const e2ePaymentRequestItems = [
+  { description: "Homepage design", amount: 120000 },
+  { description: "Booking integration", amount: 80000 },
+];
+
+type SeededPaymentRequest = {
+  uid: string;
+  status?: "open" | "paid";
+};
+
+// An itemised request as the admin's dialog stores it, or as the webhook
+// leaves it once paid. Returns its id.
+export const seedPaymentRequest = async ({
+  uid,
+  status = "open",
+}: SeededPaymentRequest): Promise<string> => {
+  const createdAt = new Date();
+  const document = db().collection("paymentRequests").doc();
+  await document.set({
+    uid,
+    items: e2ePaymentRequestItems,
+    amount: 200000,
+    currency: "usd",
+    note: "Due before we start the build.",
+    status,
+    createdAt,
+    ...(status === "paid" && {
+      checkoutSessionId: `cs_e2e_${document.id}`,
+      paidAt: createdAt,
+    }),
+  });
+  return document.id;
 };
 
 type SeededCall = { id: string; callerName: string };

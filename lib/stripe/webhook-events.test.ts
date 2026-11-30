@@ -126,6 +126,22 @@ describe("billingEventFromCheckoutSession", () => {
     );
   });
 
+  it("links the payment to the payment request the client paid", () => {
+    const event = billingEventFromCheckoutSession(
+      checkoutSession({
+        metadata: {
+          uid: "client-uid",
+          paymentRequestId: "pr_1",
+          description: "Homepage design and 1 more service",
+        },
+      }),
+    );
+
+    expect(event.kind === "payment" && event.payment.paymentRequestId).toBe(
+      "pr_1",
+    );
+  });
+
   it("leaves subscription Checkouts to the subscription events", () => {
     expect(
       billingEventFromCheckoutSession(
