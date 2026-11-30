@@ -44,9 +44,13 @@ test("a new client sees empty states and the plans", async ({ page }) => {
     page.getByRole("heading", { name: "No payments yet" }),
   ).toBeVisible();
 
-  await page.getByRole("link", { name: "See plans" }).click();
+  await page.getByRole("link", { name: "View billing" }).click();
   await expect(page).toHaveURL("/portal/billing");
   await expect(
-    page.getByRole("heading", { name: "Monthly plans" }),
+    page.getByRole("heading", { level: 1, name: "Billing" }),
   ).toBeVisible();
+  // The studio sets up plans from the admin; clients can't pick one here.
+  await expect(
+    page.getByRole("heading", { name: "Monthly plans" }),
+  ).toHaveCount(0);
 });

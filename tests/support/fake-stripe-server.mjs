@@ -88,8 +88,13 @@ const fakeSubscription = (id) => ({
 
 // Routes with an id in the path, matched after the exact ones.
 const subscriptionPath = /^\/v1\/subscriptions\/([^/]+)$/;
+const customerPaymentMethodsPath = /^\/v1\/customers\/[^/]+\/payment_methods$/;
 
 const routeWithId = (method, path) => {
+  // Every e2e customer has a saved card, so the billing page offers Update.
+  if (method === "GET" && customerPaymentMethodsPath.test(path)) {
+    return () => list([{ id: "pm_e2e_card", object: "payment_method" }]);
+  }
   const subscriptionId = subscriptionPath.exec(path)?.[1];
   if (!subscriptionId) return undefined;
   if (method === "GET" || method === "POST") {
