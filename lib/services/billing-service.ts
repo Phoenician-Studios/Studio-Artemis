@@ -20,6 +20,10 @@ import {
   type SubscriptionsRepository,
 } from "@/lib/repositories/subscriptions-repository";
 import {
+  createSubscriptionRequestsRepository,
+  type SubscriptionRequestsRepository,
+} from "@/lib/repositories/subscription-requests-repository";
+import {
   createUsersRepository,
   type UsersRepository,
 } from "@/lib/repositories/users-repository";
@@ -33,6 +37,10 @@ import {
   PaymentRequestNotFoundError,
 } from "@/lib/services/payment-request-errors";
 import { findProjectRequestOrThrow } from "@/lib/services/project-request-errors";
+import {
+  SubscriptionRequestClosedError,
+  SubscriptionRequestNotFoundError,
+} from "@/lib/services/subscription-request-errors";
 import { billingCurrency } from "@/lib/stripe/catalog";
 import { isTestModeSecretKey } from "@/lib/stripe/client";
 import {
@@ -48,9 +56,11 @@ import type {
   PaymentRequest,
   ProjectRequest,
   SubscriptionPlan,
+  SubscriptionRequest,
   User,
 } from "@/lib/types/models";
 import { isPaymentRequestDue } from "@/lib/validation/payment-request";
+import { isSubscriptionRequestDue } from "@/lib/validation/subscription-request";
 import { isSubscriptionEnded } from "@/lib/validation/subscription";
 
 export class BillingProfileNotFoundError extends Error {
@@ -107,6 +117,7 @@ type BillingServiceDependencies = {
     | "createPaymentRequestCheckout"
     | "createPaymentCheckout"
     | "createMonthlyPlanCheckout"
+    | "createSubscriptionRequestCheckout"
     | "changeMonthlyPlanAmount"
     | "listInvoices"
     | "hasPaymentMethod"
@@ -120,6 +131,7 @@ type BillingServiceDependencies = {
   >;
   payments: Pick<PaymentsRepository, "replaceIf">;
   paymentRequests: Pick<PaymentRequestsRepository, "findById">;
+  subscriptionRequests: Pick<SubscriptionRequestsRepository, "findById">;
   urls: BillingUrls;
   now: () => Date;
 };
@@ -128,18 +140,16 @@ type PlanCheckout = { uid: string; plan: CatalogPlanId };
 
 type PaymentRequestCheckout = { uid: string; paymentRequestId: string };
 
+type SubscriptionRequestCheckout = {
+  uid: string;
+  subscriptionRequestId: string;
+};
+
 type RequestPaymentLink = {
   projectRequestId: string;
   description: string;
   // Smallest currency unit (cents).
   amount: number;
-};
-
-type ClientMonthlyPlan = {
-  uid: string;
-  planName: string;
-  // Smallest currency unit (cents), before tax.
-  monthlyAmount: number;
 };
 
 type RequestMonthlyPlan = {
@@ -156,6 +166,7 @@ export const createBillingService = ({
   projectRequests,
   payments,
   paymentRequests,
+  subscriptionRequests,
   urls,
   now,
 }: BillingServiceDependencies) => {
@@ -247,6 +258,47 @@ export const createBillingService = ({
       description: describePaymentRequest(request.items),
       items: request.items,
       returnUrl: urls.paymentRequestReturn(request.id),
+    });
+  };
+
+  // Like a payment request, someone else's is reported missing. Only an
+  // unsettled one can start; a processing one resumes its open Checkout.
+  const findStartableSubscriptionRequest = async ({
+    uid,
+    subscriptionRequestId,
+  }: SubscriptionRequestCheckout): Promise<SubscriptionRequest> => {
+    const request = await subscriptionRequests.findById(subscriptionRequestId);
+    if (request?.uid !== uid) {
+      throw new SubscriptionRequestNotFoundError(subscriptionRequestId);
+    }
+    if (!isSubscriptionRequestDue(request.status)) {
+      throw new SubscriptionRequestClosedError(
+        subscriptionRequestId,
+        request.status,
+      );
+    }
+    return request;
+  };
+
+  // A plan the studio set up, started when the client clicks Start
+  // subscription. The webhook fulfils the request once the plan is running.
+  const startSubscriptionRequestCheckout = async (
+    checkout: SubscriptionRequestCheckout,
+  ): Promise<EmbeddedCheckout> => {
+    const request = await findStartableSubscriptionRequest(checkout);
+    const customerId = await ensureCustomerId(checkout.uid);
+    return stripe.createSubscriptionRequestCheckout({
+      customerId,
+      uid: checkout.uid,
+      subscriptionRequestId: request.id,
+      ...(request.projectRequestId && {
+        projectRequestId: request.projectRequestId,
+      }),
+      failedSubscriptionIds: request.failedSubscriptionIds ?? [],
+      planName: request.planName,
+      monthlyAmount: request.monthlyAmount,
+      // Embedded Checkout has no cancel step; closing the dialog abandons it.
+      returnUrl: urls.checkoutSuccess,
     });
   };
 
@@ -343,23 +395,6 @@ export const createBillingService = ({
     });
   };
 
-  // A plan set up from the client's account page: billed to their own
-  // customer, so it shows in their portal like any plan they bought.
-  const createClientMonthlyPlanLink = async ({
-    uid,
-    planName,
-    monthlyAmount,
-  }: ClientMonthlyPlan): Promise<CheckoutLink> => {
-    const customerId = await ensureCustomerId(uid);
-    return stripe.createMonthlyPlanCheckout({
-      customerId,
-      uid,
-      planName,
-      monthlyAmount,
-      ...checkoutReturnUrls,
-    });
-  };
-
   // Catalog prices are the same for everyone, so only custom plans change.
   // The stored amount updates when the webhook reports the new price.
   const changeCustomPlanAmount = async ({
@@ -415,9 +450,9 @@ export const createBillingService = ({
   return {
     startPlanCheckout,
     startPaymentRequestCheckout,
+    startSubscriptionRequestCheckout,
     createRequestPaymentLink,
     createRequestMonthlyPlanLink,
-    createClientMonthlyPlanLink,
     changeCustomPlanAmount,
     listInvoices,
     createPortalSession,
@@ -437,6 +472,7 @@ export const getBillingService = (): BillingService => {
     projectRequests: createProjectRequestsRepository(db),
     payments: createPaymentsRepository(db),
     paymentRequests: createPaymentRequestsRepository(db),
+    subscriptionRequests: createSubscriptionRequestsRepository(db),
     urls: {
       checkoutSuccess: absoluteUrl(checkoutReturnHref("success")),
       checkoutCancel: absoluteUrl(checkoutReturnHref("canceled")),

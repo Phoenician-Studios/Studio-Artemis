@@ -13,6 +13,10 @@ import {
   type ProjectRequestsRepository,
 } from "@/lib/repositories/project-requests-repository";
 import {
+  createSubscriptionRequestsRepository,
+  type SubscriptionRequestsRepository,
+} from "@/lib/repositories/subscription-requests-repository";
+import {
   createSubscriptionsRepository,
   type SubscriptionsRepository,
 } from "@/lib/repositories/subscriptions-repository";
@@ -25,6 +29,7 @@ import type {
   PaymentRequest,
   ProjectRequest,
   Subscription,
+  SubscriptionRequest,
   User,
 } from "@/lib/types/models";
 
@@ -41,6 +46,7 @@ type AdminClientServiceDependencies = {
   payments: Pick<PaymentsRepository, "listByUid">;
   projectRequests: Pick<ProjectRequestsRepository, "listByUid">;
   paymentRequests: Pick<PaymentRequestsRepository, "listByUid">;
+  subscriptionRequests: Pick<SubscriptionRequestsRepository, "listByUid">;
 };
 
 export type ClientDetail = {
@@ -48,6 +54,8 @@ export type ClientDetail = {
   plans: Subscription[];
   payments: Payment[];
   paymentRequests: PaymentRequest[];
+  // Monthly plans the client was asked to start from their portal.
+  subscriptionRequests: SubscriptionRequest[];
   requests: ProjectRequest[];
 };
 
@@ -58,6 +66,7 @@ export const createAdminClientService = ({
   payments,
   projectRequests,
   paymentRequests,
+  subscriptionRequests,
 }: AdminClientServiceDependencies) => {
   const listClients = () => users.listAll();
 
@@ -68,19 +77,27 @@ export const createAdminClientService = ({
   };
 
   const getClientDetail = async (uid: string): Promise<ClientDetail> => {
-    const [client, plans, clientPayments, clientPaymentRequests, requests] =
-      await Promise.all([
-        findClient(uid),
-        subscriptions.listByUid(uid),
-        payments.listByUid(uid),
-        paymentRequests.listByUid(uid),
-        projectRequests.listByUid(uid),
-      ]);
+    const [
+      client,
+      plans,
+      clientPayments,
+      clientPaymentRequests,
+      clientSubscriptionRequests,
+      requests,
+    ] = await Promise.all([
+      findClient(uid),
+      subscriptions.listByUid(uid),
+      payments.listByUid(uid),
+      paymentRequests.listByUid(uid),
+      subscriptionRequests.listByUid(uid),
+      projectRequests.listByUid(uid),
+    ]);
     return {
       client,
       plans,
       payments: clientPayments,
       paymentRequests: clientPaymentRequests,
+      subscriptionRequests: clientSubscriptionRequests,
       requests,
     };
   };
@@ -98,5 +115,6 @@ export const getAdminClientService = (): AdminClientService => {
     payments: createPaymentsRepository(db),
     projectRequests: createProjectRequestsRepository(db),
     paymentRequests: createPaymentRequestsRepository(db),
+    subscriptionRequests: createSubscriptionRequestsRepository(db),
   });
 };

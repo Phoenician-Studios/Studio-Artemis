@@ -3,6 +3,7 @@ import type {
   PaymentRequest,
   ProjectRequest,
   Subscription,
+  SubscriptionRequest,
 } from "@/lib/types/models";
 
 // Shared fixture records for portal unit and component tests.
@@ -65,5 +66,18 @@ export const aPaymentRequest = (
   currency: "usd",
   status: "open",
   createdAt: new Date("2026-10-25T15:00:00.000Z"),
+  ...overrides,
+});
+
+export const aSubscriptionRequest = (
+  overrides: Partial<SubscriptionRequest> = {},
+): SubscriptionRequest => ({
+  id: "sr_1",
+  uid: "ada",
+  planName: "Website care",
+  monthlyAmount: 4900,
+  currency: "usd",
+  status: "open",
+  createdAt: new Date("2026-10-26T15:00:00.000Z"),
   ...overrides,
 });

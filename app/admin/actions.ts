@@ -18,14 +18,21 @@ import {
 } from "@/lib/services/payment-request-errors";
 import { getPaymentRequestService } from "@/lib/services/payment-request-service";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
+import {
+  SubscriptionRequestClosedError,
+  SubscriptionRequestNotFoundError,
+} from "@/lib/services/subscription-request-errors";
+import { getSubscriptionRequestService } from "@/lib/services/subscription-request-service";
 import type { ActionResult } from "@/lib/types/action-result";
 import type { ClosedPaymentRequestStatus } from "@/lib/validation/payment-request";
+import type { ClosedSubscriptionRequestStatus } from "@/lib/validation/subscription-request";
 import {
   documentIdSchema,
   paymentRequestIdSchema,
   requestIdSchema,
   requestStatusSchema,
   subscriptionIdSchema,
+  subscriptionRequestIdSchema,
 } from "@/lib/validation/admin";
 import {
   monthlyPlanLinkSchema,
@@ -63,6 +70,21 @@ const closedPaymentRequestMessages: Record<ClosedPaymentRequestStatus, string> =
     canceled: "This request is already canceled.",
   };
 
+const missingSubscriptionRequestMessage = "This plan request no longer exists.";
+const invalidSubscriptionRequestMessage = "That plan request isn't valid.";
+const withdrawFailedMessage =
+  "We couldn't withdraw the plan. Please try again.";
+
+const closedSubscriptionRequestMessages: Record<
+  ClosedSubscriptionRequestStatus,
+  string
+> = {
+  processing:
+    "The client's first payment is already on its way, so the plan can't be withdrawn.",
+  paid: "The client already started this plan. Cancel it in Stripe if it should stop.",
+  canceled: "This plan request is already withdrawn.",
+};
+
 const failure = (message: string) => ({ status: "error", message }) as const;
 
 const failureFor = (error: unknown, fallbackMessage: string) => {
@@ -86,6 +108,12 @@ const failureFor = (error: unknown, fallbackMessage: string) => {
   }
   if (error instanceof PaymentRequestClosedError) {
     return failure(closedPaymentRequestMessages[error.status]);
+  }
+  if (error instanceof SubscriptionRequestNotFoundError) {
+    return failure(missingSubscriptionRequestMessage);
+  }
+  if (error instanceof SubscriptionRequestClosedError) {
+    return failure(closedSubscriptionRequestMessages[error.status]);
   }
   console.error("Admin action failed", error);
   return failure(fallbackMessage);
@@ -209,25 +237,6 @@ export const changeMonthlyPlanAmount = async (
   return { status: "success" };
 };
 
-// Starts a plan from a client's account page, without a project request.
-export const createClientMonthlyPlanLink = async (
-  uid: unknown,
-  form: unknown,
-): Promise<ActionResult<{ url: string }>> =>
-  createCheckoutLink({
-    ownerId: uid,
-    form,
-    schema: monthlyPlanLinkSchema,
-    create: async (clientUid, { amount, description }) => {
-      const { url } = await getBillingService().createClientMonthlyPlanLink({
-        uid: clientUid,
-        monthlyAmount: amount,
-        planName: description,
-      });
-      return url;
-    },
-  });
-
 type PaymentRequestCreation = {
   // The client account or project request the request bills.
   ownerId: unknown;
@@ -307,6 +316,90 @@ export const cancelPaymentRequest = async (
     await getPaymentRequestService().cancel(parsedId.data);
   } catch (error) {
     return failureFor(error, cancelFailedMessage);
+  }
+  refresh();
+  return { status: "success" };
+};
+
+type SubscriptionRequestCreation = {
+  // The client account or project request the plan bills.
+  ownerId: unknown;
+  form: unknown;
+  create: (ownerId: string, plan: CheckoutLinkForm) => Promise<void>;
+};
+
+// Returns the client's billing page, where the request waits, so the admin
+// may share it.
+const createSubscriptionRequest = async ({
+  ownerId,
+  form,
+  create,
+}: SubscriptionRequestCreation): Promise<ActionResult<{ url: string }>> => {
+  await requireAdmin(routes.admin);
+  const parsedId = documentIdSchema.safeParse(ownerId);
+  if (!parsedId.success) return failure(invalidRequestMessage);
+  const parsedForm = monthlyPlanLinkSchema.safeParse(form);
+  if (!parsedForm.success) {
+    return failure(
+      parsedForm.error.issues[0]?.message ?? invalidRequestMessage,
+    );
+  }
+
+  try {
+    await create(parsedId.data, parsedForm.data);
+  } catch (error) {
+    return failureFor(error, requestFailedMessage);
+  }
+  refresh();
+  return { status: "success", url: absoluteUrl(routes.portalBilling) };
+};
+
+// A monthly plan the client starts from their portal. Checkout starts only
+// when they click Start subscription, so the request never expires.
+export const createClientSubscriptionRequest = async (
+  uid: unknown,
+  form: unknown,
+) =>
+  createSubscriptionRequest({
+    ownerId: uid,
+    form,
+    create: async (clientUid, { amount, description }) => {
+      await getSubscriptionRequestService().createForClient({
+        uid: clientUid,
+        monthlyAmount: amount,
+        planName: description,
+      });
+    },
+  });
+
+// The same, from a project request whose client has an account.
+export const createProjectSubscriptionRequest = async (
+  requestId: unknown,
+  form: unknown,
+) =>
+  createSubscriptionRequest({
+    ownerId: requestId,
+    form,
+    create: async (projectRequestId, { amount, description }) => {
+      await getSubscriptionRequestService().createForProjectRequest({
+        projectRequestId,
+        monthlyAmount: amount,
+        planName: description,
+      });
+    },
+  });
+
+export const cancelSubscriptionRequest = async (
+  subscriptionRequestId: unknown,
+): Promise<ActionResult> => {
+  await requireAdmin(routes.admin);
+  const parsedId = subscriptionRequestIdSchema.safeParse(subscriptionRequestId);
+  if (!parsedId.success) return failure(invalidSubscriptionRequestMessage);
+
+  try {
+    await getSubscriptionRequestService().cancel(parsedId.data);
+  } catch (error) {
+    return failureFor(error, withdrawFailedMessage);
   }
   refresh();
   return { status: "success" };

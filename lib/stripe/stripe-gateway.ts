@@ -11,6 +11,7 @@ import {
 import {
   billingEventFromStripeEvent,
   billingEventFromSubscription,
+  idOf,
   type BillingEvent,
 } from "@/lib/stripe/webhook-events";
 import type {
@@ -98,6 +99,24 @@ type MonthlyPlanCheckout = ReturnUrls & {
   // Set when the plan was set up from a project request rather than from the
   // client's account page.
   projectRequestId?: string;
+  // Shown on Checkout, the client's invoices and the Stripe dashboard.
+  planName: string;
+  // Smallest currency unit (cents), before tax.
+  monthlyAmount: number;
+};
+
+type SubscriptionRequestCheckout = {
+  // Embedded Checkout has no cancel URL: the client just closes it.
+  returnUrl: string;
+  customerId: string;
+  uid: string;
+  subscriptionRequestId: string;
+  // Set when the request was made from a project request, so the plan shows
+  // on it too.
+  projectRequestId?: string;
+  // Subscriptions whose first payment failed; their completed Checkouts
+  // don't block a retry.
+  failedSubscriptionIds: readonly string[];
   // Shown on Checkout, the client's invoices and the Stripe dashboard.
   planName: string;
   // Smallest currency unit (cents), before tax.
@@ -329,16 +348,19 @@ export const createStripeGateway = ({
   // are still in view.
   const recentCheckoutLimit = 100;
 
-  const findPaymentRequestCheckouts = async (
+  // Every Checkout started for one portal request, found by the request id
+  // its metadata carries under `metadataKey`.
+  const findRequestCheckouts = async (
     customerId: string,
-    paymentRequestId: string,
+    metadataKey: "paymentRequestId" | "subscriptionRequestId",
+    requestId: string,
   ) => {
     const { data: sessions } = await stripe.checkout.sessions.list({
       customer: customerId,
       limit: recentCheckoutLimit,
     });
     return sessions.filter(
-      (session) => session.metadata?.paymentRequestId === paymentRequestId,
+      (session) => session.metadata?.[metadataKey] === requestId,
     );
   };
 
@@ -361,8 +383,9 @@ export const createStripeGateway = ({
     items,
     returnUrl,
   }: PaymentRequestCheckout): Promise<EmbeddedCheckout> => {
-    const earlier = await findPaymentRequestCheckouts(
+    const earlier = await findRequestCheckouts(
       customerId,
+      "paymentRequestId",
       paymentRequestId,
     );
     const completed = earlier.find(
@@ -456,6 +479,22 @@ export const createStripeGateway = ({
   // The price is created inline on the subscription, so each client can pay
   // a different amount without adding to the catalog. Checkout saves the
   // card as the subscription's default, so later months charge it.
+  const monthlyPlanLineItems = (
+    planName: string,
+    monthlyAmount: number,
+  ): Stripe.Checkout.SessionCreateParams.LineItem[] => [
+    {
+      quantity: 1,
+      price_data: {
+        currency: billingCurrency,
+        unit_amount: monthlyAmount,
+        recurring: { interval: "month" },
+        tax_behavior: "exclusive",
+        product_data: { name: planName },
+      },
+    },
+  ];
+
   const createMonthlyPlanCheckout = async ({
     customerId,
     uid,
@@ -475,18 +514,7 @@ export const createStripeGateway = ({
       mode: "subscription",
       customer: customerId,
       ...(uid && { client_reference_id: uid }),
-      line_items: [
-        {
-          quantity: 1,
-          price_data: {
-            currency: billingCurrency,
-            unit_amount: monthlyAmount,
-            recurring: { interval: "month" },
-            tax_behavior: "exclusive",
-            product_data: { name: planName },
-          },
-        },
-      ],
+      line_items: monthlyPlanLineItems(planName, monthlyAmount),
       metadata,
       subscription_data: { metadata },
       ...taxParams,
@@ -494,6 +522,63 @@ export const createStripeGateway = ({
       cancel_url: cancelUrl,
     });
     return toCheckoutLink(session);
+  };
+
+  // Like a payment request, a plan request starts at most one subscription:
+  // an open Checkout is handed back, and a completed one (its webhook still
+  // on the way) blocks a second, unless its first payment already failed.
+  // Attempts are keyed by how many came before, so two tabs share one.
+  const createSubscriptionRequestCheckout = async ({
+    customerId,
+    uid,
+    subscriptionRequestId,
+    projectRequestId,
+    failedSubscriptionIds,
+    planName,
+    monthlyAmount,
+    returnUrl,
+  }: SubscriptionRequestCheckout): Promise<EmbeddedCheckout> => {
+    const earlier = await findRequestCheckouts(
+      customerId,
+      "subscriptionRequestId",
+      subscriptionRequestId,
+    );
+    const blocksNewAttempt = (session: Stripe.Checkout.Session) => {
+      if (session.status !== "complete") return false;
+      const subscriptionId = idOf(session.subscription);
+      return !subscriptionId || !failedSubscriptionIds.includes(subscriptionId);
+    };
+    const completed = earlier.find(blocksNewAttempt);
+    if (completed) throw new CheckoutAlreadyCompletedError(completed.id);
+    const open = earlier.find(
+      (session) => session.status === "open" && isMountable(session),
+    );
+    if (open) return toEmbeddedCheckout(open);
+
+    const metadata = {
+      uid,
+      ...(projectRequestId && { projectRequestId }),
+      plan: customPlanId,
+      planName,
+      subscriptionRequestId,
+    };
+    const session = await stripe.checkout.sessions.create(
+      {
+        mode: "subscription",
+        ui_mode: "embedded_page",
+        customer: customerId,
+        client_reference_id: uid,
+        line_items: monthlyPlanLineItems(planName, monthlyAmount),
+        metadata,
+        subscription_data: { metadata },
+        ...taxParams,
+        return_url: returnUrl,
+      },
+      {
+        idempotencyKey: `subscription-request-checkout-${subscriptionRequestId}-${earlier.length + 1}`,
+      },
+    );
+    return toEmbeddedCheckout(session);
   };
 
   const findCustomPlanItem = async (subscriptionId: string) => {
@@ -671,6 +756,7 @@ export const createStripeGateway = ({
     createPaymentRequestCheckout,
     createPaymentCheckout,
     createMonthlyPlanCheckout,
+    createSubscriptionRequestCheckout,
     changeMonthlyPlanAmount,
     listCustomPlanEvents,
     hasPaymentMethod,

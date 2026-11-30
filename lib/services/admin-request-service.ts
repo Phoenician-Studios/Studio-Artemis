@@ -13,6 +13,10 @@ import {
   type ProjectRequestsRepository,
 } from "@/lib/repositories/project-requests-repository";
 import {
+  createSubscriptionRequestsRepository,
+  type SubscriptionRequestsRepository,
+} from "@/lib/repositories/subscription-requests-repository";
+import {
   createSubscriptionsRepository,
   type SubscriptionsRepository,
 } from "@/lib/repositories/subscriptions-repository";
@@ -23,6 +27,7 @@ import type {
   ProjectRequest,
   ProjectRequestStatus,
   Subscription,
+  SubscriptionRequest,
 } from "@/lib/types/models";
 
 type AdminRequestServiceDependencies = {
@@ -33,6 +38,10 @@ type AdminRequestServiceDependencies = {
   payments: Pick<PaymentsRepository, "listByProjectRequestId">;
   subscriptions: Pick<SubscriptionsRepository, "listByProjectRequestId">;
   paymentRequests: Pick<PaymentRequestsRepository, "listByProjectRequestId">;
+  subscriptionRequests: Pick<
+    SubscriptionRequestsRepository,
+    "listByProjectRequestId"
+  >;
 };
 
 export type RequestDetail = {
@@ -40,6 +49,8 @@ export type RequestDetail = {
   payments: Payment[];
   // Itemised requests the client pays from their portal.
   paymentRequests: PaymentRequest[];
+  // Monthly plans the client was asked to start from their portal.
+  subscriptionRequests: SubscriptionRequest[];
   // Custom monthly plans set up from this request.
   plans: Subscription[];
 };
@@ -50,6 +61,7 @@ export const createAdminRequestService = ({
   payments,
   subscriptions,
   paymentRequests,
+  subscriptionRequests,
 }: AdminRequestServiceDependencies) => {
   const findRequest = (id: string) =>
     findProjectRequestOrThrow(projectRequests, id);
@@ -58,17 +70,24 @@ export const createAdminRequestService = ({
     status ? projectRequests.listByStatus(status) : projectRequests.listAll();
 
   const getRequestDetail = async (id: string): Promise<RequestDetail> => {
-    const [request, requestPayments, requestPaymentRequests, plans] =
-      await Promise.all([
-        findRequest(id),
-        payments.listByProjectRequestId(id),
-        paymentRequests.listByProjectRequestId(id),
-        subscriptions.listByProjectRequestId(id),
-      ]);
+    const [
+      request,
+      requestPayments,
+      requestPaymentRequests,
+      requestSubscriptionRequests,
+      plans,
+    ] = await Promise.all([
+      findRequest(id),
+      payments.listByProjectRequestId(id),
+      paymentRequests.listByProjectRequestId(id),
+      subscriptionRequests.listByProjectRequestId(id),
+      subscriptions.listByProjectRequestId(id),
+    ]);
     return {
       request,
       payments: requestPayments,
       paymentRequests: requestPaymentRequests,
+      subscriptionRequests: requestSubscriptionRequests,
       plans,
     };
   };
@@ -90,5 +109,6 @@ export const getAdminRequestService = (): AdminRequestService => {
     payments: createPaymentsRepository(db),
     subscriptions: createSubscriptionsRepository(db),
     paymentRequests: createPaymentRequestsRepository(db),
+    subscriptionRequests: createSubscriptionRequestsRepository(db),
   });
 };
