@@ -66,3 +66,25 @@ test("a client who has never paid can add a card before any invoice", async ({
     "https://billing.stripe.com/p/session/e2e?flow=payment_method_update",
   );
 });
+
+test("a client downloads the receipt of a payment", async ({ page }) => {
+  const client = await seedBilledClient("Ada");
+  await signIn(
+    page,
+    { email: client.email, password: testPassword },
+    `/portal/payments/${client.paymentId}`,
+  );
+
+  const receiptLink = page.getByRole("link", { name: "Download receipt" });
+  await expect(receiptLink).toHaveAttribute("target", "_blank");
+  const href = await receiptLink.getAttribute("href");
+  if (!href) throw new Error("The receipt link has no href.");
+
+  // Stripe's hosted receipt is out of scope, and Playwright can't intercept
+  // a redirect's target, so only the hand-off is checked.
+  const response = await page.request.get(href, { maxRedirects: 0 });
+  expect(response.status()).toBe(307);
+  expect(response.headers().location).toBe(
+    `https://pay.stripe.com/receipts/e2e/pi_${client.paymentId.slice(3)}`,
+  );
+});

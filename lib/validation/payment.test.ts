@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canTransitionPayment } from "@/lib/validation/payment";
+import { canTransitionPayment, hasReceipt } from "@/lib/validation/payment";
 
 describe("canTransitionPayment", () => {
   it.each([
@@ -20,4 +20,20 @@ describe("canTransitionPayment", () => {
   ] as const)("refuses the stale %s -> %s", (from, to) => {
     expect(canTransitionPayment(from, to)).toBe(false);
   });
+});
+
+describe("hasReceipt", () => {
+  it.each(["paid", "refunded"] as const)(
+    "offers a receipt once %s",
+    (status) => {
+      expect(hasReceipt(status)).toBe(true);
+    },
+  );
+
+  it.each(["pending", "failed"] as const)(
+    "has no receipt while %s",
+    (status) => {
+      expect(hasReceipt(status)).toBe(false);
+    },
+  );
 });

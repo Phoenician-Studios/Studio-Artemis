@@ -91,11 +91,27 @@ const fakeSubscription = (id) => ({
 // Routes with an id in the path, matched after the exact ones.
 const subscriptionPath = /^\/v1\/subscriptions\/([^/]+)$/;
 const customerPaymentMethodsPath = /^\/v1\/customers\/[^/]+\/payment_methods$/;
+const paymentIntentPath = /^\/v1\/payment_intents\/([^/]+)$/;
+
+// Every e2e payment has gone through, so each has a receipt.
+const fakePaymentIntent = (id) => ({
+  id,
+  object: "payment_intent",
+  latest_charge: {
+    id: `ch_${id}`,
+    object: "charge",
+    receipt_url: `https://pay.stripe.com/receipts/e2e/${id}`,
+  },
+});
 
 const routeWithId = (method, path) => {
   // Every e2e customer has a saved card, so the billing page offers Update.
   if (method === "GET" && customerPaymentMethodsPath.test(path)) {
     return () => list([{ id: "pm_e2e_card", object: "payment_method" }]);
+  }
+  const paymentIntentId = paymentIntentPath.exec(path)?.[1];
+  if (method === "GET" && paymentIntentId) {
+    return () => fakePaymentIntent(paymentIntentId);
   }
   const subscriptionId = subscriptionPath.exec(path)?.[1];
   if (!subscriptionId) return undefined;

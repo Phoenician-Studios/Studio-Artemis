@@ -47,3 +47,13 @@ const checkoutMessages: Record<CheckoutOutcome, NoticeProps> = {
 export const CheckoutNotice = ({ outcome }: { outcome: CheckoutOutcome }) => (
   <Notice {...checkoutMessages[outcome]} />
 );
+
+// Shown when the receipt link comes back without one: Stripe can take a
+// moment to finish a charge, or couldn't be reached.
+export const ReceiptUnavailableNotice = () => (
+  <Notice
+    icon={InformationCircleIcon}
+    role="status"
+    message="This receipt isn't available yet. Please try again in a moment."
+  />
+);

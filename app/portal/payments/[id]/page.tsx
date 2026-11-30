@@ -3,11 +3,13 @@ import { EmbeddedCheckoutButton } from "@/components/billing/embedded-checkout-b
 import { BackLink } from "@/components/layout/back-link";
 import {
   CheckoutNotice,
+  ReceiptUnavailableNotice,
   TestModeBanner,
 } from "@/components/portal/billing-notices";
 import { PaymentDetails } from "@/components/portal/payment-details";
 import { PaymentRequestDetails } from "@/components/portal/payment-request-details";
 import { PortalPage } from "@/components/portal/portal-page";
+import { ReceiptLink } from "@/components/portal/receipt-link";
 import { requireUser } from "@/lib/auth/current-user";
 import { formatMoney } from "@/lib/format/currency";
 import { portalPaymentHref, routes } from "@/lib/routes";
@@ -34,6 +36,14 @@ const PayButton = ({ request }: { request: PaymentRequest }) => {
   );
 };
 
+// A paid request's receipt is found through the request, so its page links
+// it by the request id.
+const requestAction = (request: PaymentRequest, isDue: boolean) => {
+  if (isDue) return <PayButton request={request} />;
+  if (request.status === "paid") return <ReceiptLink paymentId={request.id} />;
+  return undefined;
+};
+
 const PaymentRequestPage = ({
   request,
   returnedFromCheckout,
@@ -51,7 +61,7 @@ const PaymentRequestPage = ({
       )}
       <PaymentRequestDetails
         request={request}
-        action={isDue && <PayButton request={request} />}
+        action={requestAction(request, isDue)}
       />
     </>
   );
@@ -63,7 +73,7 @@ const PortalPaymentPage = async ({
 }: PageProps<"/portal/payments/[id]">) => {
   const { id } = await params;
   const user = await requireUser(portalPaymentHref(id));
-  const [entry, { checkout }] = await Promise.all([
+  const [entry, { checkout, receipt }] = await Promise.all([
     // Someone else's payment is a 404 too, so ids reveal nothing.
     getClientPortalService().findPaymentEntry(user.uid, id),
     searchParams,
@@ -80,6 +90,7 @@ const PortalPaymentPage = async ({
       }
     >
       <BackLink href={routes.portalPayments} label="All payments" />
+      {receipt === "unavailable" && <ReceiptUnavailableNotice />}
       {entry.kind === "request" ? (
         <PaymentRequestPage
           request={entry.request}

@@ -1,15 +1,18 @@
 import { Detail } from "@/components/content/detail";
+import { ReceiptLink } from "@/components/portal/receipt-link";
 import { PaymentStatusBadge } from "@/components/portal/status-badge";
 import {
   Card,
   CardAction,
   CardContent,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
 import type { Payment } from "@/lib/types/models";
+import { hasReceipt } from "@/lib/validation/payment";
 
 // A payment made outside a request: a deposit link or a plan charge.
 export const PaymentDetails = ({ payment }: { payment: Payment }) => (
@@ -30,5 +33,10 @@ export const PaymentDetails = ({ payment }: { payment: Payment }) => (
         </Detail>
       </dl>
     </CardContent>
+    {hasReceipt(payment.status) && (
+      <CardFooter className="justify-end">
+        <ReceiptLink paymentId={payment.id} />
+      </CardFooter>
+    )}
   </Card>
 );

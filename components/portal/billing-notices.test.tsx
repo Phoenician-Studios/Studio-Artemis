@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
   CheckoutNotice,
+  ReceiptUnavailableNotice,
   TestModeBanner,
 } from "@/components/portal/billing-notices";
 
@@ -29,6 +30,16 @@ describe("CheckoutNotice", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent(
       "Checkout canceled. You weren't charged.",
+    );
+  });
+});
+
+describe("ReceiptUnavailableNotice", () => {
+  it("explains that the receipt isn't ready", () => {
+    render(<ReceiptUnavailableNotice />);
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /receipt isn't available yet/,
     );
   });
 });

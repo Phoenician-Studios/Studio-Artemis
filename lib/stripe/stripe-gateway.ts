@@ -42,6 +42,9 @@ export type StripeApi = {
   };
   subscriptions: Pick<Stripe["subscriptions"], "update" | "retrieve" | "list">;
   invoices: Pick<Stripe["invoices"], "list">;
+  invoicePayments: Pick<Stripe["invoicePayments"], "list">;
+  paymentIntents: Pick<Stripe["paymentIntents"], "retrieve">;
+  charges: Pick<Stripe["charges"], "retrieve">;
   billingPortal: {
     sessions: Pick<Stripe["billingPortal"]["sessions"], "create">;
   };
@@ -144,6 +147,13 @@ type SubscriptionRequestCheckout = {
 };
 
 export type AutoPayChange = { subscriptionId: string; autoPay: boolean };
+
+// What a stored payment knows about its Stripe charge: Checkout payments
+// carry their PaymentIntent, plan charges their invoice.
+export type ReceiptSource = {
+  paymentIntentId: string | null;
+  invoiceId: string | null;
+};
 
 export type MonthlyPlanAmountChange = {
   subscriptionId: string;
@@ -800,6 +810,49 @@ export const createStripeGateway = ({
     return { invoices, hasOlderInvoices: recent.has_more };
   };
 
+  const receiptOfCharge = async (chargeId: string): Promise<string | null> =>
+    (await stripe.charges.retrieve(chargeId)).receipt_url;
+
+  const receiptOfPaymentIntent = async (
+    paymentIntentId: string,
+  ): Promise<string | null> => {
+    const { latest_charge: charge } = await stripe.paymentIntents.retrieve(
+      paymentIntentId,
+      { expand: ["latest_charge"] },
+    );
+    if (charge === null) return null;
+    return typeof charge === "string"
+      ? receiptOfCharge(charge)
+      : charge.receipt_url;
+  };
+
+  // An invoice is paid through a PaymentIntent, or by a bare charge for
+  // older ones.
+  const receiptOfInvoice = async (
+    invoiceId: string,
+  ): Promise<string | null> => {
+    const { data } = await stripe.invoicePayments.list({
+      invoice: invoiceId,
+      status: "paid",
+    });
+    const payment = data[0]?.payment;
+    const paymentIntentId = idOf(payment?.payment_intent ?? null);
+    if (paymentIntentId) return receiptOfPaymentIntent(paymentIntentId);
+    const chargeId = idOf(payment?.charge ?? null);
+    return chargeId ? receiptOfCharge(chargeId) : null;
+  };
+
+  // Stripe's hosted receipt, which offers the PDF download. Read live, so
+  // payments recorded before receipts were offered have one too.
+  const findReceiptUrl = async ({
+    paymentIntentId,
+    invoiceId,
+  }: ReceiptSource): Promise<string | null> => {
+    if (paymentIntentId) return receiptOfPaymentIntent(paymentIntentId);
+    if (invoiceId) return receiptOfInvoice(invoiceId);
+    return null;
+  };
+
   const flowData = (
     flow: PortalFlow,
     returnUrl: string,
@@ -879,6 +932,7 @@ export const createStripeGateway = ({
     listCustomPlanEvents,
     hasPaymentMethod,
     listInvoices,
+    findReceiptUrl,
     createPortalSession,
     endSubscriptionAt,
     parseWebhookEvent,
