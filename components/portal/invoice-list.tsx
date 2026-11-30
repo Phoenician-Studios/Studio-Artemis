@@ -30,7 +30,7 @@ const NoInvoices = () => (
   <EmptyState
     icon={DocumentTextIcon}
     title="No invoices yet"
-    description="Each monthly plan charge comes with an invoice you can download here."
+    description="Every payment and monthly plan charge comes with an invoice you can download here for your records."
   />
 );
 

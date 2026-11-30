@@ -75,6 +75,9 @@ describe("InvoiceList", () => {
     expect(
       screen.getByRole("heading", { name: "No invoices yet" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Every payment and monthly plan charge/),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 

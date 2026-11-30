@@ -160,3 +160,7 @@ export type PaymentLineItem = PaymentLink["lineItems"][number];
 
 export type MonthlyPlanLinkInput = z.input<typeof monthlyPlanLinkSchema>;
 export type MonthlyPlanLink = z.output<typeof monthlyPlanLinkSchema>;
+
+// Whether a plan charges the saved payment method each month or emails an
+// invoice the client pays themselves.
+export const autoPaySchema = z.boolean();

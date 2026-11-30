@@ -1,3 +1,4 @@
+import { autoPayFor } from "@/app/portal/billing/auto-pay-for";
 import { startFor } from "@/app/portal/billing/start-for";
 import { payFor } from "@/app/portal/payments/pay-for";
 import { BillingActionButton } from "@/components/billing/billing-action-button";
@@ -123,6 +124,7 @@ const PortalBillingPage = async ({
         <PortalSection title="Your plans">
           <ActivePlansCard
             plans={activePlans}
+            autoPayFor={autoPayFor}
             action={<BillingActions hasPaymentMethod={hasPaymentMethod} />}
           />
         </PortalSection>

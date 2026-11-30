@@ -92,6 +92,21 @@ export class CustomPlanEndedError extends Error {
   }
 }
 
+// Also thrown for another client's plan, so ids reveal nothing.
+export class PlanNotFoundError extends Error {
+  constructor(subscriptionId: string) {
+    super(`No plan ${subscriptionId} for this client.`);
+    this.name = "PlanNotFoundError";
+  }
+}
+
+export class PlanEndedError extends Error {
+  constructor(subscriptionId: string) {
+    super(`Plan ${subscriptionId} has ended.`);
+    this.name = "PlanEndedError";
+  }
+}
+
 export class NoBillingAccountError extends Error {
   constructor() {
     super("The client has no Stripe customer yet.");
@@ -120,6 +135,7 @@ type BillingServiceDependencies = {
     | "createMonthlyPlanCheckout"
     | "createSubscriptionRequestCheckout"
     | "changeMonthlyPlanAmount"
+    | "setAutoPay"
     | "listInvoices"
     | "hasPaymentMethod"
     | "createPortalSession"
@@ -144,6 +160,13 @@ type PaymentRequestCheckout = { uid: string; paymentRequestId: string };
 type SubscriptionRequestCheckout = {
   uid: string;
   subscriptionRequestId: string;
+  autoPay: boolean;
+};
+
+type PlanAutoPayChange = {
+  uid: string;
+  subscriptionId: string;
+  autoPay: boolean;
 };
 
 type RequestPaymentLink = {
@@ -307,6 +330,7 @@ export const createBillingService = ({
       failedSubscriptionIds: request.failedSubscriptionIds ?? [],
       planName: request.planName,
       monthlyAmount: request.monthlyAmount,
+      autoPay: checkout.autoPay,
       // Embedded Checkout has no cancel step; closing the dialog abandons it.
       returnUrl: urls.checkoutSuccess,
     });
@@ -430,6 +454,26 @@ export const createBillingService = ({
     });
   };
 
+  // The plan card shows the stored setting, which the webhook updates once
+  // Stripe confirms the change.
+  const setPlanAutoPay = async ({
+    uid,
+    subscriptionId,
+    autoPay,
+  }: PlanAutoPayChange): Promise<void> => {
+    const plan = await subscriptions.findById(subscriptionId);
+    if (plan?.uid !== uid) {
+      throw new PlanNotFoundError(subscriptionId);
+    }
+    if (isSubscriptionEnded(plan.status)) {
+      throw new PlanEndedError(subscriptionId);
+    }
+    await stripe.setAutoPay({
+      subscriptionId: plan.stripeSubscriptionId,
+      autoPay,
+    });
+  };
+
   // A client who has never paid has no Stripe customer, so no invoices.
   const listInvoices = async (uid: string): Promise<InvoiceHistory> => {
     const { stripeCustomerId } = await findProfile(uid);
@@ -470,6 +514,7 @@ export const createBillingService = ({
     createRequestPaymentLink,
     createRequestMonthlyPlanLink,
     changeCustomPlanAmount,
+    setPlanAutoPay,
     listInvoices,
     createPortalSession,
     createPaymentMethodSession,

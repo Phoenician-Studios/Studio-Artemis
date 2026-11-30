@@ -54,5 +54,4 @@ The account's preset code is `txcd_10000000` (General - Electronically Supplied 
 - **Care Pro bundles hosting and labor in one $99 price.** Both are services. Splitting it needs the owner to set how the $99 divides; Checkout already supports several prices per plan (`checkoutLookupKeysFor`).
 - **The pay-monthly website bundles build and hosting in one $79 price,** and the Terms hand the client ownership after the 12th payment. If a client then takes the files to self-host, invoice that handover outside the app.
 - **Deposits.** A 50% deposit should be itemized as half of each SOW phase, not one "Project deposit" line. The dialog no longer suggests a lump-sum deposit description.
-- **One-off payment links produce receipts, not invoices.** Turning on Checkout invoice creation would give clients itemized invoice PDFs, but the `invoice.paid` webhook would then record each payment twice; it needs a guard first.
 - **Subscriptions started before this change** keep their old prices and products until the client changes plan. The re-coded product applies to them; the old price keeps its unspecified tax behavior.

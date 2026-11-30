@@ -91,6 +91,7 @@ const setup = ({
     stripe: {
       parseWebhookEvent: vi.fn(() => nextEvent),
       endSubscriptionAt: vi.fn(async () => undefined),
+      syncAutoPayChoice: vi.fn(async () => undefined),
       listCustomPlanEvents: vi.fn(
         async (): Promise<
           Extract<BillingEvent, { kind: "subscription" }>[]
@@ -279,6 +280,73 @@ describe("fixed-term plans", () => {
     });
 
     expect(context.deps.stripe.endSubscriptionAt).not.toHaveBeenCalled();
+  });
+});
+
+describe("auto pay", () => {
+  const running = { ...subscription, autoPay: true };
+
+  it("syncs a running plan whose event shows the client's choice not yet applied", async () => {
+    await context.deliver({
+      kind: "subscription",
+      subscription: running,
+      billingCycle,
+      owner,
+      autoPayChoice: false,
+    });
+
+    expect(context.deps.stripe.syncAutoPayChoice).toHaveBeenCalledWith("sub_1");
+  });
+
+  it("waits for the first payment before switching", async () => {
+    await context.deliver({
+      kind: "subscription",
+      subscription: { ...running, status: "incomplete" },
+      billingCycle,
+      owner,
+      autoPayChoice: false,
+    });
+
+    expect(context.deps.stripe.syncAutoPayChoice).not.toHaveBeenCalled();
+  });
+
+  it("leaves a plan alone once Stripe matches the client's choice", async () => {
+    await context.deliver({
+      kind: "subscription",
+      subscription: { ...running, autoPay: false },
+      billingCycle,
+      owner,
+      autoPayChoice: false,
+    });
+
+    expect(context.deps.stripe.syncAutoPayChoice).not.toHaveBeenCalled();
+  });
+
+  it("leaves plans started before clients could choose on auto pay", async () => {
+    await context.deliver({
+      kind: "subscription",
+      subscription: running,
+      billingCycle,
+      owner,
+    });
+
+    expect(context.deps.stripe.syncAutoPayChoice).not.toHaveBeenCalled();
+  });
+
+  it("ignores the choice on a stale event", async () => {
+    await context.deliver(
+      { kind: "subscription", subscription: running, billingCycle, owner },
+      { id: "evt_new", createdAt: new Date("2026-11-05T00:00:00.000Z") },
+    );
+    await context.deliver({
+      kind: "subscription",
+      subscription: running,
+      billingCycle,
+      owner,
+      autoPayChoice: false,
+    });
+
+    expect(context.deps.stripe.syncAutoPayChoice).not.toHaveBeenCalled();
   });
 });
 

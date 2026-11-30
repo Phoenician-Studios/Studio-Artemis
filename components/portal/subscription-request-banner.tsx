@@ -1,19 +1,18 @@
 import {
-  EmbeddedCheckoutButton,
-  type EmbeddedCheckoutAction,
-} from "@/components/billing/embedded-checkout-button";
-import {
   PendingRequestBanner,
   PendingRequestStack,
 } from "@/components/portal/pending-request-banner";
+import {
+  StartSubscriptionButton,
+  type StartSubscriptionAction,
+} from "@/components/portal/start-subscription-button";
 import { formatMoney } from "@/lib/format/currency";
 import { siteConfig } from "@/lib/site-config";
 import type { SubscriptionRequest } from "@/lib/types/models";
 
 type SubscriptionRequestBannerProps = {
   request: SubscriptionRequest;
-  // Starts the subscription's Checkout.
-  start: EmbeddedCheckoutAction;
+  start: StartSubscriptionAction;
 };
 
 export const SubscriptionRequestBanner = ({
@@ -29,12 +28,7 @@ export const SubscriptionRequestBanner = ({
       message={`${siteConfig.name} set up ${request.planName} for you at ${monthlyAmount} a month, before tax.`}
       sentAt={request.createdAt}
       actions={
-        <EmbeddedCheckoutButton
-          dialogTitle={`Start ${request.planName}`}
-          checkout={start}
-        >
-          Start subscription
-        </EmbeddedCheckoutButton>
+        <StartSubscriptionButton planName={request.planName} start={start} />
       }
     />
   );
@@ -42,7 +36,7 @@ export const SubscriptionRequestBanner = ({
 
 type DueSubscriptionRequestsProps = {
   requests: readonly SubscriptionRequest[];
-  startFor: (subscriptionRequestId: string) => EmbeddedCheckoutAction;
+  startFor: (subscriptionRequestId: string) => StartSubscriptionAction;
 };
 
 export const DueSubscriptionRequests = ({

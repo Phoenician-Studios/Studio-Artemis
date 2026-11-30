@@ -50,6 +50,7 @@ const subscription = (
   customer: "cus_123",
   billing_cycle_anchor: created,
   cancel_at: null,
+  collection_method: "charge_automatically",
   items: {
     data: [
       {
@@ -212,6 +213,18 @@ describe("billingEventFromInvoice", () => {
     );
   });
 
+  it("ignores the invoice Checkout issues for a one-time payment, which its session already records", () => {
+    const event = billingEventFromInvoice(
+      invoice({
+        parent: null,
+        metadata: { uid: "client-uid", source: "checkout" },
+      }),
+      "paid",
+    );
+
+    expect(event.kind).toBe("ignored");
+  });
+
   it("leaves the uid unknown on a one-off invoice without metadata", () => {
     const event = billingEventFromInvoice(invoice({ parent: null }), "paid");
 
@@ -234,9 +247,44 @@ describe("billingEventFromSubscription", () => {
         status: "active",
         currentPeriodEnd: createdAt,
         monthlyAmount: 9900,
+        autoPay: true,
       },
       billingCycle: { anchor: createdAt, cancelAt: null },
     });
+  });
+
+  it("records auto pay as off while Stripe emails invoices instead", () => {
+    const event = billingEventFromSubscription(
+      subscription({ collection_method: "send_invoice" }),
+    );
+
+    expect(event.kind === "subscription" && event.subscription.autoPay).toBe(
+      false,
+    );
+  });
+
+  it("carries the client's auto pay choice from metadata", () => {
+    const optedOut = billingEventFromSubscription(
+      subscription({
+        metadata: { uid: "client-uid", plan: "care_pro", autoPay: "off" },
+      }),
+    );
+    const optedIn = billingEventFromSubscription(
+      subscription({
+        metadata: { uid: "client-uid", plan: "care_pro", autoPay: "on" },
+      }),
+    );
+
+    expect(optedOut.kind === "subscription" && optedOut.autoPayChoice).toBe(
+      false,
+    );
+    expect(optedIn.kind === "subscription" && optedIn.autoPayChoice).toBe(true);
+  });
+
+  it("leaves the auto pay choice off a plan started before clients could choose", () => {
+    expect(billingEventFromSubscription(subscription())).not.toHaveProperty(
+      "autoPayChoice",
+    );
   });
 
   it("records the amount Stripe charges, not today's catalog price", () => {
@@ -395,6 +443,7 @@ describe("billingEventFromSubscription", () => {
       status: "active",
       currentPeriodEnd: createdAt,
       monthlyAmount: 8000,
+      autoPay: true,
     });
   });
 

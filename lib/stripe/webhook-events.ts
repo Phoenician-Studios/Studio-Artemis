@@ -27,6 +27,9 @@ export type BillingEvent =
       owner: BillingOwner;
       // Set when the client started the plan from a request in their portal.
       subscriptionRequestId?: string;
+      // What the client chose, which Stripe's collection method follows.
+      // Missing on plans started before clients could choose.
+      autoPayChoice?: boolean;
     }
   | { kind: "ignored"; reason: string };
 
@@ -70,6 +73,7 @@ export type SubscriptionFields = Pick<
   | "customer"
   | "billing_cycle_anchor"
   | "cancel_at"
+  | "collection_method"
 > & {
   items: {
     data: {
@@ -131,6 +135,14 @@ export const billingEventFromCheckoutSession = (
   };
 };
 
+// Marks the invoice Checkout issues after a one-time payment, so the client
+// has a PDF for their records. The Checkout Session already records that
+// payment, so its invoice events are skipped instead of counted twice.
+export const checkoutInvoiceMetadata = { source: "checkout" } as const;
+
+const isCheckoutInvoice = (invoice: InvoiceFields) =>
+  invoice.metadata?.source === checkoutInvoiceMetadata.source;
+
 const invoiceDescription = (invoice: InvoiceFields): string =>
   invoice.description ??
   invoice.lines.data[0]?.description ??
@@ -140,6 +152,11 @@ export const billingEventFromInvoice = (
   invoice: InvoiceFields,
   status: Extract<PaymentStatus, "paid" | "failed">,
 ): BillingEvent => {
+  if (isCheckoutInvoice(invoice)) {
+    return ignored(
+      `Invoice ${invoice.id} is recorded from the Checkout Session it was issued for.`,
+    );
+  }
   const subscriptionMetadata = invoice.parent?.subscription_details?.metadata;
   // Custom plans are set up from a project request, so their monthly charges
   // show on it, even for a client without an account.
@@ -190,6 +207,18 @@ const findPlanItem = (subscription: SubscriptionFields) => {
   return plan && item ? { plan, item } : undefined;
 };
 
+// Stored as text because Stripe metadata values are strings.
+export const autoPayMetadataValue = (autoPay: boolean) =>
+  autoPay ? "on" : "off";
+
+export const autoPayChoiceOf = ({
+  metadata,
+}: Pick<SubscriptionFields, "metadata">): boolean | undefined => {
+  if (metadata.autoPay === autoPayMetadataValue(true)) return true;
+  if (metadata.autoPay === autoPayMetadataValue(false)) return false;
+  return undefined;
+};
+
 const isKnownStatus = (status: string): status is Subscription["status"] =>
   subscriptionStatuses.some((known) => known === status);
 
@@ -215,6 +244,7 @@ export const billingEventFromSubscription = (
   const subscriptionRequestId = isCustomPlan
     ? subscription.metadata.subscriptionRequestId
     : undefined;
+  const autoPayChoice = autoPayChoiceOf(subscription);
   return {
     kind: "subscription",
     owner: {
@@ -230,6 +260,7 @@ export const billingEventFromSubscription = (
       status: subscription.status,
       currentPeriodEnd: fromUnixSeconds(planItem.item.current_period_end),
       ...(unit_amount !== null && { monthlyAmount: unit_amount }),
+      autoPay: subscription.collection_method === "charge_automatically",
     },
     billingCycle: {
       anchor: fromUnixSeconds(subscription.billing_cycle_anchor),
@@ -239,6 +270,7 @@ export const billingEventFromSubscription = (
           : fromUnixSeconds(subscription.cancel_at),
     },
     ...(subscriptionRequestId && { subscriptionRequestId }),
+    ...(autoPayChoice !== undefined && { autoPayChoice }),
   };
 };
 
