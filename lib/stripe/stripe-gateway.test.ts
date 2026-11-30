@@ -541,6 +541,29 @@ describe("createSubscriptionRequestCheckout", () => {
     });
   });
 
+  it("counts attempts across every page of the customer's Checkouts", async () => {
+    stripe.checkout.sessions.list
+      .mockResolvedValueOnce({
+        data: [session({ id: "cs_new", status: "expired" })],
+        has_more: true,
+      })
+      .mockResolvedValueOnce({
+        data: [
+          session({ id: "cs_old", status: "complete", subscription: "sub_1" }),
+        ],
+        has_more: false,
+      });
+
+    await expect(
+      gateway.createSubscriptionRequestCheckout(requestCheckout),
+    ).rejects.toThrow(CheckoutAlreadyCompletedError);
+    expect(stripe.checkout.sessions.list).toHaveBeenLastCalledWith({
+      customer: "cus_1",
+      limit: 100,
+      starting_after: "cs_new",
+    });
+  });
+
   it("lets the client retry once the first payment of a subscription failed", async () => {
     stripe.checkout.sessions.list.mockResolvedValue({
       data: [

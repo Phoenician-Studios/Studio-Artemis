@@ -344,9 +344,29 @@ export const createStripeGateway = ({
     return toEmbeddedCheckout(session);
   };
 
-  // Stripe's page maximum, so a busy customer's earlier request Checkouts
-  // are still in view.
-  const recentCheckoutLimit = 100;
+  // Stripe's page maximum, so few calls are needed.
+  const checkoutPageSize = 100;
+
+  // Every Checkout the customer has started, across all pages. Attempts are
+  // counted from this list, so missing an old one would reuse its
+  // idempotency key and could hide a completed payment.
+  const listCustomerCheckouts = async (
+    customerId: string,
+  ): Promise<Stripe.Checkout.Session[]> => {
+    const sessions: Stripe.Checkout.Session[] = [];
+    let startingAfter: string | undefined;
+    for (;;) {
+      const page = await stripe.checkout.sessions.list({
+        customer: customerId,
+        limit: checkoutPageSize,
+        ...(startingAfter && { starting_after: startingAfter }),
+      });
+      sessions.push(...page.data);
+      const last = page.data.at(-1);
+      if (!page.has_more || !last) return sessions;
+      startingAfter = last.id;
+    }
+  };
 
   // Every Checkout started for one portal request, found by the request id
   // its metadata carries under `metadataKey`.
@@ -354,15 +374,10 @@ export const createStripeGateway = ({
     customerId: string,
     metadataKey: "paymentRequestId" | "subscriptionRequestId",
     requestId: string,
-  ) => {
-    const { data: sessions } = await stripe.checkout.sessions.list({
-      customer: customerId,
-      limit: recentCheckoutLimit,
-    });
-    return sessions.filter(
+  ) =>
+    (await listCustomerCheckouts(customerId)).filter(
       (session) => session.metadata?.[metadataKey] === requestId,
     );
-  };
 
   // A request is paid at most once: an open Checkout is handed back, and a
   // completed one (its webhook still on the way) stops a second charge,
