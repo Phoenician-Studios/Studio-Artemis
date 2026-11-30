@@ -22,3 +22,6 @@ export const subscriptionIdSchema = documentIdSchema;
 
 // Payment requests are keyed by Firestore's generated ids.
 export const paymentRequestIdSchema = documentIdSchema;
+
+// Subscription requests are keyed by Firestore's generated ids too.
+export const subscriptionRequestIdSchema = documentIdSchema;

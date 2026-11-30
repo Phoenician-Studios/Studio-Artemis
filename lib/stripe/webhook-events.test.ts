@@ -398,6 +398,41 @@ describe("billingEventFromSubscription", () => {
     });
   });
 
+  it("carries the subscription request a custom plan fulfils", () => {
+    const event = billingEventFromSubscription(
+      subscription({
+        metadata: {
+          uid: "client-uid",
+          plan: "custom",
+          planName: "Website care",
+          subscriptionRequestId: "sr_1",
+        },
+        items: {
+          data: [
+            {
+              current_period_end: created,
+              price: {
+                lookup_key: null,
+                unit_amount: 8000,
+                product: "prod_website_care",
+              },
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(event.kind === "subscription" && event.subscriptionRequestId).toBe(
+      "sr_1",
+    );
+  });
+
+  it("leaves the subscription request off a plan bought without one", () => {
+    const event = billingEventFromSubscription(subscription());
+
+    expect(event).not.toHaveProperty("subscriptionRequestId");
+  });
+
   it("ignores a status this app does not know yet", () => {
     const event = billingEventFromSubscription(
       subscription({ status: "some_future_status" }),

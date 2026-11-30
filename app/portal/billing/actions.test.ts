@@ -4,10 +4,17 @@ import {
   openCustomerPortal,
   openPaymentMethodUpdate,
   startPlanCheckout,
+  startSubscriptionRequestCheckout,
 } from "./actions";
+import {
+  SubscriptionRequestClosedError,
+  SubscriptionRequestNotFoundError,
+} from "@/lib/services/subscription-request-errors";
+import { CheckoutAlreadyCompletedError } from "@/lib/stripe/errors";
 
 const billing = vi.hoisted(() => ({
   startPlanCheckout: vi.fn(),
+  startSubscriptionRequestCheckout: vi.fn(),
   createPortalSession: vi.fn(),
   createPaymentMethodSession: vi.fn(),
 }));
@@ -37,6 +44,48 @@ const { AlreadySubscribedError, NoBillingAccountError } =
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+
+describe("startSubscriptionRequestCheckout", () => {
+  it("returns the client secret of an embedded Checkout for the plan", async () => {
+    billing.startSubscriptionRequestCheckout.mockResolvedValue({
+      id: "cs_1",
+      clientSecret: "cs_1_secret",
+    });
+
+    expect(await startSubscriptionRequestCheckout("sr_1")).toEqual({
+      status: "success",
+      clientSecret: "cs_1_secret",
+    });
+    expect(billing.startSubscriptionRequestCheckout).toHaveBeenCalledWith({
+      uid: "client-uid",
+      subscriptionRequestId: "sr_1",
+    });
+  });
+
+  it("rejects an id that isn't a document id", async () => {
+    expect(await startSubscriptionRequestCheckout("a/b")).toEqual({
+      status: "error",
+      message: expect.stringMatching(/no longer exists/),
+    });
+    expect(billing.startSubscriptionRequestCheckout).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [new SubscriptionRequestNotFoundError("sr_1"), /no longer exists/],
+    [new SubscriptionRequestClosedError("sr_1", "paid"), /already started/],
+    [new SubscriptionRequestClosedError("sr_1", "canceled"), /withdrew/],
+    [new SubscriptionRequestClosedError("sr_1", "processing"), /on its way/],
+    [new CheckoutAlreadyCompletedError("cs_1"), /on its way/],
+    [new Error("Stripe is down"), /couldn't reach/],
+  ])("explains %s to the client", async (error, message) => {
+    billing.startSubscriptionRequestCheckout.mockRejectedValue(error);
+
+    expect(await startSubscriptionRequestCheckout("sr_1")).toEqual({
+      status: "error",
+      message: expect.stringMatching(message),
+    });
+  });
 });
 
 describe("startPlanCheckout", () => {

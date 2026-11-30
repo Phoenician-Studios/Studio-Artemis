@@ -21,6 +21,7 @@ import type {
 } from "@/lib/validation/receptionist";
 import type { stripeEventSchema } from "@/lib/validation/stripe-event";
 import type { subscriptionSchema } from "@/lib/validation/subscription";
+import type { subscriptionRequestSchema } from "@/lib/validation/subscription-request";
 import type { userSchema } from "@/lib/validation/user";
 
 export type WithId<Data> = Data & { id: string };
@@ -48,6 +49,10 @@ export type PaymentRequestData = z.infer<typeof paymentRequestSchema>;
 export type PaymentRequest = WithId<PaymentRequestData>;
 export type PaymentRequestItem = PaymentRequestData["items"][number];
 export type PaymentRequestStatus = PaymentRequestData["status"];
+
+export type SubscriptionRequestData = z.infer<typeof subscriptionRequestSchema>;
+export type SubscriptionRequest = WithId<SubscriptionRequestData>;
+export type SubscriptionRequestStatus = SubscriptionRequestData["status"];
 
 export type SubscriptionData = z.infer<typeof subscriptionSchema>;
 export type Subscription = WithId<SubscriptionData>;

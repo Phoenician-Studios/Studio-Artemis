@@ -16,6 +16,7 @@ import {
   seedGuestProjectRequest,
   seedPaymentRequest,
   seedReceptionistCall,
+  seedSubscriptionRequest,
 } from "./support/emulators";
 
 const publicPages = [
@@ -77,6 +78,8 @@ test("the client portal has no serious accessibility violations", async ({
 }, testInfo) => {
   const client = await seedClient("Ada");
   const paymentRequestId = await seedPaymentRequest({ uid: client.uid });
+  // Pending plans show as banners on the overview and billing pages.
+  await seedSubscriptionRequest({ uid: client.uid });
   await signIn(page, { email: client.email, password: testPassword });
   await expect(page).toHaveURL("/portal");
 
@@ -134,6 +137,7 @@ test("the admin client pages have no serious accessibility violations", async ({
   const admin = newAccount("Studio Owner");
   await createAdminAccount(admin);
   const client = await seedBilledClient("Linus");
+  await seedSubscriptionRequest({ uid: client.uid });
   await signIn(page, admin, "/admin/clients");
 
   await expect(
@@ -150,6 +154,13 @@ test("the admin client pages have no serious accessibility violations", async ({
   await page.getByRole("button", { name: "Request payment" }).click();
   await expect(
     page.getByRole("dialog", { name: "Request a payment" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolations(page, testInfo);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Set up monthly plan" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Set up a monthly plan" }),
   ).toBeVisible();
   await expectNoBlockingA11yViolations(page, testInfo);
 });

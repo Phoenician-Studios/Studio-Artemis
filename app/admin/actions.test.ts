@@ -7,14 +7,20 @@ import {
 } from "@/lib/services/payment-request-errors";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import {
+  SubscriptionRequestClosedError,
+  SubscriptionRequestNotFoundError,
+} from "@/lib/services/subscription-request-errors";
+import {
   cancelPaymentRequest,
+  cancelSubscriptionRequest,
   changeMonthlyPlanAmount,
   changeRequestStatus,
-  createClientMonthlyPlanLink,
   createClientPaymentRequest,
+  createClientSubscriptionRequest,
   createMonthlyPlanLink,
   createPaymentLink,
   createProjectPaymentRequest,
+  createProjectSubscriptionRequest,
 } from "./actions";
 
 const adminRequests = vi.hoisted(() => ({ changeStatus: vi.fn() }));
@@ -22,9 +28,13 @@ const billing = vi.hoisted(() => ({
   createRequestPaymentLink: vi.fn(),
   createRequestMonthlyPlanLink: vi.fn(),
   changeCustomPlanAmount: vi.fn(),
-  createClientMonthlyPlanLink: vi.fn(),
 }));
 const paymentRequests = vi.hoisted(() => ({
+  createForClient: vi.fn(),
+  createForProjectRequest: vi.fn(),
+  cancel: vi.fn(),
+}));
+const subscriptionRequests = vi.hoisted(() => ({
   createForClient: vi.fn(),
   createForProjectRequest: vi.fn(),
   cancel: vi.fn(),
@@ -39,6 +49,9 @@ vi.mock("@/lib/services/admin-request-service", () => ({
 }));
 vi.mock("@/lib/services/payment-request-service", () => ({
   getPaymentRequestService: () => paymentRequests,
+}));
+vi.mock("@/lib/services/subscription-request-service", () => ({
+  getSubscriptionRequestService: () => subscriptionRequests,
 }));
 vi.mock("@/lib/absolute-url", () => ({
   absoluteUrl: (path: string) => `https://studio.test${path}`,
@@ -312,47 +325,122 @@ describe("changeMonthlyPlanAmount", () => {
   });
 });
 
-describe("createClientMonthlyPlanLink", () => {
-  const form = {
-    amount: "80",
-    description: "Website care",
-  };
+describe("createClientSubscriptionRequest", () => {
+  const form = { amount: "49", description: "Website care" };
 
-  it("starts a plan for the client's account at the admin's price", async () => {
-    billing.createClientMonthlyPlanLink.mockResolvedValue({
-      id: "cs_3",
-      url: "https://checkout.stripe.com/c/pay/cs_3",
-    });
+  beforeEach(() => {
+    subscriptionRequests.createForClient.mockResolvedValue({ id: "sr_1" });
+  });
 
-    expect(await createClientMonthlyPlanLink("ada-uid", form)).toEqual({
+  it("stores the plan in cents and returns the client's billing page", async () => {
+    expect(await createClientSubscriptionRequest("ada-uid", form)).toEqual({
       status: "success",
-      url: "https://checkout.stripe.com/c/pay/cs_3",
+      url: "https://studio.test/portal/billing",
     });
-    expect(billing.createClientMonthlyPlanLink).toHaveBeenCalledWith({
+    expect(subscriptionRequests.createForClient).toHaveBeenCalledWith({
       uid: "ada-uid",
-      monthlyAmount: 8000,
+      monthlyAmount: 4900,
       planName: "Website care",
     });
+    expect(refresh).toHaveBeenCalled();
   });
 
   it("stops at the admin check for everyone else", async () => {
     requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
 
-    await expect(createClientMonthlyPlanLink("ada-uid", form)).rejects.toThrow(
-      "404",
-    );
-    expect(billing.createClientMonthlyPlanLink).not.toHaveBeenCalled();
+    await expect(
+      createClientSubscriptionRequest("ada-uid", form),
+    ).rejects.toThrow("404");
+    expect(subscriptionRequests.createForClient).not.toHaveBeenCalled();
+  });
+
+  it("asks for a plan name", async () => {
+    const result = await createClientSubscriptionRequest("ada-uid", {
+      ...form,
+      description: "",
+    });
+
+    expect(result.status).toBe("error");
+    expect(subscriptionRequests.createForClient).not.toHaveBeenCalled();
   });
 
   it("explains that the account is gone", async () => {
-    billing.createClientMonthlyPlanLink.mockRejectedValue(
+    subscriptionRequests.createForClient.mockRejectedValue(
       new BillingProfileNotFoundError("ada-uid"),
     );
 
-    expect(await createClientMonthlyPlanLink("ada-uid", form)).toEqual({
+    expect(await createClientSubscriptionRequest("ada-uid", form)).toEqual({
       status: "error",
       message: expect.stringMatching(/account no longer exists/),
     });
+  });
+});
+
+describe("createProjectSubscriptionRequest", () => {
+  const form = { amount: "49", description: "Website care" };
+
+  it("links the request and bills its account", async () => {
+    subscriptionRequests.createForProjectRequest.mockResolvedValue({
+      id: "sr_2",
+    });
+
+    expect(await createProjectSubscriptionRequest("request-1", form)).toEqual({
+      status: "success",
+      url: "https://studio.test/portal/billing",
+    });
+    expect(subscriptionRequests.createForProjectRequest).toHaveBeenCalledWith({
+      projectRequestId: "request-1",
+      monthlyAmount: 4900,
+      planName: "Website care",
+    });
+  });
+
+  it("explains that a guest has no portal to pay from", async () => {
+    subscriptionRequests.createForProjectRequest.mockRejectedValue(
+      new ProjectRequestWithoutAccountError("request-1"),
+    );
+
+    expect(await createProjectSubscriptionRequest("request-1", form)).toEqual({
+      status: "error",
+      message: expect.stringMatching(/no account/),
+    });
+  });
+});
+
+describe("cancelSubscriptionRequest", () => {
+  it("withdraws the request and refreshes the page", async () => {
+    expect(await cancelSubscriptionRequest("sr_1")).toEqual({
+      status: "success",
+    });
+    expect(subscriptionRequests.cancel).toHaveBeenCalledWith("sr_1");
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("explains that a started plan can't be withdrawn", async () => {
+    subscriptionRequests.cancel.mockRejectedValue(
+      new SubscriptionRequestClosedError("sr_1", "paid"),
+    );
+
+    expect(await cancelSubscriptionRequest("sr_1")).toEqual({
+      status: "error",
+      message: expect.stringMatching(/already started/),
+    });
+  });
+
+  it("explains that the request is gone", async () => {
+    subscriptionRequests.cancel.mockRejectedValue(
+      new SubscriptionRequestNotFoundError("sr_1"),
+    );
+
+    expect(await cancelSubscriptionRequest("sr_1")).toEqual({
+      status: "error",
+      message: expect.stringMatching(/no longer exists/),
+    });
+  });
+
+  it("rejects an id that isn't a document id", async () => {
+    expect((await cancelSubscriptionRequest("a/b")).status).toBe("error");
+    expect(subscriptionRequests.cancel).not.toHaveBeenCalled();
   });
 });
 

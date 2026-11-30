@@ -1,11 +1,13 @@
 import { notFound } from "next/navigation";
 import {
   cancelPaymentRequest,
+  cancelSubscriptionRequest,
   changeMonthlyPlanAmount,
   changeRequestStatus,
   createMonthlyPlanLink,
   createPaymentLink,
   createProjectPaymentRequest,
+  createProjectSubscriptionRequest,
 } from "@/app/admin/actions";
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminSection } from "@/components/admin/admin-section";
@@ -17,6 +19,7 @@ import { RequestPayments } from "@/components/admin/request-payments";
 import { PlansTable } from "@/components/admin/plans-table";
 import { RequestStatusSelect } from "@/components/admin/request-status-select";
 import { RequestSummary } from "@/components/admin/request-summary";
+import { SubscriptionRequestsTable } from "@/components/admin/subscription-requests-table";
 import { requireAdmin } from "@/lib/auth/current-user";
 import { adminRequestHref, routes } from "@/lib/routes";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
@@ -46,10 +49,10 @@ const AdminRequestPage = async ({
 }: PageProps<"/admin/requests/[id]">) => {
   const { id } = await params;
   await requireAdmin(adminRequestHref(id));
-  const { request, payments, paymentRequests, plans } =
+  const { request, payments, paymentRequests, subscriptionRequests, plans } =
     await findRequestDetail(id);
-  // Payment requests are paid from the portal, so only a client with an
-  // account can get one.
+  // Payment and plan requests are paid from the portal, so only a client
+  // with an account can get one; a guest gets Checkout links instead.
   const hasAccount = request.uid !== null;
 
   return (
@@ -98,18 +101,45 @@ const AdminRequestPage = async ({
       >
         <RequestPayments payments={payments} />
       </AdminSection>
+      {hasAccount && (
+        <AdminSection
+          title="Plan requests"
+          actions={
+            <MonthlyPlanDialog
+              clientName={request.name}
+              delivery="portal"
+              onCreate={createProjectSubscriptionRequest.bind(null, request.id)}
+            />
+          }
+        >
+          <SubscriptionRequestsTable
+            requests={subscriptionRequests}
+            cancelFor={(subscriptionRequestId) =>
+              cancelSubscriptionRequest.bind(null, subscriptionRequestId)
+            }
+            emptyMessage="No plan requests yet. Set up a monthly plan and the client starts it from their portal."
+          />
+        </AdminSection>
+      )}
       <AdminSection
         title="Monthly plans"
         actions={
-          <MonthlyPlanDialog
-            clientName={request.name}
-            onCreate={createMonthlyPlanLink.bind(null, request.id)}
-          />
+          !hasAccount && (
+            <MonthlyPlanDialog
+              clientName={request.name}
+              delivery="checkoutLink"
+              onCreate={createMonthlyPlanLink.bind(null, request.id)}
+            />
+          )
         }
       >
         <PlansTable
           plans={plans}
-          emptyMessage="No monthly plan yet. Plans appear here once the client completes Checkout."
+          emptyMessage={
+            hasAccount
+              ? "No monthly plan yet. A plan appears here once the client starts it."
+              : "No monthly plan yet. Plans appear here once the client completes Checkout."
+          }
           changeAmountFor={(planId) =>
             changeMonthlyPlanAmount.bind(null, planId)
           }

@@ -6,7 +6,12 @@ import {
   type ReactNode,
   type SVGProps,
 } from "react";
+import {
+  CheckoutLinkForm,
+  type CheckoutLinkFormCopy,
+} from "@/components/admin/checkout-link-form";
 import { CreatedLink } from "@/components/admin/created-link";
+import type { CreateCheckoutLink as CreateLink } from "@/components/admin/use-create-link";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,16 +21,38 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import type { MonthlyPlanLinkInput } from "@/lib/validation/billing";
 
-type CheckoutLinkDialogProps = {
+// The server action behind the standard monthly plan form.
+export type CreateCheckoutLink = CreateLink<MonthlyPlanLinkInput>;
+
+// Either the standard amount-and-name form, or a dialog's own form that
+// hands back the link it created.
+type DialogBody =
+  | {
+      form: CheckoutLinkFormCopy;
+      // A server action that creates the link and returns its URL.
+      onCreate: CreateCheckoutLink;
+      children?: never;
+    }
+  | {
+      children: (onCreated: (url: string) => void) => ReactNode;
+      form?: never;
+      onCreate?: never;
+    };
+
+type CheckoutLinkDialogProps = DialogBody & {
   triggerLabel: string;
   triggerIcon: ComponentType<SVGProps<SVGSVGElement>>;
   triggerVariant?: "default" | "outline";
   title: string;
   description: string;
-  // The form that creates the link; it hands the URL back when done.
-  children: (onCreated: (url: string) => void) => ReactNode;
+  // Labels the created link, a Checkout link unless it points elsewhere, and
+  // says what happens next.
+  createdLink?: { label: string; message?: string };
 };
+
+const checkoutLink = { label: "Checkout link" };
 
 export const CheckoutLinkDialog = ({
   triggerLabel,
@@ -33,7 +60,8 @@ export const CheckoutLinkDialog = ({
   triggerVariant = "default",
   title,
   description,
-  children,
+  createdLink = checkoutLink,
+  ...body
 }: CheckoutLinkDialogProps) => {
   const [createdUrl, setCreatedUrl] = useState<string>();
 
@@ -41,6 +69,17 @@ export const CheckoutLinkDialog = ({
   const handleOpenChange = (open: boolean) => {
     if (!open) setCreatedUrl(undefined);
   };
+
+  const renderForm = () =>
+    body.children ? (
+      body.children(setCreatedUrl)
+    ) : (
+      <CheckoutLinkForm
+        copy={body.form}
+        onCreate={body.onCreate}
+        onCreated={setCreatedUrl}
+      />
+    );
 
   return (
     <Dialog onOpenChange={handleOpenChange}>
@@ -56,9 +95,11 @@ export const CheckoutLinkDialog = ({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         {createdUrl ? (
-          <CreatedLink label="Checkout link" url={createdUrl} />
+          <CreatedLink label={createdLink.label} url={createdUrl}>
+            {createdLink.message && <p role="status">{createdLink.message}</p>}
+          </CreatedLink>
         ) : (
-          children(setCreatedUrl)
+          renderForm()
         )}
       </DialogContent>
     </Dialog>
