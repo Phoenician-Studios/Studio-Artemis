@@ -31,14 +31,3 @@ export class CheckoutAlreadyCompletedError extends Error {
     this.name = "CheckoutAlreadyCompletedError";
   }
 }
-
-// Alabama taxes a software transfer or template download; billing one with
-// Stripe Tax off would charge the client no tax the studio then owes.
-export class TaxCollectionOffError extends Error {
-  constructor() {
-    super(
-      "This link includes a taxable deliverable, but Stripe Tax is off. Turn on STRIPE_AUTOMATIC_TAX (after adding the Alabama registration in Stripe) or bill only services.",
-    );
-    this.name = "TaxCollectionOffError";
-  }
-}

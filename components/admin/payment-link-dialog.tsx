@@ -10,7 +10,6 @@ import {
 } from "@heroicons/react/24/outline";
 import type { FormEvent } from "react";
 import { useFieldArray, useForm, type Control } from "react-hook-form";
-import { AdminSelectField } from "@/components/admin/admin-select-field";
 import { AdminTextField } from "@/components/admin/admin-text-field";
 import { CheckoutLinkDialog } from "@/components/admin/checkout-link-dialog";
 import {
@@ -19,10 +18,7 @@ import {
 } from "@/components/admin/use-create-link";
 import { Button } from "@/components/ui/button";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
-import {
-  lineItemCategoryOptions,
-  sowPhaseLines,
-} from "@/lib/content/line-item-categories";
+import { sowPhaseDescriptions } from "@/lib/content/sow-phases";
 import {
   paymentLinkSchema,
   type PaymentLineItemInput,
@@ -41,19 +37,18 @@ type PaymentLinkDialogProps = {
 };
 
 const blankLine: PaymentLineItemInput = {
-  category: "",
   description: "",
   amount: "",
 };
 
 // The phases keep their names; the admin fills in each amount (half of each
 // for a 50% deposit, per the terms).
-const sowPhaseInputs: PaymentLineItemInput[] = sowPhaseLines.map(
-  ({ category, description }) => ({ category, description, amount: "" }),
+const sowPhaseInputs: PaymentLineItemInput[] = sowPhaseDescriptions.map(
+  (description) => ({ description, amount: "" }),
 );
 
-const isBlankLine = ({ category, description, amount }: PaymentLineItemInput) =>
-  !category && !description.trim() && !amount.trim();
+const isBlankLine = ({ description, amount }: PaymentLineItemInput) =>
+  !description.trim() && !amount.trim();
 
 type LineItemFieldsProps = {
   control: Control<PaymentLinkInput, unknown, PaymentLink>;
@@ -79,13 +74,6 @@ const LineItemFields = ({ control, index, onRemove }: LineItemFieldsProps) => (
         <TrashIcon aria-hidden />
       </Button>
     )}
-    <AdminSelectField
-      control={control}
-      name={`lineItems.${index}.category`}
-      label="Category"
-      placeholder="Choose a category"
-      options={lineItemCategoryOptions}
-    />
     <AdminTextField
       control={control}
       name={`lineItems.${index}.description`}
@@ -136,8 +124,7 @@ const PaymentLinkForm = ({ onCreate, onCreated }: PaymentLinkFormProps) => {
     <form noValidate onSubmit={submit}>
       <FieldGroup>
         <p className="text-sm text-muted-foreground">
-          Bill each service on its own line. Put any source code, app file or
-          template handover on a separate, taxable line.
+          Bill each service on its own line, such as each phase of the SOW.
         </p>
         <Button type="button" variant="outline" onClick={addSowPhases}>
           <QueueListIcon aria-hidden />

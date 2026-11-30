@@ -13,31 +13,20 @@ type StoredPrice = {
   tax_behavior: string | null;
 };
 
-type StoredProduct = {
-  id: string;
-  tax_code: string | null;
-  metadata: Record<string, string>;
-};
+type StoredProduct = { id: string; tax_code: string | null };
 
 const codedProducts: Record<string, Omit<StoredProduct, "id">> = {
   studio_artemis_care_essential: {
     tax_code: "txcd_10701100",
-    metadata: { tax_category: "hosting", tax_treatment: "exempt_service" },
   },
   studio_artemis_care_pro: {
     tax_code: "txcd_10701100",
-    metadata: { tax_category: "hosting", tax_treatment: "exempt_service" },
   },
   studio_artemis_ai_assistant: {
     tax_code: "txcd_10105002",
-    metadata: {
-      tax_category: "saas_ai_assistant",
-      tax_treatment: "exempt_service",
-    },
   },
   studio_artemis_website_monthly: {
     tax_code: "txcd_10701100",
-    metadata: { tax_category: "hosting", tax_treatment: "exempt_service" },
   },
 };
 
@@ -133,7 +122,6 @@ describe("seedCatalog", () => {
       name: "Care Pro",
       description: "Care Essential plus monthly dev hours and reports.",
       tax_code: "txcd_10701100",
-      metadata: { tax_category: "hosting", tax_treatment: "exempt_service" },
     });
     expect(stripe.prices.create).toHaveBeenCalledWith({
       product: "studio_artemis_care_pro",
@@ -196,7 +184,6 @@ describe("seedCatalog", () => {
       products: everyProductId.map((id) => ({
         id,
         tax_code: "txcd_10000000",
-        metadata: {},
       })),
       prices: catalogPrices.map(({ lookupKey }) => storedPrice(lookupKey)),
     });
@@ -213,10 +200,6 @@ describe("seedCatalog", () => {
       "studio_artemis_ai_assistant",
       {
         tax_code: "txcd_10105002",
-        metadata: {
-          tax_category: "saas_ai_assistant",
-          tax_treatment: "exempt_service",
-        },
       },
     );
   });

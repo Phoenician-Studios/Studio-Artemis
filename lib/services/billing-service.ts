@@ -51,7 +51,6 @@ import type {
   SubscriptionPlan,
   User,
 } from "@/lib/types/models";
-import type { LineItemCategory } from "@/lib/validation/line-item-category";
 import { isPaymentRequestDue, totalOf } from "@/lib/validation/payment-request";
 import { isSubscriptionEnded } from "@/lib/validation/subscription";
 
@@ -149,7 +148,6 @@ const summarize = (lineItems: readonly CheckoutLineItem[]): string => {
 type ClientMonthlyPlan = {
   uid: string;
   planName: string;
-  category: LineItemCategory;
   // Smallest currency unit (cents), before tax.
   monthlyAmount: number;
 };
@@ -157,7 +155,6 @@ type ClientMonthlyPlan = {
 type RequestMonthlyPlan = {
   projectRequestId: string;
   planName: string;
-  category: LineItemCategory;
   // Smallest currency unit (cents), before tax.
   monthlyAmount: number;
 };
@@ -345,7 +342,6 @@ export const createBillingService = ({
   const createRequestMonthlyPlanLink = async ({
     projectRequestId,
     planName,
-    category,
     monthlyAmount,
   }: RequestMonthlyPlan): Promise<CheckoutLink> => {
     const request = await findProjectRequestOrThrow(
@@ -358,7 +354,6 @@ export const createBillingService = ({
       uid: request.uid,
       projectRequestId: request.id,
       planName,
-      category,
       monthlyAmount,
       ...requestReturnUrls(request),
     });
@@ -369,7 +364,6 @@ export const createBillingService = ({
   const createClientMonthlyPlanLink = async ({
     uid,
     planName,
-    category,
     monthlyAmount,
   }: ClientMonthlyPlan): Promise<CheckoutLink> => {
     const customerId = await ensureCustomerId(uid);
@@ -377,7 +371,6 @@ export const createBillingService = ({
       customerId,
       uid,
       planName,
-      category,
       monthlyAmount,
       ...checkoutReturnUrls,
     });

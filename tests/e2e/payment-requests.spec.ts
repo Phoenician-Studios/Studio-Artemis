@@ -35,15 +35,9 @@ test("an admin requests an itemised payment from a client's page", async ({
   await page.getByRole("button", { name: "Request payment" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Request a payment" });
-  const pickCategory = async (index: number, name: string) => {
-    await dialog.getByRole("combobox", { name: `Category ${index}` }).click();
-    await page.getByRole("option", { name }).click();
-  };
-  await pickCategory(1, "Design (discovery, UI/UX)");
   await dialog.getByLabel("Service 1", { exact: true }).fill("Homepage design");
   await dialog.getByLabel("Amount 1 (USD)").fill("1,200");
   await dialog.getByRole("button", { name: "Add service" }).click();
-  await pickCategory(2, "Custom engineering & programming");
   await dialog
     .getByLabel("Service 2", { exact: true })
     .fill("Booking integration");

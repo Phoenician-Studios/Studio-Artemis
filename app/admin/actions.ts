@@ -18,7 +18,6 @@ import {
 } from "@/lib/services/payment-request-errors";
 import { getPaymentRequestService } from "@/lib/services/payment-request-service";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
-import { TaxCollectionOffError } from "@/lib/stripe/errors";
 import type { ActionResult } from "@/lib/types/action-result";
 import type { ClosedPaymentRequestStatus } from "@/lib/validation/payment-request";
 import {
@@ -48,8 +47,6 @@ const missingPlanMessage = "This monthly plan no longer exists.";
 const endedPlanMessage =
   "This plan has ended, so its amount can't change. Set up a new plan instead.";
 const amountFailedMessage = "We couldn't change the amount. Please try again.";
-const taxCollectionOffMessage =
-  "This includes a taxable transfer or template download, and Stripe Tax is off. Turn on Stripe Tax first, or bill only the services.";
 const requestFailedMessage = "We couldn't send the request. Please try again.";
 const guestRequestMessage =
   "This request has no account, so the client has no portal to pay from. Send a payment link instead.";
@@ -79,9 +76,6 @@ const failureFor = (error: unknown, fallbackMessage: string) => {
   }
   if (error instanceof CustomPlanEndedError) {
     return failure(endedPlanMessage);
-  }
-  if (error instanceof TaxCollectionOffError) {
-    return failure(taxCollectionOffMessage);
   }
   if (error instanceof ProjectRequestWithoutAccountError) {
     return failure(guestRequestMessage);
@@ -178,12 +172,11 @@ export const createMonthlyPlanLink = async (
     ownerId: requestId,
     form,
     schema: monthlyPlanLinkSchema,
-    create: async (projectRequestId, { amount, description, category }) => {
+    create: async (projectRequestId, { amount, description }) => {
       const { url } = await getBillingService().createRequestMonthlyPlanLink({
         projectRequestId,
         monthlyAmount: amount,
         planName: description,
-        category,
       });
       return url;
     },
@@ -224,12 +217,11 @@ export const createClientMonthlyPlanLink = async (
     ownerId: uid,
     form,
     schema: monthlyPlanLinkSchema,
-    create: async (clientUid, { amount, description, category }) => {
+    create: async (clientUid, { amount, description }) => {
       const { url } = await getBillingService().createClientMonthlyPlanLink({
         uid: clientUid,
         monthlyAmount: amount,
         planName: description,
-        category,
       });
       return url;
     },

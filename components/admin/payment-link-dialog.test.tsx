@@ -1,6 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   PaymentLinkDialog,
   type CreatePaymentLink,
@@ -8,13 +8,6 @@ import {
 import type { ActionResult } from "@/lib/types/action-result";
 
 const checkoutUrl = "https://checkout.stripe.com/c/pay/cs_1";
-
-// Radix Select relies on browser APIs jsdom leaves out.
-beforeAll(() => {
-  Element.prototype.hasPointerCapture = () => false;
-  Element.prototype.releasePointerCapture = () => undefined;
-  Element.prototype.scrollIntoView = () => undefined;
-});
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -30,13 +23,9 @@ const line = (number: number) =>
 const fillLine = async (
   user: User,
   number: number,
-  { category, description, amount }: Record<string, string>,
+  { description, amount }: Record<string, string>,
 ) => {
   const fields = line(number);
-  if (category) {
-    await user.click(fields.getByRole("combobox", { name: "Category" }));
-    await user.click(await screen.findByRole("option", { name: category }));
-  }
   if (description) {
     await user.clear(fields.getByLabelText("Description"));
     await user.type(fields.getByLabelText("Description"), description);
@@ -50,7 +39,6 @@ const open = (user: User) =>
 const openAndFill = async (user: User, amount: string) => {
   await open(user);
   await fillLine(user, 1, {
-    category: "Design (discovery, UI/UX)",
     description: "Discovery & UI/UX Design",
     amount,
   });
@@ -80,9 +68,9 @@ describe("PaymentLinkDialog", () => {
     expect(line(1).getByLabelText("Description")).toHaveValue(
       "Discovery & UI/UX Design",
     );
-    expect(
-      line(2).getByRole("combobox", { name: "Category" }),
-    ).toHaveTextContent("Custom engineering & programming");
+    expect(line(2).getByLabelText("Description")).toHaveValue(
+      "Custom Engineering & Programming",
+    );
     expect(line(3).getByLabelText("Description")).toHaveValue(
       "API Integration",
     );
@@ -108,7 +96,7 @@ describe("PaymentLinkDialog", () => {
     );
   });
 
-  it("sends every line, with its category, and offers to copy the link", async () => {
+  it("sends every line and offers to copy the link", async () => {
     const onCreate = vi.fn<CreatePaymentLink>(async () => ({
       status: "success",
       url: checkoutUrl,
@@ -118,8 +106,7 @@ describe("PaymentLinkDialog", () => {
     await openAndFill(user, "875");
     await user.click(screen.getByRole("button", { name: "Add line" }));
     await fillLine(user, 2, {
-      category: "Source code or app file transfer (taxable)",
-      description: "Source code transfer",
+      description: "Hosting setup",
       amount: "500",
     });
     await user.click(screen.getByRole("button", { name: "Create link" }));
@@ -127,13 +114,11 @@ describe("PaymentLinkDialog", () => {
     expect(onCreate).toHaveBeenCalledWith({
       lineItems: [
         {
-          category: "design",
           description: "Discovery & UI/UX Design",
           amount: "875",
         },
         {
-          category: "software_transfer",
-          description: "Source code transfer",
+          description: "Hosting setup",
           amount: "500",
         },
       ],
@@ -146,32 +131,19 @@ describe("PaymentLinkDialog", () => {
     ).toBeInTheDocument();
   });
 
-  it("asks for a category before calling the server", async () => {
-    const onCreate = vi.fn<CreatePaymentLink>();
-    const user = renderDialog(onCreate);
-
-    await open(user);
-    await fillLine(user, 1, { description: "Design", amount: "100" });
-    await user.click(screen.getByRole("button", { name: "Create link" }));
-
-    expect(await screen.findByText("Pick a category.")).toBeInTheDocument();
-    expect(onCreate).not.toHaveBeenCalled();
-  });
-
   it("keeps a code handover off a service line", async () => {
     const onCreate = vi.fn<CreatePaymentLink>();
     const user = renderDialog(onCreate);
 
     await open(user);
     await fillLine(user, 1, {
-      category: "Custom engineering & programming",
       description: "App build and source code",
       amount: "5000",
     });
     await user.click(screen.getByRole("button", { name: "Create link" }));
 
     expect(
-      await screen.findByText(/describes handing over files or code/),
+      await screen.findByText(/handover of code or files/),
     ).toBeInTheDocument();
     expect(onCreate).not.toHaveBeenCalled();
   });
@@ -198,7 +170,6 @@ describe("PaymentLinkDialog", () => {
     await openAndFill(user, "600,000");
     await user.click(screen.getByRole("button", { name: "Add line" }));
     await fillLine(user, 2, {
-      category: "Managed hosting",
       description: "Hosting",
       amount: "600,000",
     });

@@ -5,13 +5,11 @@ import {
   paymentRequestFormSchema,
   previewTotalCents,
 } from "@/lib/validation/billing";
-import type { LineItemCategory } from "@/lib/validation/line-item-category";
 
-const line = (
-  amount: string,
-  description = "Discovery & UI/UX Design",
-  category: LineItemCategory | "" = "design",
-) => ({ category, description, amount });
+const line = (amount: string, description = "Discovery & UI/UX Design") => ({
+  description,
+  amount,
+});
 
 const parse = (amount: string, description?: string) =>
   paymentLinkSchema.safeParse({ lineItems: [line(amount, description)] });
@@ -64,29 +62,22 @@ describe("paymentLinkSchema amounts", () => {
 describe("paymentLinkSchema line items", () => {
   it("trims the description and requires one", () => {
     expect(parse("100", "  Final invoice  ").data?.lineItems[0]).toEqual({
-      category: "design",
       description: "Final invoice",
       amount: 10000,
     });
     expect(parse("100", "   ").success).toBe(false);
   });
 
-  it("requires a category on every line", () => {
-    expect(firstMessage([line("100", "Design", "")])).toMatch(/category/i);
-  });
-
   it("keeps each SOW phase as its own line", () => {
     const parsed = paymentLinkSchema.parse({
       lineItems: [
-        line("1000", "Discovery & UI/UX Design", "design"),
-        line("4000", "Custom Engineering & Programming", "programming"),
-        line("500", "Source code transfer", "software_transfer"),
+        line("1000", "Discovery & UI/UX Design"),
+        line("4000", "Custom Engineering & Programming"),
       ],
     });
-    expect(parsed.lineItems.map(({ category }) => category)).toEqual([
-      "design",
-      "programming",
-      "software_transfer",
+    expect(parsed.lineItems).toEqual([
+      { description: "Discovery & UI/UX Design", amount: 100000 },
+      { description: "Custom Engineering & Programming", amount: 400000 },
     ]);
   });
 
@@ -106,30 +97,20 @@ describe("paymentLinkSchema line items", () => {
     "Downloadable template",
     "Software license",
   ])("keeps a handover (%s) out of a service line", (description) => {
-    expect(firstMessage([line("100", description, "programming")])).toMatch(
-      /its own .*transfer.* line/i,
+    expect(firstMessage([line("100", description)])).toMatch(
+      /handover of code or files/,
     );
   });
 
   it("refuses a service line billed as a software product", () => {
-    expect(
-      firstMessage([line("10000", "Mobile app software", "programming")]),
-    ).toMatch(/describe the service/i);
-  });
-
-  it("lets a transfer line say what is transferred", () => {
-    expect(
-      paymentLinkSchema.safeParse({
-        lineItems: [
-          line("500", "Source code and app binaries", "software_transfer"),
-        ],
-      }).success,
-    ).toBe(true);
+    expect(firstMessage([line("10000", "Mobile app software")])).toMatch(
+      /describe the service/i,
+    );
   });
 
   it("points the error at the line that caused it", () => {
     const result = paymentLinkSchema.safeParse({
-      lineItems: [line("100"), line("100", "Theme zip", "design")],
+      lineItems: [line("100"), line("100", "Theme zip")],
     });
     expect(result.error?.issues[0]?.path).toEqual([
       "lineItems",
@@ -140,37 +121,26 @@ describe("paymentLinkSchema line items", () => {
 });
 
 describe("monthlyPlanLinkSchema", () => {
-  const plan = (category: string, description = "Website care") =>
-    monthlyPlanLinkSchema.safeParse({ category, description, amount: "80" });
+  const plan = (description: string) =>
+    monthlyPlanLinkSchema.safeParse({ description, amount: "80" });
 
   it("bills a recurring service", () => {
-    expect(plan("hosting").data).toEqual({
-      category: "hosting",
+    expect(plan("Website care").data).toEqual({
       description: "Website care",
       amount: 8000,
     });
   });
 
-  it.each(["software_transfer", "downloadable_template", ""])(
-    "refuses %j as a monthly charge",
-    (category) => {
-      expect(plan(category).success).toBe(false);
-    },
-  );
-
   it("keeps a downloadable upgrade out of a care plan", () => {
-    expect(
-      plan("maintenance", "Care plan with downloadable upgrades").success,
-    ).toBe(false);
+    expect(plan("Care plan with downloadable upgrades").success).toBe(false);
   });
 });
 
 describe("paymentRequestFormSchema", () => {
-  const item = (
-    description: string,
-    amount: string,
-    category: LineItemCategory | "" = "design",
-  ) => ({ category, description, amount });
+  const item = (description: string, amount: string) => ({
+    description,
+    amount,
+  });
 
   it("parses each service into cents and trims the note", () => {
     expect(
@@ -183,9 +153,8 @@ describe("paymentRequestFormSchema", () => {
       }),
     ).toEqual({
       items: [
-        { category: "design", description: "Homepage design", amount: 120000 },
+        { description: "Homepage design", amount: 120000 },
         {
-          category: "design",
           description: "Booking integration",
           amount: 80050,
         },
@@ -226,30 +195,15 @@ describe("paymentRequestFormSchema", () => {
     ).toBe(false);
   });
 
-  it("needs a category for every service", () => {
-    const result = paymentRequestFormSchema.safeParse({
-      items: [item("Homepage design", "100", "")],
-      note: "",
-    });
-    expect(result.error?.issues[0]?.message).toBe("Pick a category.");
-  });
-
   it("keeps a code handover off a service line", () => {
     const result = paymentRequestFormSchema.safeParse({
-      items: [item("App build and source code", "5000", "programming")],
+      items: [item("App build and source code", "5000")],
       note: "",
     });
     expect(result.error?.issues[0]?.path).toEqual(["items", 0, "description"]);
-    expect(result.error?.issues[0]?.message).toMatch(/handing over/);
-  });
-
-  it("lets a transfer line name what is transferred", () => {
-    expect(
-      paymentRequestFormSchema.safeParse({
-        items: [item("Source code transfer", "500", "software_transfer")],
-        note: "",
-      }).success,
-    ).toBe(true);
+    expect(result.error?.issues[0]?.message).toMatch(
+      /handover of code or files/,
+    );
   });
 
   it("refuses a total above what Checkout can charge", () => {

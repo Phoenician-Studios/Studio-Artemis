@@ -7,7 +7,6 @@ import {
   type CatalogPrice,
   type CatalogProduct,
 } from "@/lib/stripe/catalog";
-import { lineItemMetadataFor, taxCodeFor } from "@/lib/stripe/tax-codes";
 
 // Exclusive: tax, where it applies, is added on top of the listed price.
 // Stripe can't change a price's tax behavior later, so it is set up front.
@@ -25,7 +24,6 @@ type StoredPrice = {
 type StoredProduct = {
   id: string;
   tax_code?: string | { id: string } | null;
-  metadata: Record<string, string>;
 };
 
 export type SeedStripeApi = {
@@ -82,20 +80,8 @@ export const assertSeedKey = (
 const idOf = (value: string | { id: string }) =>
   typeof value === "string" ? value : value.id;
 
-const taxFieldsOf = ({ category }: CatalogProduct) => ({
-  tax_code: taxCodeFor(category),
-  metadata: lineItemMetadataFor(category),
-});
-
-const isCoded = (stored: StoredProduct, product: CatalogProduct) => {
-  const { tax_code, metadata } = taxFieldsOf(product);
-  return (
-    stored.tax_code != null &&
-    idOf(stored.tax_code) === tax_code &&
-    stored.metadata.tax_category === metadata.tax_category &&
-    stored.metadata.tax_treatment === metadata.tax_treatment
-  );
-};
+const isCoded = (stored: StoredProduct, { taxCode }: CatalogProduct) =>
+  stored.tax_code != null && idOf(stored.tax_code) === taxCode;
 
 // Products made before tax codes existed fall back to the account's preset
 // code, so a re-run codes them in place. Name and description stay as the
@@ -104,7 +90,7 @@ const ensureProduct = async (
   stripe: SeedStripeApi,
   product: CatalogProduct,
 ): Promise<ProductSeedResult> => {
-  const taxFields = taxFieldsOf(product);
+  const taxFields = { tax_code: product.taxCode };
   const result = (outcome: ProductSeedOutcome): ProductSeedResult => ({
     productId: product.id,
     taxCode: taxFields.tax_code,

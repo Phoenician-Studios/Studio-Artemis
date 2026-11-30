@@ -4,7 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import type { FormEvent } from "react";
 import { useForm } from "react-hook-form";
-import { AdminSelectField } from "@/components/admin/admin-select-field";
 import { AdminTextField } from "@/components/admin/admin-text-field";
 import { CheckoutLinkDialog } from "@/components/admin/checkout-link-dialog";
 import {
@@ -13,7 +12,6 @@ import {
 } from "@/components/admin/use-create-link";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
-import { recurringLineItemCategoryOptions } from "@/lib/content/line-item-categories";
 import {
   monthlyPlanLinkSchema,
   type MonthlyPlanLink,
@@ -39,7 +37,7 @@ const MonthlyPlanForm = ({ onCreate, onCreated }: MonthlyPlanFormProps) => {
   );
   const form = useForm<MonthlyPlanLinkInput, unknown, MonthlyPlanLink>({
     resolver: zodResolver(monthlyPlanLinkSchema),
-    defaultValues: { category: "", amount: "", description: "" },
+    defaultValues: { amount: "", description: "" },
   });
 
   const submit = (event: FormEvent<HTMLFormElement>) =>
@@ -48,14 +46,6 @@ const MonthlyPlanForm = ({ onCreate, onCreated }: MonthlyPlanFormProps) => {
   return (
     <form noValidate onSubmit={submit}>
       <FieldGroup>
-        <AdminSelectField
-          control={form.control}
-          name="category"
-          label="What the plan bills for"
-          placeholder="Choose a category"
-          options={recurringLineItemCategoryOptions}
-          hint="Sets the plan's tax code. Monthly plans bill services only, never a software download."
-        />
         <AdminTextField
           control={form.control}
           name="amount"

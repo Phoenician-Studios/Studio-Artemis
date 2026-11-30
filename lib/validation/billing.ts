@@ -1,11 +1,5 @@
 import { z } from "zod";
 import {
-  isTaxableDeliverable,
-  lineItemCategories,
-  recurringLineItemCategories,
-  type LineItemCategory,
-} from "@/lib/validation/line-item-category";
-import {
   maxPaymentRequestItems,
   maxPaymentRequestNoteLength,
   totalOf,
@@ -59,66 +53,47 @@ export const previewTotalCents = (amounts: readonly string[]): number =>
 const checkoutLabelSchema = (missingMessage: string) =>
   z.string().trim().min(1, { error: missingMessage }).max(120);
 
-const chooseCategoryMessage = "Pick a category.";
-
-// The form starts with no category picked, so the input is any string and
-// only a known category parses.
-const categorySchema = <
-  const Categories extends readonly [LineItemCategory, ...LineItemCategory[]],
->(
-  categories: Categories,
-) => z.string().pipe(z.enum(categories, { error: chooseCategoryMessage }));
-
-// Wording that means files or code change hands, which Alabama taxes as a
-// software sale. On a service line it would blur the separate statement
-// that keeps the labor exempt.
+// Every line is a service the studio performs; the app never sells or hands
+// over software. Wording that reads as a handover of files or code, or as a
+// software product, would blur that, so it is kept off billed lines.
 const handoverPattern =
   /\b(source[- ]?code|zip|binar(y|ies)|apk|ipa|aab|licen[cs]es?|download(able|s)?|theme files?|template files?)\b/i;
 
-// "Mobile app software" for a lump sum reads as a software sale, whatever
-// the category says.
 const softwareProductPattern = /\bsoftware\b/i;
 
 const handoverMessage =
-  "This line describes handing over files or code. Bill that as its own Source code or app file transfer, or Template download, line.";
+  "Bill services only. A handover of code or files isn't billed through the app.";
 
 const softwareProductMessage =
   "Describe the service (design, engineering, integration, hosting), not a software product.";
 
-type DescribedLine = { category: LineItemCategory; description: string };
-
-const serviceWordingIssue = ({
-  category,
-  description,
-}: DescribedLine): string | undefined => {
-  if (isTaxableDeliverable(category)) return undefined;
+const serviceWordingIssue = (description: string): string | undefined => {
   if (handoverPattern.test(description)) return handoverMessage;
   if (softwareProductPattern.test(description)) return softwareProductMessage;
   return undefined;
 };
 
 const refineServiceWording = (
-  line: DescribedLine,
+  { description }: { description: string },
   context: z.RefinementCtx,
 ) => {
-  const issue = serviceWordingIssue(line);
+  const issue = serviceWordingIssue(description);
   if (!issue) return;
   context.addIssue({ code: "custom", message: issue, path: ["description"] });
 };
 
 const lineItemSchema = z
   .object({
-    category: categorySchema(lineItemCategories),
     description: checkoutLabelSchema("Describe what this line is for."),
     amount: amountInCentsSchema,
   })
   .superRefine(refineServiceWording);
 
-// SOW phases plus an optional transfer fit well within this.
+// The four SOW phases fit well within this.
 const maximumLineItems = 8;
 
-// One Checkout, one line per separately stated service or deliverable, so a
-// build is never billed as a lump-sum software charge.
+// One Checkout, one line per separately stated service, so a build is never
+// billed as a lump-sum software charge.
 export const paymentLinkSchema = z.object({
   lineItems: z
     .array(lineItemSchema)
@@ -131,11 +106,10 @@ export const paymentLinkSchema = z.object({
     }),
 });
 
-// A monthly plan is one recurring line: the amount is charged every month
-// before tax, the description names the plan, the category codes it for tax.
+// A monthly plan is one recurring service line: the amount is charged every
+// month before tax, and the description names the plan.
 export const monthlyPlanLinkSchema = z
   .object({
-    category: categorySchema(recurringLineItemCategories),
     description: checkoutLabelSchema("Name the plan, like Website care."),
     amount: amountInCentsSchema,
   })
@@ -148,7 +122,6 @@ export const paymentRequestFormSchema = z.object({
     .array(
       z
         .object({
-          category: categorySchema(lineItemCategories),
           description: checkoutLabelSchema("Describe the service."),
           amount: amountInCentsSchema,
         })

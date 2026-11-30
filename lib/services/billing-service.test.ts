@@ -344,12 +344,10 @@ describe("startPaymentRequestCheckout", () => {
 
 describe("createRequestPaymentLink", () => {
   const designLine = {
-    category: "design",
     description: "Discovery & UI/UX Design (50% deposit)",
     amount: 87500,
   } as const;
   const engineeringLine = {
-    category: "programming",
     description: "Custom Engineering & Programming (50% deposit)",
     amount: 150000,
   } as const;
@@ -487,7 +485,6 @@ describe("createRequestMonthlyPlanLink", () => {
   const monthlyPlan = {
     projectRequestId: "request-1",
     planName: "Website care",
-    category: "maintenance",
     monthlyAmount: 8000,
   } as const;
 
@@ -501,7 +498,6 @@ describe("createRequestMonthlyPlanLink", () => {
       uid: null,
       projectRequestId: "request-1",
       planName: "Website care",
-      category: "maintenance",
       monthlyAmount: 8000,
       successUrl: urls.guestCheckoutReturn,
       cancelUrl: urls.guestCheckoutReturn,
@@ -540,7 +536,6 @@ describe("createClientMonthlyPlanLink", () => {
     const link = await context.service.createClientMonthlyPlanLink({
       uid: "client-uid",
       planName: "Website care",
-      category: "hosting",
       monthlyAmount: 8000,
     });
 
@@ -549,7 +544,6 @@ describe("createClientMonthlyPlanLink", () => {
       customerId: "cus_new",
       uid: "client-uid",
       planName: "Website care",
-      category: "hosting",
       monthlyAmount: 8000,
       successUrl: urls.checkoutSuccess,
       cancelUrl: urls.checkoutCancel,
@@ -563,7 +557,6 @@ describe("createClientMonthlyPlanLink", () => {
       context.service.createClientMonthlyPlanLink({
         uid: "client-uid",
         planName: "Website care",
-        category: "hosting",
         monthlyAmount: 8000,
       }),
     ).rejects.toThrow(BillingProfileNotFoundError);

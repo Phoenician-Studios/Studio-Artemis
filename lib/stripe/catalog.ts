@@ -1,5 +1,5 @@
 import type { CatalogPlanId, SubscriptionPlan } from "@/lib/types/models";
-import type { LineItemCategory } from "@/lib/validation/line-item-category";
+import { aiAssistantTaxCode, hostingTaxCode } from "@/lib/stripe/tax-codes";
 import {
   catalogPlanIds,
   customPlanId,
@@ -15,9 +15,9 @@ export type CatalogProduct = {
   id: string;
   name: string;
   description: string;
-  // What the plan bills for, which sets its tax code. Every catalog plan is
-  // a service the studio runs; nothing in the catalog transfers software.
-  category: LineItemCategory;
+  // Stripe tax code. Every catalog plan is a service the studio runs;
+  // nothing in the catalog transfers software.
+  taxCode: string;
 };
 
 export type CatalogPlan = {
@@ -42,7 +42,7 @@ export const catalogPlans: Record<CatalogPlanId, CatalogPlan> = {
       id: "studio_artemis_care_essential",
       name: "Care Essential",
       description: "Managed hosting on our servers, with updates and backups.",
-      category: "hosting",
+      taxCode: hostingTaxCode,
     },
     monthlyAmount: 2900,
   },
@@ -53,7 +53,7 @@ export const catalogPlans: Record<CatalogPlanId, CatalogPlan> = {
       description: "Care Essential plus monthly dev hours and reports.",
       // Hosting and optional labor share one price until the owner sets
       // how the $99 divides; both are exempt services.
-      category: "hosting",
+      taxCode: hostingTaxCode,
     },
     monthlyAmount: 9900,
   },
@@ -62,7 +62,7 @@ export const catalogPlans: Record<CatalogPlanId, CatalogPlan> = {
       id: "studio_artemis_ai_assistant",
       name: "AI Assistant",
       description: "A hosted phone or chat assistant trained on your business.",
-      category: "saas_ai_assistant",
+      taxCode: aiAssistantTaxCode,
     },
     monthlyAmount: 9900,
   },
@@ -74,7 +74,7 @@ export const catalogPlans: Record<CatalogPlanId, CatalogPlan> = {
         "A business site we design, build and host for you, paid monthly over 12 months.",
       // Delivered as a hosted site: the client never receives its files
       // unless a separate transfer is billed.
-      category: "hosting",
+      taxCode: hostingTaxCode,
     },
     monthlyAmount: 7900,
     termMonths: 12,

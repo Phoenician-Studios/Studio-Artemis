@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TaxCollectionOffError } from "@/lib/stripe/errors";
 import {
   PaymentRequestClosedError,
   PaymentRequestNotFoundError,
@@ -124,12 +123,10 @@ describe("createPaymentLink", () => {
   const form = {
     lineItems: [
       {
-        category: "design",
         description: "Discovery & UI/UX Design",
         amount: "875",
       },
       {
-        category: "programming",
         description: "Custom Engineering & Programming",
         amount: "1,500",
       },
@@ -150,12 +147,10 @@ describe("createPaymentLink", () => {
       projectRequestId: "request-1",
       lineItems: [
         {
-          category: "design",
           description: "Discovery & UI/UX Design",
           amount: 87500,
         },
         {
-          category: "programming",
           description: "Custom Engineering & Programming",
           amount: 150000,
         },
@@ -207,17 +202,6 @@ describe("createPaymentLink", () => {
     });
   });
 
-  it("explains that a taxable transfer needs Stripe Tax on", async () => {
-    billing.createRequestPaymentLink.mockRejectedValue(
-      new TaxCollectionOffError(),
-    );
-
-    expect(await createPaymentLink("request-1", form)).toEqual({
-      status: "error",
-      message: expect.stringMatching(/Stripe Tax is off/),
-    });
-  });
-
   it("shows a generic message when the link can't be created", async () => {
     billing.createRequestPaymentLink.mockRejectedValue(new Error("ECONNRESET"));
 
@@ -230,7 +214,6 @@ describe("createPaymentLink", () => {
 
 describe("createMonthlyPlanLink", () => {
   const form = {
-    category: "maintenance",
     amount: "80",
     description: "Website care",
   };
@@ -249,7 +232,6 @@ describe("createMonthlyPlanLink", () => {
       projectRequestId: "request-1",
       monthlyAmount: 8000,
       planName: "Website care",
-      category: "maintenance",
     });
   });
 
@@ -332,7 +314,6 @@ describe("changeMonthlyPlanAmount", () => {
 
 describe("createClientMonthlyPlanLink", () => {
   const form = {
-    category: "hosting",
     amount: "80",
     description: "Website care",
   };
@@ -351,7 +332,6 @@ describe("createClientMonthlyPlanLink", () => {
       uid: "ada-uid",
       monthlyAmount: 8000,
       planName: "Website care",
-      category: "hosting",
     });
   });
 
@@ -379,9 +359,8 @@ describe("createClientMonthlyPlanLink", () => {
 describe("createClientPaymentRequest", () => {
   const form = {
     items: [
-      { category: "design", description: "Homepage design", amount: "1,200" },
+      { description: "Homepage design", amount: "1,200" },
       {
-        category: "programming",
         description: "Booking integration",
         amount: "800",
       },
@@ -401,9 +380,8 @@ describe("createClientPaymentRequest", () => {
     expect(paymentRequests.createForClient).toHaveBeenCalledWith({
       uid: "ada-uid",
       items: [
-        { category: "design", description: "Homepage design", amount: 120000 },
+        { description: "Homepage design", amount: 120000 },
         {
-          category: "programming",
           description: "Booking integration",
           amount: 80000,
         },
@@ -424,7 +402,7 @@ describe("createClientPaymentRequest", () => {
 
   it("rejects a form without a valid service", async () => {
     const result = await createClientPaymentRequest("ada-uid", {
-      items: [{ category: "design", description: "", amount: "1" }],
+      items: [{ description: "", amount: "1" }],
       note: "",
     });
 
@@ -441,17 +419,6 @@ describe("createClientPaymentRequest", () => {
     );
   });
 
-  it("explains that a taxable transfer needs Stripe Tax on", async () => {
-    paymentRequests.createForClient.mockRejectedValue(
-      new TaxCollectionOffError(),
-    );
-
-    expect(await createClientPaymentRequest("ada-uid", form)).toEqual({
-      status: "error",
-      message: expect.stringMatching(/Stripe Tax is off/),
-    });
-  });
-
   it("explains that the client's account is gone", async () => {
     paymentRequests.createForClient.mockRejectedValue(
       new BillingProfileNotFoundError("ada-uid"),
@@ -466,9 +433,7 @@ describe("createClientPaymentRequest", () => {
 
 describe("createProjectPaymentRequest", () => {
   const form = {
-    items: [
-      { category: "design", description: "Homepage design", amount: "1,200" },
-    ],
+    items: [{ description: "Homepage design", amount: "1,200" }],
     note: "",
   };
 
@@ -481,9 +446,7 @@ describe("createProjectPaymentRequest", () => {
     });
     expect(paymentRequests.createForProjectRequest).toHaveBeenCalledWith({
       projectRequestId: "request-1",
-      items: [
-        { category: "design", description: "Homepage design", amount: 120000 },
-      ],
+      items: [{ description: "Homepage design", amount: 120000 }],
     });
   });
 

@@ -67,10 +67,6 @@ test("an admin sets up a monthly plan from a client's page", async ({
   await expect(plan).toContainText("$80/mo");
 
   await page.getByRole("button", { name: "Set up monthly plan" }).click();
-  await page.getByRole("combobox", { name: "What the plan bills for" }).click();
-  await page
-    .getByRole("option", { name: "AI assistant service (hosted)" })
-    .click();
   await page.getByLabel("Monthly amount (USD, before tax)").fill("120");
   await page.getByLabel("Plan name").fill("AI assistant care");
   await page.getByRole("button", { name: "Create link" }).click();
@@ -161,12 +157,6 @@ test.describe("an admin", () => {
 
     await signIn(page, admin, adminRequestHref(client.id));
     await page.getByRole("button", { name: "Set up monthly plan" }).click();
-    await page
-      .getByRole("combobox", { name: "What the plan bills for" })
-      .click();
-    await page
-      .getByRole("option", { name: "Care & maintenance (optional)" })
-      .click();
     await page.getByLabel("Monthly amount (USD, before tax)").fill("80");
     await page.getByLabel("Plan name").fill("Website care");
     await page.getByRole("button", { name: "Create link" }).click();

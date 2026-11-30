@@ -4,7 +4,6 @@ import type {
   PaymentRequestStatus,
   PaymentStatus,
 } from "@/lib/types/models";
-import { lineItemCategorySchema } from "@/lib/validation/line-item-category";
 
 // open: waiting for the client. processing: Checkout finished but the money
 // is still moving (bank debits). paid and canceled are final, except that a
@@ -21,9 +20,6 @@ export const maxPaymentRequestItems = 20;
 
 // Shown on Checkout and the client's receipt, so it matches Stripe's limits.
 export const paymentRequestItemSchema = z.object({
-  // Sets the line's tax code. Missing only on requests sent before items had
-  // categories; those bill under the account's preset tax code.
-  category: lineItemCategorySchema.optional(),
   description: z.string().min(1).max(120),
   // Smallest currency unit (cents).
   amount: z.number().int().positive(),

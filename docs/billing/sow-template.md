@@ -1,6 +1,6 @@
 # Statement of Work template
 
-Copy this for each proposal or SOW. Keep the sections: labor phases, managed services and deliverable transfers are stated separately on purpose, and the invoice lines must match them (see [alabama-sales-tax.md](alabama-sales-tax.md)). Never collapse the phases into one "software" or "app" price.
+Copy this for each proposal or SOW. Keep the sections: labor phases, managed services and deliverable transfers are stated separately on purpose, and each billed line should match a phase or service (see [alabama-sales-tax.md](alabama-sales-tax.md)). Never collapse the phases into one "software" or "app" price.
 
 ---
 
@@ -17,31 +17,31 @@ Copy this for each proposal or SOW. Keep the sections: labor phases, managed ser
 
 Each phase is a separately stated professional service.
 
-| Phase | What we do | Price (USD) | Invoice category |
-| --- | --- | --- | --- |
-| Discovery & UI/UX Design | Research, user flows, wireframes, visual design | {amount} | `design` |
-| Custom Engineering & Programming | Building the features in section 1 | {amount} | `programming` |
-| API Integration | Connecting {named services, e.g. Stripe, Twilio} | {amount} | `programming` |
-| Deployment & Training | Release to {hosting or app stores}, handover session, documentation | {amount} | `deployment_training` |
-| **Services total** | | **{amount}** | |
+| Phase | What we do | Price (USD) |
+| --- | --- | --- |
+| Discovery & UI/UX Design | Research, user flows, wireframes, visual design | {amount} |
+| Custom Engineering & Programming | Building the features in section 1 | {amount} |
+| API Integration | Connecting {named services, e.g. Stripe, Twilio} | {amount} |
+| Deployment & Training | Release to {hosting or app stores}, handover session, documentation | {amount} |
+| **Services total** | | **{amount}** |
 
 ## 3. Managed services (recurring, optional)
 
-| Service | What it covers | Price (USD / month) | Invoice category |
-| --- | --- | --- | --- |
-| Managed hosting | {Site or app} runs on infrastructure we operate | {amount} | `hosting` |
-| Care plan (optional) | Monitoring, backups, small edits; no software downloads | {amount} | `maintenance` |
-| AI assistant service | Phone or chat assistant, accessed remotely | {amount} | `saas_ai_assistant` |
+| Service | What it covers | Price (USD / month) |
+| --- | --- | --- |
+| Managed hosting | {Site or app} runs on infrastructure we operate | {amount} |
+| Care plan (optional) | Monitoring, backups, small edits; no software downloads | {amount} |
+| AI assistant service | Phone or chat assistant, accessed remotely | {amount} |
 
 > **Managed service note.** Hosting, care plans and AI assistants are provided as managed services that we host and run for you. You access them remotely; no software is sold or transferred with them. Care plans are optional and are not required to own or use your deliverables.
 
 ## 4. Deliverable transfers (only if you self-host)
 
-Leave this section out when we host the work. Include it only when files or code are handed over for you to run yourself.
+Leave this section out when we host the work. Include it only when files or code are handed over for you to run yourself. A handover is invoiced separately, outside the client portal.
 
-| Deliverable | Format | Price (USD) | Invoice category |
-| --- | --- | --- | --- |
-| {Source code / iOS and Android binaries / template files} | {Git repository / .ipa and .aab / .zip} | {amount} | `software_transfer` or `downloadable_template` |
+| Deliverable | Format | Price (USD) |
+| --- | --- | --- |
+| {Source code / iOS and Android binaries / template files} | {Git repository / .ipa and .aab / .zip} | {amount} |
 
 > Transfers of software are subject to Alabama state and local sales tax, added on the invoice where the law requires.
 

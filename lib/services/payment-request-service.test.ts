@@ -8,7 +8,6 @@ import {
 } from "@/lib/services/payment-request-errors";
 import { createPaymentRequestService } from "@/lib/services/payment-request-service";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
-import { TaxCollectionOffError } from "@/lib/stripe/errors";
 import type {
   PaymentRequest,
   PaymentRequestData,
@@ -30,25 +29,14 @@ const client: User = {
 };
 
 const items = [
-  { category: "design", description: "Homepage design", amount: 120000 },
-  {
-    category: "programming",
-    description: "Booking integration",
-    amount: 80000,
-  },
-] as const;
-
-const transferItem = {
-  category: "software_transfer",
-  description: "Source code transfer",
-  amount: 50000,
-} as const;
+  { description: "Homepage design", amount: 120000 },
+  { description: "Booking integration", amount: 80000 },
+];
 
 const setup = ({
   users = [client],
   projectRequests = [] as ProjectRequest[],
   paymentRequests = [] as PaymentRequest[],
-  collectsTax = false,
 } = {}) => {
   const store = new Map(
     paymentRequests.map((request) => [request.id, request]),
@@ -82,7 +70,6 @@ const setup = ({
         projectRequests.find((request) => request.id === id),
       ),
     },
-    collectsTax,
     now: () => now,
   };
   return { service: createPaymentRequestService(deps), deps, store };
@@ -117,31 +104,6 @@ describe("createForClient", () => {
 
     expect(deps.paymentRequests.create.mock.calls[0]?.[0]).not.toHaveProperty(
       "note",
-    );
-  });
-
-  it("refuses a taxable transfer while Stripe Tax is off, storing nothing", async () => {
-    const { service, deps } = setup();
-
-    await expect(
-      service.createForClient({ uid: "ada", items: [...items, transferItem] }),
-    ).rejects.toThrow(TaxCollectionOffError);
-    expect(deps.paymentRequests.create).not.toHaveBeenCalled();
-  });
-
-  it("requests a taxable transfer on its own line once Stripe Tax is on", async () => {
-    const { service, deps } = setup({ collectsTax: true });
-
-    await service.createForClient({
-      uid: "ada",
-      items: [...items, transferItem],
-    });
-
-    expect(deps.paymentRequests.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        items: [...items, transferItem],
-        amount: 250000,
-      }),
     );
   });
 
