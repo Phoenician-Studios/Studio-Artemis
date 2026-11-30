@@ -26,6 +26,19 @@ const openAndFill = async (
 };
 
 describe("PaymentLinkDialog", () => {
+  it("steps aside for payment requests when the client has an account", () => {
+    render(
+      <PaymentLinkDialog clientName="Ada" onCreate={vi.fn()} isSecondary />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Create payment link" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Request payment" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("suggests the 50% deposit description from the terms", async () => {
     const user = renderDialog(vi.fn());
 

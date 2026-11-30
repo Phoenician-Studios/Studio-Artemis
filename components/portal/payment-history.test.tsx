@@ -30,6 +30,28 @@ describe("PaymentHistory", () => {
     expect(within(rows[1]).getByText("Refunded")).toBeInTheDocument();
   });
 
+  it("links each payment to its page, or to the request it paid", () => {
+    render(
+      <PaymentHistory
+        payments={[
+          aPayment({ id: "cs_1" }),
+          aPayment({
+            id: "cs_2",
+            description: "Homepage design",
+            paymentRequestId: "pr_1",
+          }),
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByRole("link", { name: "Project deposit" }),
+    ).toHaveAttribute("href", "/portal/payments/cs_1");
+    expect(
+      screen.getByRole("link", { name: "Homepage design" }),
+    ).toHaveAttribute("href", "/portal/payments/pr_1");
+  });
+
   it("explains that payments will show up once there are some", () => {
     render(<PaymentHistory payments={[]} />);
 

@@ -9,10 +9,15 @@ import {
   isBillingTestMode,
   NoBillingAccountError,
 } from "@/lib/services/billing-service";
+import {
+  PaymentRequestClosedError,
+  PaymentRequestNotFoundError,
+} from "@/lib/services/payment-request-errors";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import type {
   Invoice,
   Payment,
+  PaymentRequest,
   ProjectRequest,
   Subscription,
   User,
@@ -73,6 +78,21 @@ const urls = {
   checkoutCancel: "https://studio.test/portal/billing?checkout=canceled",
   portalReturn: "https://studio.test/portal/billing",
   guestCheckoutReturn: "https://studio.test/",
+  paymentRequestReturn: (id: string) =>
+    `https://studio.test/portal/payments/${id}?checkout=success`,
+};
+
+const paymentRequest: PaymentRequest = {
+  id: "pr_1",
+  uid: "client-uid",
+  items: [
+    { description: "Homepage design", amount: 120000 },
+    { description: "Booking integration", amount: 80000 },
+  ],
+  amount: 200000,
+  currency: "usd",
+  status: "open",
+  createdAt: new Date("2026-10-30T00:00:00.000Z"),
 };
 
 const setup = ({
@@ -80,16 +100,19 @@ const setup = ({
   subscriptions = [],
   projectRequest = guestRequest,
   payments = [],
+  paymentRequests = [paymentRequest],
 }: {
   user?: User | null;
   subscriptions?: Subscription[];
   projectRequest?: ProjectRequest | null;
   payments?: Payment[];
+  paymentRequests?: PaymentRequest[];
 } = {}) => {
   const stripe = {
     createCustomer: vi.fn().mockResolvedValue("cus_new"),
     createRequestCustomer: vi.fn().mockResolvedValue("cus_guest"),
     createSubscriptionCheckout: vi.fn().mockResolvedValue(embeddedCheckout),
+    createPaymentRequestCheckout: vi.fn().mockResolvedValue(embeddedCheckout),
     createPaymentCheckout: vi.fn().mockResolvedValue(checkoutLink),
     createMonthlyPlanCheckout: vi.fn().mockResolvedValue(checkoutLink),
     changeMonthlyPlanAmount: vi.fn().mockResolvedValue(undefined),
@@ -133,6 +156,11 @@ const setup = ({
     subscriptions: subscriptionsRepository,
     projectRequests,
     payments: paymentsRepository,
+    paymentRequests: {
+      findById: vi.fn(async (id: string) =>
+        paymentRequests.find((request) => request.id === id),
+      ),
+    },
     urls,
     now: () => now,
   });
@@ -234,6 +262,61 @@ describe("startPlanCheckout", () => {
       }),
     ).rejects.toThrow(BillingProfileNotFoundError);
   });
+});
+
+describe("startPaymentRequestCheckout", () => {
+  const start = { uid: "client-uid", paymentRequestId: "pr_1" };
+
+  it("opens embedded Checkout for the services, billed to the client", async () => {
+    const { service, stripe, users } = setup();
+
+    await expect(service.startPaymentRequestCheckout(start)).resolves.toEqual(
+      embeddedCheckout,
+    );
+    expect(users.setStripeCustomerId).toHaveBeenCalledWith(
+      "client-uid",
+      "cus_new",
+    );
+    expect(stripe.createPaymentRequestCheckout).toHaveBeenCalledWith({
+      customerId: "cus_new",
+      uid: "client-uid",
+      paymentRequestId: "pr_1",
+      description: "Homepage design and 1 more service",
+      items: paymentRequest.items,
+      returnUrl: "https://studio.test/portal/payments/pr_1?checkout=success",
+    });
+  });
+
+  it("hides another client's request", async () => {
+    const { service, stripe } = setup();
+
+    await expect(
+      service.startPaymentRequestCheckout({ ...start, uid: "someone-else" }),
+    ).rejects.toThrow(PaymentRequestNotFoundError);
+    expect(stripe.createPaymentRequestCheckout).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unknown request", async () => {
+    const { service } = setup({ paymentRequests: [] });
+
+    await expect(service.startPaymentRequestCheckout(start)).rejects.toThrow(
+      PaymentRequestNotFoundError,
+    );
+  });
+
+  it.each(["processing", "paid", "canceled"] as const)(
+    "refuses a %s request, so it is never paid twice",
+    async (status) => {
+      const { service, stripe } = setup({
+        paymentRequests: [{ ...paymentRequest, status }],
+      });
+
+      await expect(service.startPaymentRequestCheckout(start)).rejects.toThrow(
+        PaymentRequestClosedError,
+      );
+      expect(stripe.createPaymentRequestCheckout).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("createRequestPaymentLink", () => {

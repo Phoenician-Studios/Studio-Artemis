@@ -1,0 +1,38 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { PaymentEntryList } from "@/components/portal/payment-entry-list";
+import { aPayment, aPaymentRequest } from "@/tests/support/portal-fixtures";
+
+describe("PaymentEntryList", () => {
+  it("links requests and payments to their own pages", () => {
+    render(
+      <PaymentEntryList
+        entries={[
+          { kind: "request", request: aPaymentRequest({ id: "pr_1" }) },
+          { kind: "payment", payment: aPayment({ id: "cs_1" }) },
+        ]}
+      />,
+    );
+
+    const [request, payment] = screen.getAllByRole("listitem");
+    expect(
+      within(request).getByRole("link", {
+        name: "Homepage design and 1 more service",
+      }),
+    ).toHaveAttribute("href", "/portal/payments/pr_1");
+    expect(within(request).getByText("$2,000")).toBeInTheDocument();
+    expect(within(request).getByText("Due")).toBeInTheDocument();
+    expect(
+      within(payment).getByRole("link", { name: "Project deposit" }),
+    ).toHaveAttribute("href", "/portal/payments/cs_1");
+    expect(within(payment).getByText("Paid")).toBeInTheDocument();
+  });
+
+  it("says so when there is nothing yet", () => {
+    render(<PaymentEntryList entries={[]} />);
+
+    expect(
+      screen.getByRole("heading", { name: "No payments yet" }),
+    ).toBeInTheDocument();
+  });
+});

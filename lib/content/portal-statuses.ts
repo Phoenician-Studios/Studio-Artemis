@@ -1,5 +1,6 @@
 import type {
   InvoiceStatus,
+  PaymentRequestStatus,
   PaymentStatus,
   ProjectRequestStatus,
   SubscriptionStatus,
@@ -45,4 +46,14 @@ export const invoiceStatusDisplay: Record<InvoiceStatus, StatusDisplay> = {
   paid: { label: "Paid", tone: "positive" },
   uncollectible: { label: "Unpaid", tone: "negative" },
   void: { label: "Void", tone: "neutral" },
+};
+
+export const paymentRequestStatusDisplay: Record<
+  PaymentRequestStatus,
+  StatusDisplay
+> = {
+  open: { label: "Due", tone: "attention" },
+  processing: { label: "Processing", tone: "neutral" },
+  paid: { label: "Paid", tone: "positive" },
+  canceled: { label: "Canceled", tone: "neutral" },
 };

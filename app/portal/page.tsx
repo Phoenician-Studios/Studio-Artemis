@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { payFor } from "@/app/portal/payments/pay-for";
 import { ActivePlansCard } from "@/components/portal/active-plans-card";
 import { PaymentHistory } from "@/components/portal/payment-history";
+import { DuePaymentRequests } from "@/components/portal/payment-request-banner";
 import { PortalPage } from "@/components/portal/portal-page";
 import { PortalSection } from "@/components/portal/portal-section";
 import { RequestList } from "@/components/portal/request-list";
@@ -14,7 +16,7 @@ export const metadata = privatePageMetadata("Portal");
 
 const PortalOverviewPage = async () => {
   const user = await requireUser(routes.portal);
-  const { recentRequests, recentPayments, activePlans } =
+  const { recentRequests, recentPayments, activePlans, duePaymentRequests } =
     await getClientPortalService().getOverview(user.uid);
   const greeting = user.name ? `Welcome, ${user.name}` : "Welcome";
 
@@ -23,6 +25,7 @@ const PortalOverviewPage = async () => {
       title={greeting}
       description="Your project requests, payments and plan, all in one place."
     >
+      <DuePaymentRequests requests={duePaymentRequests} payFor={payFor} />
       <div className="grid gap-8 lg:grid-cols-3">
         <PortalSection
           title="Recent requests"
@@ -46,7 +49,7 @@ const PortalOverviewPage = async () => {
       </div>
       <PortalSection
         title="Recent payments"
-        link={{ label: "All payments", href: routes.portalBilling }}
+        link={{ label: "All payments", href: routes.portalPayments }}
       >
         <PaymentHistory payments={recentPayments} />
       </PortalSection>

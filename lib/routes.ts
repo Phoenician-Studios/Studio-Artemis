@@ -14,6 +14,7 @@ export const routes = {
   signUp: "/sign-up",
   portal: "/portal",
   portalRequests: "/portal/requests",
+  portalPayments: "/portal/payments",
   portalBilling: "/portal/billing",
   portalDemos: "/portal/demos",
   admin: "/admin",
@@ -109,3 +110,11 @@ export const checkoutReturnHref = (outcome: CheckoutOutcome) =>
 
 export const portalRequestHref = (requestId: string) =>
   `${routes.portalRequests}/${encodeURIComponent(requestId)}`;
+
+export const portalPaymentHref = (paymentId: string) =>
+  `${routes.portalPayments}/${encodeURIComponent(paymentId)}`;
+
+// Embedded Checkout always completes before returning, so only success
+// comes back. A notice only: the request's state comes from the webhook.
+export const paymentRequestCheckoutReturnHref = (paymentRequestId: string) =>
+  `${portalPaymentHref(paymentRequestId)}?${new URLSearchParams({ checkout: "success" satisfies CheckoutOutcome })}`;

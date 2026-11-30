@@ -8,7 +8,7 @@ Marketing site, project intake, client accounts, and Stripe billing for Studio A
 |-------|-------|
 | Status | shipped (v1 complete, awaiting go-live) |
 | Owner session | Overnight orchestrator session, one session per GitHub issue |
-| Last updated | 2026-11-18 |
+| Last updated | 2026-11-30 |
 | Related PR / branch | #11 to #19, plus the SEO, accessibility and e2e PR for #10 |
 
 ## Goals (v1)
@@ -19,6 +19,7 @@ Marketing site, project intake, client accounts, and Stripe billing for Studio A
 - **Payments** with Stripe: one-time Checkout for project deposits (50% per Terms, or paid in full up to $1,000) and invoices, plus monthly subscriptions (Care Essential $29, Care Pro $99, AI Assistant $99, Pay-monthly website $79 for 12 months). Prices live in `lib/stripe/catalog.ts`.
 - **Admin view** for the owner to see requests and send a client a payment link.
 - **Custom monthly plans:** from a request, the admin sets a per-client monthly amount (before tax) and plan name and sends a subscription Checkout link. Clients see the plan in `/portal/billing`, download invoice PDFs, and update their card through the Customer Portal's payment method flow. The admin can change a running plan's amount from the request page; the new price applies from the next renewal, without proration.
+- **Payment requests:** the admin asks a client with an account for a one-time payment, itemised by service (description and amount each, plus an optional note), from the client's admin page or an account holder's project request. The client sees it in `/portal/payments` (a list plus one page per payment), with a count on the Payments nav item and a "Studio Artemis requested $X for …" banner with a Pay button on the overview, billing and payments pages until it is paid. Checkout is created only when the client clicks Pay, so a request never expires.
 - **Out of scope for v1:** CMS for case studies, marketing email, analytics dashboards, production deploy (needs real keys).
 - **AI receptionist demo (wave F):** no longer out of scope. A live demo of the AI receptionist playing Studio Artemis, planned in [`ai-receptionist-demo-plan.md`](ai-receptionist-demo-plan.md).
 
@@ -74,11 +75,12 @@ Dependency direction: `app` -> `components` / `lib/services` -> `lib/repositorie
 |---|---|---|
 | `users/{uid}` | email, displayName, role (`client`/`admin`, mirrored from custom claim), stripeCustomerId, createdAt | server |
 | `projectRequests/{id}` | uid \| null, name, email, company, website?, problem, services[], budget, timeline, status (`new`/`contacted`/`quoted`/`won`/`lost`), stripeCustomerId? (guest requests an admin billed), createdAt | server action, admin |
-| `payments/{id}` | uid \| null (null for a guest's request), projectRequestId?, checkoutSessionId \| null, invoiceId \| null, paymentIntentId, amount, currency, description, status, createdAt | admin (pending link only), then Stripe webhook |
+| `payments/{id}` | uid \| null (null for a guest's request), projectRequestId?, paymentRequestId?, checkoutSessionId \| null, invoiceId \| null, paymentIntentId, amount, currency, description, status, createdAt | admin (pending link only), then Stripe webhook |
+| `paymentRequests/{id}` | uid, projectRequestId?, items[{description, amount}], amount (sum of items), currency, note?, status (`open`/`processing`/`paid`/`canceled`), createdAt, checkoutSessionId?, paidAt?, canceledAt? | admin (create, cancel), then Stripe webhook |
 | `subscriptions/{id}` | uid \| null (null for a guest's custom plan), projectRequestId? (custom plans), stripeSubscriptionId, plan (`care_essential`/`care_pro`/`ai_assistant`/`website_monthly`/`custom`), name? (custom plans), status, currentPeriodEnd, monthlyAmount? | Stripe webhook |
 | `receptionistCalls/{id}` | channel, grantId?, transcript[{role, text, at}], turnCount, lead?, summary?, status (`active`/`ended`), startedAt, endedAt? | server (receptionist service) |
 
-Rules: deny by default; a signed-in user reads their own `users`, `projectRequests`, `payments`, `subscriptions` docs; admins read all, including `receptionistCalls`; no client-side writes (all writes go through the Admin SDK). Wave F adds `demoAccessRequests` and `demoGrants` (see the receptionist plan).
+Rules: deny by default; a signed-in user reads their own `users`, `projectRequests`, `payments`, `paymentRequests`, `subscriptions` docs; admins read all, including `receptionistCalls`; no client-side writes (all writes go through the Admin SDK). Wave F adds `demoAccessRequests` and `demoGrants` (see the receptionist plan).
 
 ### Auth
 
@@ -87,6 +89,8 @@ Firebase client SDK signs in, then posts the ID token to `/api/auth/session` whi
 ### Payments
 
 Price catalog in `lib/stripe/catalog.ts` (lookup keys, not hardcoded price IDs). Checkout sessions created in server actions; `/api/stripe/webhook` verifies the signature and handles `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated|deleted` idempotently (event id stored). Customer Portal for plan management and payment method updates. Custom monthly plans use an inline recurring price (`tax_behavior: exclusive`, Stripe Tax behind `STRIPE_AUTOMATIC_TAX`) and carry `plan: custom`, `planName` and `projectRequestId` in subscription metadata. Invoices are read live from Stripe on the billing page (not stored), with links to Stripe's PDF and hosted pay page.
+
+Payment requests live in Firestore with no Stripe object until the client clicks Pay on `/portal/payments/[id]` (or a banner). Then an embedded Checkout Session is created with one line per service and `paymentRequestId` in its metadata; an open session for the same request is reused, and a completed one blocks a second charge while its webhook is in flight. The webhook settles the request in a transaction and only moves it forward (`open` -> `processing` for bank debits -> `paid`; a failed debit reopens it; a payment that lands after a cancel is still recorded). The admin can cancel an `open` request.
 
 ### Local dev and CI
 
@@ -128,12 +132,14 @@ Created per issue; see each issue's "Files" section.
 - Wave F, the AI receptionist demo: see [`ai-receptionist-demo-plan.md`](ai-receptionist-demo-plan.md).
 
 - The owner's [go-live checklist](../../README.md#go-live-checklist): Firestore rules and indexes deploy, Auth providers and domains, admin claim, Customer Portal config, webhook endpoint and `STRIPE_WEBHOOK_SECRET`, live Stripe keys and `stripe:seed -- --live`, booking URL.
-- Nice to have: a "Pay" button in the portal for outstanding admin payment links (payments don't store the Checkout URL today), and query limits on the portal overview (it loads all records, then slices).
+- Nice to have: query limits on the portal overview (it loads all records, then slices). Payment requests replace admin payment links for clients with an account; links stay for guests.
+- Deploy the updated `firestore.rules` and `firestore.indexes.json` (payment requests) before using payment requests in production.
 
 ### Blockers / risks
 
 - Payments and plans only update once the Stripe webhook endpoint and `STRIPE_WEBHOOK_SECRET` are configured on Vercel.
-- Admin payment links are Checkout Sessions, which expire after 24 hours.
+- Admin payment links (guests only now) are Checkout Sessions, which expire after 24 hours. Payment requests don't expire.
+- Canceling a payment request doesn't expire a Checkout the client already has open; if they finish it, the payment is still recorded and the request shows paid.
 
 ### Pointers for the next agent
 

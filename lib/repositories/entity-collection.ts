@@ -100,6 +100,24 @@ export const createEntityCollection = <Schema extends EntitySchema>(
       return true;
     });
 
+  // Like replaceIf, but the new entity is built from the stored one. `change`
+  // returns undefined to leave the document as it is, and may throw to abort.
+  // Resolves to the written entity, or undefined when nothing was written
+  // (including when there is no document).
+  const update = (
+    id: string,
+    change: (stored: Entity) => Entity | undefined,
+  ): Promise<Entity | undefined> =>
+    db.runTransaction(async (transaction) => {
+      const document = collection.doc(id);
+      const stored = (await transaction.get(document)).data();
+      const changed = stored && change(stored);
+      if (!changed) return undefined;
+
+      transaction.set(document, changed);
+      return changed;
+    });
+
   const create = async (data: z.input<Schema>): Promise<Entity> => {
     const document = collection.doc();
     const entity: Entity = { ...schema.parse(data), id: document.id };
@@ -112,5 +130,5 @@ export const createEntityCollection = <Schema extends EntitySchema>(
     return snapshot.docs.map((document) => document.data());
   };
 
-  return { collection, findById, save, replaceIf, create, list };
+  return { collection, findById, save, replaceIf, update, create, list };
 };

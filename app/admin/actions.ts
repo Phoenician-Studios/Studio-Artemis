@@ -1,8 +1,9 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { absoluteUrl } from "@/lib/absolute-url";
 import { requireAdmin } from "@/lib/auth/current-user";
-import { routes } from "@/lib/routes";
+import { portalPaymentHref, routes } from "@/lib/routes";
 import { getAdminRequestService } from "@/lib/services/admin-request-service";
 import {
   BillingProfileNotFoundError,
@@ -10,10 +11,18 @@ import {
   CustomPlanNotFoundError,
   getBillingService,
 } from "@/lib/services/billing-service";
+import {
+  PaymentRequestClosedError,
+  PaymentRequestNotFoundError,
+  ProjectRequestWithoutAccountError,
+} from "@/lib/services/payment-request-errors";
+import { getPaymentRequestService } from "@/lib/services/payment-request-service";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import type { ActionResult } from "@/lib/types/action-result";
+import type { ClosedPaymentRequestStatus } from "@/lib/validation/payment-request";
 import {
   documentIdSchema,
+  paymentRequestIdSchema,
   requestIdSchema,
   requestStatusSchema,
   subscriptionIdSchema,
@@ -21,7 +30,9 @@ import {
 import {
   monthlyPlanLinkSchema,
   paymentLinkSchema,
+  paymentRequestFormSchema,
   planAmountSchema,
+  type ParsedPaymentRequestForm,
   type CheckoutLinkForm,
   type CheckoutLinkSchema,
 } from "@/lib/validation/billing";
@@ -37,6 +48,20 @@ const missingPlanMessage = "This monthly plan no longer exists.";
 const endedPlanMessage =
   "This plan has ended, so its amount can't change. Set up a new plan instead.";
 const amountFailedMessage = "We couldn't change the amount. Please try again.";
+const requestFailedMessage = "We couldn't send the request. Please try again.";
+const guestRequestMessage =
+  "This request has no account, so the client has no portal to pay from. Send a payment link instead.";
+const missingPaymentRequestMessage = "This payment request no longer exists.";
+const invalidPaymentRequestMessage = "That payment request isn't valid.";
+const cancelFailedMessage = "We couldn't cancel the request. Please try again.";
+
+const closedPaymentRequestMessages: Record<ClosedPaymentRequestStatus, string> =
+  {
+    processing:
+      "The client's payment is already on its way, so it can't be canceled.",
+    paid: "The client already paid this request.",
+    canceled: "This request is already canceled.",
+  };
 
 const failure = (message: string) => ({ status: "error", message }) as const;
 
@@ -52,6 +77,15 @@ const failureFor = (error: unknown, fallbackMessage: string) => {
   }
   if (error instanceof CustomPlanEndedError) {
     return failure(endedPlanMessage);
+  }
+  if (error instanceof ProjectRequestWithoutAccountError) {
+    return failure(guestRequestMessage);
+  }
+  if (error instanceof PaymentRequestNotFoundError) {
+    return failure(missingPaymentRequestMessage);
+  }
+  if (error instanceof PaymentRequestClosedError) {
+    return failure(closedPaymentRequestMessages[error.status]);
   }
   console.error("Admin action failed", error);
   return failure(fallbackMessage);
@@ -193,3 +227,87 @@ export const createClientMonthlyPlanLink = async (
       return url;
     },
   });
+
+type PaymentRequestCreation = {
+  // The client account or project request the request bills.
+  ownerId: unknown;
+  form: unknown;
+  create: (ownerId: string, form: ParsedPaymentRequestForm) => Promise<string>;
+};
+
+// Returns the request's portal page, which the admin may share.
+const createPaymentRequest = async ({
+  ownerId,
+  form,
+  create,
+}: PaymentRequestCreation): Promise<ActionResult<{ url: string }>> => {
+  await requireAdmin(routes.admin);
+  const parsedId = documentIdSchema.safeParse(ownerId);
+  if (!parsedId.success) return failure(invalidRequestMessage);
+  const parsedForm = paymentRequestFormSchema.safeParse(form);
+  if (!parsedForm.success) {
+    return failure(
+      parsedForm.error.issues[0]?.message ?? invalidRequestMessage,
+    );
+  }
+
+  let paymentRequestId: string;
+  try {
+    paymentRequestId = await create(parsedId.data, parsedForm.data);
+  } catch (error) {
+    return failureFor(error, requestFailedMessage);
+  }
+  refresh();
+  return {
+    status: "success",
+    url: absoluteUrl(portalPaymentHref(paymentRequestId)),
+  };
+};
+
+// An itemised request the client pays from their portal. Checkout starts
+// only when they click Pay, so the request never expires.
+export const createClientPaymentRequest = async (uid: unknown, form: unknown) =>
+  createPaymentRequest({
+    ownerId: uid,
+    form,
+    create: async (clientUid, services) => {
+      const { id } = await getPaymentRequestService().createForClient({
+        uid: clientUid,
+        ...services,
+      });
+      return id;
+    },
+  });
+
+// The same, from a project request whose client has an account.
+export const createProjectPaymentRequest = async (
+  requestId: unknown,
+  form: unknown,
+) =>
+  createPaymentRequest({
+    ownerId: requestId,
+    form,
+    create: async (projectRequestId, services) => {
+      const { id } = await getPaymentRequestService().createForProjectRequest({
+        projectRequestId,
+        ...services,
+      });
+      return id;
+    },
+  });
+
+export const cancelPaymentRequest = async (
+  paymentRequestId: unknown,
+): Promise<ActionResult> => {
+  await requireAdmin(routes.admin);
+  const parsedId = paymentRequestIdSchema.safeParse(paymentRequestId);
+  if (!parsedId.success) return failure(invalidPaymentRequestMessage);
+
+  try {
+    await getPaymentRequestService().cancel(parsedId.data);
+  } catch (error) {
+    return failureFor(error, cancelFailedMessage);
+  }
+  refresh();
+  return { status: "success" };
+};

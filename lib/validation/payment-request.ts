@@ -1,0 +1,113 @@
+import { z } from "zod";
+import type {
+  PaymentRequest,
+  PaymentRequestStatus,
+  PaymentStatus,
+} from "@/lib/types/models";
+
+// open: waiting for the client. processing: Checkout finished but the money
+// is still moving (bank debits). paid and canceled are final, except that a
+// payment landing after a cancel is still recorded.
+export const paymentRequestStatuses = [
+  "open",
+  "processing",
+  "paid",
+  "canceled",
+] as const;
+
+// Stripe allows up to 100 Checkout lines; a quote never needs that many.
+export const maxPaymentRequestItems = 20;
+
+// Shown on Checkout and the client's receipt, so it matches Stripe's limits.
+export const paymentRequestItemSchema = z.object({
+  description: z.string().min(1).max(120),
+  // Smallest currency unit (cents).
+  amount: z.number().int().positive(),
+});
+
+export const maxPaymentRequestNoteLength = 500;
+
+// Typed structurally, since the schema below refines with it.
+export const totalOf = (items: readonly { amount: number }[]) =>
+  items.reduce((total, { amount }) => total + amount, 0);
+
+export const paymentRequestSchema = z
+  .object({
+    // Requests are paid from the portal, so the client always has an account.
+    uid: z.string().min(1),
+    // Set when the admin requested it from a project request.
+    projectRequestId: z.string().min(1).optional(),
+    items: z.array(paymentRequestItemSchema).min(1).max(maxPaymentRequestItems),
+    // The sum of the items, stored so lists and queries needn't add them up.
+    amount: z.number().int().positive(),
+    currency: z.string().length(3).toLowerCase(),
+    note: z.string().max(maxPaymentRequestNoteLength).optional(),
+    status: z.enum(paymentRequestStatuses),
+    createdAt: z.date(),
+    // The Checkout Session that paid it (or is still paying it).
+    checkoutSessionId: z.string().min(1).optional(),
+    paidAt: z.date().optional(),
+    canceledAt: z.date().optional(),
+  })
+  .refine(({ items, amount }) => totalOf(items) === amount, {
+    error: "A payment request's amount must be the sum of its items.",
+    path: ["amount"],
+  });
+
+type CheckoutPayment = {
+  status: PaymentStatus;
+  checkoutSessionId: string;
+  // When Stripe reported it.
+  at: Date;
+};
+
+// What a Checkout payment does to its request, or undefined when it changes
+// nothing. Stripe may deliver events late or twice, so a request only moves
+// forward. A payment that lands after a cancel is kept: the money moved.
+export const paymentRequestAfterPayment = (
+  stored: PaymentRequest,
+  { status, checkoutSessionId, at }: CheckoutPayment,
+): PaymentRequest | undefined => {
+  switch (status) {
+    case "paid":
+      if (stored.status === "paid") return undefined;
+      return { ...stored, status: "paid", checkoutSessionId, paidAt: at };
+    case "pending":
+      if (stored.status !== "open" && stored.status !== "canceled") {
+        return undefined;
+      }
+      return { ...stored, status: "processing", checkoutSessionId };
+    case "failed":
+      if (
+        stored.status !== "processing" ||
+        stored.checkoutSessionId !== checkoutSessionId
+      ) {
+        return undefined;
+      }
+      // The repository drops undefined fields, so the failed session goes.
+      return { ...stored, status: "open", checkoutSessionId: undefined };
+    case "refunded":
+      return undefined;
+  }
+};
+
+// Waiting on the client: what the portal badge and banner count.
+export const duePaymentRequestStatus = "open" satisfies PaymentRequestStatus;
+
+export const isPaymentRequestDue = (
+  status: PaymentRequestStatus,
+): status is typeof duePaymentRequestStatus =>
+  status === duePaymentRequestStatus;
+
+// Only an open request can still be paid or canceled.
+export type ClosedPaymentRequestStatus = Exclude<
+  PaymentRequestStatus,
+  typeof duePaymentRequestStatus
+>;
+
+// Money may already be moving once Checkout finishes, so only an untouched
+// request can be withdrawn.
+export const canCancelPaymentRequest = (
+  status: PaymentRequestStatus,
+): status is typeof duePaymentRequestStatus =>
+  status === duePaymentRequestStatus;

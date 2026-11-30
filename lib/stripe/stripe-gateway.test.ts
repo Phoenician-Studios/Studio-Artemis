@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CatalogPriceMissingError,
+  CheckoutAlreadyCompletedError,
   WebhookSignatureError,
 } from "@/lib/stripe/errors";
 import { createStripeGateway } from "@/lib/stripe/stripe-gateway";
@@ -264,6 +265,114 @@ describe("createSubscriptionCheckout", () => {
     await expect(
       gateway.createSubscriptionCheckout({ ...planCheckout, plan: "care_pro" }),
     ).rejects.toThrow(CatalogPriceMissingError);
+  });
+});
+
+describe("createPaymentRequestCheckout", () => {
+  const requestCheckout = {
+    customerId: "cus_1",
+    uid: "client-uid",
+    paymentRequestId: "pr_1",
+    description: "Homepage design and 1 more service",
+    items: [
+      { description: "Homepage design", amount: 120000 },
+      { description: "Booking integration", amount: 80000 },
+    ],
+    returnUrl: "https://studio.test/portal/payments/pr_1?checkout=success",
+  };
+
+  const session = (overrides: Record<string, unknown>) => ({
+    id: "cs_listed",
+    status: "open",
+    client_secret: "listed_secret",
+    ui_mode: "embedded_page",
+    metadata: { paymentRequestId: "pr_1" },
+    ...overrides,
+  });
+
+  it("starts an embedded Checkout with one line per service", async () => {
+    const checkout =
+      await gateway.createPaymentRequestCheckout(requestCheckout);
+
+    expect(checkout).toEqual({
+      id: "cs_test_1",
+      clientSecret: "cs_test_1_secret",
+    });
+    const owner = { uid: "client-uid", paymentRequestId: "pr_1" };
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
+      {
+        mode: "payment",
+        ui_mode: "embedded_page",
+        customer: "cus_1",
+        client_reference_id: "client-uid",
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: "usd",
+              unit_amount: 120000,
+              product_data: { name: "Homepage design" },
+            },
+          },
+          {
+            quantity: 1,
+            price_data: {
+              currency: "usd",
+              unit_amount: 80000,
+              product_data: { name: "Booking integration" },
+            },
+          },
+        ],
+        metadata: { ...owner, description: requestCheckout.description },
+        payment_intent_data: {
+          description: requestCheckout.description,
+          metadata: owner,
+        },
+        return_url: requestCheckout.returnUrl,
+        expires_at: planCheckoutExpiresAt,
+      },
+      { idempotencyKey: "embedded-payment-request-checkout-pr_1-996408" },
+    );
+  });
+
+  it("reuses the open Checkout for the same request, so two tabs can't pay twice", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [
+        session({ id: "cs_other", metadata: { paymentRequestId: "pr_2" } }),
+        session({ id: "cs_open", client_secret: "open_secret" }),
+      ],
+    });
+
+    const checkout =
+      await gateway.createPaymentRequestCheckout(requestCheckout);
+
+    expect(checkout).toEqual({ id: "cs_open", clientSecret: "open_secret" });
+    expect(stripe.checkout.sessions.list).toHaveBeenCalledWith({
+      customer: "cus_1",
+      limit: 100,
+    });
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a new Checkout once one for the request has completed", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [session({ id: "cs_done", status: "complete" })],
+    });
+
+    await expect(
+      gateway.createPaymentRequestCheckout(requestCheckout),
+    ).rejects.toThrow(CheckoutAlreadyCompletedError);
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("starts a new Checkout after an earlier one expired", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [session({ id: "cs_old", status: "expired" })],
+    });
+
+    await gateway.createPaymentRequestCheckout(requestCheckout);
+
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledOnce();
   });
 });
 

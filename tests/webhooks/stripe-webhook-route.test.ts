@@ -9,6 +9,7 @@ import {
 } from "vitest";
 import { POST } from "@/app/api/stripe/webhook/route";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { createPaymentRequestsRepository } from "@/lib/repositories/payment-requests-repository";
 import { createPaymentsRepository } from "@/lib/repositories/payments-repository";
 import { createSubscriptionsRepository } from "@/lib/repositories/subscriptions-repository";
 import { createUsersRepository } from "@/lib/repositories/users-repository";
@@ -28,6 +29,7 @@ const db = getAdminFirestore();
 const payments = createPaymentsRepository(db);
 const subscriptions = createSubscriptionsRepository(db);
 const users = createUsersRepository(db);
+const paymentRequests = createPaymentRequestsRepository(db);
 
 const deliver = async (payload: string) => {
   const response = await POST(signedWebhookRequest(payload));
@@ -68,6 +70,42 @@ describe("POST /api/stripe/webhook", () => {
       status: "paid",
       createdAt: new Date(created * 1000),
     });
+  });
+
+  it("marks the payment request a client paid from their portal", async () => {
+    const request = await paymentRequests.create({
+      uid: "client-uid",
+      items: [{ description: "Homepage design", amount: 475000 }],
+      amount: 475000,
+      currency: "usd",
+      status: "open",
+      createdAt: new Date((created - 60) * 1000),
+    });
+
+    const response = await deliver(
+      stripeEvent(
+        "evt_request_paid",
+        "checkout.session.completed",
+        depositCheckoutSession({
+          metadata: {
+            uid: "client-uid",
+            paymentRequestId: request.id,
+            description: "Homepage design",
+          },
+        }),
+      ),
+    );
+
+    expect(response).toEqual({ status: 200, body: { status: "processed" } });
+    expect(await paymentRequests.findById(request.id)).toEqual({
+      ...request,
+      status: "paid",
+      checkoutSessionId: "cs_test_deposit",
+      paidAt: new Date(created * 1000),
+    });
+    expect((await payments.findById("cs_test_deposit"))?.paymentRequestId).toBe(
+      request.id,
+    );
   });
 
   it("acknowledges a replayed event without writing again", async () => {

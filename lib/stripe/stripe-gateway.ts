@@ -5,6 +5,7 @@ import { getServerEnv } from "@/lib/env";
 import { getStripe, getStripeWebhookSecret } from "@/lib/stripe/client";
 import {
   CatalogPriceMissingError,
+  CheckoutAlreadyCompletedError,
   WebhookSignatureError,
 } from "@/lib/stripe/errors";
 import {
@@ -17,6 +18,7 @@ import type {
   Invoice,
   InvoiceHistory,
   InvoiceStatus,
+  PaymentRequestItem,
 } from "@/lib/types/models";
 import { customPlanId } from "@/lib/validation/subscription";
 
@@ -70,6 +72,18 @@ type PaymentCheckout = ReturnUrls & {
   description: string;
   // Smallest currency unit (cents).
   amount: number;
+};
+
+type PaymentRequestCheckout = {
+  // Embedded Checkout has no cancel URL: the client just closes it.
+  returnUrl: string;
+  customerId: string;
+  uid: string;
+  paymentRequestId: string;
+  // Shown on the client's receipt and the Stripe dashboard.
+  description: string;
+  // One Checkout line each.
+  items: readonly PaymentRequestItem[];
 };
 
 type MonthlyPlanCheckout = ReturnUrls & {
@@ -165,17 +179,19 @@ const toInvoice = (invoice: ListedStripeInvoice): Invoice => ({
 });
 
 // Stripe's shortest allowed Checkout lifetime, used as the dedupe window.
-const planCheckoutWindowSeconds = 30 * 60;
+const embeddedCheckoutWindowSeconds = 30 * 60;
 
 // Calls in the same window share an idempotency key, so two tabs clicking
-// Subscribe at once get one Checkout instead of two subscriptions. The
+// Subscribe or Pay at once get one Checkout instead of two charges. The
 // expiry is derived from the window too, because a replayed key must send
 // identical parameters; it lands 30 to 60 minutes out.
-const planCheckoutWindow = (now: Date) => {
-  const index = Math.floor(now.getTime() / 1000 / planCheckoutWindowSeconds);
+const embeddedCheckoutWindow = (now: Date) => {
+  const index = Math.floor(
+    now.getTime() / 1000 / embeddedCheckoutWindowSeconds,
+  );
   return {
     index,
-    expiresAt: (index + 2) * planCheckoutWindowSeconds,
+    expiresAt: (index + 2) * embeddedCheckoutWindowSeconds,
   };
 };
 
@@ -188,6 +204,10 @@ const toEmbeddedCheckout = ({
   }
   return { id, clientSecret };
 };
+
+// Hosted sessions from before the switch to embedded can't be mounted.
+const isMountable = (session: Stripe.Checkout.Session) =>
+  session.ui_mode === "embedded_page" && Boolean(session.client_secret);
 
 const toCheckoutLink = ({ id, url }: Stripe.Checkout.Session): CheckoutLink => {
   if (!url) {
@@ -258,12 +278,8 @@ export const createStripeGateway = ({
       customer: customerId,
       status: "open",
     });
-    // Hosted sessions from before the switch to embedded can't be mounted.
     return openSessions.find(
-      (session) =>
-        session.metadata?.plan === plan &&
-        session.ui_mode === "embedded_page" &&
-        Boolean(session.client_secret),
+      (session) => session.metadata?.plan === plan && isMountable(session),
     );
   };
 
@@ -282,7 +298,7 @@ export const createStripeGateway = ({
 
     const priceIds = await findPriceIds(checkoutLookupKeysFor(plan));
     const metadata = { uid, plan };
-    const checkoutWindow = planCheckoutWindow(now());
+    const checkoutWindow = embeddedCheckoutWindow(now());
 
     const session = await stripe.checkout.sessions.create(
       {
@@ -299,6 +315,72 @@ export const createStripeGateway = ({
       {
         // Prefixed so a replay never collides with an older hosted session.
         idempotencyKey: `embedded-plan-checkout-${uid}-${plan}-${purchaseNumber}-${checkoutWindow.index}`,
+      },
+    );
+    return toEmbeddedCheckout(session);
+  };
+
+  // Stripe's page maximum, so a busy customer's earlier request Checkouts
+  // are still in view.
+  const recentCheckoutLimit = 100;
+
+  const findPaymentRequestCheckouts = async (
+    customerId: string,
+    paymentRequestId: string,
+  ) => {
+    const { data: sessions } = await stripe.checkout.sessions.list({
+      customer: customerId,
+      limit: recentCheckoutLimit,
+    });
+    return sessions.filter(
+      (session) => session.metadata?.paymentRequestId === paymentRequestId,
+    );
+  };
+
+  // A request is paid at most once: an open Checkout is handed back, and a
+  // completed one (its webhook still on the way) stops a second charge.
+  const createPaymentRequestCheckout = async ({
+    customerId,
+    uid,
+    paymentRequestId,
+    description,
+    items,
+    returnUrl,
+  }: PaymentRequestCheckout): Promise<EmbeddedCheckout> => {
+    const earlier = await findPaymentRequestCheckouts(
+      customerId,
+      paymentRequestId,
+    );
+    const completed = earlier.find(({ status }) => status === "complete");
+    if (completed) throw new CheckoutAlreadyCompletedError(completed.id);
+    const open = earlier.find(
+      (session) => session.status === "open" && isMountable(session),
+    );
+    if (open) return toEmbeddedCheckout(open);
+
+    const owner = { uid, paymentRequestId };
+    const checkoutWindow = embeddedCheckoutWindow(now());
+    const session = await stripe.checkout.sessions.create(
+      {
+        mode: "payment",
+        ui_mode: "embedded_page",
+        customer: customerId,
+        client_reference_id: uid,
+        line_items: items.map((item) => ({
+          quantity: 1,
+          price_data: {
+            currency: billingCurrency,
+            unit_amount: item.amount,
+            product_data: { name: item.description },
+          },
+        })),
+        metadata: { ...owner, description },
+        payment_intent_data: { description, metadata: owner },
+        return_url: returnUrl,
+        expires_at: checkoutWindow.expiresAt,
+      },
+      {
+        idempotencyKey: `embedded-payment-request-checkout-${paymentRequestId}-${checkoutWindow.index}`,
       },
     );
     return toEmbeddedCheckout(session);
@@ -559,6 +641,7 @@ export const createStripeGateway = ({
     createCustomer,
     createRequestCustomer,
     createSubscriptionCheckout,
+    createPaymentRequestCheckout,
     createPaymentCheckout,
     createMonthlyPlanCheckout,
     changeMonthlyPlanAmount,

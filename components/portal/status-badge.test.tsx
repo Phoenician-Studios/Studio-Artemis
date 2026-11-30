@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
+  PaymentRequestStatusBadge,
   PaymentStatusBadge,
   PlanStatusBadge,
   RequestStatusBadge,
@@ -14,6 +15,12 @@ describe("status badges", () => {
       "data-tone",
       "attention",
     );
+  });
+
+  it("mark a payment request the client still owes as needing attention", () => {
+    render(<PaymentRequestStatusBadge status="open" />);
+
+    expect(screen.getByText("Due")).toHaveAttribute("data-tone", "attention");
   });
 
   it("mark a paid payment as positive and a failed one as negative", () => {

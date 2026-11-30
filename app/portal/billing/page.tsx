@@ -1,3 +1,4 @@
+import { payFor } from "@/app/portal/payments/pay-for";
 import { BillingActionButton } from "@/components/billing/billing-action-button";
 import {
   PlanOptions,
@@ -13,6 +14,7 @@ import {
   InvoicesUnavailable,
 } from "@/components/portal/invoice-list";
 import { PaymentHistory } from "@/components/portal/payment-history";
+import { DuePaymentRequests } from "@/components/portal/payment-request-banner";
 import { PortalPage } from "@/components/portal/portal-page";
 import { PortalSection } from "@/components/portal/portal-section";
 import { requireUser } from "@/lib/auth/current-user";
@@ -72,13 +74,19 @@ const PortalBillingPage = async ({
 }: PageProps<"/portal/billing">) => {
   const user = await requireUser(routes.portalBilling);
   const portal = getClientPortalService();
-  const [payments, activePlans, invoiceListing, { checkout }] =
-    await Promise.all([
-      portal.listPayments(user.uid),
-      portal.listActivePlans(user.uid),
-      loadInvoices(user.uid),
-      searchParams,
-    ]);
+  const [
+    payments,
+    activePlans,
+    duePaymentRequests,
+    invoiceListing,
+    { checkout },
+  ] = await Promise.all([
+    portal.listPayments(user.uid),
+    portal.listActivePlans(user.uid),
+    portal.listDuePaymentRequests(user.uid),
+    loadInvoices(user.uid),
+    searchParams,
+  ]);
   const checkoutOutcome = parseCheckoutOutcome(checkout);
 
   return (
@@ -88,8 +96,13 @@ const PortalBillingPage = async ({
     >
       {isBillingTestMode() && <TestModeBanner />}
       {checkoutOutcome && <CheckoutNotice outcome={checkoutOutcome} />}
+      <DuePaymentRequests requests={duePaymentRequests} payFor={payFor} />
       <div className="grid gap-8 lg:grid-cols-3">
-        <PortalSection title="Payment history" className="lg:col-span-2">
+        <PortalSection
+          title="Payment history"
+          link={{ label: "All payments", href: routes.portalPayments }}
+          className="lg:col-span-2"
+        >
           <PaymentHistory payments={payments} />
         </PortalSection>
         <PortalSection title="Your plans">

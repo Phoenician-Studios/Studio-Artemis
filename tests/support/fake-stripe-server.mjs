@@ -1,6 +1,7 @@
 // A stand-in for api.stripe.com during Playwright runs, so admin payment
-// links, plan Checkout, invoices and the Customer Portal work without a Stripe
-// account or network access. It answers only the calls those flows make.
+// links, plan and payment request Checkout, invoices and the Customer Portal
+// work without a Stripe account or network access. It answers only the calls
+// those flows make.
 import { createServer } from "node:http";
 
 const port = Number(process.env.FAKE_STRIPE_PORT ?? 12111);
@@ -41,7 +42,8 @@ const routes = {
         lookup_key: lookupKey,
       })),
     ),
-  // No open Checkout to reuse, so plan Checkout always creates a session.
+  // No earlier Checkout to reuse (plans) or that already paid (payment
+  // requests), so Checkout always creates a session.
   "GET /v1/checkout/sessions": () => list([]),
   "POST /v1/customers": () => ({
     id: `cus_e2e_${nextId++}`,
