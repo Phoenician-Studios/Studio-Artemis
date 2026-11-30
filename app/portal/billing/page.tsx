@@ -1,6 +1,7 @@
 import { autoPayFor } from "@/app/portal/billing/auto-pay-for";
 import {
   isPlanAwaitingWebhook,
+  isReturnedPlanMissing,
   loadReturnedCheckout,
 } from "@/app/portal/billing/load-returned-checkout";
 import { startFor } from "@/app/portal/billing/start-for";
@@ -112,7 +113,8 @@ const PortalBillingPage = async ({
     (request) => !isPlanAwaitingWebhook(request, returned),
   );
   const hasPlanAwaitingWebhook =
-    shownSubscriptionRequests.length < dueSubscriptionRequests.length;
+    shownSubscriptionRequests.length < dueSubscriptionRequests.length ||
+    isReturnedPlanMissing(returned, activePlans);
 
   return (
     <PortalPage

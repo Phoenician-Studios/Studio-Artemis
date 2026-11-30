@@ -3,7 +3,11 @@ import {
   getBillingService,
   type CompletedCheckout,
 } from "@/lib/services/billing-service";
-import type { PaymentRequest, SubscriptionRequest } from "@/lib/types/models";
+import type {
+  PaymentRequest,
+  Subscription,
+  SubscriptionRequest,
+} from "@/lib/types/models";
 import {
   parseCheckoutOutcome,
   parseCheckoutSessionId,
@@ -58,5 +62,20 @@ export const isPlanAwaitingWebhook = (
   const { subscriptionId } = returned;
   return !(
     subscriptionId && request.failedSubscriptionIds?.includes(subscriptionId)
+  );
+};
+
+// The webhook stores the plan and then settles its request, but the page
+// reads plans and requests in parallel: a refresh can see the request
+// settled before it sees the plan. Refreshing continues until the plan the
+// client just started is listed.
+export const isReturnedPlanMissing = (
+  returned: ReturnedCheckout | null,
+  activePlans: readonly Subscription[],
+) => {
+  const subscriptionId = returned?.subscriptionId;
+  if (!returned?.subscriptionRequestId || !subscriptionId) return false;
+  return !activePlans.some(
+    ({ stripeSubscriptionId }) => stripeSubscriptionId === subscriptionId,
   );
 };

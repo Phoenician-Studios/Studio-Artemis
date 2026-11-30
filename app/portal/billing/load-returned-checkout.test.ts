@@ -10,9 +10,10 @@ vi.mock("@/lib/services/billing-service", () => ({
 const {
   isPaymentAwaitingWebhook,
   isPlanAwaitingWebhook,
+  isReturnedPlanMissing,
   loadReturnedCheckout,
 } = await import("./load-returned-checkout");
-const { aPaymentRequest, aSubscriptionRequest } =
+const { aPaymentRequest, aSubscription, aSubscriptionRequest } =
   await import("@/tests/support/portal-fixtures");
 
 beforeEach(() => {
@@ -112,5 +113,39 @@ describe("isPlanAwaitingWebhook", () => {
     expect(
       isPlanAwaitingWebhook(aSubscriptionRequest({ id: "sr_2" }), returned),
     ).toBe(false);
+  });
+});
+
+describe("isReturnedPlanMissing", () => {
+  const returned = {
+    subscriptionRequestId: "sr_1",
+    subscriptionId: "sub_new",
+    sessionId: "cs_done",
+  };
+
+  it("waits for the plan the client just started to be listed", () => {
+    expect(
+      isReturnedPlanMissing(returned, [
+        aSubscription({ stripeSubscriptionId: "sub_old" }),
+      ]),
+    ).toBe(true);
+  });
+
+  it("stops once the plan is listed", () => {
+    expect(
+      isReturnedPlanMissing(returned, [
+        aSubscription({ stripeSubscriptionId: "sub_new" }),
+      ]),
+    ).toBe(false);
+  });
+
+  it("waits for nothing after a payment request's Checkout or none", () => {
+    expect(
+      isReturnedPlanMissing(
+        { paymentRequestId: "pr_1", sessionId: "cs_1" },
+        [],
+      ),
+    ).toBe(false);
+    expect(isReturnedPlanMissing(null, [])).toBe(false);
   });
 });
