@@ -3,21 +3,29 @@ import { describe, expect, it, vi } from "vitest";
 import { createClientPortalService } from "@/lib/services/client-portal-service";
 import {
   aPayment,
+  aPaymentRequest,
   aProjectRequest,
   aSubscription,
 } from "@/tests/support/portal-fixtures";
-import type { Payment, ProjectRequest, Subscription } from "@/lib/types/models";
+import type {
+  Payment,
+  PaymentRequest,
+  ProjectRequest,
+  Subscription,
+} from "@/lib/types/models";
 
 type Stored = {
   requests?: ProjectRequest[];
   payments?: Payment[];
   subscriptions?: Subscription[];
+  paymentRequests?: PaymentRequest[];
 };
 
 const setup = ({
   requests = [],
   payments = [],
   subscriptions = [],
+  paymentRequests = [],
 }: Stored = {}) => {
   const projectRequests = {
     listByUid: vi.fn(async (uid: string) =>
@@ -36,6 +44,23 @@ const setup = ({
     payments: {
       listByUid: vi.fn(async (uid: string) =>
         payments.filter((payment) => payment.uid === uid),
+      ),
+      findById: vi.fn(async (id: string) =>
+        payments.find((payment) => payment.id === id),
+      ),
+    },
+    paymentRequests: {
+      listByUid: vi.fn(async (uid: string) =>
+        paymentRequests.filter((request) => request.uid === uid),
+      ),
+      findById: vi.fn(async (id: string) =>
+        paymentRequests.find((request) => request.id === id),
+      ),
+      countDueByUid: vi.fn(
+        async (uid: string) =>
+          paymentRequests.filter(
+            (request) => request.uid === uid && request.status === "open",
+          ).length,
       ),
     },
     subscriptions: {
@@ -158,5 +183,110 @@ describe("getOverview", () => {
     ]);
     expect(overview.recentPayments).toHaveLength(5);
     expect(overview.activePlans.map(({ id }) => id)).toEqual(["sub_live"]);
+  });
+
+  it("lists the payment requests still waiting on the client", async () => {
+    const service = setup({
+      paymentRequests: [
+        aPaymentRequest({ id: "pr_open" }),
+        aPaymentRequest({ id: "pr_paid", status: "paid" }),
+      ],
+    });
+
+    const overview = await service.getOverview("ada");
+
+    expect(overview.duePaymentRequests.map(({ id }) => id)).toEqual([
+      "pr_open",
+    ]);
+  });
+});
+
+describe("listDuePaymentRequests and countDuePaymentRequests", () => {
+  const service = setup({
+    paymentRequests: [
+      aPaymentRequest({ id: "pr_open" }),
+      aPaymentRequest({ id: "pr_processing", status: "processing" }),
+      aPaymentRequest({ id: "pr_canceled", status: "canceled" }),
+      aPaymentRequest({ id: "pr_theirs", uid: "grace" }),
+    ],
+  });
+
+  it("lists only the client's open requests", async () => {
+    const due = await service.listDuePaymentRequests("ada");
+
+    expect(due.map(({ id }) => id)).toEqual(["pr_open"]);
+  });
+
+  it("counts them for the nav badge", async () => {
+    await expect(service.countDuePaymentRequests("ada")).resolves.toBe(1);
+  });
+});
+
+describe("listPaymentEntries", () => {
+  it("merges requests with payments made outside them, newest first", async () => {
+    const service = setup({
+      paymentRequests: [
+        aPaymentRequest({
+          id: "pr_1",
+          createdAt: new Date("2026-10-25T00:00:00Z"),
+        }),
+      ],
+      payments: [
+        aPayment({ id: "cs_old", createdAt: new Date("2026-10-01T00:00:00Z") }),
+        aPayment({ id: "in_new", createdAt: new Date("2026-11-01T00:00:00Z") }),
+        // The request already shows this one.
+        aPayment({ id: "cs_request", paymentRequestId: "pr_1" }),
+      ],
+    });
+
+    const entries = await service.listPaymentEntries("ada");
+
+    expect(
+      entries.map((entry) =>
+        entry.kind === "request" ? entry.request.id : entry.payment.id,
+      ),
+    ).toEqual(["in_new", "pr_1", "cs_old"]);
+  });
+});
+
+describe("findPaymentEntry", () => {
+  const service = setup({
+    paymentRequests: [
+      aPaymentRequest({ id: "pr_1" }),
+      aPaymentRequest({ id: "pr_theirs", uid: "grace" }),
+    ],
+    payments: [
+      aPayment({ id: "cs_1" }),
+      aPayment({ id: "cs_theirs", uid: "grace" }),
+    ],
+  });
+
+  it("finds the client's payment request", async () => {
+    await expect(service.findPaymentEntry("ada", "pr_1")).resolves.toEqual({
+      kind: "request",
+      request: aPaymentRequest({ id: "pr_1" }),
+    });
+  });
+
+  it("finds a payment the client made outside a request", async () => {
+    await expect(service.findPaymentEntry("ada", "cs_1")).resolves.toEqual({
+      kind: "payment",
+      payment: aPayment({ id: "cs_1" }),
+    });
+  });
+
+  it("hides other clients' requests and payments", async () => {
+    await expect(
+      service.findPaymentEntry("ada", "pr_theirs"),
+    ).resolves.toBeUndefined();
+    await expect(
+      service.findPaymentEntry("ada", "cs_theirs"),
+    ).resolves.toBeUndefined();
+  });
+
+  it("treats an id that isn't a document id as not found", async () => {
+    await expect(
+      service.findPaymentEntry("ada", "a/b"),
+    ).resolves.toBeUndefined();
   });
 });

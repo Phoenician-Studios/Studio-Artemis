@@ -14,6 +14,7 @@ import {
   seedDemoAccessRequest,
   seedDemoLinkGrant,
   seedGuestProjectRequest,
+  seedPaymentRequest,
   seedReceptionistCall,
 } from "./support/emulators";
 
@@ -75,6 +76,7 @@ test("the client portal has no serious accessibility violations", async ({
   page,
 }, testInfo) => {
   const client = await seedClient("Ada");
+  const paymentRequestId = await seedPaymentRequest({ uid: client.uid });
   await signIn(page, { email: client.email, password: testPassword });
   await expect(page).toHaveURL("/portal");
 
@@ -83,6 +85,9 @@ test("the client portal has no serious accessibility violations", async ({
     "/portal/requests",
     `/portal/requests/${client.requestId}`,
     "/portal/billing",
+    "/portal/payments",
+    `/portal/payments/${paymentRequestId}`,
+    `/portal/payments/${client.paymentId}`,
     "/portal/demos",
   ]) {
     await page.goto(path);
@@ -137,6 +142,12 @@ test("the admin client pages have no serious accessibility violations", async ({
   await page.goto(`/admin/clients/${client.uid}`);
   await expect(
     page.getByRole("heading", { level: 1, name: "Linus" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolations(page, testInfo);
+
+  await page.getByRole("button", { name: "Request payment" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Request a payment" }),
   ).toBeVisible();
   await expectNoBlockingA11yViolations(page, testInfo);
 });

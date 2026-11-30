@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createStripeWebhookService } from "@/lib/services/stripe-webhook-service";
 import type { ParsedWebhookEvent } from "@/lib/stripe/stripe-gateway";
 import type { BillingEvent } from "@/lib/stripe/webhook-events";
-import type { Payment, Subscription } from "@/lib/types/models";
+import type { Payment, PaymentRequest, Subscription } from "@/lib/types/models";
 
 const processedAt = new Date("2026-11-01T12:00:00.000Z");
 const owner = { uid: "client-uid", customerId: "cus_1" };
@@ -57,9 +57,28 @@ const inMemory = <Entity extends { id: string }>(seed: Entity[] = []) => {
   };
 };
 
+const inMemoryPaymentRequests = (seed: PaymentRequest[]) => {
+  const store = new Map(seed.map((request) => [request.id, request]));
+  return {
+    store,
+    update: vi.fn(
+      async (
+        id: string,
+        change: (stored: PaymentRequest) => PaymentRequest | undefined,
+      ) => {
+        const stored = store.get(id);
+        const changed = stored && change(stored);
+        if (changed) store.set(id, changed);
+        return changed;
+      },
+    ),
+  };
+};
+
 const setup = ({
   payments = [] as Payment[],
   subscriptions = [] as Subscription[],
+  paymentRequests = [] as PaymentRequest[],
 } = {}) => {
   let nextEvent: ParsedWebhookEvent;
   const processed = new Set<string>();
@@ -75,6 +94,7 @@ const setup = ({
     },
     payments: inMemory(payments),
     subscriptions: inMemory(subscriptions),
+    paymentRequests: inMemoryPaymentRequests(paymentRequests),
     users: {
       findByStripeCustomerId: vi.fn(async (customerId: string) =>
         customerId === "cus_known"
@@ -112,6 +132,98 @@ let context: ReturnType<typeof setup>;
 
 beforeEach(() => {
   context = setup();
+});
+
+describe("payment requests", () => {
+  const openRequest: PaymentRequest = {
+    id: "pr_1",
+    uid: "client-uid",
+    items: [{ description: "Homepage design", amount: 120000 }],
+    amount: 120000,
+    currency: "usd",
+    status: "open",
+    createdAt: new Date("2026-10-30T00:00:00.000Z"),
+  };
+
+  const requestPayment = (status: Payment["status"]): BillingEvent => ({
+    kind: "payment",
+    payment: {
+      ...payment,
+      amount: 120000,
+      description: "Homepage design",
+      paymentRequestId: "pr_1",
+      status,
+    },
+    owner,
+  });
+
+  beforeEach(() => {
+    context = setup({ paymentRequests: [openRequest] });
+  });
+
+  const storedRequest = () =>
+    context.deps.paymentRequests.store.get(openRequest.id);
+
+  it("marks the request paid and records the payment", async () => {
+    const outcome = await context.deliver(requestPayment("paid"));
+
+    expect(outcome).toEqual({ status: "processed" });
+    expect(storedRequest()).toEqual({
+      ...openRequest,
+      status: "paid",
+      checkoutSessionId: "cs_1",
+      paidAt: eventAt,
+    });
+    expect(context.deps.payments.store.get("cs_1")).toMatchObject({
+      uid: "client-uid",
+      paymentRequestId: "pr_1",
+      status: "paid",
+    });
+  });
+
+  it("keeps the first payment date when the same payment is replayed", async () => {
+    await context.deliver(requestPayment("paid"), { id: "evt_1" });
+    await context.deliver(requestPayment("paid"), {
+      id: "evt_2",
+      createdAt: new Date("2026-11-05T00:00:00.000Z"),
+    });
+
+    expect(storedRequest()?.paidAt).toEqual(eventAt);
+  });
+
+  it("holds the request as processing while a bank debit clears, then pays it", async () => {
+    await context.deliver(requestPayment("pending"), { id: "evt_1" });
+    expect(storedRequest()?.status).toBe("processing");
+
+    await context.deliver(requestPayment("paid"), { id: "evt_2" });
+    expect(storedRequest()?.status).toBe("paid");
+  });
+
+  it("reopens the request when the bank debit fails", async () => {
+    await context.deliver(requestPayment("pending"), { id: "evt_1" });
+    await context.deliver(requestPayment("failed"), { id: "evt_2" });
+
+    expect(storedRequest()).toEqual({
+      ...openRequest,
+      failedCheckoutSessionIds: ["cs_1"],
+    });
+  });
+
+  it("keeps the request open when the failure arrives before the pending event", async () => {
+    await context.deliver(requestPayment("failed"), { id: "evt_1" });
+    await context.deliver(requestPayment("pending"), { id: "evt_2" });
+
+    expect(storedRequest()?.status).toBe("open");
+  });
+
+  it("still records a payment whose request no longer exists", async () => {
+    context = setup();
+
+    expect(await context.deliver(requestPayment("paid"))).toEqual({
+      status: "processed",
+    });
+    expect(context.deps.payments.store.get("cs_1")?.status).toBe("paid");
+  });
 });
 
 describe("fixed-term plans", () => {

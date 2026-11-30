@@ -1,11 +1,16 @@
 import "server-only";
 import { absoluteUrl } from "@/lib/absolute-url";
+import { describePaymentRequest } from "@/lib/content/payment-requests";
 import { getServerEnv } from "@/lib/env";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
   createPaymentsRepository,
   type PaymentsRepository,
 } from "@/lib/repositories/payments-repository";
+import {
+  createPaymentRequestsRepository,
+  type PaymentRequestsRepository,
+} from "@/lib/repositories/payment-requests-repository";
 import {
   createProjectRequestsRepository,
   type ProjectRequestsRepository,
@@ -18,7 +23,15 @@ import {
   createUsersRepository,
   type UsersRepository,
 } from "@/lib/repositories/users-repository";
-import { checkoutReturnHref, routes } from "@/lib/routes";
+import {
+  checkoutReturnHref,
+  paymentRequestCheckoutReturnHref,
+  routes,
+} from "@/lib/routes";
+import {
+  PaymentRequestClosedError,
+  PaymentRequestNotFoundError,
+} from "@/lib/services/payment-request-errors";
 import { findProjectRequestOrThrow } from "@/lib/services/project-request-errors";
 import { billingCurrency } from "@/lib/stripe/catalog";
 import { isTestModeSecretKey } from "@/lib/stripe/client";
@@ -32,10 +45,12 @@ import {
 import type {
   CatalogPlanId,
   InvoiceHistory,
+  PaymentRequest,
   ProjectRequest,
   SubscriptionPlan,
   User,
 } from "@/lib/types/models";
+import { isPaymentRequestDue } from "@/lib/validation/payment-request";
 import { isSubscriptionEnded } from "@/lib/validation/subscription";
 
 export class BillingProfileNotFoundError extends Error {
@@ -79,6 +94,8 @@ type BillingUrls = {
   portalReturn: string;
   // Clients without an account have no portal to come back to.
   guestCheckoutReturn: string;
+  // The request's own portal page, where embedded Checkout returns.
+  paymentRequestReturn: (paymentRequestId: string) => string;
 };
 
 type BillingServiceDependencies = {
@@ -87,6 +104,7 @@ type BillingServiceDependencies = {
     | "createCustomer"
     | "createRequestCustomer"
     | "createSubscriptionCheckout"
+    | "createPaymentRequestCheckout"
     | "createPaymentCheckout"
     | "createMonthlyPlanCheckout"
     | "changeMonthlyPlanAmount"
@@ -101,11 +119,14 @@ type BillingServiceDependencies = {
     "findById" | "setStripeCustomerId"
   >;
   payments: Pick<PaymentsRepository, "replaceIf">;
+  paymentRequests: Pick<PaymentRequestsRepository, "findById">;
   urls: BillingUrls;
   now: () => Date;
 };
 
 type PlanCheckout = { uid: string; plan: CatalogPlanId };
+
+type PaymentRequestCheckout = { uid: string; paymentRequestId: string };
 
 type RequestPaymentLink = {
   projectRequestId: string;
@@ -134,6 +155,7 @@ export const createBillingService = ({
   subscriptions,
   projectRequests,
   payments,
+  paymentRequests,
   urls,
   now,
 }: BillingServiceDependencies) => {
@@ -189,6 +211,42 @@ export const createBillingService = ({
       customerId,
       // Embedded Checkout has no cancel step; closing the dialog abandons it.
       returnUrl: urls.checkoutSuccess,
+    });
+  };
+
+  // Someone else's request is reported missing, so ids reveal nothing.
+  const findPayableRequest = async ({
+    uid,
+    paymentRequestId,
+  }: PaymentRequestCheckout): Promise<PaymentRequest> => {
+    const request = await paymentRequests.findById(paymentRequestId);
+    if (request?.uid !== uid) {
+      throw new PaymentRequestNotFoundError(paymentRequestId);
+    }
+    if (!isPaymentRequestDue(request.status)) {
+      throw new PaymentRequestClosedError(paymentRequestId, request.status);
+    }
+    return request;
+  };
+
+  // Checkout starts only when the client clicks Pay, so the request itself
+  // never expires. The request is settled by the webhook, never from here.
+  const startPaymentRequestCheckout = async (
+    checkout: PaymentRequestCheckout,
+  ): Promise<EmbeddedCheckout> => {
+    const request = await findPayableRequest(checkout);
+    const customerId = await ensureCustomerId(checkout.uid);
+    return stripe.createPaymentRequestCheckout({
+      customerId,
+      uid: checkout.uid,
+      paymentRequestId: request.id,
+      ...(request.projectRequestId && {
+        projectRequestId: request.projectRequestId,
+      }),
+      failedSessionIds: request.failedCheckoutSessionIds ?? [],
+      description: describePaymentRequest(request.items),
+      items: request.items,
+      returnUrl: urls.paymentRequestReturn(request.id),
     });
   };
 
@@ -356,6 +414,7 @@ export const createBillingService = ({
 
   return {
     startPlanCheckout,
+    startPaymentRequestCheckout,
     createRequestPaymentLink,
     createRequestMonthlyPlanLink,
     createClientMonthlyPlanLink,
@@ -377,11 +436,14 @@ export const getBillingService = (): BillingService => {
     subscriptions: createSubscriptionsRepository(db),
     projectRequests: createProjectRequestsRepository(db),
     payments: createPaymentsRepository(db),
+    paymentRequests: createPaymentRequestsRepository(db),
     urls: {
       checkoutSuccess: absoluteUrl(checkoutReturnHref("success")),
       checkoutCancel: absoluteUrl(checkoutReturnHref("canceled")),
       portalReturn: absoluteUrl(routes.portalBilling),
       guestCheckoutReturn: absoluteUrl(routes.home),
+      paymentRequestReturn: (id) =>
+        absoluteUrl(paymentRequestCheckoutReturnHref(id)),
     },
     now: () => new Date(),
   });

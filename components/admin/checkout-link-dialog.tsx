@@ -5,20 +5,16 @@ import {
   CheckoutLinkForm,
   type CheckoutLinkFormCopy,
 } from "@/components/admin/checkout-link-form";
-import { CopyLinkButton } from "@/components/admin/copy-link-button";
+import { CreatedLink } from "@/components/admin/created-link";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import type { ActionResult } from "@/lib/types/action-result";
 import type { PaymentLinkInput } from "@/lib/validation/billing";
 
@@ -36,26 +32,6 @@ type CheckoutLinkDialogProps = {
   // A server action that creates the Checkout link and returns its URL.
   onCreate: CreateCheckoutLink;
 };
-
-const CreatedLink = ({ url }: { url: string }) => (
-  <div className="flex flex-col gap-4">
-    <div className="flex flex-col gap-2">
-      <Label htmlFor="checkout-link">Checkout link</Label>
-      <Input
-        id="checkout-link"
-        readOnly
-        value={url}
-        onFocus={(event) => event.currentTarget.select()}
-      />
-    </div>
-    <CopyLinkButton url={url} />
-    <DialogFooter>
-      <DialogClose asChild>
-        <Button type="button">Done</Button>
-      </DialogClose>
-    </DialogFooter>
-  </div>
-);
 
 export const CheckoutLinkDialog = ({
   triggerLabel,
@@ -87,7 +63,7 @@ export const CheckoutLinkDialog = ({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         {createdUrl ? (
-          <CreatedLink url={createdUrl} />
+          <CreatedLink label="Checkout link" url={createdUrl} />
         ) : (
           <CheckoutLinkForm
             copy={form}

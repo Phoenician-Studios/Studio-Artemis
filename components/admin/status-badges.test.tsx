@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DemoGrantStateBadge,
   DemoRequestStatusBadge,
+  PaymentRequestStatusBadge,
   PaymentStatusBadge,
   RequestStatusBadge,
 } from "@/components/admin/status-badges";
@@ -16,6 +17,12 @@ describe("status badges", () => {
 
   it("labels a payment status", () => {
     render(<PaymentStatusBadge status="pending" />);
+
+    expect(screen.getByText("Awaiting payment")).toBeInTheDocument();
+  });
+
+  it("labels a payment request status", () => {
+    render(<PaymentRequestStatusBadge status="open" />);
 
     expect(screen.getByText("Awaiting payment")).toBeInTheDocument();
   });

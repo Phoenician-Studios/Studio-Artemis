@@ -5,6 +5,7 @@ import type {
 } from "@/lib/validation/demo-access";
 import type { demoPhoneCallSchema } from "@/lib/validation/demo-phone";
 import type { paymentSchema } from "@/lib/validation/payment";
+import type { paymentRequestSchema } from "@/lib/validation/payment-request";
 import type {
   projectRequestInputSchema,
   projectRequestSchema,
@@ -42,6 +43,11 @@ export type TimelineId = ProjectRequestData["timeline"];
 export type PaymentData = z.infer<typeof paymentSchema>;
 export type Payment = WithId<PaymentData>;
 export type PaymentStatus = PaymentData["status"];
+
+export type PaymentRequestData = z.infer<typeof paymentRequestSchema>;
+export type PaymentRequest = WithId<PaymentRequestData>;
+export type PaymentRequestItem = PaymentRequestData["items"][number];
+export type PaymentRequestStatus = PaymentRequestData["status"];
 
 export type SubscriptionData = z.infer<typeof subscriptionSchema>;
 export type Subscription = WithId<SubscriptionData>;
@@ -101,3 +107,9 @@ export type InvoiceHistory = {
   invoices: Invoice[];
   hasOlderInvoices: boolean;
 };
+
+// One row of the portal's payments list: a request from the studio, or a
+// payment made outside one (a deposit link, a plan charge).
+export type PaymentEntry =
+  | { kind: "request"; request: PaymentRequest }
+  | { kind: "payment"; payment: Payment };

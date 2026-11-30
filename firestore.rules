@@ -29,6 +29,11 @@ service cloud.firestore {
       allow read: if isAdmin() || ownsDocument();
     }
 
+    // Itemised requests the studio sends a client to pay from their portal.
+    match /paymentRequests/{paymentRequestId} {
+      allow read: if isAdmin() || ownsDocument();
+    }
+
     match /subscriptions/{subscriptionId} {
       allow read: if isAdmin() || ownsDocument();
     }

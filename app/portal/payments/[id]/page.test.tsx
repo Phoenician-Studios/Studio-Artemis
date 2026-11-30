@@ -1,0 +1,102 @@
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import PortalPaymentPage from "@/app/portal/payments/[id]/page";
+import { aPayment, aPaymentRequest } from "@/tests/support/portal-fixtures";
+
+const portal = vi.hoisted(() => ({ findPaymentEntry: vi.fn() }));
+const requireUser = vi.hoisted(() => vi.fn());
+const notFound = vi.hoisted(() =>
+  vi.fn(() => {
+    throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+  }),
+);
+
+vi.mock("next/navigation", () => ({ notFound }));
+vi.mock("@/lib/auth/current-user", () => ({ requireUser }));
+vi.mock("@/lib/services/client-portal-service", () => ({
+  getClientPortalService: () => portal,
+}));
+vi.mock("@/lib/services/billing-service", () => ({
+  isBillingTestMode: () => true,
+}));
+vi.mock("@/app/portal/payments/actions", () => ({
+  startPaymentRequestCheckout: vi.fn(),
+}));
+vi.mock("@/lib/stripe/browser", () => ({ getStripeJs: () => null }));
+
+const renderPage = async (id: string, query: Record<string, string> = {}) =>
+  render(
+    await PortalPaymentPage({
+      params: Promise.resolve({ id }),
+      searchParams: Promise.resolve(query),
+    }),
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  requireUser.mockResolvedValue({ uid: "ada", isAdmin: false });
+});
+
+describe("PortalPaymentPage", () => {
+  it("itemises a due request with a Pay button", async () => {
+    portal.findPaymentEntry.mockResolvedValue({
+      kind: "request",
+      request: aPaymentRequest(),
+    });
+
+    await renderPage("pr_1");
+
+    expect(requireUser).toHaveBeenCalledWith("/portal/payments/pr_1");
+    expect(portal.findPaymentEntry).toHaveBeenCalledWith("ada", "pr_1");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Payment request" }),
+    ).toBeVisible();
+    expect(screen.getByText("Homepage design")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Pay $2,000" })).toBeVisible();
+    expect(screen.getByText(/Test mode/)).toBeVisible();
+  });
+
+  it("shows a paid request without a Pay button", async () => {
+    portal.findPaymentEntry.mockResolvedValue({
+      kind: "request",
+      request: aPaymentRequest({ status: "paid", paidAt: new Date() }),
+    });
+
+    await renderPage("pr_1", { checkout: "success" });
+
+    expect(screen.getByText("Paid", { selector: "span" })).toBeVisible();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByText(/processing/)).not.toBeInTheDocument();
+  });
+
+  it("says the payment is processing after Checkout, until the webhook lands", async () => {
+    portal.findPaymentEntry.mockResolvedValue({
+      kind: "request",
+      request: aPaymentRequest(),
+    });
+
+    await renderPage("pr_1", { checkout: "success" });
+
+    expect(screen.getByRole("status")).toHaveTextContent(/processing/);
+  });
+
+  it("shows a payment made outside a request", async () => {
+    portal.findPaymentEntry.mockResolvedValue({
+      kind: "payment",
+      payment: aPayment(),
+    });
+
+    await renderPage("cs_1");
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Payment" }),
+    ).toBeVisible();
+    expect(screen.getByText("Project deposit")).toBeVisible();
+  });
+
+  it("is a 404 for someone else's payment", async () => {
+    portal.findPaymentEntry.mockResolvedValue(undefined);
+
+    await expect(renderPage("pr_theirs")).rejects.toThrow("404");
+  });
+});

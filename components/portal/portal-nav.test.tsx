@@ -38,6 +38,14 @@ describe("PortalNav", () => {
     );
   });
 
+  it("badges Payments with the requests the client still owes", () => {
+    render(<PortalNav counts={{ "/portal/payments": 1 }} />);
+
+    expect(
+      screen.getByRole("link", { name: "Payments (1 due)" }),
+    ).toHaveAttribute("href", "/portal/payments");
+  });
+
   it("keeps a section current on its detail pages", () => {
     navigation.pathname = "/portal/requests/req_1";
     render(<PortalNav />);
@@ -56,7 +64,7 @@ describe("PortalNavLinks", () => {
   it("renders the links with none current while the path is unknown", () => {
     render(<PortalNavLinks />);
 
-    expect(screen.getAllByRole("link")).toHaveLength(4);
+    expect(screen.getAllByRole("link")).toHaveLength(5);
     expect(
       screen.queryByRole("link", { current: "page" }),
     ).not.toBeInTheDocument();

@@ -22,3 +22,12 @@ export class WebhookSignatureError extends Error {
     this.name = "WebhookSignatureError";
   }
 }
+
+// Checkout finished but its webhook hasn't landed yet: starting another one
+// could charge the client twice.
+export class CheckoutAlreadyCompletedError extends Error {
+  constructor(sessionId: string) {
+    super(`Checkout Session ${sessionId} has already completed.`);
+    this.name = "CheckoutAlreadyCompletedError";
+  }
+}

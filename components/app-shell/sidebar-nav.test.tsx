@@ -13,6 +13,21 @@ describe("SidebarNav", () => {
     expect(within(nav).getByText("Portal")).toBeVisible();
   });
 
+  it("shows a count on a link that has something waiting", () => {
+    render(
+      <SidebarNav
+        label="Portal"
+        links={portalNavLinks}
+        counts={{ "/portal/payments": 2, "/portal/requests": 0 }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("link", { name: "Payments (2 due)" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Requests" })).toBeVisible();
+  });
+
   it("keeps an exact link current only on its own page", () => {
     render(
       <SidebarNav

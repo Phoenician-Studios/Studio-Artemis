@@ -35,15 +35,39 @@ const linkClassName = (isCurrent: boolean) =>
       : "text-muted-foreground before:opacity-0 hover:bg-secondary/60 hover:text-foreground",
   );
 
+// Items waiting on the user under a link, like payments due. Zero hides it.
+export type NavCounts = Readonly<Partial<Record<string, number>>>;
+
+// The bare space keeps the link's accessible name "Payments (1 due)".
+const CountBadge = ({ count }: { count: number }) => (
+  <>
+    {" "}
+    <span
+      aria-hidden
+      className="ml-auto inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-2 text-xs font-semibold text-primary-foreground tabular-nums"
+    >
+      {count}
+    </span>
+    <span className="sr-only">({count} due)</span>
+  </>
+);
+
 type SidebarNavProps = {
   /** Names the nav for assistive tech and shows above the links. */
   label: string;
   links: readonly AppNavLink[];
   /** Unknown while prerendering, so no link is marked current. */
   pathname?: string;
+  /** Keyed by link href. */
+  counts?: NavCounts;
 };
 
-export const SidebarNav = ({ label, links, pathname }: SidebarNavProps) => {
+export const SidebarNav = ({
+  label,
+  links,
+  pathname,
+  counts = {},
+}: SidebarNavProps) => {
   const headingId = useId();
   const closeSidebar = useCloseSidebar();
   return (
@@ -59,6 +83,7 @@ export const SidebarNav = ({ label, links, pathname }: SidebarNavProps) => {
           const isCurrent =
             pathname !== undefined && isCurrentLink(pathname, link);
           const Icon = link.icon;
+          const count = counts[link.href] ?? 0;
           return (
             <li
               key={link.href}
@@ -81,6 +106,7 @@ export const SidebarNav = ({ label, links, pathname }: SidebarNavProps) => {
                   )}
                 />
                 {link.label}
+                {count > 0 && <CountBadge count={count} />}
               </Link>
             </li>
           );

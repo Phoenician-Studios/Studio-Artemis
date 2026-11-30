@@ -13,6 +13,8 @@ export const paymentSchema = z.object({
   uid: z.string().min(1).nullable(),
   // Set on payments an admin requested from a project request.
   projectRequestId: z.string().min(1).optional(),
+  // Set on payments made from a payment request in the portal.
+  paymentRequestId: z.string().min(1).optional(),
   // One of these is set: Checkout covers deposits and one-off payments,
   // invoices cover subscription charges.
   checkoutSessionId: z.string().min(1).nullable(),

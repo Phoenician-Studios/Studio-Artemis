@@ -6,6 +6,7 @@ import {
 } from "@/lib/services/admin-client-service";
 import type {
   Payment,
+  PaymentRequest,
   ProjectRequest,
   Subscription,
   User,
@@ -23,6 +24,10 @@ const ada: User = {
 const plan = { id: "sub_1" } as const satisfies Pick<Subscription, "id">;
 const payment = { id: "in_1" } as const satisfies Pick<Payment, "id">;
 const request = { id: "req_1" } as const satisfies Pick<ProjectRequest, "id">;
+const paymentRequest = { id: "pr_1" } as const satisfies Pick<
+  PaymentRequest,
+  "id"
+>;
 
 const setup = () => {
   const users = {
@@ -32,11 +37,15 @@ const setup = () => {
   const subscriptions = { listByUid: vi.fn().mockResolvedValue([plan]) };
   const payments = { listByUid: vi.fn().mockResolvedValue([payment]) };
   const projectRequests = { listByUid: vi.fn().mockResolvedValue([request]) };
+  const paymentRequests = {
+    listByUid: vi.fn().mockResolvedValue([paymentRequest]),
+  };
   const service = createAdminClientService({
     users,
     subscriptions,
     payments,
     projectRequests,
+    paymentRequests,
   });
   return { service, users, subscriptions, payments, projectRequests };
 };
@@ -59,6 +68,7 @@ describe("getClientDetail", () => {
       client: ada,
       plans: [plan],
       payments: [payment],
+      paymentRequests: [paymentRequest],
       requests: [request],
     });
     expect(context.subscriptions.listByUid).toHaveBeenCalledWith("ada-uid");

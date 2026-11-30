@@ -19,3 +19,6 @@ export const clientIdSchema = documentIdSchema;
 
 // Subscriptions are keyed by their Stripe id.
 export const subscriptionIdSchema = documentIdSchema;
+
+// Payment requests are keyed by Firestore's generated ids.
+export const paymentRequestIdSchema = documentIdSchema;

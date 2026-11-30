@@ -1,5 +1,9 @@
 import type { ProjectOption } from "@/lib/content/project-request-options";
-import type { PaymentStatus, ProjectRequestStatus } from "@/lib/types/models";
+import type {
+  PaymentRequestStatus,
+  PaymentStatus,
+  ProjectRequestStatus,
+} from "@/lib/types/models";
 import { projectRequestStatuses } from "@/lib/validation/project-request";
 
 const requestStatusLabels: Record<ProjectRequestStatus, string> = {
@@ -26,3 +30,13 @@ const paymentStatusLabels: Record<PaymentStatus, string> = {
 
 export const paymentStatusLabel = (status: PaymentStatus) =>
   paymentStatusLabels[status];
+
+const paymentRequestStatusLabels: Record<PaymentRequestStatus, string> = {
+  open: "Awaiting payment",
+  processing: "Processing",
+  paid: "Paid",
+  canceled: "Canceled",
+};
+
+export const paymentRequestStatusLabel = (status: PaymentRequestStatus) =>
+  paymentRequestStatusLabels[status];

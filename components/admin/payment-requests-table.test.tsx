@@ -1,0 +1,56 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { PaymentRequestsTable } from "@/components/admin/payment-requests-table";
+import type { ActionResult } from "@/lib/types/action-result";
+import { aPaymentRequest } from "@/tests/support/portal-fixtures";
+
+describe("PaymentRequestsTable", () => {
+  it("itemises each request and cancels only open ones", async () => {
+    const cancel = vi.fn(async (): Promise<ActionResult> => ({
+      status: "success",
+    }));
+    const cancelFor = vi.fn(() => cancel);
+    render(
+      <PaymentRequestsTable
+        requests={[
+          aPaymentRequest({ id: "pr_open" }),
+          aPaymentRequest({
+            id: "pr_paid",
+            status: "paid",
+            items: [{ description: "Hosting", amount: 12000 }],
+            amount: 12000,
+          }),
+        ]}
+        cancelFor={cancelFor}
+        emptyMessage="None yet."
+      />,
+    );
+
+    const [, open, paid] = screen.getAllByRole("row");
+    expect(within(open!).getByText("Booking integration ·")).toBeVisible();
+    expect(within(open!).getByText("Awaiting payment")).toBeVisible();
+    expect(within(paid!).getByText("Paid")).toBeVisible();
+    expect(within(paid!).queryByRole("button")).not.toBeInTheDocument();
+
+    await userEvent.click(
+      within(open!).getByRole("button", {
+        name: "Cancel the request for Homepage design and 1 more service",
+      }),
+    );
+    expect(cancelFor).toHaveBeenCalledWith("pr_open");
+    expect(cancel).toHaveBeenCalled();
+  });
+
+  it("explains an empty list", () => {
+    render(
+      <PaymentRequestsTable
+        requests={[]}
+        cancelFor={vi.fn()}
+        emptyMessage="None yet."
+      />,
+    );
+
+    expect(screen.getByText("None yet.")).toBeVisible();
+  });
+});
