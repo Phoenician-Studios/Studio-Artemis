@@ -13,6 +13,10 @@ import {
   type ProjectRequestsRepository,
 } from "@/lib/repositories/project-requests-repository";
 import {
+  createSubscriptionRequestsRepository,
+  type SubscriptionRequestsRepository,
+} from "@/lib/repositories/subscription-requests-repository";
+import {
   createSubscriptionsRepository,
   type SubscriptionsRepository,
 } from "@/lib/repositories/subscriptions-repository";
@@ -22,10 +26,12 @@ import type {
   PaymentRequest,
   ProjectRequest,
   Subscription,
+  SubscriptionRequest,
 } from "@/lib/types/models";
 import { isDocumentId } from "@/lib/validation/document-id";
 import { isPaymentRequestDue } from "@/lib/validation/payment-request";
 import { isSubscriptionEnded } from "@/lib/validation/subscription";
+import { isSubscriptionRequestDue } from "@/lib/validation/subscription-request";
 
 type ClientPortalServiceDependencies = {
   projectRequests: Pick<ProjectRequestsRepository, "listByUid" | "findById">;
@@ -35,6 +41,10 @@ type ClientPortalServiceDependencies = {
     PaymentRequestsRepository,
     "listByUid" | "findById" | "countDueByUid"
   >;
+  subscriptionRequests: Pick<
+    SubscriptionRequestsRepository,
+    "listByUid" | "countDueByUid"
+  >;
 };
 
 export type PortalOverview = {
@@ -42,6 +52,7 @@ export type PortalOverview = {
   recentPayments: Payment[];
   activePlans: Subscription[];
   duePaymentRequests: PaymentRequest[];
+  dueSubscriptionRequests: SubscriptionRequest[];
 };
 
 const entryDate = (entry: PaymentEntry) =>
@@ -60,6 +71,7 @@ export const createClientPortalService = ({
   payments,
   subscriptions,
   paymentRequests,
+  subscriptionRequests,
 }: ClientPortalServiceDependencies) => {
   const listRequests = (uid: string) => projectRequests.listByUid(uid);
 
@@ -89,6 +101,17 @@ export const createClientPortalService = ({
 
   const countDuePaymentRequests = (uid: string) =>
     paymentRequests.countDueByUid(uid);
+
+  // Plans the studio set up that the client hasn't started yet.
+  const listDueSubscriptionRequests = async (
+    uid: string,
+  ): Promise<SubscriptionRequest[]> =>
+    (await subscriptionRequests.listByUid(uid)).filter(({ status }) =>
+      isSubscriptionRequestDue(status),
+    );
+
+  const countDueSubscriptionRequests = (uid: string) =>
+    subscriptionRequests.countDueByUid(uid);
 
   // A payment made from a request is shown by its request, not twice.
   const listPaymentEntries = async (uid: string): Promise<PaymentEntry[]> => {
@@ -121,18 +144,25 @@ export const createClientPortalService = ({
   };
 
   const getOverview = async (uid: string): Promise<PortalOverview> => {
-    const [requests, clientPayments, activePlans, duePaymentRequests] =
-      await Promise.all([
-        listRequests(uid),
-        listPayments(uid),
-        listActivePlans(uid),
-        listDuePaymentRequests(uid),
-      ]);
+    const [
+      requests,
+      clientPayments,
+      activePlans,
+      duePaymentRequests,
+      dueSubscriptionRequests,
+    ] = await Promise.all([
+      listRequests(uid),
+      listPayments(uid),
+      listActivePlans(uid),
+      listDuePaymentRequests(uid),
+      listDueSubscriptionRequests(uid),
+    ]);
     return {
       recentRequests: requests.slice(0, overviewRequestCount),
       recentPayments: clientPayments.slice(0, overviewPaymentCount),
       activePlans,
       duePaymentRequests,
+      dueSubscriptionRequests,
     };
   };
 
@@ -143,6 +173,8 @@ export const createClientPortalService = ({
     listActivePlans,
     listDuePaymentRequests,
     countDuePaymentRequests,
+    listDueSubscriptionRequests,
+    countDueSubscriptionRequests,
     listPaymentEntries,
     findPaymentEntry,
     getOverview,
@@ -158,5 +190,6 @@ export const getClientPortalService = (): ClientPortalService => {
     payments: createPaymentsRepository(db),
     subscriptions: createSubscriptionsRepository(db),
     paymentRequests: createPaymentRequestsRepository(db),
+    subscriptionRequests: createSubscriptionRequestsRepository(db),
   });
 };

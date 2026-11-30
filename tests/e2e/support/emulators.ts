@@ -366,3 +366,31 @@ export const findReceptionistCallsForGrant = async (
     .get();
   return snapshot.docs.map((document) => document.data() as GrantCall);
 };
+
+type SeededSubscriptionRequest = {
+  uid: string;
+  status?: "open" | "paid";
+};
+
+// A monthly plan as the admin's dialog stores it, or as the webhook leaves it
+// once the subscription runs. Returns its id.
+export const seedSubscriptionRequest = async ({
+  uid,
+  status = "open",
+}: SeededSubscriptionRequest): Promise<string> => {
+  const createdAt = new Date();
+  const document = db().collection("subscriptionRequests").doc();
+  await document.set({
+    uid,
+    planName: "Website care",
+    monthlyAmount: 4900,
+    currency: "usd",
+    status,
+    createdAt,
+    ...(status === "paid" && {
+      subscriptionId: `sub_e2e_${document.id}`,
+      paidAt: createdAt,
+    }),
+  });
+  return document.id;
+};

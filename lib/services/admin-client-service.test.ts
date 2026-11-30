@@ -9,6 +9,7 @@ import type {
   PaymentRequest,
   ProjectRequest,
   Subscription,
+  SubscriptionRequest,
   User,
 } from "@/lib/types/models";
 
@@ -29,6 +30,11 @@ const paymentRequest = { id: "pr_1" } as const satisfies Pick<
   "id"
 >;
 
+const subscriptionRequest = { id: "sr_1" } as const satisfies Pick<
+  SubscriptionRequest,
+  "id"
+>;
+
 const setup = () => {
   const users = {
     listAll: vi.fn().mockResolvedValue([ada]),
@@ -40,12 +46,16 @@ const setup = () => {
   const paymentRequests = {
     listByUid: vi.fn().mockResolvedValue([paymentRequest]),
   };
+  const subscriptionRequests = {
+    listByUid: vi.fn().mockResolvedValue([subscriptionRequest]),
+  };
   const service = createAdminClientService({
     users,
     subscriptions,
     payments,
     projectRequests,
     paymentRequests,
+    subscriptionRequests,
   });
   return { service, users, subscriptions, payments, projectRequests };
 };
@@ -69,6 +79,7 @@ describe("getClientDetail", () => {
       plans: [plan],
       payments: [payment],
       paymentRequests: [paymentRequest],
+      subscriptionRequests: [subscriptionRequest],
       requests: [request],
     });
     expect(context.subscriptions.listByUid).toHaveBeenCalledWith("ada-uid");

@@ -10,6 +10,7 @@ import {
   paymentRequestStatusLabel,
   paymentStatusLabel,
   requestStatusLabel,
+  subscriptionRequestStatusLabel,
 } from "@/lib/content/request-statuses";
 import type {
   DemoAccessRequestStatus,
@@ -17,6 +18,7 @@ import type {
   PaymentStatus,
   ProjectRequestStatus,
   ReceptionistCallStatus,
+  SubscriptionRequestStatus,
   SubscriptionStatus,
 } from "@/lib/types/models";
 
@@ -69,6 +71,17 @@ export const PaymentRequestStatusBadge = ({
 }) => (
   <Badge variant={paymentRequestStatusVariants[status]}>
     {paymentRequestStatusLabel(status)}
+  </Badge>
+);
+
+// Same lifecycle as a payment request, so the same colors.
+export const SubscriptionRequestStatusBadge = ({
+  status,
+}: {
+  status: SubscriptionRequestStatus;
+}) => (
+  <Badge variant={paymentRequestStatusVariants[status]}>
+    {subscriptionRequestStatusLabel(status)}
   </Badge>
 );
 
