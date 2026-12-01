@@ -109,11 +109,24 @@
   --subtle-foreground: var(--ink-dim);
   --accent: var(--paper-raised);
   --accent-foreground: var(--night-ink);
-  --destructive: #b3261e;
+  --destructive: #931e17;
   --border: var(--paper-border-subtle);
   --input: var(--paper-border-strong);
+  --control-border: color-mix(
+    in srgb,
+    var(--ink-dim) 65%,
+    var(--paper-border-strong)
+  );
   --ring: var(--deep-mint);
   --elevation: rgb(11 15 26 / 14%);
+}
+
+/* While the theme switches (components/theme/theme-store.ts), colors change
+   at once; only the toggle's thumb still slides. */
+[data-theme-switching] *:not([data-theme-thumb]),
+[data-theme-switching] *::before,
+[data-theme-switching] *::after {
+  transition: none !important;
 }
 
 @theme inline {
@@ -288,6 +301,18 @@
   @media (width >= 80rem) {
     --orbit-shift: calc(50vw - 334px);
   }
+}
+
+/* A process story rail label: subtle until the story reaches its step, then
+   primary. The story tweens --rail-reached from 0 to 1, so the colors stay
+   theme tokens (components/marketing/process-story-timeline.ts). */
+@utility story-rail-label {
+  --rail-reached: 0;
+  color: color-mix(
+    in srgb,
+    var(--primary) calc(var(--rail-reached) * 100%),
+    var(--subtle-foreground)
+  );
 }
 
 /* Fades the orbit's left side so chips pass behind the headline. */

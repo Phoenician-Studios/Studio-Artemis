@@ -60,19 +60,24 @@ export const expectNoBlockingA11yViolations = async (
 
 // Switches the theme in place, so open dialogs and wizard steps keep their
 // state. The storage event is how another tab's choice arrives, so mounted
-// toggles follow along; pages without a toggle just get the attribute.
+// toggles follow along. Pages without a toggle get the attribute directly,
+// with transitions held off the way the toggle holds them.
 const showTheme = (page: Page, theme: Theme) =>
   page.evaluate(
     ({ key, theme }) => {
+      const root = document.documentElement;
       window.dispatchEvent(
         new StorageEvent("storage", { key, newValue: theme }),
       );
-      document.documentElement.dataset.theme = theme;
-      document.documentElement.style.colorScheme = theme;
-      // Let the color transitions the switch starts register, so
-      // waitForTransitions sees them.
+      root.dataset.themeSwitching = "";
+      root.dataset.theme = theme;
+      root.style.colorScheme = theme;
+      void getComputedStyle(root).color;
       return new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        requestAnimationFrame(() => {
+          delete root.dataset.themeSwitching;
+          requestAnimationFrame(resolve);
+        }),
       );
     },
     { key: themeStorageKey, theme },

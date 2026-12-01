@@ -118,7 +118,7 @@ const StepRail = () => (
         <li
           key={step.id}
           data-story-rail-label=""
-          className="pl-8 text-sm font-semibold tracking-[0.08em] text-subtle-foreground uppercase"
+          className="pl-8 text-sm font-semibold tracking-[0.08em] story-rail-label uppercase"
         >
           {step.label}
         </li>

@@ -28,6 +28,20 @@ describe("setTheme", () => {
     expect(localStorage.getItem(themeStorageKey)).toBe("light");
   });
 
+  it("switches every color at once, then lets transitions run again", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((frame) => {
+      frames.push(frame);
+      return frames.length;
+    });
+
+    setTheme("light");
+    expect(html).toHaveAttribute("data-theme-switching");
+
+    for (const frame of frames) frame(0);
+    expect(html).not.toHaveAttribute("data-theme-switching");
+  });
+
   it("still sets the cookie when localStorage is blocked", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("SecurityError");

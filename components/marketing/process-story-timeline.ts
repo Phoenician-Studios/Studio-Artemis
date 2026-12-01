@@ -102,7 +102,9 @@ const moveRailArrowTo = (
       },
       at,
     )
-    .to(label, { color: "var(--primary)", duration: SWAP_DURATION }, at);
+    // A number, not a color: GSAP would bake the current theme's color into
+    // the label, and it would keep it after a theme switch.
+    .to(label, { "--rail-reached": 1, duration: SWAP_DURATION }, at);
 };
 
 /**

@@ -78,6 +78,7 @@ export const ThemeToggle = ({
     >
       <span
         aria-hidden="true"
+        data-theme-thumb=""
         className="absolute inset-y-1 left-1 -z-10 w-[calc(50%-0.25rem)] translate-x-full rounded-full bg-secondary ring-1 ring-input transition-transform duration-200 ease-settle motion-reduce:transition-none light:translate-x-0"
       />
       {themes.map((value) => {

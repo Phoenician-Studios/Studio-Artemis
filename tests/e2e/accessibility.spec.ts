@@ -72,6 +72,25 @@ test("the wizard's later steps have no serious accessibility violations", async 
     page.getByRole("heading", { name: "Tell us about you" }),
   ).toBeVisible();
   await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
+
+  await page.getByRole("link", { name: "Back to site" }).click();
+  await expect(
+    page.getByRole("alertdialog", { name: "Leave before sending?" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
+});
+
+test("a shown password has no serious accessibility violations", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/sign-in");
+  await page.getByLabel("Password", { exact: true }).fill("not-a-real-one");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute(
+    "type",
+    "text",
+  );
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });
 
 test("the client portal has no serious accessibility violations", async ({
@@ -210,6 +229,17 @@ test("the demo access admin page has no serious accessibility violations", async
     .getByRole("button", { name: "Create link" })
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await page
+    .getByRole("article", { name })
+    .getByRole("button", { name: "Decline" })
+    .click();
+  await expect(
+    page.getByRole("alertdialog", { name: "Decline this request?" }),
+  ).toBeVisible();
   await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });
 
