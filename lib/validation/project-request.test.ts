@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   budgetTimelineStepSchema,
   contactStepSchema,
+  intakeDraftSchema,
   projectRequestInputSchema,
   projectRequestSchema,
   projectRequestSubmissionSchema,
@@ -157,5 +158,45 @@ describe("projectRequestSubmissionSchema", () => {
     });
 
     expect(result.honeypot).toBe("555-0100");
+  });
+});
+
+describe("intakeDraftSchema", () => {
+  const draft = {
+    stepIndex: 1,
+    values: {
+      services: ["website"],
+      budget: "5k-10k",
+      name: "Grace",
+      email: "not an email yet",
+      company: "",
+      website: "",
+      problem: "",
+    },
+  };
+
+  it("keeps half-finished answers as typed", () => {
+    expect(intakeDraftSchema.parse(draft)).toEqual(draft);
+  });
+
+  it("drops a honeypot value so a restored draft never carries one", () => {
+    const parsed = intakeDraftSchema.parse({
+      ...draft,
+      values: { ...draft.values, honeypot: "555-0100" },
+    });
+
+    expect(parsed.values).not.toHaveProperty("honeypot");
+  });
+
+  it("rejects unknown option ids and negative steps", () => {
+    expect(
+      intakeDraftSchema.safeParse({
+        ...draft,
+        values: { ...draft.values, services: ["rocket"] },
+      }).success,
+    ).toBe(false);
+    expect(
+      intakeDraftSchema.safeParse({ ...draft, stepIndex: -1 }).success,
+    ).toBe(false);
   });
 });

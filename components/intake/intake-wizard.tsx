@@ -13,6 +13,7 @@ import {
   type IntakeWizard as IntakeWizardState,
 } from "@/components/intake/use-intake-wizard";
 import { WizardNav } from "@/components/intake/wizard-nav";
+import { useLeaveGuard } from "@/components/layout/leave-guard";
 import type { ActionResult } from "@/lib/types/action-result";
 
 type IntakeWizardProps = {
@@ -102,6 +103,7 @@ const CurrentStep = ({ wizard, headingRef }: CurrentStepProps) => {
 
 export const IntakeWizard = ({ submit, bookingUrl }: IntakeWizardProps) => {
   const wizard = useIntakeWizard({ submit });
+  useLeaveGuard(wizard.isDirty);
   const headingRef = useFocusOnChange(
     wizard.isSubmitted ? "submitted" : wizard.step,
   );
