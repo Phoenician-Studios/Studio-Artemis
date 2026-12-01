@@ -35,10 +35,14 @@ describe("setTheme", () => {
       return frames.length;
     });
 
+    const runNextFrame = () => frames.shift()?.(0);
+
     setTheme("light");
     expect(html).toHaveAttribute("data-theme-switching");
 
-    for (const frame of frames) frame(0);
+    runNextFrame();
+    expect(html).toHaveAttribute("data-theme-switching");
+    runNextFrame();
     expect(html).not.toHaveAttribute("data-theme-switching");
   });
 

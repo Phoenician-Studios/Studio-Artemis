@@ -20,7 +20,8 @@ test("starts dark and remembers a switch to light across reloads", async ({
     expect.objectContaining({ name: themeStorageKey, value: "light" }),
   );
 
-  // The inline script applies it while the HTML parses, before React loads.
+  // The inline script applies it as soon as the document exists, before the
+  // page has finished parsing.
   await page.reload({ waitUntil: "commit" });
   await page.waitForSelector("body", { state: "attached" });
   expect(

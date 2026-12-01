@@ -20,13 +20,16 @@ const currentTheme = (): Theme =>
 
 // Without this, every element with a color transition fades on its own clock
 // and the page swaps theme in patches. globals.css turns transitions off while
-// the attribute is on; reading a style commits the new colors before it goes.
+// the attribute is on. Reading layout restyles the whole page at once, and the
+// attribute stays for two frames so nothing restyles after it is gone.
 const switchWithoutTransitions = (change: () => void) => {
   const root = document.documentElement;
   root.dataset.themeSwitching = "";
   change();
-  void window.getComputedStyle(root).color;
-  window.requestAnimationFrame(() => delete root.dataset.themeSwitching);
+  void document.body.offsetHeight;
+  window.requestAnimationFrame(() =>
+    window.requestAnimationFrame(() => delete root.dataset.themeSwitching),
+  );
 };
 
 const applyTheme = (theme: Theme) => {

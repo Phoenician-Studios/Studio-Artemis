@@ -72,12 +72,14 @@ const showTheme = (page: Page, theme: Theme) =>
       root.dataset.themeSwitching = "";
       root.dataset.theme = theme;
       root.style.colorScheme = theme;
-      void getComputedStyle(root).color;
+      void document.body.offsetHeight;
       return new Promise((resolve) =>
-        requestAnimationFrame(() => {
-          delete root.dataset.themeSwitching;
-          requestAnimationFrame(resolve);
-        }),
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            delete root.dataset.themeSwitching;
+            requestAnimationFrame(resolve);
+          }),
+        ),
       );
     },
     { key: themeStorageKey, theme },
