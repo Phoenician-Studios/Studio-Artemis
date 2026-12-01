@@ -7,6 +7,7 @@ import {
   useMobileSidebar,
 } from "@/components/app-shell/use-app-sidebar";
 import { Container } from "@/components/layout/container";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -66,7 +67,7 @@ export const AppShell = ({ brand, nav, account, children }: AppShellProps) => {
           id={sidebarId}
           data-state={state}
           className={cn(
-            "group/sidebar fixed top-16 bottom-0 left-0 z-40 flex w-72 max-w-[calc(100vw-3rem)] flex-col border-r border-border bg-card shadow-2xl shadow-black/40 transition-[translate,visibility] duration-300 motion-reduce:transition-none max-lg:data-[state=closed]:invisible max-lg:data-[state=closed]:-translate-x-full lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:bg-card/40 lg:shadow-none",
+            "group/sidebar fixed top-16 bottom-0 left-0 z-40 flex w-72 max-w-[calc(100vw-3rem)] flex-col border-r border-border bg-card shadow-2xl shadow-elevation transition-[translate,visibility] duration-300 motion-reduce:transition-none max-lg:data-[state=closed]:invisible max-lg:data-[state=closed]:-translate-x-full lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:bg-card/40 lg:shadow-none",
             drawerEase,
           )}
         >
@@ -75,6 +76,7 @@ export const AppShell = ({ brand, nav, account, children }: AppShellProps) => {
           </div>
           <div className="flex-1 overflow-y-auto px-3 py-6 lg:pt-4">{nav}</div>
           <div className="border-t border-border p-4 transition-[opacity,translate] delay-200 duration-300 ease-out motion-reduce:transition-none max-lg:group-data-[state=closed]/sidebar:translate-y-2 max-lg:group-data-[state=closed]/sidebar:opacity-0 max-lg:group-data-[state=closed]/sidebar:delay-0">
+            <ThemeToggle className="mb-4 w-full" />
             {account}
           </div>
         </div>

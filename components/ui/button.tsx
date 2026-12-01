@@ -17,8 +17,10 @@ const buttonVariants = cva(
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost: "text-foreground hover:bg-secondary aria-expanded:bg-secondary",
+        // A light tint keeps the red text at 4.5:1 even on the tinted
+        // alert-dialog footer, in both themes.
         destructive:
-          "bg-destructive/20 text-destructive hover:bg-destructive/30 focus-visible:ring-destructive/40",
+          "bg-destructive/10 text-destructive hover:bg-destructive/15 focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:text-primary-hover hover:underline",
       },
       size: {

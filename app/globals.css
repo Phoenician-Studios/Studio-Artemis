@@ -3,10 +3,18 @@
 @import "shadcn/tailwind.css";
 
 /*
- * Studio Artemis is dark-only. Brand tokens live in :root and are mapped to
+ * `dark:` and `light:` follow the theme on <html data-theme> (set before paint
+ * by lib/theme/theme-script.ts), not the system setting.
+ */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
+/*
+ * Studio Artemis is dark-first. Brand tokens live in :root and are mapped to
  * shadcn/ui's semantic names, so primitives pick up the brand automatically.
- * Use the semantic utilities (bg-card, text-muted-foreground, border-input),
- * never raw hex values, in components.
+ * Light mode only re-points the semantic names (below), so components use the
+ * same utilities (bg-card, text-muted-foreground, border-input) in both themes
+ * and need no `dark:` variants. Never use raw hex values in components.
  */
 :root {
   color-scheme: dark;
@@ -51,6 +59,7 @@
     var(--border-strong)
   );
   --ring: var(--arrow-mint);
+  --elevation: rgb(0 0 0 / 40%);
   --radius: 1rem;
 
   /* The sticky site header's height. The pinned hero sits under it and
@@ -59,6 +68,65 @@
   @media (width >= 40rem) {
     --site-header-height: 6rem;
   }
+}
+
+/*
+ * Light mode, derived from the brand: Moon Silver paper, Night Ink text, and
+ * Arrow Mint deepened until it passes WCAG AA as text on paper (5.5:1; paper
+ * text on it 6:1). Every text token is >= 4.5:1 on paper, card and raised
+ * surfaces, and the input border >= 3:1. Not tied to :root,
+ * so a surface that is always light (Stripe's checkout) can opt in with
+ * data-theme="light".
+ */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --paper: #f3f1ec;
+  --paper-card: #fbfaf7;
+  --paper-raised: #e6e3dc;
+  --paper-border-subtle: #d9d5cc;
+  --paper-border-strong: #8a8578;
+  --ink-muted: #454c5c;
+  --ink-prose: #2c3242;
+  --ink-dim: #5b6273;
+  --deep-mint: #0a6e53;
+  --deep-mint-hover: #064d3a;
+
+  --background: var(--paper);
+  --foreground: var(--night-ink);
+  --card: var(--paper-card);
+  --card-foreground: var(--night-ink);
+  --popover: var(--paper-card);
+  --popover-foreground: var(--night-ink);
+  --primary: var(--deep-mint);
+  --primary-hover: var(--deep-mint-hover);
+  --primary-foreground: var(--paper-card);
+  --secondary: var(--paper-raised);
+  --secondary-foreground: var(--night-ink);
+  --muted: var(--paper-raised);
+  --muted-foreground: var(--ink-muted);
+  --prose-foreground: var(--ink-prose);
+  --subtle-foreground: var(--ink-dim);
+  --accent: var(--paper-raised);
+  --accent-foreground: var(--night-ink);
+  --destructive: #931e17;
+  --border: var(--paper-border-subtle);
+  --input: var(--paper-border-strong);
+  --control-border: color-mix(
+    in srgb,
+    var(--ink-dim) 65%,
+    var(--paper-border-strong)
+  );
+  --ring: var(--deep-mint);
+  --elevation: rgb(11 15 26 / 14%);
+}
+
+/* While the theme switches (components/theme/theme-store.ts), colors change
+   at once; only the toggle's thumb still slides. */
+[data-theme-switching] *:not([data-theme-thumb]),
+[data-theme-switching] *::before,
+[data-theme-switching] *::after {
+  transition: none !important;
 }
 
 @theme inline {
@@ -84,6 +152,7 @@
   --color-input: var(--input);
   --color-control-border: var(--control-border);
   --color-ring: var(--ring);
+  --color-elevation: var(--elevation);
 
   --font-sans: var(--font-inter);
   --font-heading: var(--font-space-grotesk);
@@ -244,6 +313,18 @@
   width: calc(var(--orbit-size) + 160px);
   padding: 24px 80px;
   translate: calc(var(--orbit-shift) - 50%) -50%;
+}
+
+/* A process story rail label: subtle until the story reaches its step, then
+   primary. The story tweens --rail-reached from 0 to 1, so the colors stay
+   theme tokens (components/marketing/process-story-timeline.ts). */
+@utility story-rail-label {
+  --rail-reached: 0;
+  color: color-mix(
+    in srgb,
+    var(--primary) calc(var(--rail-reached) * 100%),
+    var(--subtle-foreground)
+  );
 }
 
 /* Fades the orbit's left side so chips pass behind the headline. */

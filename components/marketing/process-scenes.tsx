@@ -190,7 +190,7 @@ const AnswerScene = () => (
     </div>
     <div
       data-story-booked=""
-      className="absolute right-4 bottom-0 left-12 flex items-center gap-2.5 rounded-2xl border border-primary bg-card px-4 py-3 shadow-lg shadow-black/40"
+      className="absolute right-4 bottom-0 left-12 flex items-center gap-2.5 rounded-2xl border border-primary bg-card px-4 py-3 shadow-lg shadow-elevation"
     >
       <CheckCircleIcon
         aria-hidden="true"
