@@ -100,7 +100,7 @@ export const IntakeWizard = ({ submit, bookingUrl }: IntakeWizardProps) => {
 
   return (
     <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-8">
-      <StepProgress current={wizard.stepNumber} total={wizard.totalSteps} />
+      <StepProgress current={wizard.stepNumber} />
       <CurrentStep wizard={wizard} headingRef={headingRef} />
       <HoneypotField
         value={wizard.values.honeypot}
