@@ -60,3 +60,41 @@ test("a submitted request is stored in Firestore", async ({ page }) => {
       }),
     ]);
 });
+
+test("a reload picks up where the visitor left off", async ({ page }) => {
+  await pickServicesBudgetAndTiming(page);
+  await page.getByLabel("Name").fill("Grace Hopper");
+  const leaveWarnings: string[] = [];
+  page.on("dialog", async (dialog) => {
+    leaveWarnings.push(dialog.type());
+    await dialog.accept();
+  });
+
+  await page.reload();
+
+  expect(leaveWarnings).toEqual(["beforeunload"]);
+  await expect(page.getByText("Step 3 of 3")).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveValue("Grace Hopper");
+  await expect(
+    page.getByText("Web application · $10k–25k · 1–3 months"),
+  ).toBeVisible();
+});
+
+test("leaving with unsent answers asks first", async ({ page }) => {
+  await page.goto("/start-project");
+  await page.getByRole("button", { name: /Web application/ }).click();
+
+  await page.getByRole("link", { name: "Back to site" }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Leave before sending?",
+  });
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Keep editing" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/start-project$/);
+
+  await page.getByRole("link", { name: "Back to site" }).click();
+  await dialog.getByRole("button", { name: "Leave" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
