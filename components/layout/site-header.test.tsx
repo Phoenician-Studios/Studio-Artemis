@@ -40,6 +40,29 @@ describe("SiteHeader", () => {
     }
   });
 
+  it("offers the theme toggle in the header bar", () => {
+    render(<SiteHeader />);
+
+    const toggle = screen.getByRole("radiogroup", { name: "Theme" });
+    expect(within(toggle).getByRole("radio", { name: "Light" })).toBeVisible();
+    expect(within(toggle).getByRole("radio", { name: "Dark" })).toBeVisible();
+    expect(
+      screen.getByRole("navigation", { name: "Main" }),
+    ).not.toContainElement(toggle);
+  });
+
+  it("also offers the theme toggle in the mobile menu, for the narrowest phones", async () => {
+    const user = userEvent.setup();
+    render(<SiteHeader />);
+
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const menu = screen.getByRole("dialog", { name: "Menu" });
+
+    expect(
+      within(menu).getByRole("radiogroup", { name: "Theme" }),
+    ).toBeInTheDocument();
+  });
+
   it("opens and closes the mobile menu", async () => {
     const user = userEvent.setup();
     render(<SiteHeader />);

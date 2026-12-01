@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectNoBlockingA11yViolations } from "./support/accessibility";
+import { expectNoBlockingA11yViolationsInBothThemes } from "./support/accessibility";
 import {
   newAccount,
   signIn,
@@ -43,13 +43,13 @@ const publicPages = [
 ];
 
 for (const { path, heading } of publicPages) {
-  test(`${path} has no serious accessibility violations`, async ({
+  test(`${path} has no serious accessibility violations in either theme`, async ({
     page,
   }, testInfo) => {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
 
-    await expectNoBlockingA11yViolations(page, testInfo);
+    await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
   });
 }
 
@@ -62,7 +62,7 @@ test("the wizard's later steps have no serious accessibility violations", async 
   await expect(
     page.getByRole("heading", { name: "Budget and timing" }),
   ).toBeVisible();
-  await expectNoBlockingA11yViolations(page, testInfo);
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 
   await page.getByRole("button", { name: "$10k–25k" }).click();
   await page.getByRole("button", { name: "1–3 months" }).click();
@@ -70,7 +70,7 @@ test("the wizard's later steps have no serious accessibility violations", async 
   await expect(
     page.getByRole("heading", { name: "Tell us about you" }),
   ).toBeVisible();
-  await expectNoBlockingA11yViolations(page, testInfo);
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });
 
 test("the client portal has no serious accessibility violations", async ({
@@ -95,7 +95,7 @@ test("the client portal has no serious accessibility violations", async ({
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expectNoBlockingA11yViolations(page, testInfo);
+    await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
   }
 });
 
@@ -116,19 +116,19 @@ test("the admin view has no serious accessibility violations", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Project requests" }),
   ).toBeVisible();
-  await expectNoBlockingA11yViolations(page, testInfo);
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 
   await page.goto(`/admin/requests/${requestId}`);
   await expect(
     page.getByRole("heading", { level: 1, name: "Grace Hopper" }),
   ).toBeVisible();
-  await expectNoBlockingA11yViolations(page, testInfo);
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 
   await page.getByRole("button", { name: "Request payment" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Use SOW phases" }).click();
   await expect(page.getByRole("group", { name: "Line 4" })).toBeVisible();
-  await expectNoBlockingA11yViolations(page, testInfo);
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });
 
 test("the admin client pages have no serious accessibility violations", async ({
@@ -143,26 +143,26 @@ test("the admin client pages have no serious accessibility violations", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Clients" }),
   ).toBeVisible();
-  await expectNoBlockingA11yViolations(page, testInfo);
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 
   await page.goto(`/admin/clients/${client.uid}`);
   await expect(
     page.getByRole("heading", { level: 1, name: "Linus" }),
   ).toBeVisible();
-  await expectNoBlockingA11yViolations(page, testInfo);
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 
   await page.getByRole("button", { name: "Request payment" }).click();
   await expect(
     page.getByRole("dialog", { name: "Request a payment" }),
   ).toBeVisible();
-  await expectNoBlockingA11yViolations(page, testInfo);
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Set up monthly plan" }).click();
   await expect(
     page.getByRole("dialog", { name: "Set up a monthly plan" }),
   ).toBeVisible();
-  await expectNoBlockingA11yViolations(page, testInfo);
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });
 
 test("the admin call pages have no serious accessibility violations", async ({
@@ -179,13 +179,13 @@ test("the admin call pages have no serious accessibility violations", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Receptionist calls" }),
   ).toBeVisible();
-  await expectNoBlockingA11yViolations(page, testInfo);
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 
   await page.goto(`/admin/calls/${callId}`);
   await expect(
     page.getByRole("heading", { level: 1, name: callerName }),
   ).toBeVisible();
-  await expectNoBlockingA11yViolations(page, testInfo);
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });
 
 test("the demo access admin page has no serious accessibility violations", async ({
@@ -202,14 +202,14 @@ test("the demo access admin page has no serious accessibility violations", async
   await expect(page).toHaveURL("/admin/demo-access");
 
   await expect(page.getByRole("article", { name })).toBeVisible();
-  await expectNoBlockingA11yViolations(page, testInfo);
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 
   await page
     .getByRole("article", { name })
     .getByRole("button", { name: "Create link" })
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await expectNoBlockingA11yViolations(page, testInfo);
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });
 
 test("private demo links have no serious accessibility violations", async ({
@@ -220,11 +220,11 @@ test("private demo links have no serious accessibility violations", async ({
 
   await page.goto(`/demo/${token}`);
   await expect(page.getByRole("region", { name: "Chat demo" })).toBeVisible();
-  await expectNoBlockingA11yViolations(page, testInfo);
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 
   await page.goto(`/demo/${randomBytes(32).toString("base64url")}`);
   await expect(
     page.getByRole("heading", { name: "This demo link isn't available" }),
   ).toBeVisible();
-  await expectNoBlockingA11yViolations(page, testInfo);
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });

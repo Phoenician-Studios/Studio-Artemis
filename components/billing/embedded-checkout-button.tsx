@@ -73,8 +73,13 @@ export const EmbeddedCheckoutButton = ({
         </p>
       )}
       <Dialog open={Boolean(clientSecret)} onOpenChange={handleOpenChange}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto bg-white sm:max-w-xl">
-          <DialogTitle className="text-black">{dialogTitle}</DialogTitle>
+        {/* Stripe draws its form on white in either theme, so the dialog is
+            always light; its title and close button follow. */}
+        <DialogContent
+          data-theme="light"
+          className="max-h-[90vh] overflow-y-auto bg-white sm:max-w-xl"
+        >
+          <DialogTitle>{dialogTitle}</DialogTitle>
           <DialogDescription className="sr-only">
             Secure payment form provided by Stripe.
           </DialogDescription>

@@ -3,6 +3,7 @@
 import { Bars3Icon } from "@heroicons/react/24/outline";
 import { useState, type ReactNode } from "react";
 import { SiteNav } from "@/components/layout/site-nav";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -45,6 +46,7 @@ export const MobileNav = ({ accountLink }: MobileNavProps) => {
           onNavigate={closeMenu}
           className="flex-col items-start gap-6 px-6 text-lg"
         />
+        <ThemeToggle className="mx-6 mt-2 mb-6 self-start" />
       </SheetContent>
     </Sheet>
   );

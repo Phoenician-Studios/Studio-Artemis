@@ -45,6 +45,16 @@ describe("AppShell", () => {
     expect(screen.getByRole("main")).not.toHaveAttribute("inert");
   });
 
+  it("puts the theme toggle in the sidebar, beside the account", () => {
+    renderShell();
+
+    const toggle = screen.getByRole("radiogroup", { name: "Theme" });
+    expect(sidebar()).toContainElement(toggle);
+    expect(toggle.parentElement).toContainElement(
+      screen.getByRole("button", { name: "Sign out" }),
+    );
+  });
+
   it("opens the sidebar and makes the page behind it inert", async () => {
     const user = userEvent.setup();
     renderShell();
