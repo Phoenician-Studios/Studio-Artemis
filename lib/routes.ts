@@ -12,6 +12,7 @@ export const routes = {
   blog: "/blog",
   signIn: "/sign-in",
   signUp: "/sign-up",
+  resetPassword: "/reset-password",
   portal: "/portal",
   portalRequests: "/portal/requests",
   portalPayments: "/portal/payments",

@@ -150,6 +150,9 @@ export const useIntakeWizard = ({ submit }: UseIntakeWizardOptions) => {
   const [stepIndex, setStepIndex] = useState(0);
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState<IntakeErrors>({});
+  // A counter, not a flag, so a second blocked attempt with the same errors
+  // still tells the form to move focus again.
+  const [blockedAttempts, setBlockedAttempts] = useState(0);
   const [submitError, setSubmitError] = useState<string>();
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, startSubmitting] = useTransition();
@@ -227,7 +230,10 @@ export const useIntakeWizard = ({ submit }: UseIntakeWizardOptions) => {
   const goNext = () => {
     const stepErrors = validateStep(step, values);
     setErrors(stepErrors);
-    if (hasErrors(stepErrors)) return;
+    if (hasErrors(stepErrors)) {
+      setBlockedAttempts((count) => count + 1);
+      return;
+    }
 
     if (isLastStep) sendRequest();
     else setStepIndex((index) => index + 1);
@@ -241,6 +247,7 @@ export const useIntakeWizard = ({ submit }: UseIntakeWizardOptions) => {
     isDirty,
     values,
     errors,
+    blockedAttempts,
     submitError,
     isSubmitting,
     isSubmitted,

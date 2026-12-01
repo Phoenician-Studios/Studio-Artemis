@@ -21,9 +21,12 @@ export const signUpSchema = z.object({
     ),
 });
 
+export const passwordResetSchema = z.object({ email });
+
 export const createSessionSchema = z.object({
   idToken: z.string().min(1),
 });
 
 export type SignInInput = z.infer<typeof signInSchema>;
 export type SignUpInput = z.infer<typeof signUpSchema>;
+export type PasswordResetInput = z.infer<typeof passwordResetSchema>;

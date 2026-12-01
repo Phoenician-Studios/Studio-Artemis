@@ -77,6 +77,7 @@ test.describe("an admin with a demo request", () => {
     await requestCard(page, name)
       .getByRole("button", { name: "Revoke" })
       .click();
+    await page.getByRole("button", { name: "Revoke access" }).click();
     await expect(requestCard(page, name)).toContainText("Revoked");
 
     await page.goto(url.pathname);
@@ -146,5 +147,6 @@ test("an admin is told when no account uses the request's email", async ({
   await requestCard(page, name)
     .getByRole("button", { name: "Decline" })
     .click();
+  await page.getByRole("button", { name: "Decline request" }).click();
   await expect(requestCard(page, name)).toContainText("Declined");
 });

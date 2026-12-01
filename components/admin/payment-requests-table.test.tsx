@@ -38,6 +38,14 @@ describe("PaymentRequestsTable", () => {
         name: "Cancel the request for Homepage design and 1 more service",
       }),
     );
+    expect(cancel).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("alertdialog", { name: "Cancel this payment request?" }),
+    ).toBeVisible();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Cancel request" }),
+    );
     expect(cancelFor).toHaveBeenCalledWith("pr_open");
     expect(cancel).toHaveBeenCalled();
   });

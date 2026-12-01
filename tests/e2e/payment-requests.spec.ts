@@ -63,6 +63,7 @@ test("an admin requests an itemised payment from a client's page", async ({
       name: "Cancel the request for Homepage design and 1 more service",
     })
     .click();
+  await page.getByRole("button", { name: "Cancel request" }).click();
   await expect(row).toContainText("Canceled");
 });
 

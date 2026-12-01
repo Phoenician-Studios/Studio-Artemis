@@ -43,6 +43,14 @@ describe("SubscriptionRequestsTable", () => {
     await userEvent.click(
       within(open!).getByRole("button", { name: "Withdraw Website care" }),
     );
+    expect(cancel).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("alertdialog", { name: "Withdraw Website care?" }),
+    ).toBeVisible();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Withdraw plan" }),
+    );
 
     expect(cancelFor).toHaveBeenCalledWith("sr_open");
     expect(cancel).toHaveBeenCalled();

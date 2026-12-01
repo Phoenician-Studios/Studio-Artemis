@@ -4,7 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { AuthFormField } from "@/components/auth/auth-form-field";
 import { AuthOptions } from "@/components/auth/auth-options";
-import { PendingLabel } from "@/components/auth/pending-label";
+import { AuthPageLink } from "@/components/auth/auth-page-link";
+import { PendingLabel } from "@/components/shared/pending-label";
 import { useAuthAction } from "@/components/auth/use-auth-action";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
@@ -12,6 +13,7 @@ import {
   signInWithGoogle,
   signInWithPassword,
 } from "@/lib/auth/browser-session";
+import { routes } from "@/lib/routes";
 import { signInSchema, type SignInInput } from "@/lib/validation/auth";
 
 export const SignInForm = () => {
@@ -46,6 +48,11 @@ export const SignInForm = () => {
             label="Password"
             type="password"
             autoComplete="current-password"
+            labelAction={
+              <AuthPageLink href={routes.resetPassword} className="text-sm">
+                Forgot password?
+              </AuthPageLink>
+            }
           />
           <Button
             type="submit"
