@@ -11,13 +11,13 @@ type AuthPageLinkProps = {
 };
 
 // Underlined so the link stands out from the sentence without relying on color.
-const linkClassName =
+export const authLinkClassName =
   "text-primary underline underline-offset-4 hover:text-primary-hover";
 
 const LinkKeepingReturnPath = ({ href, children }: AuthPageLinkProps) => {
   const next = useSearchParams().get("next");
   return (
-    <Link href={withReturnTo(href, next)} className={linkClassName}>
+    <Link href={withReturnTo(href, next)} className={authLinkClassName}>
       {children}
     </Link>
   );
@@ -30,7 +30,7 @@ const LinkKeepingReturnPath = ({ href, children }: AuthPageLinkProps) => {
 export const AuthPageLink = ({ href, children }: AuthPageLinkProps) => (
   <Suspense
     fallback={
-      <Link href={href} className={linkClassName}>
+      <Link href={href} className={authLinkClassName}>
         {children}
       </Link>
     }

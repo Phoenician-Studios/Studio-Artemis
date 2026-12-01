@@ -6,6 +6,7 @@ import {
   submitSignInForm,
   submitSignUpForm,
 } from "./support/accounts";
+import { findPasswordResetEmails } from "./support/emulators";
 
 // Runs against the Firebase emulators (`npm run test:e2e` starts them).
 test("signed-out visitors are sent to sign in", async ({ page }) => {
@@ -97,4 +98,39 @@ test("signing out and in again leaves every button usable", async ({
   ).toBeEnabled();
   await submitSignInForm(page, account);
   await expect(page).toHaveURL("/portal");
+});
+
+test("a forgotten password gets a reset link by email", async ({ page }) => {
+  const account = newAccount();
+  await signUp(page, account);
+  await expect(page).toHaveURL("/portal");
+  await signOut(page);
+  await expect(page).toHaveURL("/sign-in");
+
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page).toHaveURL("/reset-password");
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByRole("button", { name: "Send reset link" }).click();
+
+  await expect(page.getByRole("status")).toContainText(
+    "If an account exists for that email, we've emailed a link",
+  );
+  await expect
+    .poll(async () => (await findPasswordResetEmails(account.email)).length)
+    .toBe(1);
+});
+
+// The same message for an unknown email, so the form can't be used to find
+// out who has an account.
+test("a reset for an unknown email looks the same", async ({ page }) => {
+  const { email } = newAccount();
+  await page.goto("/reset-password");
+
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send reset link" }).click();
+
+  await expect(page.getByRole("status")).toContainText(
+    "If an account exists for that email, we've emailed a link",
+  );
+  expect(await findPasswordResetEmails(email)).toHaveLength(0);
 });

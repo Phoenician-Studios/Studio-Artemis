@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createSessionSchema,
+  passwordResetSchema,
   signInSchema,
   signUpSchema,
 } from "@/lib/validation/auth";
@@ -48,6 +49,22 @@ describe("signUpSchema", () => {
     expect(result.error?.flatten().fieldErrors).toEqual({
       name: ["Enter your name."],
       password: ["Use at least 8 characters."],
+    });
+  });
+});
+
+describe("passwordResetSchema", () => {
+  it("accepts a trimmed email", () => {
+    expect(passwordResetSchema.parse({ email: " ada@example.com " })).toEqual({
+      email: "ada@example.com",
+    });
+  });
+
+  it("explains a bad email", () => {
+    const result = passwordResetSchema.safeParse({ email: "ada" });
+
+    expect(result.error?.flatten().fieldErrors).toEqual({
+      email: ["Enter a valid email address."],
     });
   });
 });

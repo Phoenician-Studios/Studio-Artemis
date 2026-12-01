@@ -28,6 +28,7 @@ export const ServicesStep = ({
         role="group"
         aria-label="Services"
         aria-describedby={error ? errorId : undefined}
+        data-invalid={error ? true : undefined}
         className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-4"
       >
         {serviceOptions.map((service) => (

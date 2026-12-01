@@ -72,6 +72,14 @@ describe("SignInForm", () => {
     expect(router.replace).toHaveBeenCalledWith("/portal/billing");
   });
 
+  it("offers a way back in for a forgotten password", () => {
+    render(<SignInForm />);
+
+    expect(
+      screen.getByRole("link", { name: "Forgot password?" }),
+    ).toHaveAttribute("href", "/reset-password");
+  });
+
   it("shows field errors without calling Firebase", async () => {
     render(<SignInForm />);
 

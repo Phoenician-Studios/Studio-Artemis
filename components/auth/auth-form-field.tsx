@@ -1,6 +1,6 @@
 "use client";
 
-import type { HTMLInputTypeAttribute } from "react";
+import type { HTMLInputTypeAttribute, ReactNode } from "react";
 import {
   Controller,
   type Control,
@@ -16,6 +16,8 @@ type AuthFormFieldProps<Values extends FieldValues> = {
   label: string;
   type?: HTMLInputTypeAttribute;
   autoComplete?: string;
+  /** Sits at the end of the label row, like a "Forgot password?" link. */
+  labelAction?: ReactNode;
 };
 
 export const AuthFormField = <Values extends FieldValues>({
@@ -24,6 +26,7 @@ export const AuthFormField = <Values extends FieldValues>({
   label,
   type = "text",
   autoComplete,
+  labelAction,
 }: AuthFormFieldProps<Values>) => (
   <Controller
     control={control}
@@ -32,7 +35,10 @@ export const AuthFormField = <Values extends FieldValues>({
       const errorId = `${field.name}-error`;
       return (
         <Field data-invalid={fieldState.invalid}>
-          <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
+          <div className="flex items-baseline justify-between gap-3">
+            <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
+            {labelAction}
+          </div>
           <Input
             {...field}
             id={field.name}

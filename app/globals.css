@@ -43,6 +43,13 @@
   --destructive: #f87171;
   --border: var(--border-subtle);
   --input: var(--border-strong);
+  /* Form-control edges need 3:1 (WCAG 1.4.11) and --input is about 1.4:1 on
+     cards. A mix of existing brand tokens, checked by app/globals.test.ts. */
+  --control-border: color-mix(
+    in srgb,
+    var(--dim-silver) 65%,
+    var(--border-strong)
+  );
   --ring: var(--arrow-mint);
   --radius: 1rem;
 
@@ -75,6 +82,7 @@
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-control-border: var(--control-border);
   --color-ring: var(--ring);
 
   --font-sans: var(--font-inter);
