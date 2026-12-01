@@ -66,3 +66,24 @@ describe("form control borders", () => {
     },
   );
 });
+
+// The select trigger brightens its border on hover; the hover colour must not
+// drop below the resting border's 3:1.
+describe("form control hover borders", () => {
+  it.each(["night-ink", "surface", "surface-raised"])(
+    "reach 3:1 against --%s",
+    (surface) => {
+      expect(
+        contrastRatio(hexToken("dim-silver"), hexToken(surface)),
+      ).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  it("are not faded below the resting border", () => {
+    const select = readFileSync(
+      join(import.meta.dirname, "../components/ui/select.tsx"),
+      "utf8",
+    );
+    expect(select).not.toMatch(/hover:border-[\w-]+\/\d+/);
+  });
+});
