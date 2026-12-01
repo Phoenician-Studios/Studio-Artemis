@@ -1,11 +1,11 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+import { scrollOffsetShowingStep } from "@/components/marketing/process-story-pacing";
 
 // The scroll story pins and plays with GSAP ScrollTrigger, which needs a real
 // browser, so it is checked here rather than in a unit test.
 
 const FIRST_STEP = "We start by listening.";
 const ANSWER_STEP = "It keeps working when you can't.";
-const MAX_STORY_SCROLL_PX = 4000;
 
 const stepTitle = (page: Page, name: string) =>
   page
@@ -21,14 +21,23 @@ const scrollToStory = async (page: Page, extraPx = 0) => {
   }, extraPx);
 };
 
-// Scrolls down through the pinned story a little at a time, as a reader
-// would, until the step shows. Fails if the story ends without it.
-const scrollUntilVisible = async (page: Page, target: Locator) => {
-  for (let scrolled = 0; scrolled <= MAX_STORY_SCROLL_PX; scrolled += 200) {
-    await scrollToStory(page, scrolled);
-    if (await target.isVisible()) return;
-  }
-  await expect(target).toBeVisible();
+// Scrolls to where the timeline shows the step fully. The scrub trails the
+// scroll, so callers wait with auto-retrying asserts rather than checking at
+// once; checking straight away raced the scrub and skipped steps.
+const scrollToStep = async (page: Page, index: number) => {
+  const offset = scrollOffsetShowingStep(index);
+  await page.evaluate((offsetFromPinStart) => {
+    const stage = document.querySelector("[data-process-stage]");
+    if (!stage) throw new Error("No pinned stage on the page.");
+    // Once pinned, the stage moves; its spacer keeps the original position.
+    const anchor = stage.closest(".pin-spacer") ?? stage;
+    const header = document.querySelector("header");
+    const pinStart =
+      anchor.getBoundingClientRect().top +
+      window.scrollY -
+      (header?.getBoundingClientRect().height ?? 0);
+    window.scrollTo(0, pinStart + offsetFromPinStart);
+  }, offset);
 };
 
 test.describe("process scroll story", () => {
@@ -38,12 +47,33 @@ test.describe("process scroll story", () => {
   }) => {
     test.skip(isMobile, "The story only pins and plays on large screens.");
     await page.goto("/");
+    await expect(page.locator('[data-story="playing"]')).toBeAttached();
 
     await scrollToStory(page);
     await expect(stepTitle(page, FIRST_STEP)).toBeVisible();
     await expect(stepTitle(page, ANSWER_STEP)).toBeHidden();
 
-    await scrollUntilVisible(page, stepTitle(page, ANSWER_STEP));
+    const steps = page.locator("[data-process-step]");
+    const stepCount = await steps.count();
+    for (let index = 1; index < stepCount; index += 1) {
+      await scrollToStep(page, index);
+      await expect(steps.nth(index)).toBeVisible();
+      await expect(steps.nth(index - 1)).toBeHidden();
+    }
+
+    const answerIndex = await steps.evaluateAll((elements) =>
+      elements.findIndex(
+        (element) =>
+          element instanceof HTMLElement &&
+          element.dataset.processStep === "answer",
+      ),
+    );
+    expect(
+      answerIndex,
+      'no [data-process-step="answer"] on the page',
+    ).toBeGreaterThanOrEqual(0);
+    await scrollToStep(page, answerIndex);
+    await expect(stepTitle(page, ANSWER_STEP)).toBeVisible();
     await expect(stepTitle(page, FIRST_STEP)).toBeHidden();
 
     const headerBottom = await page
