@@ -71,6 +71,17 @@ describe("LeaveGuardLink", () => {
     expect(push).toHaveBeenCalledWith("/");
   });
 
+  // Cache Components keeps a left page's state, so an open warning would
+  // still be showing when the visitor comes back to their saved form.
+  it("closes the warning when the visitor leaves", async () => {
+    renderGuardedPage(true);
+    await userEvent.click(screen.getByRole("link", { name: "Back to site" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Leave" }));
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
   it("works as a plain link outside a guarded page", () => {
     render(<LeaveGuardLink href="/">Back to site</LeaveGuardLink>);
 

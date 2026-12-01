@@ -90,6 +90,13 @@ export const LeaveGuardLink = ({
     setIsConfirming(true);
   };
 
+  // Cache Components keeps this page's state after navigating away, so the
+  // warning must close first or it greets the visitor when they come back.
+  const leave = () => {
+    setIsConfirming(false);
+    router.push(href);
+  };
+
   return (
     <>
       <Link href={href} className={className} onClick={handleClick}>
@@ -108,7 +115,7 @@ export const LeaveGuardLink = ({
             <DialogClose asChild>
               <Button variant="outline">Keep editing</Button>
             </DialogClose>
-            <Button onClick={() => router.push(href)}>Leave</Button>
+            <Button onClick={leave}>Leave</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
