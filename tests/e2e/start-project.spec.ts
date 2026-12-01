@@ -12,8 +12,8 @@ const pickServicesBudgetAndTiming = async (page: Page) => {
   await expect(
     page.getByRole("heading", { name: "Budget and timing" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "$10k–25k" }).click();
-  await page.getByRole("button", { name: "1–3 months" }).click();
+  await page.getByRole("radio", { name: "$10k–25k" }).click();
+  await page.getByRole("radio", { name: "1–3 months" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
 };
 

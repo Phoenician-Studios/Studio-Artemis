@@ -9,7 +9,7 @@ export const metadata = publicPageMetadata(aiAssistantsPage);
 
 const AiAssistantsPage = () => (
   <MarketingPage content={aiAssistantsPage}>
-    <AiAssistantSection />
+    <AiAssistantSection showEyebrow={false} />
     <ReceptionistDemoSection onRequestDemo={submitDemoAccessRequest} />
   </MarketingPage>
 );

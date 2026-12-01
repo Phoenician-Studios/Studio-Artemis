@@ -15,15 +15,6 @@ import { cn } from "@/lib/utils";
 // finished state; the scroll story animates into it on large screens. The
 // data-story-* hooks are what process-story-timeline.ts animates.
 
-const wireframeBlocks = [
-  "col-span-6 h-10",
-  "col-span-4 h-32",
-  "col-span-2 h-32",
-  "col-span-2 h-20",
-  "col-span-2 h-20",
-  "col-span-2 h-20",
-];
-
 type BrowserFrameProps = {
   children: ReactNode;
   className?: string;
@@ -45,19 +36,77 @@ const BrowserFrame = ({ children, className }: BrowserFrameProps) => (
   </div>
 );
 
+// A low-fidelity sketch of a site page, drawn with bars and pills in the
+// brand's tokens. Each part is a [data-story-block] the story staggers in.
 const Wireframe = () => (
-  <div className="grid h-full grid-cols-6 content-start gap-3 p-4">
-    {wireframeBlocks.map((block) => (
+  <div
+    aria-hidden="true"
+    className="flex h-full flex-col gap-[6%] p-[4%] sm:gap-[7%] sm:p-[5%]"
+  >
+    <WireframeHeader />
+    <WireframeHero />
+    <WireframeCards />
+  </div>
+);
+
+const navLinkWidths = ["w-5", "w-4", "w-6"];
+
+const WireframeHeader = () => (
+  <div data-story-block="header" className="flex items-center gap-2">
+    <span className="size-2.5 rounded-full border-[1.5px] border-primary" />
+    <SketchLine className="w-[14%] bg-foreground/50" />
+    <span className="ml-auto flex items-center gap-2">
+      {navLinkWidths.map((width) => (
+        <SketchLine key={width} className={cn("hidden sm:block", width)} />
+      ))}
+      <span className="h-3 w-10 rounded-full bg-primary/80" />
+    </span>
+  </div>
+);
+
+const WireframeHero = () => (
+  <div data-story-block="hero" className="grid grid-cols-[3fr_2fr] gap-[5%]">
+    <div className="flex flex-col justify-center gap-1.5 sm:gap-2">
+      <SketchLine className="w-[30%] bg-primary/70" />
+      <span className="h-2.5 w-[95%] rounded-full bg-foreground/70 sm:h-3.5" />
+      <span className="h-2.5 w-[70%] rounded-full bg-primary/70 sm:h-3.5" />
+      <SketchLine className="mt-1 w-[85%]" />
+      <SketchLine className="w-[60%]" />
+      <span className="mt-1 flex gap-1.5">
+        <span className="h-3.5 w-[34%] rounded-full bg-primary sm:h-4" />
+        <span className="h-3.5 w-[26%] rounded-full border border-input sm:h-4" />
+      </span>
+    </div>
+    <div className="flex aspect-square items-center justify-center self-center rounded-full border border-input">
+      <span className="size-[62%] rounded-full border-[1.5px] border-dashed border-subtle-foreground/60" />
+    </div>
+  </div>
+);
+
+const sketchedCardKeys = ["websites", "apps", "assistants"];
+
+const WireframeCards = () => (
+  <div data-story-block="cards" className="mt-auto grid grid-cols-3 gap-2">
+    {sketchedCardKeys.map((card) => (
       <span
-        key={block}
-        data-story-block=""
-        className={cn(
-          "rounded-lg border-[1.5px] border-dashed border-subtle-foreground/50",
-          block,
-        )}
-      />
+        key={card}
+        className="flex flex-col gap-1.5 rounded-md border border-border bg-secondary p-2"
+      >
+        <span className="size-2.5 rounded-sm border-[1.5px] border-primary/80" />
+        <SketchLine className="w-[70%] bg-foreground/50" />
+        <SketchLine className="hidden w-full sm:block" />
+      </span>
     ))}
   </div>
+);
+
+type SketchLineProps = {
+  className?: string;
+};
+
+/** A line of text in the sketch. */
+const SketchLine = ({ className }: SketchLineProps) => (
+  <span className={cn("block h-1.5 rounded-full bg-input", className)} />
 );
 
 type SiteScreenshotProps = {

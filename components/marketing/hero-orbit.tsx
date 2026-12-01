@@ -41,60 +41,67 @@ type HeroOrbitProps = {
   className?: string;
 };
 
-/** Decorative: the logo's crescent drawn large, with the services in orbit. */
+/**
+ * Decorative: the logo's crescent drawn large, with the services in orbit.
+ * The orbit sits inside the outer box, so padding it lets a mask set through
+ * `className` also cover the chips that stick out past the rings.
+ */
 export const HeroOrbit = ({ className }: HeroOrbitProps) => (
   <div
     aria-hidden="true"
     data-hero-orbit=""
-    className={cn("pointer-events-none aspect-square", className)}
+    className={cn("pointer-events-none", className)}
   >
-    <svg
-      viewBox="0 0 900 900"
-      fill="none"
-      className="absolute inset-0 size-full hero-scroll-crescent"
-    >
-      <circle cx="450" cy="450" r="430" className="stroke-border" />
-      <circle cx="450" cy="450" r="320" className="stroke-border" />
-      <path
-        d="M 620 110 A 360 360 0 1 0 800 640 A 290 290 0 0 1 620 110 Z"
-        pathLength={1}
-        strokeDasharray={1}
-        strokeWidth={2}
-        className="stroke-input motion-safe:animate-hero-draw"
-      />
-    </svg>
-    {orbitRings.map((ring) => (
-      <div
-        key={ring.className}
-        className={cn(
-          "absolute",
-          ring.className,
-          ring.reverse
-            ? "motion-safe:animate-orbit-reverse"
-            : "motion-safe:animate-orbit",
-        )}
+    <div className="relative aspect-square">
+      <svg
+        viewBox="0 0 900 900"
+        fill="none"
+        className="absolute inset-0 size-full hero-scroll-crescent"
       >
-        {chipsOn(ring).map((chip) => (
-          <span
-            key={chip.slot}
-            className={cn(
-              "absolute -translate-x-1/2 -translate-y-1/2",
-              slotPosition[chip.slot],
-            )}
-          >
+        <circle cx="450" cy="450" r="430" className="stroke-border" />
+        <circle cx="450" cy="450" r="320" className="stroke-border" />
+        <path
+          d="M 620 110 A 360 360 0 1 0 800 640 A 290 290 0 0 1 620 110 Z"
+          pathLength={1}
+          strokeDasharray={1}
+          strokeWidth={2}
+          className="stroke-input motion-safe:animate-hero-draw"
+        />
+      </svg>
+      {orbitRings.map((ring) => (
+        <div
+          key={ring.className}
+          className={cn(
+            "absolute",
+            ring.className,
+            ring.reverse
+              ? "motion-safe:animate-orbit-reverse"
+              : "motion-safe:animate-orbit",
+          )}
+        >
+          {chipsOn(ring).map((chip) => (
             <span
+              key={chip.slot}
               className={cn(
-                "block rounded-full border border-input bg-card px-3.5 py-2 text-[13px] whitespace-nowrap text-muted-foreground",
-                ring.reverse
-                  ? "motion-safe:animate-orbit"
-                  : "motion-safe:animate-orbit-reverse",
+                "absolute -translate-x-1/2 -translate-y-1/2",
+                slotPosition[chip.slot],
               )}
             >
-              {chip.title}
+              <span
+                data-orbit-chip=""
+                className={cn(
+                  "block rounded-full border border-input bg-card px-3.5 py-2 text-[13px] whitespace-nowrap text-muted-foreground",
+                  ring.reverse
+                    ? "motion-safe:animate-orbit"
+                    : "motion-safe:animate-orbit-reverse",
+                )}
+              >
+                {chip.title}
+              </span>
             </span>
-          </span>
-        ))}
-      </div>
-    ))}
+          ))}
+        </div>
+      ))}
+    </div>
   </div>
 );

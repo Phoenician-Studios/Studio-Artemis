@@ -1,6 +1,7 @@
 import { CaseStudyCard } from "@/components/marketing/case-study-card";
 import { Section, SectionHeading } from "@/components/marketing/section";
 import { caseStudies } from "@/lib/content/work";
+import { isUnpairedLastItem } from "@/lib/layout/two-column-grid";
 
 export const WorkSection = () => (
   <Section id="work" containerClassName="flex flex-col gap-8 lg:gap-12">
@@ -14,8 +15,14 @@ export const WorkSection = () => (
       </p>
     </div>
     <div className="grid gap-6 md:grid-cols-2">
-      {caseStudies.map((caseStudy) => (
-        <CaseStudyCard key={caseStudy.title} caseStudy={caseStudy} />
+      {caseStudies.map((caseStudy, index) => (
+        <CaseStudyCard
+          key={caseStudy.title}
+          caseStudy={caseStudy}
+          layout={
+            isUnpairedLastItem(index, caseStudies.length) ? "wide" : "stacked"
+          }
+        />
       ))}
     </div>
   </Section>
