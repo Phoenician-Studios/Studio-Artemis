@@ -92,7 +92,14 @@ const GrantList = ({ grants, now, revoke }: GrantListProps) => {
                 {state === "active" && (
                   <AdminActionButton
                     label="Revoke"
+                    pendingLabel="Revoking…"
                     size="sm"
+                    confirm={{
+                      title: "Revoke this demo access?",
+                      description:
+                        "The demo stops working for them right away. This can't be undone.",
+                      confirmLabel: "Revoke access",
+                    }}
                     onAction={revoke.bind(null, grant.id)}
                   />
                 )}
@@ -178,7 +185,14 @@ export const DemoAccessRequestCard = ({
         {request.status === "pending" && (
           <AdminActionButton
             label="Decline"
+            pendingLabel="Declining…"
             variant="ghost"
+            confirm={{
+              title: "Decline this request?",
+              description:
+                "They won't get demo access from this request. This can't be undone.",
+              confirmLabel: "Decline request",
+            }}
             onAction={actions.decline.bind(null, request.id)}
           />
         )}

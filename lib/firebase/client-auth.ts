@@ -2,6 +2,7 @@ import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
   inMemoryPersistence,
+  sendPasswordResetEmail,
   setPersistence,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -56,4 +57,10 @@ export const getGoogleIdToken = async (): Promise<string> => {
   const auth = await getEphemeralAuth();
   const { user } = await signInWithPopup(auth, new GoogleAuthProvider());
   return handOverIdToken(auth, user);
+};
+
+// Firebase emails a link to its own reset page, where the new password is set.
+export const sendPasswordReset = async (email: string): Promise<void> => {
+  const auth = await getEphemeralAuth();
+  await sendPasswordResetEmail(auth, email);
 };

@@ -83,6 +83,7 @@ test("an admin sets up a monthly plan from a client's page", async ({
   await request
     .getByRole("button", { name: "Withdraw AI assistant care" })
     .click();
+  await page.getByRole("button", { name: "Withdraw plan" }).click();
   await expect(request).toContainText("Canceled");
   await expect(request.getByRole("button")).toHaveCount(0);
 });

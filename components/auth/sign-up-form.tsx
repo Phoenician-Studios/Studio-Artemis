@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { AuthFormField } from "@/components/auth/auth-form-field";
 import { AuthOptions } from "@/components/auth/auth-options";
-import { PendingLabel } from "@/components/auth/pending-label";
+import { PendingLabel } from "@/components/shared/pending-label";
 import { useAuthAction } from "@/components/auth/use-auth-action";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";

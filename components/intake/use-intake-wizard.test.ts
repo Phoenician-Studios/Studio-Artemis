@@ -67,6 +67,25 @@ describe("useIntakeWizard", () => {
     expect(result.current.errors.services).toBe("Pick at least one service.");
   });
 
+  it("counts each blocked attempt, so the form can move focus every time", () => {
+    const { result } = setup();
+    expect(result.current.blockedAttempts).toBe(0);
+
+    act(() => result.current.goNext());
+    act(() => result.current.goNext());
+
+    expect(result.current.blockedAttempts).toBe(2);
+  });
+
+  it("does not count a step that passes", () => {
+    const { result } = setup();
+
+    act(() => result.current.toggleService("website"));
+    act(() => result.current.goNext());
+
+    expect(result.current.blockedAttempts).toBe(0);
+  });
+
   it("clears a field's error once it changes", () => {
     const { result } = setup();
     act(() => result.current.goNext());

@@ -9,7 +9,10 @@ const browserSession = vi.hoisted(() => ({
   signInWithGoogle: vi.fn(async () => undefined),
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock("@/lib/auth/browser-session", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/browser-session")>()),
   ...browserSession,
@@ -70,6 +73,23 @@ describe("SignInForm", () => {
     await fillAndSubmit("ada@example.com", "secret");
 
     expect(router.replace).toHaveBeenCalledWith("/portal/billing");
+  });
+
+  it("offers a way back in for a forgotten password", () => {
+    render(<SignInForm />);
+
+    expect(
+      screen.getByRole("link", { name: "Forgot password?" }),
+    ).toHaveAttribute("href", "/reset-password");
+  });
+
+  it("keeps the page to return to on the way to a password reset", () => {
+    window.history.replaceState(null, "", "/sign-in?next=%2Fportal%2Fbilling");
+    render(<SignInForm />);
+
+    expect(
+      screen.getByRole("link", { name: "Forgot password?" }),
+    ).toHaveAttribute("href", "/reset-password?next=%2Fportal%2Fbilling");
   });
 
   it("shows field errors without calling Firebase", async () => {

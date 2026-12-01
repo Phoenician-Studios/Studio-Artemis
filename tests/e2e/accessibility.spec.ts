@@ -40,6 +40,7 @@ const publicPages = [
   },
   { path: "/sign-in", heading: "Welcome back" },
   { path: "/sign-up", heading: "Create your account" },
+  { path: "/reset-password", heading: "Reset your password" },
 ];
 
 for (const { path, heading } of publicPages) {

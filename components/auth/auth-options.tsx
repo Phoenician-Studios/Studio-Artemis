@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { ExclamationCircleIcon } from "@heroicons/react/24/outline";
-import { PendingLabel } from "@/components/auth/pending-label";
+import { FormAlert } from "@/components/auth/form-alert";
+import { PendingLabel } from "@/components/shared/pending-label";
 import type { AuthMethod } from "@/components/auth/use-auth-action";
 import { Button } from "@/components/ui/button";
 import { FieldSeparator } from "@/components/ui/field";
@@ -21,15 +21,7 @@ export const AuthOptions = ({
   children,
 }: AuthOptionsProps) => (
   <div className="flex flex-col gap-6">
-    {formError && (
-      <p
-        role="alert"
-        className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-      >
-        <ExclamationCircleIcon className="mt-px size-5 shrink-0" />
-        {formError}
-      </p>
-    )}
+    {formError && <FormAlert>{formError}</FormAlert>}
     <Button
       type="button"
       variant="outline"

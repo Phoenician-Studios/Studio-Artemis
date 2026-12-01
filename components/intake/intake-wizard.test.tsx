@@ -50,6 +50,37 @@ describe("IntakeWizard", () => {
     expect(screen.getByText("Step 1 of 3")).toBeInTheDocument();
   });
 
+  it("moves focus to the first service when none is picked", async () => {
+    render(<IntakeWizard submit={succeed} />);
+
+    await userEvent.click(continueButton());
+
+    expect(screen.getByRole("button", { name: /^Website/ })).toHaveFocus();
+  });
+
+  it("moves focus to the first chip of the first unanswered group", async () => {
+    render(<IntakeWizard submit={succeed} />);
+    await userEvent.click(screen.getByRole("button", { name: /Mobile app/ }));
+    await userEvent.click(continueButton());
+
+    await userEvent.click(continueButton());
+    expect(screen.getByRole("radio", { name: "Under $1k" })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole("radio", { name: "$25k+" }));
+    await userEvent.click(continueButton());
+    expect(screen.getByRole("radio", { name: "ASAP" })).toHaveFocus();
+  });
+
+  it("moves focus to the first invalid contact field", async () => {
+    render(<IntakeWizard submit={succeed} />);
+    await completeFirstTwoSteps();
+    await userEvent.type(screen.getByLabelText("Name"), "Grace Hopper");
+
+    await userEvent.click(screen.getByRole("button", { name: "Send request" }));
+
+    expect(screen.getByLabelText("Email")).toHaveFocus();
+  });
+
   it("walks to the contact step and summarises the picks", async () => {
     render(<IntakeWizard submit={succeed} />);
 
