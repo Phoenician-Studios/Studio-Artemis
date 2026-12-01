@@ -96,6 +96,8 @@ test("a shown password has no serious accessibility violations", async ({
 test("the client portal has no serious accessibility violations", async ({
   page,
 }, testInfo) => {
+  // Eight pages, each checked in both themes.
+  test.slow();
   const client = await seedClient("Ada");
   const paymentRequestId = await seedPaymentRequest({ uid: client.uid });
   // Pending plans show as banners on the overview and billing pages.
