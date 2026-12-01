@@ -78,4 +78,18 @@ describe("WorkSection", () => {
       }
     }
   });
+
+  it("widens only an unpaired last case study so no card sits alone", () => {
+    render(<WorkSection />);
+
+    const articles = screen.getAllByRole("article");
+    const lastIndex = articles.length - 1;
+    articles.forEach((article, index) => {
+      const isUnpairedLast = index === lastIndex && articles.length % 2 === 1;
+      expect(article).toHaveAttribute(
+        "data-layout",
+        isUnpairedLast ? "wide" : "stacked",
+      );
+    });
+  });
 });
