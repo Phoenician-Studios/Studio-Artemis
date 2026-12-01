@@ -43,7 +43,7 @@ describe("HeroSection", () => {
     ).toHaveAttribute("href", "/start-project");
   });
 
-  it("links the secondary CTA to the work section", () => {
+  it("links the secondary CTA to the projects section", () => {
     render(<HeroSection />);
 
     expect(
