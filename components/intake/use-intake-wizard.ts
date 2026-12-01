@@ -1,7 +1,13 @@
 "use client";
 
-import { useCallback, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { z } from "zod";
+import {
+  clearIntakeDraft,
+  readIntakeDraft,
+  saveIntakeDraft,
+  type IntakeDraft,
+} from "@/components/intake/intake-draft";
 import { submissionFailedMessage } from "@/lib/content/project-request-messages";
 import type { ActionResult } from "@/lib/types/action-result";
 import type { BudgetId, ServiceId, TimelineId } from "@/lib/types/models";
@@ -36,6 +42,9 @@ export type IntakeErrors = Partial<Record<keyof IntakeValues, string>>;
 
 type UseIntakeWizardOptions = {
   submit: (values: IntakeValues) => Promise<ActionResult>;
+  // Off while hydrating: the server has no storage, so reading it then would
+  // render different markup, and saving would wipe the draft before it loads.
+  keepsDraft: boolean;
 };
 
 const stepSchemas = {
@@ -78,6 +87,45 @@ const toggled = <Item>(items: readonly Item[], item: Item) =>
     ? items.filter((existing) => existing !== item)
     : [...items, item];
 
+// Listed field by field so the honeypot can never end up in storage.
+const draftOf = (
+  stepIndex: number,
+  {
+    services,
+    budget,
+    timeline,
+    name,
+    email,
+    company,
+    website,
+    problem,
+  }: IntakeValues,
+): IntakeDraft => ({
+  stepIndex,
+  values: {
+    services,
+    budget,
+    timeline,
+    name,
+    email,
+    company,
+    website,
+    problem,
+  },
+});
+
+const hasAnswers = ({ values }: IntakeDraft) =>
+  Object.values(values).some((answer) =>
+    Array.isArray(answer) ? answer.length > 0 : Boolean(answer),
+  );
+
+const lastStepIndex = intakeSteps.length - 1;
+
+const startingState = (draft: IntakeDraft | undefined) => ({
+  stepIndex: draft ? Math.min(draft.stepIndex, lastStepIndex) : 0,
+  values: { ...initialValues, ...draft?.values },
+});
+
 // A dropped connection must not throw away everything the visitor typed.
 const submitSafely = async (
   submit: UseIntakeWizardOptions["submit"],
@@ -90,16 +138,30 @@ const submitSafely = async (
   }
 };
 
-export const useIntakeWizard = ({ submit }: UseIntakeWizardOptions) => {
-  const [stepIndex, setStepIndex] = useState(0);
-  const [values, setValues] = useState(initialValues);
+export const useIntakeWizard = ({
+  submit,
+  keepsDraft,
+}: UseIntakeWizardOptions) => {
+  const [start] = useState(() =>
+    startingState(keepsDraft ? readIntakeDraft() : undefined),
+  );
+  const [stepIndex, setStepIndex] = useState(start.stepIndex);
+  const [values, setValues] = useState(start.values);
   const [errors, setErrors] = useState<IntakeErrors>({});
   const [submitError, setSubmitError] = useState<string>();
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, startSubmitting] = useTransition();
 
   const step = intakeSteps[stepIndex];
-  const isLastStep = stepIndex === intakeSteps.length - 1;
+  const isLastStep = stepIndex === lastStepIndex;
+  const isDirty =
+    !isSubmitted && (stepIndex > 0 || hasAnswers(draftOf(stepIndex, values)));
+
+  useEffect(() => {
+    if (!keepsDraft) return;
+    if (isDirty) saveIntakeDraft(draftOf(stepIndex, values));
+    else clearIntakeDraft();
+  }, [keepsDraft, isDirty, stepIndex, values]);
 
   const updateValue = useCallback(
     <Field extends keyof IntakeValues>(
@@ -157,6 +219,7 @@ export const useIntakeWizard = ({ submit }: UseIntakeWizardOptions) => {
     stepNumber: stepIndex + 1,
     totalSteps: intakeSteps.length,
     isLastStep,
+    isDirty,
     values,
     errors,
     submitError,

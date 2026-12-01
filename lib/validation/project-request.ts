@@ -104,6 +104,23 @@ export const projectRequestSubmissionSchema = projectRequestInputSchema.extend({
   honeypot: z.string().max(1000).default(""),
 });
 
+// A half-finished wizard saved in the visitor's tab. Text stays loose because
+// it holds whatever was typed so far; the step schemas check it on Continue.
+// Zod strips unknown keys, so a stored honeypot value never comes back.
+export const intakeDraftSchema = z.object({
+  stepIndex: z.number().int().nonnegative(),
+  values: z.object({
+    services: z.array(z.enum(serviceIds)),
+    budget: z.enum(budgetIds).optional(),
+    timeline: z.enum(timelineIds).optional(),
+    name: z.string(),
+    email: z.string(),
+    company: z.string(),
+    website: z.string(),
+    problem: z.string(),
+  }),
+});
+
 export const projectRequestSchema = projectRequestInputSchema.extend({
   budget: z.enum(budgetIds),
   // Null when a visitor submits the wizard without an account.

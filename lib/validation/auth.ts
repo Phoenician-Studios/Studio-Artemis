@@ -8,10 +8,17 @@ export const signInSchema = z.object({
 });
 
 // Firebase's own minimum is 6; 8 is the common baseline for new accounts.
+export const newPasswordMinLength = 8;
+
 export const signUpSchema = z.object({
   name: z.string().trim().min(1, "Enter your name."),
   email,
-  password: z.string().min(8, "Use at least 8 characters."),
+  password: z
+    .string()
+    .min(
+      newPasswordMinLength,
+      `Use at least ${newPasswordMinLength} characters.`,
+    ),
 });
 
 export const createSessionSchema = z.object({

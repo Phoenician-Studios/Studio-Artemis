@@ -1,5 +1,9 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  readIntakeDraft,
+  saveIntakeDraft,
+} from "@/components/intake/intake-draft";
 import {
   useIntakeWizard,
   type IntakeValues,
@@ -12,7 +16,10 @@ const setup = (
   submit = vi.fn<(values: IntakeValues) => Promise<ActionResult>>(
     async () => success,
   ),
-) => ({ submit, ...renderHook(() => useIntakeWizard({ submit })) });
+) => ({
+  submit,
+  ...renderHook(() => useIntakeWizard({ submit, keepsDraft: true })),
+});
 
 const fillContactStep = (wizard: ReturnType<typeof useIntakeWizard>) => {
   act(() => wizard.setField("name", "Grace Hopper"));
@@ -173,5 +180,150 @@ describe("useIntakeWizard", () => {
 
     await act(async () => finish(success));
     expect(result.current.isSubmitting).toBe(false);
+  });
+});
+
+const blankContactAnswers = {
+  name: "",
+  email: "",
+  company: "",
+  website: "",
+  problem: "",
+};
+
+describe("useIntakeWizard drafts", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("is clean until the visitor answers something", () => {
+    const { result } = setup();
+    expect(result.current.isDirty).toBe(false);
+
+    act(() => result.current.toggleService("website"));
+
+    expect(result.current.isDirty).toBe(true);
+  });
+
+  it("does not count a filled honeypot as the visitor's work", () => {
+    const { result } = setup();
+
+    act(() => result.current.setField("honeypot", "555-0100"));
+
+    expect(result.current.isDirty).toBe(false);
+    expect(readIntakeDraft()).toBeUndefined();
+  });
+
+  it("saves answers and the current step for this tab, never the honeypot", () => {
+    const { result } = setup();
+
+    reachContactStep(result);
+    act(() => result.current.setField("name", "Grace"));
+    act(() => result.current.setField("honeypot", "555-0100"));
+
+    expect(readIntakeDraft()).toEqual({
+      stepIndex: 2,
+      values: {
+        services: ["website"],
+        budget: "5k-10k",
+        timeline: "asap",
+        name: "Grace",
+        email: "",
+        company: "",
+        website: "",
+        problem: "",
+      },
+    });
+    expect(JSON.stringify(sessionStorage)).not.toContain("555-0100");
+  });
+
+  it("picks up where the visitor left off", () => {
+    saveIntakeDraft({
+      stepIndex: 1,
+      values: {
+        services: ["mobile-app"],
+        budget: "not-sure",
+        ...blankContactAnswers,
+      },
+    });
+
+    const { result } = setup();
+
+    expect(result.current.step).toBe("plan");
+    expect(result.current.values.services).toEqual(["mobile-app"]);
+    expect(result.current.values.budget).toBe("not-sure");
+    expect(result.current.values.honeypot).toBe("");
+    expect(result.current.isDirty).toBe(true);
+  });
+
+  it("never restores past the last step", () => {
+    saveIntakeDraft({
+      stepIndex: 9,
+      values: {
+        services: ["website"],
+        ...blankContactAnswers,
+      },
+    });
+
+    const { result } = setup();
+
+    expect(result.current.step).toBe("contact");
+  });
+
+  it("forgets the draft once the request is sent", async () => {
+    const { result } = setup();
+    reachContactStep(result);
+    fillContactStep(result.current);
+    expect(readIntakeDraft()).toBeDefined();
+
+    await act(async () => result.current.goNext());
+
+    expect(result.current.isSubmitted).toBe(true);
+    expect(result.current.isDirty).toBe(false);
+    expect(readIntakeDraft()).toBeUndefined();
+  });
+
+  it("keeps the draft when sending fails", async () => {
+    const { result } = setup(
+      vi.fn(async () => ({ status: "error" as const, message: "Slow down." })),
+    );
+    reachContactStep(result);
+    fillContactStep(result.current);
+
+    await act(async () => result.current.goNext());
+
+    expect(readIntakeDraft()?.values.name).toBe("Grace Hopper");
+  });
+
+  it("leaves storage alone until it may keep a draft", () => {
+    saveIntakeDraft({
+      stepIndex: 1,
+      values: {
+        services: ["website"],
+        ...blankContactAnswers,
+      },
+    });
+
+    const { result } = renderHook(() =>
+      useIntakeWizard({ submit: vi.fn(), keepsDraft: false }),
+    );
+
+    expect(result.current.step).toBe("services");
+    expect(readIntakeDraft()?.values.services).toEqual(["website"]);
+  });
+
+  it("still works when the browser blocks storage", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("Storage is disabled", "SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage is disabled", "SecurityError");
+    });
+
+    const { result } = setup();
+    act(() => result.current.toggleService("website"));
+    act(() => result.current.goNext());
+
+    expect(result.current.step).toBe("plan");
   });
 });
