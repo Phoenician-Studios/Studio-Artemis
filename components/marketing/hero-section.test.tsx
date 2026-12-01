@@ -43,12 +43,11 @@ describe("HeroSection", () => {
     ).toHaveAttribute("href", "/start-project");
   });
 
-  it("links the secondary CTA to the work section", () => {
+  it("links the secondary CTA to the projects section", () => {
     render(<HeroSection />);
 
-    expect(screen.getByRole("link", { name: "See our work" })).toHaveAttribute(
-      "href",
-      "/work",
-    );
+    expect(
+      screen.getByRole("link", { name: "See our projects" }),
+    ).toHaveAttribute("href", "/work");
   });
 });

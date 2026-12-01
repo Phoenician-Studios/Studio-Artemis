@@ -19,8 +19,8 @@ export const servicesPage = {
 
 export const workPage = {
   path: routes.work,
-  title: "Work",
-  eyebrow: "Work",
+  title: "Projects",
+  eyebrow: "Projects",
   heading: "Products we designed, built and launched",
   description:
     "Community platforms, local service businesses, restaurants and cafés. Real projects for real clients.",

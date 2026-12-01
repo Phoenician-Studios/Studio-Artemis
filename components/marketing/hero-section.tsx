@@ -51,7 +51,7 @@ export const HeroSection = () => (
             <Link href={routes.startProject}>Book a free discovery call</Link>
           </Button>
           <Button asChild size="lg" variant="outline" className="font-medium">
-            <Link href={routes.work}>See our work</Link>
+            <Link href={routes.work}>See our projects</Link>
           </Button>
         </div>
       </Container>
