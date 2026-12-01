@@ -86,4 +86,34 @@ describe("SignUpForm", () => {
       "An account with this email already exists. Sign in instead.",
     );
   });
+
+  it("states the password rule before the visitor submits", () => {
+    render(<SignUpForm />);
+
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(
+      "At least 8 characters",
+    );
+  });
+
+  it("keeps the rule alongside a password error", async () => {
+    const user = userEvent.setup();
+    render(<SignUpForm />);
+
+    await user.type(screen.getByLabelText("Password"), "short");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    await screen.findByText("Use at least 8 characters.");
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(
+      "At least 8 characters Use at least 8 characters.",
+    );
+  });
+
+  it("lets the visitor check the password they typed", async () => {
+    const user = userEvent.setup();
+    render(<SignUpForm />);
+
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+
+    expect(screen.getByLabelText("Password")).toHaveAttribute("type", "text");
+  });
 });

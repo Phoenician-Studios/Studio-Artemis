@@ -144,4 +144,14 @@ describe("SignInForm", () => {
     expect(browserSession.signInWithGoogle).toHaveBeenCalled();
     expect(router.replace).toHaveBeenCalledWith("/portal");
   });
+
+  it("lets the visitor reveal the password they typed", async () => {
+    const user = userEvent.setup();
+    render(<SignInForm />);
+
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+
+    expect(screen.getByLabelText("Password")).toHaveAttribute("type", "text");
+    expect(screen.getByLabelText("Password")).not.toHaveAccessibleDescription();
+  });
 });

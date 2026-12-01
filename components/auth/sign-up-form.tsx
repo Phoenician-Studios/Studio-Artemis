@@ -12,7 +12,13 @@ import {
   signInWithGoogle,
   signUpWithPassword,
 } from "@/lib/auth/browser-session";
-import { signUpSchema, type SignUpInput } from "@/lib/validation/auth";
+import {
+  newPasswordMinLength,
+  signUpSchema,
+  type SignUpInput,
+} from "@/lib/validation/auth";
+
+const passwordHint = `At least ${newPasswordMinLength} characters`;
 
 export const SignUpForm = () => {
   const { run, formError, pendingMethod } = useAuthAction();
@@ -50,6 +56,7 @@ export const SignUpForm = () => {
             control={form.control}
             name="password"
             label="Password"
+            description={passwordHint}
             type="password"
             autoComplete="new-password"
           />
