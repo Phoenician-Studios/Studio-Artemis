@@ -64,8 +64,8 @@ test("the wizard's later steps have no serious accessibility violations", async 
   ).toBeVisible();
   await expectNoBlockingA11yViolations(page, testInfo);
 
-  await page.getByRole("button", { name: "$10k–25k" }).click();
-  await page.getByRole("button", { name: "1–3 months" }).click();
+  await page.getByRole("radio", { name: "$10k–25k" }).click();
+  await page.getByRole("radio", { name: "1–3 months" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(
     page.getByRole("heading", { name: "Tell us about you" }),

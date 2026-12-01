@@ -11,8 +11,8 @@ const continueButton = () => screen.getByRole("button", { name: "Continue" });
 const completeFirstTwoSteps = async () => {
   await userEvent.click(screen.getByRole("button", { name: /Mobile app/ }));
   await userEvent.click(continueButton());
-  await userEvent.click(screen.getByRole("button", { name: "$25k+" }));
-  await userEvent.click(screen.getByRole("button", { name: "Flexible" }));
+  await userEvent.click(screen.getByRole("radio", { name: "$25k+" }));
+  await userEvent.click(screen.getByRole("radio", { name: "Flexible" }));
   await userEvent.click(continueButton());
 };
 
