@@ -21,7 +21,7 @@ export const HeroSection = () => (
     className="relative overflow-clip"
   >
     <div data-hero-stage="" className="hero-stage">
-      <HeroOrbit className="absolute hero-orbit-position hidden w-[620px] hero-scroll-orbit hero-orbit-fade opacity-70 lg:block" />
+      <HeroOrbit className="absolute hero-orbit-position hidden hero-scroll-orbit hero-orbit-fade opacity-70 lg:block" />
       <Container
         data-hero-content=""
         className="relative flex hero-scroll-content flex-col gap-6 pt-10 pb-12 sm:gap-7 sm:pt-16 sm:pb-20 lg:pt-24 lg:pb-28"
