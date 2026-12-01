@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useSyncExternalStore,
-  type FormEvent,
-  type Ref,
-} from "react";
+import { useEffect, useRef, type FormEvent, type Ref } from "react";
 import { ContactStep } from "@/components/intake/contact-step";
 import { HoneypotField } from "@/components/intake/honeypot-field";
 import { IntakeSuccess } from "@/components/intake/intake-success";
@@ -42,16 +36,6 @@ const useFocusOnChange = (key: string) => {
 
   return headingRef;
 };
-
-const subscribeToNothing = () => () => {};
-
-// False while hydrating the server's markup, true from then on.
-const useIsHydrated = () =>
-  useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false,
-  );
 
 const nextLabelFor = ({ isLastStep, isSubmitting }: IntakeWizardState) => {
   if (!isLastStep) return "Continue";
@@ -100,14 +84,8 @@ const CurrentStep = ({ wizard, headingRef }: CurrentStepProps) => {
   );
 };
 
-type IntakeWizardFormProps = IntakeWizardProps & { keepsDraft: boolean };
-
-const IntakeWizardForm = ({
-  submit,
-  bookingUrl,
-  keepsDraft,
-}: IntakeWizardFormProps) => {
-  const wizard = useIntakeWizard({ submit, keepsDraft });
+export const IntakeWizard = ({ submit, bookingUrl }: IntakeWizardProps) => {
+  const wizard = useIntakeWizard({ submit });
   useLeaveGuard(wizard.isDirty);
   const headingRef = useFocusOnChange(
     wizard.isSubmitted ? "submitted" : wizard.step,
@@ -142,18 +120,5 @@ const IntakeWizardForm = ({
         onBack={wizard.goBack}
       />
     </form>
-  );
-};
-
-// The server renders an empty form. Once hydrated, a fresh form mounts with
-// any draft from this tab, so the restored answers never cause a mismatch.
-export const IntakeWizard = (props: IntakeWizardProps) => {
-  const isHydrated = useIsHydrated();
-  return (
-    <IntakeWizardForm
-      key={isHydrated ? "hydrated" : "server"}
-      keepsDraft={isHydrated}
-      {...props}
-    />
   );
 };

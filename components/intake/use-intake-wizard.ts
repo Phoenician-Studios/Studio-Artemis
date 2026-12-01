@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
 import { z } from "zod";
 import {
   clearIntakeDraft,
@@ -42,9 +48,6 @@ export type IntakeErrors = Partial<Record<keyof IntakeValues, string>>;
 
 type UseIntakeWizardOptions = {
   submit: (values: IntakeValues) => Promise<ActionResult>;
-  // Off while hydrating: the server has no storage, so reading it then would
-  // render different markup, and saving would wipe the draft before it loads.
-  keepsDraft: boolean;
 };
 
 const stepSchemas = {
@@ -121,10 +124,15 @@ const hasAnswers = ({ values }: IntakeDraft) =>
 
 const lastStepIndex = intakeSteps.length - 1;
 
-const startingState = (draft: IntakeDraft | undefined) => ({
-  stepIndex: draft ? Math.min(draft.stepIndex, lastStepIndex) : 0,
-  values: { ...initialValues, ...draft?.values },
-});
+const subscribeToNothing = () => () => {};
+
+// False while hydrating the server's markup, true from then on.
+const useIsHydrated = () =>
+  useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
 
 // A dropped connection must not throw away everything the visitor typed.
 const submitSafely = async (
@@ -138,15 +146,9 @@ const submitSafely = async (
   }
 };
 
-export const useIntakeWizard = ({
-  submit,
-  keepsDraft,
-}: UseIntakeWizardOptions) => {
-  const [start] = useState(() =>
-    startingState(keepsDraft ? readIntakeDraft() : undefined),
-  );
-  const [stepIndex, setStepIndex] = useState(start.stepIndex);
-  const [values, setValues] = useState(start.values);
+export const useIntakeWizard = ({ submit }: UseIntakeWizardOptions) => {
+  const [stepIndex, setStepIndex] = useState(0);
+  const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState<IntakeErrors>({});
   const [submitError, setSubmitError] = useState<string>();
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -157,11 +159,28 @@ export const useIntakeWizard = ({
   const isDirty =
     !isSubmitted && (stepIndex > 0 || hasAnswers(draftOf(stepIndex, values)));
 
+  const isHydrated = useIsHydrated();
+  const [hasRestoredDraft, setHasRestoredDraft] = useState(false);
+
+  // Restores once, right after hydration, by adjusting state during render.
+  // The server has no storage, so reading it any earlier would render
+  // different markup. Updating in place (not remounting) keeps a click React
+  // replayed during hydration.
+  if (isHydrated && !hasRestoredDraft) {
+    setHasRestoredDraft(true);
+    const draft = readIntakeDraft();
+    if (draft) {
+      setValues((current) => ({ ...current, ...draft.values }));
+      setStepIndex(Math.min(draft.stepIndex, lastStepIndex));
+    }
+  }
+
+  // Waits for the restore so the empty hydration render cannot wipe a draft.
   useEffect(() => {
-    if (!keepsDraft) return;
+    if (!hasRestoredDraft) return;
     if (isDirty) saveIntakeDraft(draftOf(stepIndex, values));
     else clearIntakeDraft();
-  }, [keepsDraft, isDirty, stepIndex, values]);
+  }, [hasRestoredDraft, isDirty, stepIndex, values]);
 
   const updateValue = useCallback(
     <Field extends keyof IntakeValues>(

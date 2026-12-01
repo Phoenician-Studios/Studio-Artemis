@@ -18,7 +18,7 @@ const setup = (
   ),
 ) => ({
   submit,
-  ...renderHook(() => useIntakeWizard({ submit, keepsDraft: true })),
+  ...renderHook(() => useIntakeWizard({ submit })),
 });
 
 const fillContactStep = (wizard: ReturnType<typeof useIntakeWizard>) => {
@@ -293,23 +293,6 @@ describe("useIntakeWizard drafts", () => {
     await act(async () => result.current.goNext());
 
     expect(readIntakeDraft()?.values.name).toBe("Grace Hopper");
-  });
-
-  it("leaves storage alone until it may keep a draft", () => {
-    saveIntakeDraft({
-      stepIndex: 1,
-      values: {
-        services: ["website"],
-        ...blankContactAnswers,
-      },
-    });
-
-    const { result } = renderHook(() =>
-      useIntakeWizard({ submit: vi.fn(), keepsDraft: false }),
-    );
-
-    expect(result.current.step).toBe("services");
-    expect(readIntakeDraft()?.values.services).toEqual(["website"]);
   });
 
   it("still works when the browser blocks storage", () => {
