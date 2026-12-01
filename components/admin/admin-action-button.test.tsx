@@ -4,13 +4,25 @@ import { describe, expect, it, vi } from "vitest";
 import { AdminActionButton } from "@/components/admin/admin-action-button";
 import type { ActionResult } from "@/lib/types/action-result";
 
+const succeed = async (): Promise<ActionResult> => ({ status: "success" });
+
+const confirmation = {
+  title: "Decline this request?",
+  description: "The visitor is not told, and this can't be undone.",
+  confirmLabel: "Decline request",
+};
+
 describe("AdminActionButton", () => {
   it("runs the action", async () => {
-    const onAction = vi.fn(async (): Promise<ActionResult> => ({
-      status: "success",
-    }));
+    const onAction = vi.fn(succeed);
     const user = userEvent.setup();
-    render(<AdminActionButton label="Decline" onAction={onAction} />);
+    render(
+      <AdminActionButton
+        label="Decline"
+        pendingLabel="Declining…"
+        onAction={onAction}
+      />,
+    );
 
     await user.click(screen.getByRole("button", { name: "Decline" }));
 
@@ -24,12 +36,141 @@ describe("AdminActionButton", () => {
       message: "This request was already answered.",
     }));
     const user = userEvent.setup();
-    render(<AdminActionButton label="Decline" onAction={onAction} />);
+    render(
+      <AdminActionButton
+        label="Decline"
+        pendingLabel="Declining…"
+        onAction={onAction}
+      />,
+    );
 
     await user.click(screen.getByRole("button", { name: "Decline" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "This request was already answered.",
     );
+  });
+
+  it("says the action is running", async () => {
+    const user = userEvent.setup();
+    render(
+      <AdminActionButton
+        label="Decline"
+        pendingLabel="Declining…"
+        onAction={() => new Promise(() => {})}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Decline" }));
+
+    const button = screen.getByRole("button", { name: "Declining…" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
+  });
+
+  describe("with a confirmation", () => {
+    it("asks before running the action", async () => {
+      const onAction = vi.fn(succeed);
+      const user = userEvent.setup();
+      render(
+        <AdminActionButton
+          label="Decline"
+          pendingLabel="Declining…"
+          confirm={confirmation}
+          onAction={onAction}
+        />,
+      );
+
+      await user.click(screen.getByRole("button", { name: "Decline" }));
+
+      const dialog = screen.getByRole("alertdialog", {
+        name: "Decline this request?",
+      });
+      expect(dialog).toHaveAccessibleDescription(confirmation.description);
+      expect(onAction).not.toHaveBeenCalled();
+    });
+
+    it("does nothing when the admin backs out", async () => {
+      const onAction = vi.fn(succeed);
+      const user = userEvent.setup();
+      render(
+        <AdminActionButton
+          label="Decline"
+          pendingLabel="Declining…"
+          confirm={confirmation}
+          onAction={onAction}
+        />,
+      );
+
+      await user.click(screen.getByRole("button", { name: "Decline" }));
+      await user.click(screen.getByRole("button", { name: "Keep it" }));
+
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      expect(onAction).not.toHaveBeenCalled();
+    });
+
+    it("runs the action once confirmed and closes", async () => {
+      const onAction = vi.fn(succeed);
+      const user = userEvent.setup();
+      render(
+        <AdminActionButton
+          label="Decline"
+          pendingLabel="Declining…"
+          confirm={confirmation}
+          onAction={onAction}
+        />,
+      );
+
+      await user.click(screen.getByRole("button", { name: "Decline" }));
+      await user.click(screen.getByRole("button", { name: "Decline request" }));
+
+      expect(onAction).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+
+    it("stays open and busy while the action runs", async () => {
+      const user = userEvent.setup();
+      render(
+        <AdminActionButton
+          label="Decline"
+          pendingLabel="Declining…"
+          confirm={confirmation}
+          onAction={() => new Promise(() => {})}
+        />,
+      );
+
+      await user.click(screen.getByRole("button", { name: "Decline" }));
+      await user.click(screen.getByRole("button", { name: "Decline request" }));
+
+      const dialog = screen.getByRole("alertdialog");
+      expect(dialog).toBeInTheDocument();
+      const confirmButton = screen.getByRole("button", { name: "Declining…" });
+      expect(confirmButton).toBeDisabled();
+      expect(confirmButton).toHaveAttribute("aria-busy", "true");
+      expect(screen.getByRole("button", { name: "Keep it" })).toBeDisabled();
+    });
+
+    it("shows why the confirmed action failed", async () => {
+      const user = userEvent.setup();
+      render(
+        <AdminActionButton
+          label="Decline"
+          pendingLabel="Declining…"
+          confirm={confirmation}
+          onAction={async () => ({
+            status: "error",
+            message: "This request was already answered.",
+          })}
+        />,
+      );
+
+      await user.click(screen.getByRole("button", { name: "Decline" }));
+      await user.click(screen.getByRole("button", { name: "Decline request" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "This request was already answered.",
+      );
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
   });
 });

@@ -5,7 +5,9 @@ import { caseStudies } from "@/lib/content/work";
 export const WorkSection = () => (
   <Section id="work" containerClassName="flex flex-col gap-8 lg:gap-12">
     <div className="flex flex-wrap items-end justify-between gap-4">
-      <SectionHeading sectionId="work">Selected work</SectionHeading>
+      <SectionHeading sectionId="work">
+        {"Projects we're proud of"}
+      </SectionHeading>
       <p className="max-w-[420px] text-muted-foreground">
         Products we designed, built and launched, from community platforms to
         local service businesses, restaurants and cafés.

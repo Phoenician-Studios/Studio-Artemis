@@ -1,6 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import {
+  readIntakeDraft,
+  saveIntakeDraft,
+} from "@/components/intake/intake-draft";
 import { IntakeWizard } from "@/components/intake/intake-wizard";
 import type { ActionResult } from "@/lib/types/action-result";
 
@@ -44,6 +48,37 @@ describe("IntakeWizard", () => {
 
     expect(screen.getByText("Pick at least one service.")).toBeInTheDocument();
     expect(screen.getByText("Step 1 of 3")).toBeInTheDocument();
+  });
+
+  it("moves focus to the first service when none is picked", async () => {
+    render(<IntakeWizard submit={succeed} />);
+
+    await userEvent.click(continueButton());
+
+    expect(screen.getByRole("button", { name: /^Website/ })).toHaveFocus();
+  });
+
+  it("moves focus to the first chip of the first unanswered group", async () => {
+    render(<IntakeWizard submit={succeed} />);
+    await userEvent.click(screen.getByRole("button", { name: /Mobile app/ }));
+    await userEvent.click(continueButton());
+
+    await userEvent.click(continueButton());
+    expect(screen.getByRole("button", { name: "Under $1k" })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole("button", { name: "$25k+" }));
+    await userEvent.click(continueButton());
+    expect(screen.getByRole("button", { name: "ASAP" })).toHaveFocus();
+  });
+
+  it("moves focus to the first invalid contact field", async () => {
+    render(<IntakeWizard submit={succeed} />);
+    await completeFirstTwoSteps();
+    await userEvent.type(screen.getByLabelText("Name"), "Grace Hopper");
+
+    await userEvent.click(screen.getByRole("button", { name: "Send request" }));
+
+    expect(screen.getByLabelText("Email")).toHaveFocus();
   });
 
   it("walks to the contact step and summarises the picks", async () => {
@@ -125,5 +160,56 @@ describe("IntakeWizard", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send request" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Slow down.");
+  });
+
+  it("brings back a draft from earlier in this tab", () => {
+    saveIntakeDraft({
+      stepIndex: 2,
+      values: {
+        services: ["mobile-app"],
+        budget: "25k-plus",
+        timeline: "flexible",
+        name: "Grace Hopper",
+        email: "",
+        company: "",
+        website: "",
+        problem: "",
+      },
+    });
+
+    render(<IntakeWizard submit={succeed} />);
+
+    expect(screen.getByText("Step 3 of 3")).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveValue("Grace Hopper");
+  });
+
+  it("forgets the draft once the request is sent", async () => {
+    render(<IntakeWizard submit={succeed} />);
+    await completeFirstTwoSteps();
+    await fillContactDetails();
+    expect(readIntakeDraft()?.values.name).toBe("Grace Hopper");
+
+    await userEvent.click(screen.getByRole("button", { name: "Send request" }));
+
+    await screen.findByRole("heading", { name: "Request received." });
+    expect(readIntakeDraft()).toBeUndefined();
+  });
+
+  it("asks the browser to confirm leaving only while answers are unsent", async () => {
+    render(<IntakeWizard submit={succeed} />);
+    const leaving = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(leaving()).toBe(false);
+
+    await completeFirstTwoSteps();
+    expect(leaving()).toBe(true);
+
+    await fillContactDetails();
+    await userEvent.click(screen.getByRole("button", { name: "Send request" }));
+    await screen.findByRole("heading", { name: "Request received." });
+    expect(leaving()).toBe(false);
   });
 });

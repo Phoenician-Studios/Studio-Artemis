@@ -2,13 +2,14 @@ import { createHash } from "node:crypto";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
-import { emulatorProjectId } from "@/lib/env";
+import { z } from "zod";
+import { emulatorProjectId, getServerEnv } from "@/lib/env";
 import { testPassword, uniqueSuffix, type Account } from "./accounts";
 
 // Seeds and reads the emulators that `npm run test:e2e` starts; never a real
 // project.
 const adminApp = () => {
-  if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  if (!getServerEnv().FIRESTORE_EMULATOR_HOST) {
     throw new Error("Run e2e tests through `npm run test:e2e`.");
   }
   return getApps()[0] ?? initializeApp({ projectId: emulatorProjectId });
@@ -28,6 +29,27 @@ export const createAdminAccount = async ({
     displayName: name,
   });
   await auth().setCustomUserClaims(uid, { admin: true });
+};
+
+const emulatorEmailsSchema = z.object({
+  oobCodes: z.array(z.object({ email: z.string(), requestType: z.string() })),
+});
+
+// The auth emulator keeps every email it would have sent; this lists the
+// password reset links it holds for an address.
+export const findPasswordResetEmails = async (email: string) => {
+  const host = getServerEnv().FIREBASE_AUTH_EMULATOR_HOST;
+  if (!host) throw new Error("Run e2e tests through `npm run test:e2e`.");
+  const response = await fetch(
+    `http://${host}/emulator/v1/projects/${emulatorProjectId}/oobCodes`,
+  );
+  if (!response.ok) {
+    throw new Error(`The auth emulator answered ${response.status}.`);
+  }
+  const { oobCodes } = emulatorEmailsSchema.parse(await response.json());
+  return oobCodes.filter(
+    (code) => code.email === email && code.requestType === "PASSWORD_RESET",
+  );
 };
 
 type GuestRequest = { id: string; name: string; email: string };

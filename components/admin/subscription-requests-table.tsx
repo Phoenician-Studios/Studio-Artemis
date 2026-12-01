@@ -70,8 +70,14 @@ export const SubscriptionRequestsTable = ({
                 {canCancelSubscriptionRequest(request.status) && (
                   <AdminActionButton
                     label="Withdraw"
+                    pendingLabel="Withdrawing…"
                     aria-label={`Withdraw ${request.planName}`}
                     size="sm"
+                    confirm={{
+                      title: `Withdraw ${request.planName}?`,
+                      description: `The client can no longer start this ${monthly} plan. This can't be undone.`,
+                      confirmLabel: "Withdraw plan",
+                    }}
                     onAction={cancelFor(request.id)}
                   />
                 )}

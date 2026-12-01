@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DemoAccessRequestCard,
   type DemoAccessActions,
@@ -8,15 +9,22 @@ import {
   buildDemoAccessRequest,
   buildDemoGrant,
 } from "@/tests/support/demo-access-fixtures";
+import type { ActionResult } from "@/lib/types/action-result";
 
 const now = new Date("2026-11-20T10:00:00.000Z");
+
+const succeed = async (): Promise<ActionResult> => ({ status: "success" });
 
 const actions: DemoAccessActions = {
   unlockOnAccount: vi.fn(),
   createLink: vi.fn(),
-  decline: vi.fn(),
-  revoke: vi.fn(),
+  decline: vi.fn(succeed),
+  revoke: vi.fn(succeed),
 };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 const card = () => screen.getByRole("article", { name: "Grace Hopper" });
 
@@ -112,5 +120,44 @@ describe("DemoAccessRequestCard", () => {
     expect(
       screen.queryByRole("button", { name: "Decline" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("declines a request only once the admin confirms", async () => {
+    const user = userEvent.setup();
+    render(
+      <DemoAccessRequestCard
+        request={buildDemoAccessRequest({ id: "req_1" })}
+        grants={[]}
+        now={now}
+        actions={actions}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Decline" }));
+    expect(actions.decline).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Decline request" }));
+
+    expect(actions.decline).toHaveBeenCalledWith("req_1");
+  });
+
+  it("revokes a grant only once the admin confirms", async () => {
+    const user = userEvent.setup();
+    render(
+      <DemoAccessRequestCard
+        request={buildDemoAccessRequest({ status: "granted" })}
+        grants={[buildDemoGrant({ id: "grant_1" })]}
+        now={now}
+        actions={actions}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Revoke" }));
+    expect(actions.revoke).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("alertdialog", { name: "Revoke this demo access?" }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Revoke access" }));
+
+    expect(actions.revoke).toHaveBeenCalledWith("grant_1");
   });
 });

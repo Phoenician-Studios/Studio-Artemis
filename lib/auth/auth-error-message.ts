@@ -1,4 +1,5 @@
 import { SessionRequestError } from "@/lib/auth/browser-session";
+import { firebaseErrorCode } from "@/lib/auth/firebase-error-code";
 
 const genericMessage = "Something went wrong. Please try again.";
 const mismatchedCredentials = "That email and password don't match.";
@@ -22,17 +23,12 @@ const messagesByCode: Partial<Record<string, string>> = {
   "auth/popup-blocked": "Allow pop-ups for this site to use Google.",
 };
 
-const errorCode = (error: unknown): string | undefined =>
-  error instanceof Error && "code" in error && typeof error.code === "string"
-    ? error.code
-    : undefined;
-
 export const authErrorMessage = (error: unknown): string | undefined => {
   if (error instanceof SessionRequestError) {
     return "We couldn't sign you in. Please try again.";
   }
 
-  const code = errorCode(error);
+  const code = firebaseErrorCode(error);
   if (code && silentCodes.has(code)) {
     return undefined;
   }

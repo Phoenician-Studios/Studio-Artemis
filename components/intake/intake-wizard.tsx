@@ -13,6 +13,7 @@ import {
   type IntakeWizard as IntakeWizardState,
 } from "@/components/intake/use-intake-wizard";
 import { WizardNav } from "@/components/intake/wizard-nav";
+import { useLeaveGuard } from "@/components/layout/leave-guard";
 import type { ActionResult } from "@/lib/types/action-result";
 
 type IntakeWizardProps = {
@@ -34,6 +35,23 @@ const useFocusOnChange = (key: string) => {
   }, [key]);
 
   return headingRef;
+};
+
+// Text fields mark themselves aria-invalid; the option groups carry
+// data-invalid, and their first button stands in for the whole group.
+const firstInvalidControl = '[aria-invalid="true"], [data-invalid] button';
+
+// After a blocked Continue or Send, takes keyboard and screen reader users
+// straight to what needs fixing instead of leaving them on the button.
+const useFocusFirstInvalid = (blockedAttempts: number) => {
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (blockedAttempts === 0) return;
+    formRef.current?.querySelector<HTMLElement>(firstInvalidControl)?.focus();
+  }, [blockedAttempts]);
+
+  return formRef;
 };
 
 const nextLabelFor = ({ isLastStep, isSubmitting }: IntakeWizardState) => {
@@ -85,9 +103,11 @@ const CurrentStep = ({ wizard, headingRef }: CurrentStepProps) => {
 
 export const IntakeWizard = ({ submit, bookingUrl }: IntakeWizardProps) => {
   const wizard = useIntakeWizard({ submit });
+  useLeaveGuard(wizard.isDirty);
   const headingRef = useFocusOnChange(
     wizard.isSubmitted ? "submitted" : wizard.step,
   );
+  const formRef = useFocusFirstInvalid(wizard.blockedAttempts);
 
   if (wizard.isSubmitted) {
     return <IntakeSuccess headingRef={headingRef} bookingUrl={bookingUrl} />;
@@ -99,7 +119,12 @@ export const IntakeWizard = ({ submit, bookingUrl }: IntakeWizardProps) => {
   };
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-8">
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={handleSubmit}
+      className="flex flex-col gap-8"
+    >
       <StepProgress current={wizard.stepNumber} total={wizard.totalSteps} />
       <CurrentStep wizard={wizard} headingRef={headingRef} />
       <HoneypotField

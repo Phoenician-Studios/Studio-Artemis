@@ -18,12 +18,17 @@ vi.mock("firebase/auth", () => ({
   signInWithPopup: vi.fn(async () => ({ user })),
   updateProfile: vi.fn(async () => undefined),
   signOut: vi.fn(async () => undefined),
+  sendPasswordResetEmail: vi.fn(async () => undefined),
   GoogleAuthProvider: class GoogleAuthProvider {},
 }));
 
 const firebaseAuth = await import("firebase/auth");
-const { getGoogleIdToken, getNewAccountIdToken, getPasswordIdToken } =
-  await import("@/lib/firebase/client-auth");
+const {
+  getGoogleIdToken,
+  getNewAccountIdToken,
+  getPasswordIdToken,
+  sendPasswordReset,
+} = await import("@/lib/firebase/client-auth");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -77,6 +82,15 @@ describe("client auth", () => {
     expect(firebaseAuth.signInWithPopup).toHaveBeenCalledWith(
       auth,
       expect.any(firebaseAuth.GoogleAuthProvider),
+    );
+  });
+
+  it("asks Firebase to email a password reset link", async () => {
+    await sendPasswordReset("ada@example.com");
+
+    expect(firebaseAuth.sendPasswordResetEmail).toHaveBeenCalledWith(
+      auth,
+      "ada@example.com",
     );
   });
 });

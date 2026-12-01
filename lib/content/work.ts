@@ -1,4 +1,5 @@
 import type { StaticImageData } from "next/image";
+import balmaMotorsScreenshot from "@/public/images/work/balma-motors.webp";
 import cenkReklamScreenshot from "@/public/images/work/cenk-reklam.webp";
 import coffeeShopScreenshot from "@/public/images/work/coffee-shop.webp";
 import originSupplyPartnersScreenshot from "@/public/images/work/origin-supply-partners.webp";
@@ -23,6 +24,16 @@ export type CaseStudy = {
 };
 
 export const caseStudies: readonly CaseStudy[] = [
+  {
+    title: "Balma Motors",
+    category: "Local business website",
+    summary:
+      "A website for a family-run used car dealership in Anniston, Alabama, formerly S&L Auto Sales. Shoppers browse the lot, filter by budget and book a test drive in two taps, with financing and trade-in requests built in.",
+    screenshot: {
+      src: balmaMotorsScreenshot,
+      alt: "Balma Motors on desktop and phone: the newest cars on the lot with prices and monthly estimates, beside the mobile home page with its Book a test drive, Text and Call bar",
+    },
+  },
   {
     title: "Southeastern Electrical Services",
     category: "Local business website",
@@ -54,17 +65,6 @@ export const caseStudies: readonly CaseStudy[] = [
     },
   },
   {
-    title: "The Daily Grind",
-    category: "Restaurant & coffee shop website",
-    status: "Template",
-    summary:
-      "A ready-to-brand site for cafés and restaurants: a tabbed menu with prices, the story behind the place, reviews, opening hours and online ordering.",
-    screenshot: {
-      src: coffeeShopScreenshot,
-      alt: "The Daily Grind coffee shop home page with the headline Where Every Cup Tells a Story",
-    },
-  },
-  {
     title: "Soccerville",
     category: "Sports platform",
     summary:
@@ -81,7 +81,18 @@ export const caseStudies: readonly CaseStudy[] = [
       "Know whose night it is for bedtime reading. Families rotate reading nights, share a book library, log what they read and get calendar invites.",
     screenshot: {
       src: storyTurnScreenshot,
-      alt: "StoryTurn reading schedule split diagonally between its light and dark themes, showing Alex and Jordan alternating nights over the next two weeks",
+      alt: "Two StoryTurn phone screens of the Tonight page, one in the light theme and one in the dark theme: Jordan read tonight, and Alex reads tomorrow at 19:30 with three books stacked on a shelf",
+    },
+  },
+  {
+    title: "The Daily Grind",
+    category: "Restaurant & coffee shop website",
+    status: "Template",
+    summary:
+      "A ready-to-brand site for cafés and restaurants: a tabbed menu with prices, the story behind the place, reviews, opening hours and online ordering.",
+    screenshot: {
+      src: coffeeShopScreenshot,
+      alt: "The Daily Grind coffee shop home page with the headline Where Every Cup Tells a Story",
     },
   },
   {

@@ -53,8 +53,8 @@ Short title and description, no em dashes, no hard-wrapped paragraphs. `Closes #
 
 Every PR gets an AI review, tried in this order:
 
-1. **Greptile** reviews automatically. Give it about 15 minutes after the PR opens or after a push.
-2. **Codex**, if Greptile hasn't reviewed the current head by then: post a top-level PR comment `@codex review`.
+1. **Greptile** reviews automatically and usually starts within a minute of the PR opening or a push. If it shows no sign of starting after about 2 minutes, post a top-level PR comment `@greptileai review` once.
+2. **Codex**, if Greptile still hasn't started about 5 minutes after that tag, or can't review (usage limit, not connected): post a top-level PR comment `@codex review`.
 3. **`/code-review`**, if Codex isn't available: it hasn't reacted or reviewed about 15 minutes after the tag, or it replies that it can't (not connected to the repo, usage limit). Run the `/code-review` skill on the PR locally and fix what it finds.
 
 Address every finding from whichever reviewer ran (`/address-pr-feedback`) before merging. When re-requesting a review after a push, tag the same reviewer that reviewed last.

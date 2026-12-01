@@ -26,6 +26,7 @@ export const ChipGroup = <Id extends string>({
       role="group"
       aria-labelledby={labelId}
       aria-describedby={error ? errorId : undefined}
+      data-invalid={error ? true : undefined}
       className="flex flex-col gap-3"
     >
       <h2 id={labelId} className="text-base font-semibold">
@@ -41,7 +42,7 @@ export const ChipGroup = <Id extends string>({
               aria-pressed={isSelected}
               onClick={() => onChange(option.id)}
               className={cn(
-                "min-h-12 cursor-pointer rounded-full border border-input bg-card px-5 py-3 text-[15px] transition-colors outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50",
+                "min-h-12 cursor-pointer rounded-full border border-control-border bg-card px-5 py-3 text-[15px] transition-colors outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50",
                 isSelected &&
                   "bg-primary text-primary-foreground hover:bg-primary-hover",
               )}

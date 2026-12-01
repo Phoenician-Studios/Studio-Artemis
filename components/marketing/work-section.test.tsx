@@ -11,16 +11,37 @@ describe("WorkSection", () => {
     render(<WorkSection />);
 
     expect(
-      screen.getByRole("region", { name: "Selected work" }),
+      screen.getByRole("region", { name: "Projects we're proud of" }),
     ).toHaveAttribute("id", "work");
   });
 
-  it("leads with Southeastern Electrical Services, then Origin Supply Partners", () => {
+  it("lists the case studies in the order we want to show them", () => {
     render(<WorkSection />);
 
-    const [first, second] = screen.getAllByRole("article");
-    expect(first).toHaveAccessibleName("Southeastern Electrical Services");
-    expect(second).toHaveAccessibleName("Origin Supply Partners");
+    expect(
+      screen
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      "Balma Motors",
+      "Southeastern Electrical Services",
+      "Origin Supply Partners",
+      "Cenk Reklam",
+      "Soccerville",
+      "StoryTurn",
+      "The Daily Grind",
+      "Team Hangout",
+    ]);
+  });
+
+  it("shows Balma Motors as a local business website", () => {
+    render(<WorkSection />);
+
+    expect(
+      within(getCaseStudyArticle("Balma Motors")).getByText(
+        "Local business website",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("shows that the studio builds restaurant and coffee shop websites", () => {

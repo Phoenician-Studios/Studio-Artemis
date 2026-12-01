@@ -85,8 +85,14 @@ export const PaymentRequestsTable = ({
                 {canCancelPaymentRequest(request.status) && (
                   <AdminActionButton
                     label="Cancel"
+                    pendingLabel="Canceling…"
                     aria-label={`Cancel the request for ${summary}`}
                     size="sm"
+                    confirm={{
+                      title: "Cancel this payment request?",
+                      description: `The client can no longer pay ${total} for ${summary}. This can't be undone.`,
+                      confirmLabel: "Cancel request",
+                    }}
                     onAction={cancelFor(request.id)}
                   />
                 )}

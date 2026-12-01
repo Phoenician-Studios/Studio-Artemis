@@ -20,4 +20,7 @@ vi.stubGlobal(
 
 afterEach(() => {
   cleanup();
+  // jsdom keeps one sessionStorage per file; a saved draft must not leak
+  // into the next test.
+  if (typeof sessionStorage !== "undefined") sessionStorage.clear();
 });
