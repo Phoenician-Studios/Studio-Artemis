@@ -1,5 +1,10 @@
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import {
+  SCROLL_PER_STEP_PX,
+  STEP_SPAN,
+  SWAP_DURATION,
+} from "@/components/marketing/process-story-pacing";
 import { isProcessStepId, type ProcessStepId } from "@/lib/content/process";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -7,13 +12,6 @@ gsap.registerPlugin(ScrollTrigger);
 /** Where the story pins and plays: large, tall-enough screens with motion. */
 export const STORY_MEDIA_QUERY =
   "(min-width: 64rem) and (min-height: 45rem) and (prefers-reduced-motion: no-preference)";
-
-// Scroll distance per step while pinned. Long enough to read each step.
-const SCROLL_PER_STEP_PX = 520;
-// Timeline units. Every step gets the same span, so the same scroll distance,
-// however much its scene plays; the swap fades out, then in, without overlap.
-const STEP_SPAN = 2.5;
-const SWAP_DURATION = 0.3;
 
 type StepTween = (step: HTMLElement, timeline: gsap.core.Timeline) => void;
 
