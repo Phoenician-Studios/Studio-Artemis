@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { adminRequestHref } from "@/lib/routes";
 import { newAccount, signIn, signUp, uniqueSuffix } from "./support/accounts";
 import {
@@ -85,6 +85,40 @@ test("an admin sets up a monthly plan from a client's page", async ({
     .click();
   await expect(request).toContainText("Canceled");
   await expect(request.getByRole("button")).toHaveCount(0);
+});
+
+// Clicks the far end of a row, away from the name link in its first cell.
+const clickRowEnd = async (row: Locator) => {
+  const box = await row.boundingBox();
+  if (!box) throw new Error("The row is not on screen.");
+  await row.click({ position: { x: box.width - 24, y: box.height / 2 } });
+};
+
+test("an admin opens a request or a client by tapping anywhere on its row", async ({
+  page,
+}) => {
+  const admin = newAccount("Studio Owner");
+  await createAdminAccount(admin);
+  const suffix = uniqueSuffix();
+  const request = {
+    id: `e2e-row-${suffix}`,
+    name: `Row ${suffix}`,
+    email: `row-${suffix}@example.com`,
+  };
+  await seedGuestProjectRequest(request);
+  const client = await seedBilledClient("Tapper");
+
+  await signIn(page, admin, "/admin");
+  await clickRowEnd(page.getByRole("row", { name: new RegExp(request.email) }));
+  await expect(
+    page.getByRole("heading", { level: 1, name: request.name }),
+  ).toBeVisible();
+
+  await page.goto("/admin/clients");
+  await clickRowEnd(page.getByRole("row", { name: new RegExp(client.email) }));
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Tapper" }),
+  ).toBeVisible();
 });
 
 test.describe("an admin", () => {

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LinkedRow, RowLink } from "@/components/admin/row-link";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -32,14 +32,11 @@ export const ClientsTable = ({ clients }: ClientsTableProps) => (
       </TableHeader>
       <TableBody>
         {clients.map((client) => (
-          <TableRow key={client.id}>
+          <LinkedRow key={client.id}>
             <TableCell className="px-4 py-3">
-              <Link
-                href={adminClientHref(client.id)}
-                className="font-semibold text-foreground hover:text-primary"
-              >
+              <RowLink href={adminClientHref(client.id)}>
                 {nameOf(client)}
-              </Link>
+              </RowLink>
               <p className="text-subtle-foreground">{client.email}</p>
             </TableCell>
             <TableCell>
@@ -52,7 +49,7 @@ export const ClientsTable = ({ clients }: ClientsTableProps) => (
             <TableCell className="hidden px-4 text-muted-foreground sm:table-cell">
               {formatDate(client.createdAt)}
             </TableCell>
-          </TableRow>
+          </LinkedRow>
         ))}
       </TableBody>
     </Table>
