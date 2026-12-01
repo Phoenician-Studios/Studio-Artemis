@@ -36,4 +36,16 @@ describe("AiAssistantSection", () => {
         .map((message) => message.textContent),
     ).toEqual(aiAssistant.conversation.map((message) => message.text));
   });
+
+  it("introduces the section with its eyebrow by default", () => {
+    render(<AiAssistantSection />);
+
+    expect(screen.getByText(aiAssistant.eyebrow)).toBeInTheDocument();
+  });
+
+  it("drops its eyebrow when the page intro already shows it", () => {
+    render(<AiAssistantSection showEyebrow={false} />);
+
+    expect(screen.queryByText(aiAssistant.eyebrow)).not.toBeInTheDocument();
+  });
 });

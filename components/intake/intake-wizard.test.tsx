@@ -15,8 +15,8 @@ const continueButton = () => screen.getByRole("button", { name: "Continue" });
 const completeFirstTwoSteps = async () => {
   await userEvent.click(screen.getByRole("button", { name: /Mobile app/ }));
   await userEvent.click(continueButton());
-  await userEvent.click(screen.getByRole("button", { name: "$25k+" }));
-  await userEvent.click(screen.getByRole("button", { name: "Flexible" }));
+  await userEvent.click(screen.getByRole("radio", { name: "$25k+" }));
+  await userEvent.click(screen.getByRole("radio", { name: "Flexible" }));
   await userEvent.click(continueButton());
 };
 
@@ -64,11 +64,11 @@ describe("IntakeWizard", () => {
     await userEvent.click(continueButton());
 
     await userEvent.click(continueButton());
-    expect(screen.getByRole("button", { name: "Under $1k" })).toHaveFocus();
+    expect(screen.getByRole("radio", { name: "Under $1k" })).toHaveFocus();
 
-    await userEvent.click(screen.getByRole("button", { name: "$25k+" }));
+    await userEvent.click(screen.getByRole("radio", { name: "$25k+" }));
     await userEvent.click(continueButton());
-    expect(screen.getByRole("button", { name: "ASAP" })).toHaveFocus();
+    expect(screen.getByRole("radio", { name: "ASAP" })).toHaveFocus();
   });
 
   it("moves focus to the first invalid contact field", async () => {

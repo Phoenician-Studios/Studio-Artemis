@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { RequestStatusBadge } from "@/components/admin/status-badges";
+import { LinkedRow, RowLink } from "@/components/admin/row-link";
 import {
   Table,
   TableBody,
@@ -36,14 +36,11 @@ export const RequestsTable = ({ requests }: RequestsTableProps) => (
       </TableHeader>
       <TableBody>
         {requests.map((request) => (
-          <TableRow key={request.id}>
+          <LinkedRow key={request.id}>
             <TableCell className="px-4 py-3">
-              <Link
-                href={adminRequestHref(request.id)}
-                className="font-semibold text-foreground hover:text-primary"
-              >
+              <RowLink href={adminRequestHref(request.id)}>
                 {request.name}
-              </Link>
+              </RowLink>
               <p className="text-subtle-foreground">{request.email}</p>
             </TableCell>
             <TableCell className="hidden md:table-cell">
@@ -61,7 +58,7 @@ export const RequestsTable = ({ requests }: RequestsTableProps) => (
             <TableCell className="hidden px-4 text-muted-foreground sm:table-cell">
               {formatDate(request.createdAt)}
             </TableCell>
-          </TableRow>
+          </LinkedRow>
         ))}
       </TableBody>
     </Table>

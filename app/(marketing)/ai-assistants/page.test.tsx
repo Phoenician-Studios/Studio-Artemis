@@ -4,6 +4,7 @@ import AiAssistantsPage, {
   metadata,
 } from "@/app/(marketing)/ai-assistants/page";
 import { demoRequestForm } from "@/lib/content/demo-access";
+import { aiAssistantsPage } from "@/lib/content/marketing-pages";
 import { receptionistDemo } from "@/lib/content/receptionist-demo";
 
 vi.mock("@/app/(marketing)/ai-assistants/actions", () => ({
@@ -20,6 +21,12 @@ describe("AiAssistantsPage", () => {
     render(<AiAssistantsPage />);
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("shows the AI assistants eyebrow once, in the page intro", () => {
+    render(<AiAssistantsPage />);
+
+    expect(screen.getAllByText(aiAssistantsPage.eyebrow)).toHaveLength(1);
   });
 
   it("renders its sections in order", () => {

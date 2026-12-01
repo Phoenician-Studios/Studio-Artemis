@@ -242,7 +242,6 @@ export const useIntakeWizard = ({ submit }: UseIntakeWizardOptions) => {
   return {
     step,
     stepNumber: stepIndex + 1,
-    totalSteps: intakeSteps.length,
     isLastStep,
     isDirty,
     values,

@@ -7,7 +7,12 @@ import { expect, type Page, test } from "@playwright/test";
 // animation sits at its first keyframe.
 const RESTING_TRANSFORMS = ["none", "matrix(1, 0, 0, 1, 0, 0)"];
 // Far enough for the story to be under way, but still inside the pin.
-const SCROLL_PAST_INTRO_PX = 400;
+const SCROLL_PAST_INTRO_PX = 240;
+// Must match the hero-pin-spacer height in app/globals.css.
+const HERO_PIN_PX = 360;
+// WCAG 2.2.2: motion that starts on its own must stop within five seconds.
+const MAX_AUTOPLAY_MS = 5000;
+const DESKTOP = { width: 1440, height: 900 };
 
 const transformOf = (page: Page, selector: string) =>
   page
@@ -24,13 +29,61 @@ const headerBottomOf = (page: Page) =>
     .getByRole("banner")
     .evaluate((element) => Math.round(element.getBoundingClientRect().bottom));
 
-const scrollPastIntro = async (page: Page) => {
-  await page.evaluate((y) => window.scrollTo(0, y), SCROLL_PAST_INTRO_PX);
+const scrollTo = async (page: Page, y: number) => {
+  await page.evaluate((top) => window.scrollTo(0, top), y);
   // Scroll timelines update on the next frame.
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(resolve)),
   );
 };
+
+const scrollPastIntro = (page: Page) => scrollTo(page, SCROLL_PAST_INTRO_PX);
+
+// The orbit's own loop, as opposed to the scroll-driven animations.
+const orbitLoopsOf = (page: Page) =>
+  page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter(
+        (animation): animation is CSSAnimation =>
+          animation instanceof CSSAnimation &&
+          animation.animationName === "orbit",
+      )
+      .map((animation) => {
+        const { duration, iterations } = animation.effect?.getTiming() ?? {};
+        return Number(duration) * Number(iterations);
+      }),
+  );
+
+const finishOrbitLoops = (page: Page) =>
+  page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      if (
+        animation instanceof CSSAnimation &&
+        animation.animationName === "orbit"
+      ) {
+        animation.finish();
+      }
+    }
+  });
+
+// Chips that leave the visible hero: below the sticky header and inside the
+// window.
+const chipsOutsideHero = (page: Page) =>
+  page.evaluate(() => {
+    const headerBottom =
+      document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+    const chips = document.querySelectorAll("[data-orbit-chip]");
+    return Array.from(chips).flatMap((chip) => {
+      const box = chip.getBoundingClientRect();
+      const fits =
+        box.top >= headerBottom &&
+        box.bottom <= window.innerHeight &&
+        box.left >= 0 &&
+        box.right <= document.documentElement.clientWidth;
+      return fits ? [] : [chip.textContent];
+    });
+  });
 
 test.describe("hero scroll effect", () => {
   test("the hero copy drifts away as the page scrolls", async ({
@@ -116,5 +169,67 @@ test.describe("hero scroll effect", () => {
       await transformOf(page, "[data-hero-content]"),
     );
     expect(await stageTopOf(page)).toBeLessThan(await headerBottomOf(page));
+  });
+
+  test("the orbit stops turning on its own within five seconds", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "The orbit only shows from the lg breakpoint.");
+    await page.goto("/");
+
+    const loops = await orbitLoopsOf(page);
+
+    expect(loops.length).toBeGreaterThan(0);
+    for (const runtimeMs of loops) {
+      expect(runtimeMs).toBeLessThanOrEqual(MAX_AUTOPLAY_MS);
+    }
+  });
+
+  test("the orbit does not turn at all for reduced-motion visitors", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "The orbit only shows from the lg breakpoint.");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+
+    expect(await orbitLoopsOf(page)).toEqual([]);
+  });
+
+  test("the orbit's chips stay inside the visible hero while it pins", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "The orbit only shows from the lg breakpoint.");
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/");
+    await expect(page.locator("[data-orbit-chip]").first()).toBeAttached();
+
+    for (const scrollY of [0, HERO_PIN_PX / 2, HERO_PIN_PX]) {
+      await page.reload();
+      await scrollTo(page, scrollY);
+      // Where the loop starts and where it comes to rest.
+      expect(await chipsOutsideHero(page)).toEqual([]);
+      await finishOrbitLoops(page);
+      expect(await chipsOutsideHero(page)).toEqual([]);
+    }
+  });
+
+  test("the next section arrives as soon as the hero copy has gone", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "The hero only pins from the lg breakpoint.");
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/");
+
+    await scrollTo(page, HERO_PIN_PX);
+
+    await expect(page.locator("[data-hero-content]")).toBeHidden();
+    const nextSectionTop = await page
+      .locator("#services")
+      .evaluate((element) => Math.round(element.getBoundingClientRect().top));
+    expect(nextSectionTop).toBeLessThanOrEqual(DESKTOP.height);
   });
 });

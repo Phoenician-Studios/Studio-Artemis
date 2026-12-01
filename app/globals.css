@@ -181,8 +181,11 @@
   --animate-hero-arrow-x: hero-arrow-x 900ms linear both;
   --animate-hero-arrow-y: hero-arrow-y 900ms var(--ease-settle) both;
   --animate-hero-ripple: hero-ripple 900ms ease-out both;
-  --animate-orbit: orbit 60s linear infinite;
-  --animate-orbit-reverse: orbit 60s linear infinite reverse;
+  /* The orbit turns for its first 5s (1/12 of a 60s turn) and then rests,
+     because motion that starts on its own must stop within five seconds
+     (WCAG 2.2.2). */
+  --animate-orbit: orbit 60s linear 0.0833 both;
+  --animate-orbit-reverse: orbit 60s linear 0.0833 reverse both;
 
   @keyframes hero-rise {
     from {
@@ -292,15 +295,24 @@
 }
 
 /* Centred, then shifted right to rest beside the headline. The scroll story
-   animates the shift back to zero. */
+   animates the shift back to zero.
+   The chips ride on the outer ring (48% of the orbit's width from its centre)
+   and stick out about 20px above and 80px beside it. The orbit is sized so
+   that, even grown by the scroll story, a chip at any angle stays below the
+   header, and shifted only as far right as keeps a chip inside the window.
+   The padding gives those chips room inside the box, which the fade mask
+   would otherwise cut them off at. */
 @utility hero-orbit-position {
+  --orbit-size: min(
+    620px,
+    calc((100svh - var(--site-header-height) - 64px) / 1.1)
+  );
+  --orbit-shift: calc(50vw - var(--orbit-size) * 0.48 - 96px);
   top: 50%;
   left: 50%;
-  --orbit-shift: calc(50vw - 182px);
+  width: calc(var(--orbit-size) + 160px);
+  padding: 24px 80px;
   translate: calc(var(--orbit-shift) - 50%) -50%;
-  @media (width >= 80rem) {
-    --orbit-shift: calc(50vw - 334px);
-  }
 }
 
 /* A process story rail label: subtle until the story reaches its step, then
@@ -325,9 +337,14 @@
 }
 
 /* Relative by default so the orbit positions against it; sticky where the
-   story plays. A separate `relative` class would override the sticky. */
+   story plays. A separate `relative` class would override the sticky. From
+   lg, where the orbit shows, the stage fills the window under the header so
+   the orbit has room to turn and grow without slipping under the header. */
 @utility hero-stage {
   position: relative;
+  @media (width >= 64rem) {
+    min-height: calc(100svh - var(--site-header-height));
+  }
   @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll()) {
       position: sticky;
@@ -336,13 +353,16 @@
   }
 }
 
-/* How long the hero stays pinned, in scroll distance. */
+/* How long the hero stays pinned, in scroll distance. The pin releases as
+   the copy finishes lifting away, so the next section scrolls in straight
+   after instead of leaving a screen of empty orbit. Mirrored by HERO_PIN_PX in
+   tests/e2e/hero-scroll.spec.ts. */
 @utility hero-pin-spacer {
   display: none;
   @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll()) {
       display: block;
-      height: 640px;
+      height: 360px;
     }
   }
 }
@@ -364,7 +384,7 @@
     @supports (animation-timeline: scroll()) {
       animation: hero-scroll-orbit linear both;
       animation-timeline: scroll(root);
-      animation-range: 0px 640px;
+      animation-range: 0px 360px;
     }
   }
 }
@@ -374,7 +394,7 @@
     @supports (animation-timeline: scroll()) {
       animation: hero-scroll-crescent linear both;
       animation-timeline: scroll(root);
-      animation-range: 0px 640px;
+      animation-range: 0px 360px;
     }
   }
 }

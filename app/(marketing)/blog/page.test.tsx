@@ -19,6 +19,20 @@ describe("Blog page", () => {
     });
   });
 
+  it("widens only an unpaired last post so no card sits alone", () => {
+    render(<BlogPage />);
+    const items = screen.getAllByRole("listitem");
+
+    items.forEach((item, index) => {
+      const isUnpairedLast =
+        index === items.length - 1 && items.length % 2 === 1;
+      expect(item).toHaveAttribute(
+        "data-layout",
+        isUnpairedLast ? "wide" : "default",
+      );
+    });
+  });
+
   it("is a public, canonical page", () => {
     expect(metadata.title).toBe("Blog");
     expect(metadata.alternates).toEqual({ canonical: "/blog" });
