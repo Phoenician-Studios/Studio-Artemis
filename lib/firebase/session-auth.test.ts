@@ -31,6 +31,7 @@ const fakeAdminAuth = (overrides: Partial<AdminAuth> = {}): AdminAuth => ({
     customClaims: { beta: true },
   })),
   setCustomUserClaims: vi.fn(async () => undefined),
+  getUser: vi.fn(async () => ({ emailVerified: true })),
   ...overrides,
 });
 
@@ -39,6 +40,7 @@ const expectedIdentity = {
   email: "ada@example.com",
   name: "Ada Lovelace",
   isAdmin: false,
+  emailVerified: false,
   authTime: new Date(1_700_000_000_000),
 };
 
@@ -66,6 +68,25 @@ describe("createSessionAuth", () => {
       name: null,
       isAdmin: true,
     });
+  });
+
+  it("reads whether the email was verified when the token was issued", async () => {
+    const adminAuth = fakeAdminAuth({
+      verifyIdToken: vi.fn(async () => decodedToken({ email_verified: true })),
+    });
+
+    await expect(
+      createSessionAuth(adminAuth).verifyIdToken("id-token"),
+    ).resolves.toEqual({ ...expectedIdentity, emailVerified: true });
+  });
+
+  it("looks up whether the email is verified now", async () => {
+    const adminAuth = fakeAdminAuth();
+
+    await expect(
+      createSessionAuth(adminAuth).isEmailVerified("uid-1"),
+    ).resolves.toBe(true);
+    expect(adminAuth.getUser).toHaveBeenCalledWith("uid-1");
   });
 
   it("checks revocation when verifying a session cookie", async () => {

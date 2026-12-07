@@ -47,6 +47,7 @@ describe("submitProjectRequest", () => {
       email: "grace@example.com",
       name: "Grace Hopper",
       isAdmin: false,
+      emailVerified: true,
     });
 
     const result = await submitProjectRequest(input);

@@ -1,9 +1,11 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { AuthFormField } from "@/components/auth/auth-form-field";
 import { AuthOptions } from "@/components/auth/auth-options";
+import { HoneypotField } from "@/components/shared/honeypot-field";
 import { PendingLabel } from "@/components/shared/pending-label";
 import { useAuthAction } from "@/components/auth/use-auth-action";
 import { Button } from "@/components/ui/button";
@@ -22,14 +24,17 @@ const passwordHint = `At least ${newPasswordMinLength} characters`;
 
 export const SignUpForm = () => {
   const { run, formError, pendingMethod } = useAuthAction();
+  const [honeypot, setHoneypot] = useState("");
   const form = useForm<SignUpInput>({
     resolver: zodResolver(signUpSchema),
     defaultValues: { name: "", email: "", password: "" },
   });
 
-  const submit = form.handleSubmit((values) =>
-    run("email", () => signUpWithPassword(values)),
-  );
+  // A filled honeypot is a bot: create nothing and tell it nothing.
+  const submit = form.handleSubmit((values) => {
+    if (honeypot !== "") return;
+    run("email", () => signUpWithPassword(values));
+  });
 
   return (
     <AuthOptions
@@ -60,6 +65,7 @@ export const SignUpForm = () => {
             type="password"
             autoComplete="new-password"
           />
+          <HoneypotField value={honeypot} onChange={setHoneypot} />
           <Button
             type="submit"
             disabled={pendingMethod !== undefined}

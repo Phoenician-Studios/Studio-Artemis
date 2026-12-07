@@ -2,6 +2,7 @@ import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
   inMemoryPersistence,
+  sendEmailVerification,
   sendPasswordResetEmail,
   setPersistence,
   signInWithEmailAndPassword,
@@ -11,7 +12,9 @@ import {
   type Auth,
   type User,
 } from "firebase/auth";
+import { absoluteUrl } from "@/lib/absolute-url";
 import { getClientAuth } from "@/lib/firebase/client";
+import { routes } from "@/lib/routes";
 import type { SignInInput, SignUpInput } from "@/lib/validation/auth";
 
 // The httpOnly session cookie is the only session. The SDK keeps nothing in
@@ -41,6 +44,20 @@ export const getPasswordIdToken = async ({
   return handOverIdToken(auth, user);
 };
 
+// Firebase's own page confirms the address, then links on to the portal.
+const sendVerificationLink = (user: User) =>
+  sendEmailVerification(user, { url: absoluteUrl(routes.portal) });
+
+// The account exists by now, so a failed send must not fail sign-up: a retry
+// would only say the email is taken. The verify page can send another link.
+const trySendVerificationLink = async (user: User) => {
+  try {
+    await sendVerificationLink(user);
+  } catch (error) {
+    console.warn("The verification email could not be sent", error);
+  }
+};
+
 // The refresh puts the new display name into the token's `name` claim.
 export const getNewAccountIdToken = async ({
   name,
@@ -50,7 +67,23 @@ export const getNewAccountIdToken = async ({
   const auth = await getEphemeralAuth();
   const { user } = await createUserWithEmailAndPassword(auth, email, password);
   await updateProfile(user, { displayName: name });
+  await trySendVerificationLink(user);
   return handOverIdToken(auth, user, { forceRefresh: true });
+};
+
+// Firebase sends links only to a signed-in user and the SDK keeps no session,
+// so the password signs in for this one request.
+export const sendVerificationEmail = async ({
+  email,
+  password,
+}: SignInInput): Promise<void> => {
+  const auth = await getEphemeralAuth();
+  const { user } = await signInWithEmailAndPassword(auth, email, password);
+  try {
+    await sendVerificationLink(user);
+  } finally {
+    await signOut(auth);
+  }
 };
 
 export const getGoogleIdToken = async (): Promise<string> => {

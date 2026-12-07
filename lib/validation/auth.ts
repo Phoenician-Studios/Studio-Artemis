@@ -23,6 +23,9 @@ export const signUpSchema = z.object({
 
 export const passwordResetSchema = z.object({ email });
 
+// The email comes from the session; the password proves it is still them.
+export const verificationResendSchema = signInSchema.pick({ password: true });
+
 export const createSessionSchema = z.object({
   idToken: z.string().min(1),
 });
@@ -30,3 +33,4 @@ export const createSessionSchema = z.object({
 export type SignInInput = z.infer<typeof signInSchema>;
 export type SignUpInput = z.infer<typeof signUpSchema>;
 export type PasswordResetInput = z.infer<typeof passwordResetSchema>;
+export type VerificationResendInput = z.infer<typeof verificationResendSchema>;

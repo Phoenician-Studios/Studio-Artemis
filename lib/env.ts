@@ -43,6 +43,9 @@ const clientEnvSchema = z.object({
   NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: optionalString(),
   NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: optionalString(),
   NEXT_PUBLIC_FIREBASE_APP_ID: optionalString(),
+  // reCAPTCHA Enterprise key that App Check attests the browser with, so only
+  // this site can create accounts. App Check stays off while it is unset.
+  NEXT_PUBLIC_RECAPTCHA_SITE_KEY: optionalString(),
   // Mounts embedded plan Checkout on the billing page.
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: optionalString(),
   // Search Console's HTML tag token, for when the domain isn't verified by
@@ -125,6 +128,7 @@ export const clientEnv = parseClientEnv({
   NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID:
     process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  NEXT_PUBLIC_RECAPTCHA_SITE_KEY: process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY,
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:
     process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
   NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION:

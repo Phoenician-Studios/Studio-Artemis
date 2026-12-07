@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type FormEvent, type Ref } from "react";
 import { ContactStep } from "@/components/intake/contact-step";
-import { HoneypotField } from "@/components/intake/honeypot-field";
+import { HoneypotField } from "@/components/shared/honeypot-field";
 import { IntakeSuccess } from "@/components/intake/intake-success";
 import { PlanStep } from "@/components/intake/plan-step";
 import { ServicesStep } from "@/components/intake/services-step";

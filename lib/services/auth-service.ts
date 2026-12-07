@@ -14,7 +14,7 @@ import type { User, UserRole } from "@/lib/types/models";
 
 export type SessionUser = Pick<
   VerifiedIdentity,
-  "uid" | "email" | "name" | "isAdmin"
+  "uid" | "email" | "name" | "isAdmin" | "emailVerified"
 >;
 
 export class AuthenticationError extends Error {
@@ -27,13 +27,6 @@ const recentSignInWindowMs = 5 * 60 * 1000;
 
 const roleFor = (identity: VerifiedIdentity): UserRole =>
   identity.isAdmin ? "admin" : "client";
-
-const toSessionUser = ({
-  uid,
-  email,
-  name,
-  isAdmin,
-}: VerifiedIdentity): SessionUser => ({ uid, email, name, isAdmin });
 
 type AuthServiceDependencies = {
   sessionAuth: SessionAuth;
@@ -89,11 +82,25 @@ export const createAuthService = ({
     return sessionAuth.createSessionCookie(idToken, sessionDurationMs);
   };
 
+  // The cookie keeps the claim it was minted with, so a verification link
+  // clicked after signing up only shows in the account itself.
+  const isEmailVerifiedNow = async (identity: VerifiedIdentity) =>
+    identity.emailVerified || sessionAuth.isEmailVerified(identity.uid);
+
   const findSessionUser = async (
     sessionCookie: string,
   ): Promise<SessionUser | undefined> => {
     const identity = await sessionAuth.verifySessionCookie(sessionCookie);
-    return identity && toSessionUser(identity);
+    if (!identity) return undefined;
+
+    const { uid, email, name, isAdmin } = identity;
+    return {
+      uid,
+      email,
+      name,
+      isAdmin,
+      emailVerified: await isEmailVerifiedNow(identity),
+    };
   };
 
   const endSession = async (sessionCookie: string): Promise<void> => {

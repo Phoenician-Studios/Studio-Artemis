@@ -54,6 +54,7 @@ describe("submitDemoAccessRequest", () => {
       email: "grace@example.com",
       name: "Grace",
       isAdmin: false,
+      emailVerified: true,
     });
 
     await submitDemoAccessRequest(input);

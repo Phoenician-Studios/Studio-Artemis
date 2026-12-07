@@ -14,6 +14,7 @@ import {
   receptionistCallTurnsHref,
   signInHref,
   twilioVoiceHref,
+  verifyEmailHref,
   withReturnTo,
 } from "@/lib/routes";
 
@@ -37,6 +38,14 @@ describe("signInHref", () => {
   it("carries the page to return to after signing in", () => {
     expect(signInHref("/portal/billing?tab=plan")).toBe(
       "/sign-in?next=%2Fportal%2Fbilling%3Ftab%3Dplan",
+    );
+  });
+});
+
+describe("verifyEmailHref", () => {
+  it("carries the page to return to once the email is verified", () => {
+    expect(verifyEmailHref("/portal/billing")).toBe(
+      "/verify-email?next=%2Fportal%2Fbilling",
     );
   });
 });
