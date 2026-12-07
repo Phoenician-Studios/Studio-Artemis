@@ -20,6 +20,7 @@ const identity = (
   email: "ada@example.com",
   name: "Ada Lovelace",
   isAdmin: false,
+  emailVerified: true,
   authTime: new Date(now.getTime() - 60_000),
   ...overrides,
 });
@@ -46,6 +47,7 @@ const setup = ({
     createSessionCookie: vi.fn(async () => "session-cookie"),
     revokeSessions: vi.fn(async () => undefined),
     grantAdminClaim: vi.fn(async () => "uid-1"),
+    isEmailVerified: vi.fn(async () => false),
     ...sessionAuth,
   };
   const users: Pick<UsersRepository, "findById" | "save" | "setRole"> = {
@@ -162,8 +164,38 @@ describe("findSessionUser", () => {
       email: "ada@example.com",
       name: "Ada Lovelace",
       isAdmin: false,
+      emailVerified: true,
     });
   });
+
+  it("trusts a cookie that was minted after the email was verified", async () => {
+    const { service, sessionAuth } = setup();
+
+    await service.findSessionUser("cookie");
+
+    expect(sessionAuth.isEmailVerified).not.toHaveBeenCalled();
+  });
+
+  // The cookie keeps the claim it was minted with, so a link clicked after
+  // signing up only shows up in the account itself.
+  it.each([true, false])(
+    "asks the account when the cookie predates verification (verified now: %s)",
+    async (verifiedNow) => {
+      const { service, sessionAuth } = setup({
+        sessionAuth: {
+          verifySessionCookie: vi.fn(async () =>
+            identity({ emailVerified: false }),
+          ),
+          isEmailVerified: vi.fn(async () => verifiedNow),
+        },
+      });
+
+      await expect(service.findSessionUser("cookie")).resolves.toMatchObject({
+        emailVerified: verifiedNow,
+      });
+      expect(sessionAuth.isEmailVerified).toHaveBeenCalledWith("uid-1");
+    },
+  );
 
   it("returns undefined for an invalid cookie", async () => {
     const { service } = setup({

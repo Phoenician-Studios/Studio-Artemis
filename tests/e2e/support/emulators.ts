@@ -31,13 +31,21 @@ export const createAdminAccount = async ({
   await auth().setCustomUserClaims(uid, { admin: true });
 };
 
+// What clicking the link in the verification email does.
+export const verifyEmail = async (email: string) => {
+  const { uid } = await auth().getUserByEmail(email);
+  await auth().updateUser(uid, { emailVerified: true });
+};
+
 const emulatorEmailsSchema = z.object({
   oobCodes: z.array(z.object({ email: z.string(), requestType: z.string() })),
 });
 
+type EmailKind = "PASSWORD_RESET" | "VERIFY_EMAIL";
+
 // The auth emulator keeps every email it would have sent; this lists the
-// password reset links it holds for an address.
-export const findPasswordResetEmails = async (email: string) => {
+// links of one kind it holds for an address.
+const findEmails = async (email: string, kind: EmailKind) => {
   const host = getServerEnv().FIREBASE_AUTH_EMULATOR_HOST;
   if (!host) throw new Error("Run e2e tests through `npm run test:e2e`.");
   const response = await fetch(
@@ -48,9 +56,15 @@ export const findPasswordResetEmails = async (email: string) => {
   }
   const { oobCodes } = emulatorEmailsSchema.parse(await response.json());
   return oobCodes.filter(
-    (code) => code.email === email && code.requestType === "PASSWORD_RESET",
+    (code) => code.email === email && code.requestType === kind,
   );
 };
+
+export const findPasswordResetEmails = (email: string) =>
+  findEmails(email, "PASSWORD_RESET");
+
+export const findVerificationEmails = (email: string) =>
+  findEmails(email, "VERIFY_EMAIL");
 
 type GuestRequest = { id: string; name: string; email: string };
 
@@ -107,6 +121,7 @@ export const seedClient = async (name: string): Promise<SeededClient> => {
     email,
     password: testPassword,
     displayName: name,
+    emailVerified: true,
   });
   await db()
     .collection("projectRequests")

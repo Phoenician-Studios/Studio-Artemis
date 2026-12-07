@@ -30,14 +30,20 @@ vi.mock("@/lib/services/auth-service", () => ({
   getAuthService: () => ({ findSessionUser }),
 }));
 
-const { getCurrentUser, hasSessionCookie, requireAdmin, requireUser } =
-  await import("@/lib/auth/current-user");
+const {
+  getCurrentUser,
+  hasSessionCookie,
+  requireAdmin,
+  requireUnverifiedUser,
+  requireUser,
+} = await import("@/lib/auth/current-user");
 
 const client: SessionUser = {
   uid: "uid-1",
   email: "ada@example.com",
   name: "Ada Lovelace",
   isAdmin: false,
+  emailVerified: true,
 };
 
 beforeEach(() => {
@@ -81,12 +87,82 @@ describe("requireUser", () => {
       "redirect:/sign-in?next=%2Fportal%2Fbilling",
     );
   });
+
+  it("holds an unverified email at the verification page", async () => {
+    cookieStore.set("session", "cookie-value");
+    findSessionUser.mockResolvedValue({ ...client, emailVerified: false });
+
+    await expect(requireUser("/portal/billing")).rejects.toThrow(
+      "redirect:/verify-email?next=%2Fportal%2Fbilling",
+    );
+  });
+});
+
+describe("requireUnverifiedUser", () => {
+  const unverifiedClient = { ...client, emailVerified: false };
+
+  it("returns a client who still has to verify", async () => {
+    cookieStore.set("session", "cookie-value");
+    findSessionUser.mockResolvedValue(unverifiedClient);
+
+    await expect(requireUnverifiedUser("/portal/billing")).resolves.toEqual(
+      unverifiedClient,
+    );
+  });
+
+  it("sends a signed-out visitor to sign in", async () => {
+    await expect(requireUnverifiedUser("/portal/billing")).rejects.toThrow(
+      "redirect:/sign-in?next=%2Fportal%2Fbilling",
+    );
+  });
+
+  // Sessions are only minted for accounts with an email.
+  it("treats a session without an email as signed out", async () => {
+    cookieStore.set("session", "cookie-value");
+    findSessionUser.mockResolvedValue({ ...unverifiedClient, email: null });
+
+    await expect(requireUnverifiedUser("/portal")).rejects.toThrow(
+      "redirect:/sign-in?next=%2Fportal",
+    );
+  });
+
+  it("lets a verified client through", async () => {
+    cookieStore.set("session", "cookie-value");
+    findSessionUser.mockResolvedValue(client);
+
+    await expect(requireUnverifiedUser("/portal/billing")).rejects.toThrow(
+      "redirect:/portal/billing",
+    );
+  });
+
+  it("never sends the visitor off the site", async () => {
+    cookieStore.set("session", "cookie-value");
+    findSessionUser.mockResolvedValue(client);
+
+    await expect(requireUnverifiedUser("//evil.example.com")).rejects.toThrow(
+      "redirect:/portal",
+    );
+  });
 });
 
 describe("requireAdmin", () => {
   it("returns an admin", async () => {
     cookieStore.set("session", "cookie-value");
     findSessionUser.mockResolvedValue({ ...client, isAdmin: true });
+
+    await expect(requireAdmin("/admin")).resolves.toMatchObject({
+      isAdmin: true,
+    });
+  });
+
+  // Admins are granted by hand, and must never be locked out of the studio.
+  it("lets an admin in before their email is verified", async () => {
+    cookieStore.set("session", "cookie-value");
+    findSessionUser.mockResolvedValue({
+      ...client,
+      isAdmin: true,
+      emailVerified: false,
+    });
 
     await expect(requireAdmin("/admin")).resolves.toMatchObject({
       isAdmin: true,

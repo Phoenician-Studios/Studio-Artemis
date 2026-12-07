@@ -38,6 +38,21 @@ describe("SignUpForm", () => {
     expect(router.replace).toHaveBeenCalledWith("/portal");
   });
 
+  // Bots fill every field they find; people never see this one.
+  it("creates no account when the hidden field is filled", async () => {
+    const user = userEvent.setup();
+    render(<SignUpForm />);
+
+    await user.type(screen.getByLabelText("Name"), "JpfUxxccXBLcFjsm");
+    await user.type(screen.getByLabelText("Email"), "bot@example.com");
+    await user.type(screen.getByLabelText("Password"), "correct horse");
+    await user.type(screen.getByLabelText("Fax number"), "555-0100");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(browserSession.signUpWithPassword).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
   it("shows the account is being created on its button", async () => {
     browserSession.signUpWithPassword.mockReturnValueOnce(
       new Promise(() => {}),

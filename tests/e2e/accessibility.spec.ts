@@ -3,6 +3,7 @@ import { expectNoBlockingA11yViolationsInBothThemes } from "./support/accessibil
 import {
   newAccount,
   signIn,
+  submitSignUpForm,
   testPassword,
   uniqueSuffix,
 } from "./support/accounts";
@@ -77,6 +78,18 @@ test("the wizard's later steps have no serious accessibility violations", async 
   await expect(
     page.getByRole("alertdialog", { name: "Leave before sending?" }),
   ).toBeVisible();
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
+});
+
+test("the email verification page has no serious accessibility violations", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/sign-up");
+  await submitSignUpForm(page, newAccount());
+  await expect(
+    page.getByRole("heading", { name: "Check your email" }),
+  ).toBeVisible();
+
   await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });
 

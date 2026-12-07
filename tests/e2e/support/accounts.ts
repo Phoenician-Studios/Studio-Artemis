@@ -1,5 +1,6 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { routes, signInHref } from "@/lib/routes";
+import { verifyEmail } from "./emulators";
 
 export type Account = { name: string; email: string; password: string };
 
@@ -31,9 +32,20 @@ export const submitSignInForm = async (
   await page.getByRole("button", { name: "Sign in" }).click();
 };
 
+// New accounts wait on the verification page until the emailed link is used.
+export const completeEmailVerification = async (
+  page: Page,
+  { email }: Pick<Account, "email">,
+) => {
+  await expect(page).toHaveURL(/^[^?]*\/verify-email/);
+  await verifyEmail(email);
+  await page.getByRole("link", { name: "I've verified it, continue" }).click();
+};
+
 export const signUp = async (page: Page, account: Account) => {
   await page.goto(routes.signUp);
   await submitSignUpForm(page, account);
+  await completeEmailVerification(page, account);
 };
 
 export const signIn = async (

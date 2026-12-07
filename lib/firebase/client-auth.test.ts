@@ -17,6 +17,7 @@ vi.mock("firebase/auth", () => ({
   createUserWithEmailAndPassword: vi.fn(async () => ({ user })),
   signInWithPopup: vi.fn(async () => ({ user })),
   updateProfile: vi.fn(async () => undefined),
+  sendEmailVerification: vi.fn(async () => undefined),
   signOut: vi.fn(async () => undefined),
   sendPasswordResetEmail: vi.fn(async () => undefined),
   GoogleAuthProvider: class GoogleAuthProvider {},
@@ -28,7 +29,10 @@ const {
   getNewAccountIdToken,
   getPasswordIdToken,
   sendPasswordReset,
+  sendVerificationEmail,
 } = await import("@/lib/firebase/client-auth");
+
+const portalUrl = { url: "http://localhost:3000/portal" };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -74,6 +78,67 @@ describe("client auth", () => {
     expect(firebaseAuth.updateProfile).toHaveBeenCalledWith(user, {
       displayName: "Ada Lovelace",
     });
+  });
+
+  it("emails a new account a link to verify its address", async () => {
+    await getNewAccountIdToken({
+      name: "Ada Lovelace",
+      email: "ada@example.com",
+      password: "correct horse",
+    });
+
+    expect(firebaseAuth.sendEmailVerification).toHaveBeenCalledWith(
+      user,
+      portalUrl,
+    );
+  });
+
+  // The account exists by then, so failing here would leave the visitor
+  // stuck: retrying says the email is taken. They can ask for a new link.
+  it("still signs a new account in when the email can't be sent", async () => {
+    vi.mocked(firebaseAuth.sendEmailVerification).mockRejectedValueOnce(
+      Object.assign(new Error("slow down"), { code: "auth/too-many-requests" }),
+    );
+
+    await expect(
+      getNewAccountIdToken({
+        name: "Ada Lovelace",
+        email: "ada@example.com",
+        password: "correct horse",
+      }),
+    ).resolves.toBe("fresh-token");
+  });
+
+  it("resends the verification link after checking the password", async () => {
+    await sendVerificationEmail({
+      email: "ada@example.com",
+      password: "correct horse",
+    });
+
+    expect(firebaseAuth.signInWithEmailAndPassword).toHaveBeenCalledWith(
+      auth,
+      "ada@example.com",
+      "correct horse",
+    );
+    expect(firebaseAuth.sendEmailVerification).toHaveBeenCalledWith(
+      user,
+      portalUrl,
+    );
+    expect(firebaseAuth.signOut).toHaveBeenCalledWith(auth);
+  });
+
+  it("signs the SDK out even when the resend fails", async () => {
+    vi.mocked(firebaseAuth.sendEmailVerification).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+
+    await expect(
+      sendVerificationEmail({
+        email: "ada@example.com",
+        password: "correct horse",
+      }),
+    ).rejects.toThrow("offline");
+    expect(firebaseAuth.signOut).toHaveBeenCalledWith(auth);
   });
 
   it("signs in with a Google popup", async () => {

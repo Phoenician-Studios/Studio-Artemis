@@ -1,12 +1,17 @@
 import { expect, test } from "@playwright/test";
 import {
+  completeEmailVerification,
   newAccount,
   signOut,
   signUp,
   submitSignInForm,
   submitSignUpForm,
 } from "./support/accounts";
-import { findPasswordResetEmails } from "./support/emulators";
+import {
+  findPasswordResetEmails,
+  findVerificationEmails,
+  verifyEmail,
+} from "./support/emulators";
 
 // Runs against the Firebase emulators (`npm run test:e2e` starts them).
 test("signed-out visitors are sent to sign in", async ({ page }) => {
@@ -54,9 +59,60 @@ test("switching to sign-up keeps the page to return to", async ({ page }) => {
   await page.getByRole("link", { name: "Create an account" }).click();
   await expect(page).toHaveURL("/sign-up?next=%2Fportal%2Fbilling");
 
-  await submitSignUpForm(page, newAccount());
+  const account = newAccount();
+  await submitSignUpForm(page, account);
+  await completeEmailVerification(page, account);
 
   await expect(page).toHaveURL("/portal/billing");
+});
+
+test("a new account verifies its email before the portal opens", async ({
+  page,
+}) => {
+  const account = newAccount();
+  await page.goto("/sign-up");
+  await submitSignUpForm(page, account);
+
+  await expect(page).toHaveURL("/verify-email?next=%2Fportal");
+  await expect(
+    page.getByRole("heading", { name: "Check your email" }),
+  ).toBeVisible();
+  await expect
+    .poll(async () => (await findVerificationEmails(account.email)).length)
+    .toBe(1);
+
+  // Continuing before the link is used comes straight back.
+  const continueLink = page.getByRole("link", {
+    name: "I've verified it, continue",
+  });
+  await continueLink.click();
+  await expect(page).toHaveURL("/verify-email?next=%2Fportal");
+
+  await verifyEmail(account.email);
+  await continueLink.click();
+  await expect(page).toHaveURL("/portal");
+  await expect(
+    page.getByRole("heading", { name: "Welcome, Ada Lovelace" }),
+  ).toBeVisible();
+});
+
+test("an unverified client can get a new verification link", async ({
+  page,
+}) => {
+  const account = newAccount();
+  await page.goto("/sign-up");
+  await submitSignUpForm(page, account);
+  await expect(page).toHaveURL("/verify-email?next=%2Fportal");
+
+  await page.getByLabel("Password", { exact: true }).fill(account.password);
+  await page.getByRole("button", { name: "Send a new link" }).click();
+
+  await expect(page.getByRole("status")).toContainText(
+    `We've sent a new link to ${account.email}.`,
+  );
+  await expect
+    .poll(async () => (await findVerificationEmails(account.email)).length)
+    .toBe(2);
 });
 
 test("a wrong password is explained", async ({ page }) => {

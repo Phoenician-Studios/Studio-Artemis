@@ -13,6 +13,7 @@ export const routes = {
   signIn: "/sign-in",
   signUp: "/sign-up",
   resetPassword: "/reset-password",
+  verifyEmail: "/verify-email",
   portal: "/portal",
   portalRequests: "/portal/requests",
   portalPayments: "/portal/payments",
@@ -99,6 +100,9 @@ export const withReturnTo = (path: string, returnTo?: string | null) =>
 
 export const signInHref = (returnTo?: string) =>
   withReturnTo(routes.signIn, returnTo);
+
+export const verifyEmailHref = (returnTo?: string) =>
+  withReturnTo(routes.verifyEmail, returnTo);
 
 // Where Stripe Checkout returns the client. Pages may use the param to show a
 // notice, never as payment state: that comes only from webhooks.

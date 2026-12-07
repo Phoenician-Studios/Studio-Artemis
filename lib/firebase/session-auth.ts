@@ -7,6 +7,9 @@ export type VerifiedIdentity = {
   email: string | null;
   name: string | null;
   isAdmin: boolean;
+  // As of the token's issue time; a session cookie keeps the value it was
+  // minted with, so use isEmailVerified for the current state.
+  emailVerified: boolean;
   authTime: Date;
 };
 
@@ -22,6 +25,7 @@ export type AdminAuth = Pick<
   getUserByEmail: (
     email: string,
   ) => Promise<Pick<UserRecord, "uid" | "customClaims">>;
+  getUser: (uid: string) => Promise<Pick<UserRecord, "emailVerified">>;
 };
 
 export type SessionAuth = ReturnType<typeof createSessionAuth>;
@@ -50,6 +54,7 @@ const toIdentity = (token: DecodedIdToken): VerifiedIdentity => ({
   email: token.email ?? null,
   name: typeof token.name === "string" ? token.name : null,
   isAdmin: token.admin === true,
+  emailVerified: token.email_verified === true,
   authTime: new Date(token.auth_time * 1000),
 });
 
@@ -78,6 +83,9 @@ export const createSessionAuth = (auth: AdminAuth) => ({
     auth.createSessionCookie(idToken, { expiresIn: expiresInMs }),
 
   revokeSessions: (uid: string) => auth.revokeRefreshTokens(uid),
+
+  isEmailVerified: async (uid: string): Promise<boolean> =>
+    (await auth.getUser(uid)).emailVerified,
 
   grantAdminClaim: async (email: string): Promise<string> => {
     const user = await auth.getUserByEmail(email);
