@@ -4,6 +4,8 @@ import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import { type ReactNode, useRef } from "react";
 import {
+  MOTION_MEDIA_QUERY,
+  playProcessScenesInView,
   playProcessStory,
   STORY_MEDIA_QUERY,
 } from "@/components/marketing/process-story-timeline";
@@ -16,7 +18,8 @@ type ProcessStoryProps = {
 
 /**
  * Plays the server-rendered process steps as a pinned scroll story where the
- * screen and settings allow it. Everywhere else the steps stay a plain list.
+ * screen allows it. On smaller screens the steps stay a list and each scene
+ * plays once as it scrolls into view. With reduced motion nothing animates.
  */
 export const ProcessStory = ({ children }: ProcessStoryProps) => {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -26,7 +29,13 @@ export const ProcessStory = ({ children }: ProcessStoryProps) => {
       const root = rootRef.current;
       if (!root) return;
       const media = gsap.matchMedia();
-      media.add(STORY_MEDIA_QUERY, () => playProcessStory(root));
+      media.add(
+        { story: STORY_MEDIA_QUERY, motion: MOTION_MEDIA_QUERY },
+        ({ conditions }) => {
+          if (conditions?.story) return playProcessStory(root);
+          if (conditions?.motion) return playProcessScenesInView(root);
+        },
+      );
       return () => media.revert();
     },
     { scope: rootRef },
