@@ -33,7 +33,8 @@ export const ProcessSection = () => (
   <section
     id="process"
     aria-labelledby={headingIdFor("process")}
-    className="border-t border-border"
+    // Scenes fly in from beside the column; clip so phones don't scroll sideways.
+    className="overflow-x-clip border-t border-border"
   >
     <ProcessStory>
       <div data-process-stage="" className={playing.stage}>
@@ -97,7 +98,9 @@ const ProcessStepItem = ({ step }: ProcessStepItemProps) => {
           </div>
         )}
       </div>
-      <Scene />
+      <div data-process-scene="">
+        <Scene />
+      </div>
     </li>
   );
 };

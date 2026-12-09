@@ -141,6 +141,48 @@ test.describe("process scroll story", () => {
     }
   });
 
+  test("plays the closing scene as it scrolls into view on phones", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "Covers the phone layout.");
+    await page.goto("/");
+    await expect(page.locator('[data-story="scenes"]')).toBeAttached();
+
+    const arrow = page.locator("[data-story-arrow-in]");
+    await expect(arrow).toBeHidden();
+
+    await arrow.scrollIntoViewIfNeeded();
+    await expect(arrow).toBeVisible();
+    await expect
+      .poll(() =>
+        arrow.evaluate((element) => getComputedStyle(element).opacity),
+      )
+      .toBe("1");
+    // The scene must not push the page wider than the phone while it plays.
+    const overflowsSideways = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflowsSideways).toBe(false);
+  });
+
+  test("keeps the closing button visible on phones before its scene plays", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "Covers the phone layout.");
+    await page.goto("/");
+    await expect(page.locator('[data-story="scenes"]')).toBeAttached();
+
+    const cta = page
+      .locator("#process")
+      .getByRole("link", { name: "Book a free discovery call" });
+    // Not scrolled yet, so the mark scene hasn't played; the button must not
+    // wait for it.
+    await expect(page.locator("[data-story-arrow-in]")).toBeHidden();
+    await expect(cta).toHaveCSS("opacity", "1");
+  });
+
   test("shows every step as a readable list on phones", async ({
     page,
     isMobile,

@@ -13,6 +13,12 @@ gsap.registerPlugin(ScrollTrigger);
 export const STORY_MEDIA_QUERY =
   "(min-width: 64rem) and (min-height: 45rem) and (prefers-reduced-motion: no-preference)";
 
+/** Where motion is allowed at all; outside the story, scenes play in view. */
+export const MOTION_MEDIA_QUERY = "(prefers-reduced-motion: no-preference)";
+
+// How far into the viewport a scene's top must be before it plays.
+const SCENE_IN_VIEW_START = "top 80%";
+
 type StepTween = (step: HTMLElement, timeline: gsap.core.Timeline) => void;
 
 const all = (scope: Element, selector: string) =>
@@ -72,13 +78,26 @@ const sceneTweens: Partial<Record<ProcessStepId, StepTween>> = {
         all(step, "[data-story-ripple]"),
         { scale: 0.4, autoAlpha: 0.9 },
         { scale: 3, autoAlpha: 0, duration: 0.5 },
-      )
-      .from(all(step, "[data-story-cta]"), {
-        autoAlpha: 0,
-        y: 16,
-        duration: 0.3,
-      });
+      );
   },
+};
+
+const addSceneTweens = (step: HTMLElement, timeline: gsap.core.Timeline) => {
+  const stepId = step.dataset.processStep;
+  if (isProcessStepId(stepId)) sceneTweens[stepId]?.(step, timeline);
+};
+
+// Only the pinned story holds the button back until its scene lands. In the
+// plain list the button sits above the scene, so hiding it would hide a
+// button the visitor can already see.
+const revealStoryCta = (step: HTMLElement, timeline: gsap.core.Timeline) => {
+  const cta = all(step, "[data-story-cta]");
+  if (cta.length === 0) return;
+  timeline.from(cta, {
+    autoAlpha: 0,
+    y: 16,
+    duration: 0.3,
+  });
 };
 
 const moveRailArrowTo = (
@@ -145,12 +164,38 @@ export const playProcessStory = (root: HTMLElement) => {
     moveRailArrowTo(root, index, timeline, start);
 
     const scene = gsap.timeline({ defaults: { ease: "none" } });
-    const stepId = step.dataset.processStep;
-    if (isProcessStepId(stepId)) sceneTweens[stepId]?.(step, scene);
+    addSceneTweens(step, scene);
+    revealStoryCta(step, scene);
     timeline.add(scene, start + SWAP_DURATION * 2);
   });
   // Keep the last step on screen for a full span before the pin releases.
   timeline.to({}, { duration: STEP_SPAN }, (steps.length - 1) * STEP_SPAN);
+
+  return () => {
+    delete root.dataset.story;
+  };
+};
+
+/**
+ * Plays each scene's animation once, when it scrolls into view, for screens
+ * too small for the pinned story. Returns a cleanup like playProcessStory.
+ */
+export const playProcessScenesInView = (root: HTMLElement) => {
+  root.dataset.story = "scenes";
+
+  all(root, "[data-process-step]").forEach((step) => {
+    // The ScrollTrigger holds the timeline until the scene is in view; the
+    // .from() start poses apply straight away, so nothing flashes first.
+    const scene = gsap.timeline({
+      defaults: { ease: "power2.out" },
+      scrollTrigger: {
+        trigger: step.querySelector("[data-process-scene]") ?? step,
+        start: SCENE_IN_VIEW_START,
+        once: true,
+      },
+    });
+    addSceneTweens(step, scene);
+  });
 
   return () => {
     delete root.dataset.story;
