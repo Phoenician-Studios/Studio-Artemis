@@ -20,8 +20,13 @@ describe("WorkSection", () => {
 
     expect(
       screen
-        .getAllByRole("heading", { level: 3 })
-        .map((heading) => heading.textContent),
+        .getAllByRole("article")
+        .map(
+          (article) =>
+            document.getElementById(
+              article.getAttribute("aria-labelledby") ?? "",
+            )?.textContent,
+        ),
     ).toEqual([
       "Balma Motors",
       "Southeastern Electrical Services",
@@ -112,5 +117,28 @@ describe("WorkSection", () => {
         isUnpairedLast ? "wide" : "stacked",
       );
     });
+  });
+
+  it("links only the live projects to their sites", () => {
+    render(<WorkSection />);
+
+    const linkedProjects = screen
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]);
+
+    expect(linkedProjects).toEqual([
+      ["Balma Motors (opens in a new tab)", "https://balmamotors.com"],
+      [
+        "Southeastern Electrical Services (opens in a new tab)",
+        "https://seselectric.org",
+      ],
+      [
+        "Origin Supply Partners (opens in a new tab)",
+        "https://www.originsupply.co",
+      ],
+      ["Cenk Reklam (opens in a new tab)", "https://cenkreklam.com.tr"],
+      ["Soccerville (opens in a new tab)", "https://www.soccerville.club"],
+      ["StoryTurn (opens in a new tab)", "https://www.storyturn.app"],
+    ]);
   });
 });

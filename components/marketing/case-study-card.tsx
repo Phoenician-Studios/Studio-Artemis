@@ -1,5 +1,6 @@
+import { ArrowUpRightIcon } from "@heroicons/react/24/outline";
 import Image from "next/image";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { Eyebrow } from "@/components/marketing/eyebrow";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -18,11 +19,13 @@ type CaseStudyCardProps = {
 };
 
 export const CaseStudyCard = ({
-  caseStudy: { title, category, summary, status, screenshot },
+  caseStudy: { title, category, summary, status, screenshot, siteUrl },
   layout = "stacked",
 }: CaseStudyCardProps) => {
   const titleId = useId();
   const isWide = layout === "wide";
+  // Labels the article with the title alone, not the link's new-tab hint.
+  const titleLabel = <span id={titleId}>{title}</span>;
 
   return (
     <article
@@ -32,8 +35,10 @@ export const CaseStudyCard = ({
     >
       <Card
         className={cn(
-          "h-full gap-0 py-0",
+          "relative h-full gap-0 py-0",
           isWide && "md:grid md:grid-cols-2 md:items-center",
+          siteUrl &&
+            "transition-colors hover:border-primary has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring",
         )}
       >
         <Screenshot {...screenshot} isWide={isWide} />
@@ -51,11 +56,12 @@ export const CaseStudyCard = ({
               </Badge>
             )}
           </div>
-          <h3
-            id={titleId}
-            className="font-heading text-[22px] font-bold sm:text-[26px]"
-          >
-            {title}
+          <h3 className="font-heading text-[22px] font-bold sm:text-[26px]">
+            {siteUrl ? (
+              <SiteLink href={siteUrl}>{titleLabel}</SiteLink>
+            ) : (
+              titleLabel
+            )}
           </h3>
           <p className="text-muted-foreground">{summary}</p>
         </div>
@@ -63,6 +69,29 @@ export const CaseStudyCard = ({
     </article>
   );
 };
+
+type SiteLinkProps = {
+  href: string;
+  children: ReactNode;
+};
+
+// The link's ::after covers the whole card (the nearest positioned ancestor),
+// so a click anywhere on the card opens the site while screen readers still
+// hear one link named after the project.
+const SiteLink = ({ href, children }: SiteLinkProps) => (
+  <a
+    href={href}
+    target="_blank"
+    rel="noopener noreferrer"
+    className="inline-flex items-center gap-1.5 outline-none group-hover/card:text-primary after:absolute after:inset-0"
+  >
+    {/* An inline wrapper keeps the space before the hint, which the flex link would collapse. */}
+    <span>
+      {children} <span className="sr-only">(opens in a new tab)</span>
+    </span>
+    <ArrowUpRightIcon aria-hidden="true" className="size-5 shrink-0" />
+  </a>
+);
 
 // The grid is two columns from md up, and a wide card gives its screenshot
 // half its width, so a screenshot is at most half the 1200px content width.
