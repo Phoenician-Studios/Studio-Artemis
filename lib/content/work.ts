@@ -21,11 +21,14 @@ export type CaseStudy = {
   screenshot: CaseStudyScreenshot;
   /** Badge for work that isn't a launched client product. */
   status?: "In development" | "Template";
+  /** The live product, only for work deployed on its own domain. */
+  siteUrl?: `https://${string}`;
 };
 
 export const caseStudies: readonly CaseStudy[] = [
   {
     title: "Balma Motors",
+    siteUrl: "https://balmamotors.com",
     category: "Local business website",
     summary:
       "A website for a family-run used car dealership in Anniston, Alabama, formerly S&L Auto Sales. Shoppers browse the lot, filter by budget and book a test drive in two taps, with financing and trade-in requests built in.",
@@ -36,6 +39,7 @@ export const caseStudies: readonly CaseStudy[] = [
   },
   {
     title: "Southeastern Electrical Services",
+    siteUrl: "https://seselectric.org",
     category: "Local business website",
     summary:
       "A fast, mobile-first website for a local electrical contractor, built to turn visitors into service calls and quote requests.",
@@ -46,6 +50,7 @@ export const caseStudies: readonly CaseStudy[] = [
   },
   {
     title: "Origin Supply Partners",
+    siteUrl: "https://www.originsupply.co",
     category: "B2B business website",
     summary:
       "A website for a manufacturing supply firm that connects manufacturers with partners for CNC machining, castings, forgings and logistics, at home and abroad.",
@@ -56,6 +61,7 @@ export const caseStudies: readonly CaseStudy[] = [
   },
   {
     title: "Cenk Reklam",
+    siteUrl: "https://cenkreklam.com.tr",
     category: "Bilingual business website",
     summary:
       "A website for a sign workshop in İzmir: channel letters, illuminated signs, vehicle wraps and window graphics. Turkish and English, with light and dark themes.",
@@ -66,6 +72,7 @@ export const caseStudies: readonly CaseStudy[] = [
   },
   {
     title: "Soccerville",
+    siteUrl: "https://www.soccerville.club",
     category: "Sports platform",
     summary:
       "A team builder for soccer groups: players set their availability and profiles, admins build balanced teams. Web app plus native iOS and Android app.",
@@ -76,6 +83,7 @@ export const caseStudies: readonly CaseStudy[] = [
   },
   {
     title: "StoryTurn",
+    siteUrl: "https://www.storyturn.app",
     category: "Family web app",
     summary:
       "Know whose night it is for bedtime reading. Families rotate reading nights, share a book library, log what they read and get calendar invites.",
