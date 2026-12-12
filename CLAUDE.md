@@ -49,6 +49,8 @@ Before opening a PR: all of the above pass, then run the `hzblj-skills:clean-rev
 
 Short title and description, no em dashes, no hard-wrapped paragraphs. `Closes #<issue>`. Include before/after or design-vs-build screenshots for UI work.
 
+CI runs e2e on a PR only when it has the `run-e2e` label, and then desktop only. The orchestrator adds the label once, when the PR is final. Main gets the full suite (desktop and mobile) in a nightly run.
+
 ### Code review on every PR
 
 Every PR gets an AI review, tried in this order:
