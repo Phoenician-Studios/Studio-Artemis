@@ -4,10 +4,10 @@
 
 | Field | Value |
 |-------|-------|
-| Status | in progress |
+| Status | shipped |
 | Owner session | Orchestrator session, one agent and one PR per slice |
 | Last updated | 2026-12-12 |
-| Related PR / branch | `orkun/gallant-knuth-5n5pt1` (reused per slice after each merge) |
+| Related PR / branch | #78 (foundation), #79 (client portal), #80 (admin), #81 (import), #82 (export and docs) |
 
 ## Why
 
@@ -62,3 +62,29 @@ Export writes the same columns in this order: Order, Priority, Status, Type, Whe
 3. **Admin:** `/admin/work-items` across clients with client and status filters, inline status change, edit and delete; a Work items section on `/admin/clients/[uid]` with "Add item"; admin nav link; e2e + axe.
 4. **Import (ETL):** CSV and XLSX parsing, header detection, normalization, preview with row errors, confirm; on the portal page (client's own list) and on the admin client page (for that client); a downloadable template; e2e with fixture files.
 5. **Export and docs:** "Download CSV" on the portal and admin client page in the sheet's column order; update the main feature plan and README.
+
+## Handoff
+
+### Done
+
+- All five slices shipped. Clients add items and import sheets on `/portal/work-items`; admins see every client's list on `/admin/work-items`, change status inline, edit, delete, and add or import items from `/admin/clients/[uid]`.
+- Both pages offer "Download CSV" (hidden while the list is empty), written in the sheet's column order with labels, so the file re-imports as the same items. The importer drops the `'` the export puts before text starting with `=`, `+`, `-` or `@`.
+
+### Deploy
+
+Before using work items in production, deploy `firestore.rules` (the `workItems` rules) and `firestore.indexes.json` (the two `workItems` composite indexes: `uid, order, createdAt` and `uid, order desc`). Without the indexes the list and "add to the end" queries fail.
+
+The `Deploy Firestore` workflow (`.github/workflows/deploy-firestore.yml`) deploys both whenever a push to `main` changes `firestore.rules`, `firestore.indexes.json`, `firebase.json` or the workflow itself. It skips with a warning until its secret is set. One-time setup:
+
+1. In the `studio-artemis-app` Google Cloud project, create a service account with the roles Firebase Rules Admin, Cloud Datastore Index Admin and Service Usage Consumer.
+2. Save its JSON key as the repository secret `FIREBASE_SERVICE_ACCOUNT`.
+3. Run the workflow once from the Actions tab (Run workflow) to deploy what is already on `main`.
+
+To deploy by hand instead: `npx firebase deploy --only firestore --project prod`.
+
+### Known limits
+
+- Two items added at the same moment can share an order; the list shows the older one first and an admin can renumber them.
+- Client imports always start as To do, whatever the sheet says; only admin imports keep the sheet's status.
+- Imports take one file of up to 1 MB and 500 rows.
+- The admin download's file name uses the client's display name, or their email when they have none: accounts have no company field.

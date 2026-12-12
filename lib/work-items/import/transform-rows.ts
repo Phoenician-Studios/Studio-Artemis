@@ -68,10 +68,16 @@ const kindColumn: ChoiceColumn<WorkItemImportRow["kind"]> = {
 export const isBlankRow = (row: readonly string[]) =>
   row.every((cell) => cell.trim() === "");
 
+// workItemSheetCsv puts a quote before text a spreadsheet app would run as a
+// formula, and before text that already starts with such a quote, so an
+// exported sheet re-imports as the text it was written from.
+const formulaEscape = /^'(?=[=+\-@'])/;
+
 const cellsOf = (row: readonly string[], indexes: ColumnIndexes): RowCells => {
   const cell = (field: WorkItemSheetField) => {
     const index = indexes[field];
-    return index === undefined ? "" : (row[index] ?? "").trim();
+    if (index === undefined) return "";
+    return (row[index] ?? "").trim().replace(formulaEscape, "");
   };
   return {
     order: cell("order"),

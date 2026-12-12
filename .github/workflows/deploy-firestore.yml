@@ -1,0 +1,51 @@
+name: Deploy Firestore
+
+# Rules and indexes ship with the code that needs them, so production never
+# runs queries or reads the deployed rules don't allow yet.
+on:
+  push:
+    branches: [main]
+    paths:
+      - firestore.rules
+      - firestore.indexes.json
+      - firebase.json
+      - .github/workflows/deploy-firestore.yml
+  workflow_dispatch:
+
+# Never cancel a deploy halfway; queue the next one instead.
+concurrency:
+  group: deploy-firestore
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # Forks and fresh clones have no secret; skip rather than fail there.
+      - id: credentials
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::FIREBASE_SERVICE_ACCOUNT is not set, skipping the Firestore deploy"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.credentials.outputs.present == 'true'
+        run: npm ci
+      - if: steps.credentials.outputs.present == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - if: steps.credentials.outputs.present == 'true'
+        run: npx firebase deploy --only firestore:rules,firestore:indexes --project prod --non-interactive
