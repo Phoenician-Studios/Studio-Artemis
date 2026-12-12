@@ -5,6 +5,7 @@ import {
   PaymentStatusBadge,
   PlanStatusBadge,
   RequestStatusBadge,
+  WorkItemStatusBadge,
 } from "@/components/portal/status-badge";
 
 describe("status badges", () => {
@@ -43,4 +44,20 @@ describe("status badges", () => {
       "negative",
     );
   });
+
+  it.each([
+    ["to_do", "To do", "neutral"],
+    ["in_progress", "In progress", "neutral"],
+    ["blocked", "Blocked", "negative"],
+    ["in_review", "Ready for review", "attention"],
+    ["done", "Done", "positive"],
+    ["wont_do", "Won't do", "muted"],
+  ] as const)(
+    "show a %s work item with the sheet's label",
+    (status, label, tone) => {
+      render(<WorkItemStatusBadge status={status} />);
+
+      expect(screen.getByText(label)).toHaveAttribute("data-tone", tone);
+    },
+  );
 });

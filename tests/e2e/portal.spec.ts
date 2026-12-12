@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { newAccount, signIn, signUp, testPassword } from "./support/accounts";
-import { seedClient } from "./support/emulators";
+import { seedClient, seedWorkItem } from "./support/emulators";
 
 test("a client sees their own request and payment, never another client's", async ({
   page,
@@ -53,4 +53,51 @@ test("a new client sees empty states and the plans", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Monthly plans" }),
   ).toHaveCount(0);
+});
+
+test("a client adds a work item and sees it on their own list", async ({
+  page,
+}) => {
+  const ada = await seedClient("Ada");
+  const grace = await seedClient("Grace");
+  const adaItem = `Swap the hero photo for ${ada.company}`;
+  const graceItem = `Swap the hero photo for ${grace.company}`;
+  await seedWorkItem({ uid: ada.uid, change: adaItem });
+  await seedWorkItem({ uid: grace.uid, change: graceItem });
+  await signIn(page, { email: ada.email, password: testPassword });
+  await expect(page).toHaveURL("/portal");
+
+  await page.goto("/portal/work-items");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Work items" }),
+  ).toBeVisible();
+  // Phones get cards and wider screens a table; only one shows at a time.
+  const visibleText = (text: string) =>
+    page.getByText(text).filter({ visible: true });
+  await expect(visibleText(adaItem)).toBeVisible();
+  await expect(page.getByText(graceItem)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Add a request" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a request" });
+  await dialog.getByRole("combobox", { name: "Type" }).click();
+  await page.getByRole("option", { name: "Bug" }).click();
+  await dialog.getByLabel("Where").fill("Header + footer");
+  await dialog
+    .getByLabel("Exact change")
+    .fill("Make the phone number tappable.");
+  await dialog.getByRole("button", { name: "Send request" }).click();
+  await expect(dialog.getByRole("status")).toHaveText(
+    "Added to your list as To do.",
+  );
+  await expect(dialog.getByLabel("Where")).toHaveValue("");
+  await page.keyboard.press("Escape");
+
+  const added = page
+    .getByRole("row")
+    .or(page.getByRole("listitem"))
+    .filter({ hasText: "Make the phone number tappable." })
+    .filter({ visible: true });
+  await expect(added).toContainText("To do");
+  await expect(added).toContainText("Bug");
+  await expect(added).toContainText("Header + footer");
 });

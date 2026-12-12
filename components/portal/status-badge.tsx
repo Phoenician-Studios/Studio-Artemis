@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
   invoiceStatusDisplay,
@@ -7,6 +8,7 @@ import {
   subscriptionStatusDisplay,
   type StatusDisplay,
   type StatusTone,
+  workItemStatusDisplay,
 } from "@/lib/content/portal-statuses";
 import type {
   InvoiceStatus,
@@ -14,17 +16,24 @@ import type {
   PaymentStatus,
   ProjectRequestStatus,
   SubscriptionStatus,
+  WorkItemStatus,
 } from "@/lib/types/models";
 
-const badgeVariantByTone = {
-  positive: "default",
-  attention: "outline",
-  neutral: "secondary",
-  negative: "destructive",
-} as const satisfies Record<StatusTone, string>;
+type BadgeStyle = Pick<ComponentProps<typeof Badge>, "variant" | "className">;
+
+const badgeStyleByTone = {
+  positive: { variant: "default" },
+  attention: { variant: "outline" },
+  neutral: { variant: "secondary" },
+  negative: { variant: "destructive" },
+  muted: {
+    variant: "outline",
+    className: "border-dashed text-muted-foreground",
+  },
+} as const satisfies Record<StatusTone, BadgeStyle>;
 
 const StatusBadge = ({ label, tone }: StatusDisplay) => (
-  <Badge variant={badgeVariantByTone[tone]} data-tone={tone}>
+  <Badge {...badgeStyleByTone[tone]} data-tone={tone}>
     {label}
   </Badge>
 );
@@ -52,3 +61,7 @@ export const PaymentRequestStatusBadge = ({
 }: {
   status: PaymentRequestStatus;
 }) => <StatusBadge {...paymentRequestStatusDisplay[status]} />;
+
+export const WorkItemStatusBadge = ({ status }: { status: WorkItemStatus }) => (
+  <StatusBadge {...workItemStatusDisplay(status)} />
+);

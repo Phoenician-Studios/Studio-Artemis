@@ -4,9 +4,13 @@ import type {
   PaymentStatus,
   ProjectRequestStatus,
   SubscriptionStatus,
+  WorkItemStatus,
 } from "@/lib/types/models";
+import { workItemStatusLabel } from "@/lib/content/work-item-labels";
 
-export type StatusTone = "positive" | "attention" | "neutral" | "negative";
+// Muted marks a record that is closed without anything left to happen.
+export type StatusTone =
+  "positive" | "attention" | "neutral" | "negative" | "muted";
 
 export type StatusDisplay = { label: string; tone: StatusTone };
 
@@ -57,3 +61,22 @@ export const paymentRequestStatusDisplay: Record<
   paid: { label: "Paid", tone: "positive" },
   canceled: { label: "Canceled", tone: "neutral" },
 };
+
+const workItemStatusTones: Record<WorkItemStatus, StatusTone> = {
+  to_do: "neutral",
+  in_progress: "neutral",
+  // The brand has no amber, so a blocked item borrows the warning red.
+  blocked: "negative",
+  // Waiting on the client to look at it.
+  in_review: "attention",
+  done: "positive",
+  wont_do: "muted",
+};
+
+// The client's own sheet uses the studio's labels, so they're shown as is.
+export const workItemStatusDisplay = (
+  status: WorkItemStatus,
+): StatusDisplay => ({
+  label: workItemStatusLabel(status),
+  tone: workItemStatusTones[status],
+});

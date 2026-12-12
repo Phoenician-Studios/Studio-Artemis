@@ -18,6 +18,7 @@ import {
   seedPaymentRequest,
   seedReceptionistCall,
   seedSubscriptionRequest,
+  seedWorkItem,
 } from "./support/emulators";
 
 const publicPages = [
@@ -109,12 +110,13 @@ test("a shown password has no serious accessibility violations", async ({
 test("the client portal has no serious accessibility violations", async ({
   page,
 }, testInfo) => {
-  // Eight pages, each checked in both themes.
+  // Nine pages, each checked in both themes.
   test.slow();
   const client = await seedClient("Ada");
   const paymentRequestId = await seedPaymentRequest({ uid: client.uid });
   // Pending plans show as banners on the overview and billing pages.
   await seedSubscriptionRequest({ uid: client.uid });
+  await seedWorkItem({ uid: client.uid, change: "Swap the hero photo." });
   await signIn(page, { email: client.email, password: testPassword });
   await expect(page).toHaveURL("/portal");
 
@@ -122,6 +124,7 @@ test("the client portal has no serious accessibility violations", async ({
     "/portal",
     "/portal/requests",
     `/portal/requests/${client.requestId}`,
+    "/portal/work-items",
     "/portal/billing",
     "/portal/payments",
     `/portal/payments/${paymentRequestId}`,
@@ -132,6 +135,13 @@ test("the client portal has no serious accessibility violations", async ({
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
   }
+
+  await page.goto("/portal/work-items");
+  await page.getByRole("button", { name: "Add a request" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Add a request" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });
 
 test("the admin view has no serious accessibility violations", async ({

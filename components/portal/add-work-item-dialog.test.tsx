@@ -1,0 +1,36 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { AddWorkItemDialog } from "@/components/portal/add-work-item-dialog";
+import type { AddWorkItem } from "@/components/work-items/work-item-form";
+
+// Radix Select relies on browser APIs jsdom leaves out.
+beforeAll(() => {
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.releasePointerCapture = () => undefined;
+  Element.prototype.scrollIntoView = () => undefined;
+});
+
+describe("AddWorkItemDialog", () => {
+  it("opens the request form and sends an item", async () => {
+    const onAdd = vi.fn<AddWorkItem>(async () => ({ status: "success" }));
+    const user = userEvent.setup();
+    render(<AddWorkItemDialog onAdd={onAdd} />);
+
+    await user.click(screen.getByRole("button", { name: "Add a request" }));
+    const dialog = screen.getByRole("dialog", { name: "Add a request" });
+    expect(dialog).toHaveTextContent("end of your list");
+
+    await user.type(screen.getByLabelText("Where"), "Pricing");
+    await user.type(
+      screen.getByLabelText("Exact change"),
+      "Add the care plan.",
+    );
+    await user.click(screen.getByRole("button", { name: "Send request" }));
+
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ where: "Pricing" }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent("Added");
+  });
+});

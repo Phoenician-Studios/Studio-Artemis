@@ -9,7 +9,7 @@ import {
   useWatch,
   type Control,
 } from "react-hook-form";
-import { AdminTextField } from "@/components/admin/admin-text-field";
+import { FormTextField } from "@/components/shared/form-text-field";
 import { useMountedRef } from "@/components/admin/use-mounted-ref";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
@@ -98,13 +98,13 @@ export const PaymentRequestForm = ({
               key={service.id}
               className="grid gap-3 sm:grid-cols-[1fr_9rem_auto] sm:items-start"
             >
-              <AdminTextField
+              <FormTextField
                 control={form.control}
                 name={`items.${index}.description`}
                 label={`Service ${index + 1}`}
                 placeholder="Homepage design"
               />
-              <AdminTextField
+              <FormTextField
                 control={form.control}
                 name={`items.${index}.amount`}
                 label={`Amount ${index + 1} (USD)`}
@@ -140,7 +140,7 @@ export const PaymentRequestForm = ({
             {listError}
           </p>
         )}
-        <AdminTextField
+        <FormTextField
           control={form.control}
           name="note"
           label="Note for the client (optional)"

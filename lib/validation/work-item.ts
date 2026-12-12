@@ -25,11 +25,28 @@ export const maxWorkItemImportRows = 500;
 
 const workItemOrderSchema = z.number().int().min(1);
 
-const requiredText = (maxLength: number) =>
-  z.string().trim().min(1).max(maxLength);
+const tooLongMessage = (maxLength: number) =>
+  `Use ${maxLength.toLocaleString("en-US")} characters or fewer.`;
 
-const whereSchema = requiredText(maxWorkItemWhereLength);
-const changeSchema = requiredText(maxWorkItemChangeLength);
+const requiredText = (maxLength: number, missingMessage: string) =>
+  z
+    .string({ error: missingMessage })
+    .trim()
+    .min(1, { error: missingMessage })
+    .max(maxLength, { error: tooLongMessage(maxLength) });
+
+const whereSchema = requiredText(
+  maxWorkItemWhereLength,
+  "Say where on your site this goes.",
+);
+const changeSchema = requiredText(
+  maxWorkItemChangeLength,
+  "Describe the change.",
+);
+const doneWhenSchema = requiredText(
+  maxWorkItemDoneWhenLength,
+  "Say when this is done, or leave it blank.",
+);
 
 const isBlank = (value: unknown) =>
   typeof value === "string" && value.trim() === "";
@@ -40,12 +57,14 @@ const blankToUndefined = (value: unknown) =>
 // Forms and sheets send an empty string for "no check"; the item stores none.
 const optionalDoneWhenSchema = z.preprocess(
   blankToUndefined,
-  requiredText(maxWorkItemDoneWhenLength).optional(),
+  doneWhenSchema.optional(),
 );
 
-const prioritySchema = z.enum(workItemPriorities);
-const kindSchema = z.enum(workItemKinds);
-const statusSchema = z.enum(workItemStatuses);
+const prioritySchema = z.enum(workItemPriorities, {
+  error: "Choose a priority.",
+});
+const kindSchema = z.enum(workItemKinds, { error: "Choose a type." });
+const statusSchema = z.enum(workItemStatuses, { error: "Choose a status." });
 
 export const workItemSchema = z.object({
   // The client the item belongs to, whoever created it.
@@ -56,7 +75,7 @@ export const workItemSchema = z.object({
   status: statusSchema,
   where: whereSchema,
   change: changeSchema,
-  doneWhen: requiredText(maxWorkItemDoneWhenLength).optional(),
+  doneWhen: doneWhenSchema.optional(),
   source: z.enum(workItemSources),
   // Shared by every item from one uploaded file.
   importId: z.string().min(1).optional(),
@@ -82,7 +101,7 @@ export const adminWorkItemInputSchema = workItemInputSchema.extend({
 // Null clears the done-when check; undefined leaves it as it is.
 const doneWhenChangeSchema = z.preprocess(
   (value) => (isBlank(value) ? null : value),
-  requiredText(maxWorkItemDoneWhenLength).nullable(),
+  doneWhenSchema.nullable(),
 );
 
 const hasAnyChange = (changes: Record<string, unknown>) =>

@@ -74,6 +74,8 @@ export type WorkItemKind = WorkItemData["kind"];
 export type WorkItemStatus = WorkItemData["status"];
 export type WorkItemSource = WorkItemData["source"];
 export type WorkItemInput = z.output<typeof workItemInputSchema>;
+// What the portal form holds before parsing: the done-when check may be blank.
+export type WorkItemFormInput = z.input<typeof workItemInputSchema>;
 export type AdminWorkItemInput = z.output<typeof adminWorkItemInputSchema>;
 export type WorkItemUpdate = z.output<typeof workItemUpdateSchema>;
 export type WorkItemImportRow = z.output<typeof workItemImportRowSchema>;
