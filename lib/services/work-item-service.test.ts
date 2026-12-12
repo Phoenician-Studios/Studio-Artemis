@@ -1,0 +1,374 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from "vitest";
+import { ClientNotFoundError } from "@/lib/services/admin-client-service";
+import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
+import { createWorkItemService } from "@/lib/services/work-item-service";
+import type {
+  User,
+  WorkItem,
+  WorkItemData,
+  WorkItemImportRow,
+} from "@/lib/types/models";
+
+const now = new Date("2026-12-12T12:00:00.000Z");
+const earlier = new Date("2026-12-01T00:00:00.000Z");
+
+const client: User = {
+  id: "ada",
+  email: "ada@example.com",
+  displayName: "Ada Lovelace",
+  role: "client",
+  stripeCustomerId: null,
+  createdAt: earlier,
+};
+
+const buildItem = (overrides: Partial<WorkItem> = {}): WorkItem => ({
+  id: "item-1",
+  uid: "ada",
+  order: 1,
+  priority: "next",
+  kind: "content",
+  status: "to_do",
+  where: "Home",
+  change: "Swap the hero photo.",
+  source: "portal",
+  createdBy: "ada",
+  createdAt: earlier,
+  updatedAt: earlier,
+  ...overrides,
+});
+
+const input = {
+  where: "Header + footer",
+  change: "Add the phone number.",
+  kind: "feature",
+  priority: "quick_win",
+} as const;
+
+const setup = ({
+  items = [] as WorkItem[],
+  users = [client],
+  maxOrder = 0,
+} = {}) => {
+  const store = new Map(items.map((item) => [item.id, item]));
+  let nextId = 1;
+  const withNewId = (data: WorkItemData): WorkItem => {
+    const created = { ...data, id: `new-${nextId++}` };
+    store.set(created.id, created);
+    return created;
+  };
+  const deps = {
+    workItems: {
+      create: vi.fn(async (data: WorkItemData) => withNewId(data)),
+      createMany: vi.fn(async (data: readonly WorkItemData[]) =>
+        data.map(withNewId),
+      ),
+      update: vi.fn(
+        async (
+          id: string,
+          change: (stored: WorkItem) => WorkItem | undefined,
+        ) => {
+          const stored = store.get(id);
+          const changed = stored && change(stored);
+          if (changed) store.set(id, changed);
+          return changed;
+        },
+      ),
+      delete: vi.fn(async (id: string) => store.delete(id)),
+      listByUid: vi.fn(async (uid: string) =>
+        [...store.values()].filter((item) => item.uid === uid),
+      ),
+      listAll: vi.fn(async () => [...store.values()]),
+      maxOrderByUid: vi.fn(async () => maxOrder),
+    },
+    users: {
+      findById: vi.fn(async (uid: string) =>
+        users.find(({ id }) => id === uid),
+      ),
+    },
+    now: () => now,
+    newImportId: () => "import-1",
+  };
+  return { service: createWorkItemService(deps), deps, store };
+};
+
+describe("addClientWorkItem", () => {
+  it("adds a to-do item from the portal at the end of the list", async () => {
+    const { service, deps } = setup({ maxOrder: 4 });
+
+    const created = await service.addClientWorkItem("ada", {
+      ...input,
+      doneWhen: "Number is tappable on phones.",
+    });
+
+    expect(created.id).toBe("new-1");
+    expect(deps.workItems.maxOrderByUid).toHaveBeenCalledWith("ada");
+    expect(deps.workItems.create).toHaveBeenCalledWith({
+      uid: "ada",
+      order: 5,
+      ...input,
+      doneWhen: "Number is tappable on phones.",
+      status: "to_do",
+      source: "portal",
+      createdBy: "ada",
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+
+  it("starts an empty list at order one", async () => {
+    const { service } = setup();
+
+    expect((await service.addClientWorkItem("ada", input)).order).toBe(1);
+  });
+});
+
+describe("addAdminWorkItem", () => {
+  it("adds an item for the client with the admin's status", async () => {
+    const { service, deps } = setup({ maxOrder: 2 });
+
+    await service.addAdminWorkItem("admin-uid", "ada", {
+      ...input,
+      status: "in_progress",
+    });
+
+    expect(deps.workItems.create).toHaveBeenCalledWith({
+      uid: "ada",
+      order: 3,
+      ...input,
+      status: "in_progress",
+      source: "admin",
+      createdBy: "admin-uid",
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+
+  it("refuses a client whose account doesn't exist", async () => {
+    const { service, deps } = setup({ users: [] });
+
+    await expect(
+      service.addAdminWorkItem("admin-uid", "ada", {
+        ...input,
+        status: "to_do",
+      }),
+    ).rejects.toThrow(ClientNotFoundError);
+    expect(deps.workItems.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("importWorkItems", () => {
+  const row = (overrides: Partial<WorkItemImportRow> = {}) => ({
+    priority: "next" as const,
+    kind: "other" as const,
+    status: "done" as const,
+    where: "Contact",
+    change: "Fix the form's error message.",
+    ...overrides,
+  });
+
+  it("stores every row under one import id", async () => {
+    const { service, deps } = setup();
+
+    const created = await service.importWorkItems({
+      createdBy: "ada",
+      clientUid: "ada",
+      rows: [
+        row({ order: 1, doneWhen: "Error reads well." }),
+        row({ order: 2 }),
+      ],
+      byAdmin: false,
+    });
+
+    expect(created).toHaveLength(2);
+    expect(deps.workItems.createMany).toHaveBeenCalledWith([
+      {
+        uid: "ada",
+        order: 1,
+        priority: "next",
+        kind: "other",
+        status: "to_do",
+        where: "Contact",
+        change: "Fix the form's error message.",
+        doneWhen: "Error reads well.",
+        source: "import",
+        importId: "import-1",
+        createdBy: "ada",
+        createdAt: now,
+        updatedAt: now,
+      },
+      expect.objectContaining({ order: 2, importId: "import-1" }),
+    ]);
+  });
+
+  it("starts a client's imported items as to do", async () => {
+    const { service, deps } = setup();
+
+    await service.importWorkItems({
+      createdBy: "ada",
+      clientUid: "ada",
+      rows: [row({ status: "done" }), row({ status: "blocked" })],
+      byAdmin: false,
+    });
+
+    const statuses = deps.workItems.createMany.mock.calls[0]?.[0].map(
+      ({ status }) => status,
+    );
+    expect(statuses).toEqual(["to_do", "to_do"]);
+  });
+
+  it("keeps the sheet's status when an admin imports", async () => {
+    const { service, deps } = setup();
+
+    await service.importWorkItems({
+      createdBy: "admin-uid",
+      clientUid: "ada",
+      rows: [row({ status: "done" }), row({ status: "blocked" })],
+      byAdmin: true,
+    });
+
+    const stored = deps.workItems.createMany.mock.calls[0]?.[0];
+    expect(stored?.map(({ status }) => status)).toEqual(["done", "blocked"]);
+    expect(stored?.[0]?.createdBy).toBe("admin-uid");
+  });
+
+  it("appends rows without an order after the list, in row order", async () => {
+    const { service, deps } = setup({ maxOrder: 3 });
+
+    await service.importWorkItems({
+      createdBy: "ada",
+      clientUid: "ada",
+      rows: [row(), row({ order: 2 }), row()],
+      byAdmin: false,
+    });
+
+    const orders = deps.workItems.createMany.mock.calls[0]?.[0].map(
+      ({ order }) => order,
+    );
+    expect(orders).toEqual([4, 2, 5]);
+  });
+
+  it("appends after the sheet's own orders when they run past the list", async () => {
+    const { service, deps } = setup({ maxOrder: 3 });
+
+    await service.importWorkItems({
+      createdBy: "ada",
+      clientUid: "ada",
+      rows: [row({ order: 9 }), row()],
+      byAdmin: false,
+    });
+
+    const orders = deps.workItems.createMany.mock.calls[0]?.[0].map(
+      ({ order }) => order,
+    );
+    expect(orders).toEqual([9, 10]);
+  });
+
+  it("writes nothing for an empty sheet", async () => {
+    const { service, deps } = setup();
+
+    expect(
+      await service.importWorkItems({
+        createdBy: "ada",
+        clientUid: "ada",
+        rows: [],
+        byAdmin: false,
+      }),
+    ).toEqual([]);
+    expect(deps.workItems.createMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses an admin import for a client whose account doesn't exist", async () => {
+    const { service, deps } = setup({ users: [] });
+
+    await expect(
+      service.importWorkItems({
+        createdBy: "admin-uid",
+        clientUid: "ada",
+        rows: [row()],
+        byAdmin: true,
+      }),
+    ).rejects.toThrow(ClientNotFoundError);
+    expect(deps.workItems.createMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("listing", () => {
+  it("lists one client's items", async () => {
+    const own = buildItem();
+    const { service } = setup({
+      items: [own, buildItem({ id: "item-2", uid: "grace" })],
+    });
+
+    expect(await service.listClientWorkItems("ada")).toEqual([own]);
+  });
+
+  it("lists every client's items for admins", async () => {
+    const items = [buildItem(), buildItem({ id: "item-2", uid: "grace" })];
+    const { service } = setup({ items });
+
+    expect(await service.listAllWorkItems()).toEqual(items);
+  });
+});
+
+describe("updateWorkItem", () => {
+  it("applies the changes and stamps the update", async () => {
+    const { service } = setup({ items: [buildItem()] });
+
+    const updated = await service.updateWorkItem("item-1", {
+      status: "in_review",
+      order: 3,
+    });
+
+    expect(updated).toEqual(
+      buildItem({ status: "in_review", order: 3, updatedAt: now }),
+    );
+  });
+
+  it("leaves fields the admin didn't send alone", async () => {
+    const { service } = setup({
+      items: [buildItem({ doneWhen: "Shipped." })],
+    });
+
+    const updated = await service.updateWorkItem("item-1", { kind: "bug" });
+
+    expect(updated.doneWhen).toBe("Shipped.");
+    expect(updated.where).toBe("Home");
+  });
+
+  it("clears the done-when check when asked to", async () => {
+    const { service } = setup({
+      items: [buildItem({ doneWhen: "Shipped." })],
+    });
+
+    const updated = await service.updateWorkItem("item-1", { doneWhen: null });
+
+    expect(updated.doneWhen).toBeUndefined();
+  });
+
+  it("throws for an unknown item", async () => {
+    const { service } = setup();
+
+    await expect(
+      service.updateWorkItem("missing", { status: "done" }),
+    ).rejects.toThrow(WorkItemNotFoundError);
+  });
+});
+
+describe("deleteWorkItem", () => {
+  it("deletes the item", async () => {
+    const { service, store } = setup({ items: [buildItem()] });
+
+    await service.deleteWorkItem("item-1");
+
+    expect(store.has("item-1")).toBe(false);
+  });
+
+  it("throws for an unknown item", async () => {
+    const { service } = setup();
+
+    await expect(service.deleteWorkItem("missing")).rejects.toThrow(
+      WorkItemNotFoundError,
+    );
+  });
+});

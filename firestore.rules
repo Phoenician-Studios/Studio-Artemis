@@ -43,6 +43,12 @@ service cloud.firestore {
       allow read: if isAdmin() || ownsDocument();
     }
 
+    // Change requests and bug reports on a client's site. Clients add them
+    // through server actions, and only admins change them.
+    match /workItems/{workItemId} {
+      allow read: if isAdmin() || ownsDocument();
+    }
+
     // Receptionist demo calls hold strangers' transcripts and contact details,
     // so only the owner can read them.
     match /receptionistCalls/{callId} {

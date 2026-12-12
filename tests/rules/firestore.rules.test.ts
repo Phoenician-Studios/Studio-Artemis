@@ -88,6 +88,7 @@ describe.each([
   "paymentRequests",
   "subscriptionRequests",
   "subscriptions",
+  "workItems",
 ])("%s", (collectionName) => {
   const ownedPath = `${collectionName}/owned`;
   const otherPath = `${collectionName}/other`;

@@ -1,0 +1,64 @@
+# Client work items (feature requests, bug reports, change lists)
+
+## Status
+
+| Field | Value |
+|-------|-------|
+| Status | in progress |
+| Owner session | Orchestrator session, one agent and one PR per slice |
+| Last updated | 2026-12-12 |
+| Related PR / branch | `orkun/gallant-knuth-5n5pt1` (reused per slice after each merge) |
+
+## Why
+
+Clients send change lists as spreadsheets (SES Electric sent a "Developer assignments" sheet with Order, Priority, Status, Where, Exact change, Done when / dependency). We want those lists in the app: a client can add an item in the portal or upload a CSV / Excel sheet, the studio updates each item's status, and both sides see the same list.
+
+## Data model
+
+`workItems/{id}`, written only through the Admin SDK (server actions), read by the owning client and admins.
+
+| Field | Type | Notes |
+|---|---|---|
+| uid | string | The client (account holder) the item belongs to. |
+| order | int >= 1 | Position in the client's list. New items go to the end (max + 1). Imports keep the sheet's order column, or row order when it is missing. |
+| priority | `quick_win` \| `next` \| `later` | Labels: Quick win, Next, Later. |
+| kind | `feature` \| `bug` \| `content` \| `other` | Labels: Feature, Bug, Content, Other. Not in the SES sheet; imports default to `other`. |
+| status | `to_do` \| `in_progress` \| `blocked` \| `in_review` \| `done` \| `wont_do` | Labels: To do, In progress, Blocked, Ready for review, Done, Won't do. New items start `to_do`. |
+| where | string, 1..120 | Page or area ("Home + Services", "Header + footer"). |
+| change | string, 1..2000 | "Exact change": what to do. |
+| doneWhen | string, 0..1000, optional | "Done when / dependency": acceptance check or what it waits on. |
+| source | `portal` \| `admin` \| `import` | How it was created. |
+| importId | string, optional | Shared by every item from one uploaded file. |
+| createdBy | string | uid of whoever created it (client or admin). |
+| createdAt | Date | |
+| updatedAt | Date | |
+
+Rules: a client can only read their own items (`uid == request.auth.uid`); admins read all; no client-side writes. Queries list by `uid` ordered by `order`, so `firestore.indexes.json` gets a `workItems (uid ASC, order ASC)` composite index.
+
+Who can change what: clients create items (form or upload) and see every field. Only admins change status, priority, kind, order and text, or delete an item. Clients cannot edit or delete after submitting (they add a follow-up item or ask the studio).
+
+## Spreadsheet format (import and export)
+
+One header row, then one item per row. The header row may sit below a title row (the SES sheet has a banner in row 1), so the importer scans the first 10 rows for the first row that contains at least the `Where` and `Exact change` headers. Headers match case-insensitively, ignoring punctuation and extra spaces:
+
+| Field | Accepted headers |
+|---|---|
+| order | Order, #, No, Number |
+| priority | Priority |
+| status | Status |
+| kind | Type, Kind, Category |
+| where | Where, Area, Page, Location |
+| change | Exact change, Change, Description, Request, Details |
+| doneWhen | Done when / dependency, Done when, Dependency, Acceptance, Acceptance criteria |
+
+Values match labels or ids case-insensitively ("Quick win", "quick_win", "QUICK WIN"). Empty priority means `next`, empty status `to_do`, empty kind `other`, empty order means row position. Fully blank rows are skipped. A row with an unknown value or a missing Where / Exact change is reported with its sheet row number and is not imported; the user sees a preview with the errors and confirms before anything is written. Limits: 1 MB file, 500 items. Accepted files: `.csv` and `.xlsx` (first worksheet). Clients importing always get `status: to_do` regardless of the sheet (only admins set status); admin imports keep the sheet's status.
+
+Export writes the same columns in this order: Order, Priority, Status, Type, Where, Exact change, Done when / dependency.
+
+## Slices (one PR each, in order)
+
+1. **Foundation:** zod schemas and types, labels in `lib/content/`, `workItems` repository, rules + rules tests, index, `work-item-service` (client create, admin create, list for client, admin update, admin delete, next order). No UI.
+2. **Client portal:** `/portal/work-items` list (table like the sheet, status badges) and "Add a request" form; portal nav link; e2e + axe.
+3. **Admin:** `/admin/work-items` across clients with client and status filters, inline status change, edit and delete; a Work items section on `/admin/clients/[uid]` with "Add item"; admin nav link; e2e + axe.
+4. **Import (ETL):** CSV and XLSX parsing, header detection, normalization, preview with row errors, confirm; on the portal page (client's own list) and on the admin client page (for that client); a downloadable template; e2e with fixture files.
+5. **Export and docs:** "Download CSV" on the portal and admin client page in the sheet's column order; update the main feature plan and README.

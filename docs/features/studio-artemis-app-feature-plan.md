@@ -80,9 +80,10 @@ Dependency direction: `app` -> `components` / `lib/services` -> `lib/repositorie
 | `paymentRequests/{id}` | uid, projectRequestId?, items[{description, amount}], amount (sum of items), currency, note?, status (`open`/`processing`/`paid`/`canceled`), createdAt, checkoutSessionId?, paidAt?, canceledAt? | admin (create, cancel), then Stripe webhook |
 | `subscriptionRequests/{id}` | uid, projectRequestId?, planName, monthlyAmount (cents, before tax), currency, status (`open`/`processing`/`paid`/`canceled`), createdAt, subscriptionId?, failedSubscriptionIds?, paidAt?, canceledAt? | admin (create, withdraw), then Stripe webhook |
 | `subscriptions/{id}` | uid \| null (null for a guest's custom plan), projectRequestId? (custom plans), stripeSubscriptionId, plan (`care_essential`/`care_pro`/`ai_assistant`/`website_monthly`/`custom`), name? (custom plans), status, currentPeriodEnd, monthlyAmount?, autoPay? (false when invoices are emailed instead of charged; missing means true) | Stripe webhook |
+| `workItems/{id}` | uid, order (int >= 1), priority (`quick_win`/`next`/`later`), kind (`feature`/`bug`/`content`/`other`), status (`to_do`/`in_progress`/`blocked`/`in_review`/`done`/`wont_do`), where, change, doneWhen?, source (`portal`/`admin`/`import`), importId?, createdBy, createdAt, updatedAt (see [`client-work-items-plan.md`](client-work-items-plan.md)) | server action (client create and import; admin create, import, update, delete) |
 | `receptionistCalls/{id}` | channel, grantId?, transcript[{role, text, at}], turnCount, lead?, summary?, status (`active`/`ended`), startedAt, endedAt? | server (receptionist service) |
 
-Rules: deny by default; a signed-in user reads their own `users`, `projectRequests`, `payments`, `paymentRequests`, `subscriptionRequests`, `subscriptions` docs; admins read all, including `receptionistCalls`; no client-side writes (all writes go through the Admin SDK). Wave F adds `demoAccessRequests` and `demoGrants` (see the receptionist plan).
+Rules: deny by default; a signed-in user reads their own `users`, `projectRequests`, `payments`, `paymentRequests`, `subscriptionRequests`, `subscriptions`, `workItems` docs; admins read all, including `receptionistCalls`; no client-side writes (all writes go through the Admin SDK). Wave F adds `demoAccessRequests` and `demoGrants` (see the receptionist plan).
 
 ### Auth
 
