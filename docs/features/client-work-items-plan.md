@@ -7,7 +7,7 @@
 | Status | shipped |
 | Owner session | Orchestrator session, one agent and one PR per slice |
 | Last updated | 2026-12-12 |
-| Related PR / branch | #78 (foundation), #79 (client portal), #80 (admin), #81 (import), #PR_NUMBER (export and docs) |
+| Related PR / branch | #78 (foundation), #79 (client portal), #80 (admin), #81 (import), #82 (export and docs) |
 
 ## Why
 
