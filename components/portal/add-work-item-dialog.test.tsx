@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { AddWorkItemDialog } from "@/components/portal/add-work-item-dialog";
-import type { AddWorkItem } from "@/components/work-items/work-item-form";
+import type { SubmitWorkItem } from "@/components/work-items/work-item-form";
 
 // Radix Select relies on browser APIs jsdom leaves out.
 beforeAll(() => {
@@ -13,7 +13,7 @@ beforeAll(() => {
 
 describe("AddWorkItemDialog", () => {
   it("opens the request form and sends an item", async () => {
-    const onAdd = vi.fn<AddWorkItem>(async () => ({ status: "success" }));
+    const onAdd = vi.fn<SubmitWorkItem>(async () => ({ status: "success" }));
     const user = userEvent.setup();
     render(<AddWorkItemDialog onAdd={onAdd} />);
 

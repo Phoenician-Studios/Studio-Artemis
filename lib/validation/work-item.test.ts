@@ -6,7 +6,10 @@ import {
   workItemImportRowSchema,
   workItemImportRowsSchema,
   workItemInputSchema,
+  workItemEditSchema,
+  workItemFiltersSchema,
   workItemSchema,
+  workItemStatusChangeSchema,
   workItemUpdateSchema,
 } from "@/lib/validation/work-item";
 
@@ -186,6 +189,78 @@ describe("workItemUpdateSchema", () => {
 
   it("rejects an order below one", () => {
     expect(workItemUpdateSchema.safeParse({ order: 0 }).success).toBe(false);
+  });
+});
+
+describe("workItemStatusChangeSchema", () => {
+  it("accepts a known status and nothing else", () => {
+    expect(workItemStatusChangeSchema.parse({ status: "blocked" })).toEqual({
+      status: "blocked",
+    });
+    expect(
+      workItemStatusChangeSchema.safeParse({ status: "ready" }).success,
+    ).toBe(false);
+  });
+});
+
+describe("workItemEditSchema", () => {
+  const form = {
+    where: " Pricing ",
+    change: "Add the care plan.",
+    doneWhen: "",
+    kind: "feature",
+    priority: "later",
+    status: "in_review",
+    order: " 4 ",
+  };
+
+  it("reads the order the admin typed and clears a blank done-when check", () => {
+    expect(workItemEditSchema.parse(form)).toEqual({
+      where: "Pricing",
+      change: "Add the care plan.",
+      doneWhen: null,
+      kind: "feature",
+      priority: "later",
+      status: "in_review",
+      order: 4,
+    });
+  });
+
+  it.each(["", "0", "2.5", "two"])("rejects the order %j", (order) => {
+    const result = workItemEditSchema.safeParse({ ...form, order });
+
+    expect(result.error?.flatten().fieldErrors.order).toEqual([
+      "Enter a whole number from 1, like 3.",
+    ]);
+  });
+
+  it("needs a status", () => {
+    expect(
+      workItemEditSchema.safeParse({ ...form, status: undefined }).error
+        ?.issues[0]?.message,
+    ).toBe("Choose a status.");
+  });
+});
+
+describe("workItemFiltersSchema", () => {
+  it("shows every client's open items by default", () => {
+    expect(workItemFiltersSchema.parse({})).toEqual({ status: "open" });
+  });
+
+  it("reads a client and a status from the URL", () => {
+    expect(
+      workItemFiltersSchema.parse({ client: "ada", status: "done" }),
+    ).toEqual({ client: "ada", status: "done" });
+    expect(workItemFiltersSchema.parse({ status: "all" }).status).toBe("all");
+  });
+
+  it("ignores values that aren't a client id or a status", () => {
+    expect(
+      workItemFiltersSchema.parse({ client: "a/b", status: "archived" }),
+    ).toEqual({ status: "open" });
+    expect(
+      workItemFiltersSchema.parse({ client: ["a", "b"], status: ["done"] }),
+    ).toEqual({ status: "open" });
   });
 });
 

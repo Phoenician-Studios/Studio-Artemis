@@ -1,4 +1,4 @@
-import type { ProjectRequestStatus } from "@/lib/types/models";
+import type { ProjectRequestStatus, WorkItemFilters } from "@/lib/types/models";
 
 // Single source of truth for internal paths, so links never drift from routes.
 export const routes = {
@@ -23,6 +23,7 @@ export const routes = {
   admin: "/admin",
   adminRequests: "/admin/requests",
   adminClients: "/admin/clients",
+  adminWorkItems: "/admin/work-items",
   adminCalls: "/admin/calls",
   adminDemoAccess: "/admin/demo-access",
   demo: "/demo",
@@ -30,6 +31,18 @@ export const routes = {
 
 export const adminRequestsHref = (status?: ProjectRequestStatus) =>
   status ? `${routes.admin}?${new URLSearchParams({ status })}` : routes.admin;
+
+// Open items are the list's default, so that filter stays out of the URL.
+export const adminWorkItemsHref = ({
+  client,
+  status,
+}: Partial<WorkItemFilters> = {}) => {
+  const params = new URLSearchParams();
+  if (client) params.set("client", client);
+  if (status && status !== "open") params.set("status", status);
+  const query = params.toString();
+  return query ? `${routes.adminWorkItems}?${query}` : routes.adminWorkItems;
+};
 
 export const adminRequestHref = (requestId: string) =>
   `${routes.adminRequests}/${encodeURIComponent(requestId)}`;

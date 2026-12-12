@@ -73,6 +73,31 @@ describe("WorkItemList", () => {
     ).toBeInTheDocument();
   });
 
+  it("takes the status and per-item controls from the caller", () => {
+    render(
+      <WorkItemList
+        items={items}
+        emptyState={null}
+        label="Work items for Ada"
+        renderStatus={(item) => <span>Picker for {item.id}</span>}
+        renderActions={(item) => <button>Edit {item.id}</button>}
+      />,
+    );
+
+    const table = screen.getByRole("table", { name: "Work items for Ada" });
+    expect(within(table).getAllByRole("columnheader")).toHaveLength(8);
+    expect(within(table).getByText("Picker for wi_2")).toBeInTheDocument();
+    expect(
+      within(table).getByRole("button", { name: "Edit wi_2" }),
+    ).toBeInTheDocument();
+    expect(within(table).queryByText("Blocked")).not.toBeInTheDocument();
+
+    const cards = screen.getByRole("list", { name: "Work items for Ada" });
+    expect(
+      within(cards).getByRole("button", { name: "Edit wi_1" }),
+    ).toBeInTheDocument();
+  });
+
   it("shows the empty state when there are no items", () => {
     render(<WorkItemList items={[]} emptyState={<p>Nothing yet</p>} />);
 

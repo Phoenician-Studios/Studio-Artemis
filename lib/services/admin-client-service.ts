@@ -24,6 +24,10 @@ import {
   createUsersRepository,
   type UsersRepository,
 } from "@/lib/repositories/users-repository";
+import {
+  createWorkItemsRepository,
+  type WorkItemsRepository,
+} from "@/lib/repositories/work-items-repository";
 import type {
   Payment,
   PaymentRequest,
@@ -31,6 +35,7 @@ import type {
   Subscription,
   SubscriptionRequest,
   User,
+  WorkItem,
 } from "@/lib/types/models";
 
 export class ClientNotFoundError extends Error {
@@ -47,6 +52,7 @@ type AdminClientServiceDependencies = {
   projectRequests: Pick<ProjectRequestsRepository, "listByUid">;
   paymentRequests: Pick<PaymentRequestsRepository, "listByUid">;
   subscriptionRequests: Pick<SubscriptionRequestsRepository, "listByUid">;
+  workItems: Pick<WorkItemsRepository, "listByUid">;
 };
 
 export type ClientDetail = {
@@ -57,6 +63,8 @@ export type ClientDetail = {
   // Monthly plans the client was asked to start from their portal.
   subscriptionRequests: SubscriptionRequest[];
   requests: ProjectRequest[];
+  // The client's change list, in its own order.
+  workItems: WorkItem[];
 };
 
 // Callers must have checked the admin claim; nothing here is scoped to a user.
@@ -67,6 +75,7 @@ export const createAdminClientService = ({
   projectRequests,
   paymentRequests,
   subscriptionRequests,
+  workItems,
 }: AdminClientServiceDependencies) => {
   const listClients = () => users.listAll();
 
@@ -84,6 +93,7 @@ export const createAdminClientService = ({
       clientPaymentRequests,
       clientSubscriptionRequests,
       requests,
+      clientWorkItems,
     ] = await Promise.all([
       findClient(uid),
       subscriptions.listByUid(uid),
@@ -91,6 +101,7 @@ export const createAdminClientService = ({
       paymentRequests.listByUid(uid),
       subscriptionRequests.listByUid(uid),
       projectRequests.listByUid(uid),
+      workItems.listByUid(uid),
     ]);
     return {
       client,
@@ -99,6 +110,7 @@ export const createAdminClientService = ({
       paymentRequests: clientPaymentRequests,
       subscriptionRequests: clientSubscriptionRequests,
       requests,
+      workItems: clientWorkItems,
     };
   };
 
@@ -116,5 +128,6 @@ export const getAdminClientService = (): AdminClientService => {
     projectRequests: createProjectRequestsRepository(db),
     paymentRequests: createPaymentRequestsRepository(db),
     subscriptionRequests: createSubscriptionRequestsRepository(db),
+    workItems: createWorkItemsRepository(db),
   });
 };

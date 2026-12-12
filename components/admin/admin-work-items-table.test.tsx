@@ -1,0 +1,137 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  AdminWorkItemsTable,
+  type WorkItemActions,
+} from "@/components/admin/admin-work-items-table";
+import type { ActionResult } from "@/lib/types/action-result";
+import { aWorkItem } from "@/tests/support/portal-fixtures";
+
+// Radix Select relies on browser APIs jsdom leaves out.
+beforeAll(() => {
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.releasePointerCapture = () => undefined;
+  Element.prototype.scrollIntoView = () => undefined;
+});
+
+const saved = async (): Promise<ActionResult> => ({ status: "success" });
+
+const anActions = (): WorkItemActions => ({
+  updateWorkItemStatus: vi.fn(saved),
+  updateWorkItem: vi.fn(saved),
+  deleteWorkItem: vi.fn(saved),
+});
+
+const items = [
+  aWorkItem(),
+  aWorkItem({ id: "wi_2", order: 2, where: "Pricing", status: "blocked" }),
+];
+
+const renderTable = (actions = anActions()) => {
+  const user = userEvent.setup();
+  render(
+    <AdminWorkItemsTable
+      items={items}
+      label="Work items for Ada"
+      emptyMessage="No work items yet."
+      actions={actions}
+    />,
+  );
+  const table = screen.getByRole("table", { name: "Work items for Ada" });
+  return { user, actions, table };
+};
+
+describe("AdminWorkItemsTable", () => {
+  it("keeps the sheet's columns, with a status picker per item", () => {
+    const { table } = renderTable();
+
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((header) => header.textContent),
+    ).toEqual([
+      "Order",
+      "Priority",
+      "Status",
+      "Type",
+      "Where",
+      "Exact change",
+      "Done when / dependency",
+      "Actions",
+    ]);
+    expect(
+      within(table).getByRole("combobox", { name: "Status of Pricing" }),
+    ).toHaveTextContent("Blocked");
+  });
+
+  it("saves a status as soon as the admin picks it", async () => {
+    const { user, actions, table } = renderTable();
+
+    await user.click(
+      within(table).getByRole("combobox", { name: "Status of Pricing" }),
+    );
+    await user.click(await screen.findByRole("option", { name: "Done" }));
+
+    expect(actions.updateWorkItemStatus).toHaveBeenCalledWith("wi_2", "done");
+  });
+
+  it("edits an item in a dialog that closes once saved", async () => {
+    const { user, actions, table } = renderTable();
+
+    await user.click(
+      within(table).getByRole("button", { name: "Edit Pricing" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Edit work item" });
+    expect(within(dialog).getByLabelText("Order")).toHaveValue("2");
+    await user.clear(within(dialog).getByLabelText("Where"));
+    await user.type(within(dialog).getByLabelText("Where"), "Pricing page");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Save changes" }),
+    );
+
+    expect(actions.updateWorkItem).toHaveBeenCalledWith(
+      "wi_2",
+      expect.objectContaining({ where: "Pricing page", order: "2" }),
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("asks before deleting an item", async () => {
+    const { user, actions, table } = renderTable();
+
+    await user.click(
+      within(table).getByRole("button", { name: "Delete Pricing" }),
+    );
+    const confirm = screen.getByRole("alertdialog", {
+      name: "Delete this work item?",
+    });
+    await user.click(within(confirm).getByRole("button", { name: "Keep it" }));
+    expect(actions.deleteWorkItem).not.toHaveBeenCalled();
+
+    await user.click(
+      within(table).getByRole("button", { name: "Delete Pricing" }),
+    );
+    await user.click(
+      within(
+        screen.getByRole("alertdialog", { name: "Delete this work item?" }),
+      ).getByRole("button", { name: "Delete item" }),
+    );
+
+    expect(actions.deleteWorkItem).toHaveBeenCalledWith("wi_2");
+  });
+
+  it("explains an empty list", () => {
+    render(
+      <AdminWorkItemsTable
+        items={[]}
+        label="Work items for Ada"
+        emptyMessage="No work items yet."
+        actions={anActions()}
+      />,
+    );
+
+    expect(screen.getByText("No work items yet.")).toBeVisible();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+});

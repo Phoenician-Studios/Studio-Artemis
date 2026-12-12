@@ -88,6 +88,11 @@ export const adminNavLinks: readonly AppNavLink[] = [
     currentUnder: routes.adminRequests,
   },
   { label: "Clients", href: routes.adminClients, icon: UsersIcon },
+  {
+    label: "Work items",
+    href: routes.adminWorkItems,
+    icon: ClipboardDocumentListIcon,
+  },
   { label: "Calls", href: routes.adminCalls, icon: PhoneIcon },
   { label: "Demo access", href: routes.adminDemoAccess, icon: KeyIcon },
 ];

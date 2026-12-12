@@ -85,6 +85,7 @@ const setup = ({
       findById: vi.fn(async (uid: string) =>
         users.find(({ id }) => id === uid),
       ),
+      listAll: vi.fn(async () => users),
     },
     now: () => now,
     newImportId: () => "import-1",
@@ -308,6 +309,88 @@ describe("listing", () => {
     const { service } = setup({ items });
 
     expect(await service.listAllWorkItems()).toEqual(items);
+  });
+});
+
+describe("listWorkItemsByClient", () => {
+  const grace: User = {
+    ...client,
+    id: "grace",
+    email: "grace@example.com",
+    displayName: "Grace Hopper",
+  };
+  const unnamed: User = {
+    ...client,
+    id: "linus",
+    email: "linus@example.com",
+    displayName: null,
+  };
+  const items = [
+    buildItem({ id: "ada-2", order: 2, status: "in_progress" }),
+    buildItem({ id: "ada-1", order: 1, status: "to_do" }),
+    buildItem({ id: "ada-done", order: 3, status: "done" }),
+    buildItem({ id: "grace-1", uid: "grace", status: "blocked" }),
+    buildItem({ id: "grace-dropped", uid: "grace", status: "wont_do" }),
+    buildItem({ id: "linus-1", uid: "linus", status: "in_review" }),
+  ];
+  const ids = (groups: { items: WorkItem[] }[]) =>
+    groups.map((group) => group.items.map(({ id }) => id));
+
+  it("groups open items by client, named and in list order", async () => {
+    const { service } = setup({ items, users: [client, grace, unnamed] });
+
+    const { clients, groups } = await service.listWorkItemsByClient({
+      status: "open",
+    });
+
+    expect(clients).toEqual([
+      { uid: "ada", name: "Ada Lovelace" },
+      { uid: "grace", name: "Grace Hopper" },
+      { uid: "linus", name: "linus@example.com" },
+    ]);
+    expect(groups.map(({ name }) => name)).toEqual([
+      "Ada Lovelace",
+      "Grace Hopper",
+      "linus@example.com",
+    ]);
+    expect(ids(groups)).toEqual([["ada-1", "ada-2"], ["grace-1"], ["linus-1"]]);
+  });
+
+  it("shows every status, or one", async () => {
+    const { service } = setup({ items, users: [client, grace, unnamed] });
+
+    const all = await service.listWorkItemsByClient({ status: "all" });
+    expect(ids(all.groups)).toEqual([
+      ["ada-1", "ada-2", "ada-done"],
+      ["grace-1", "grace-dropped"],
+      ["linus-1"],
+    ]);
+
+    const done = await service.listWorkItemsByClient({ status: "done" });
+    expect(ids(done.groups)).toEqual([["ada-done"]]);
+    // The client filter still offers everyone with items.
+    expect(done.clients).toHaveLength(3);
+  });
+
+  it("narrows to one client", async () => {
+    const { service } = setup({ items, users: [client, grace, unnamed] });
+
+    const { groups } = await service.listWorkItemsByClient({
+      client: "grace",
+      status: "all",
+    });
+
+    expect(groups.map(({ uid }) => uid)).toEqual(["grace"]);
+  });
+
+  it("keeps items whose account is gone, under their uid", async () => {
+    const { service } = setup({ items: [buildItem({ uid: "gone" })] });
+
+    const { groups } = await service.listWorkItemsByClient({ status: "all" });
+
+    expect(groups).toEqual([
+      expect.objectContaining({ uid: "gone", name: "gone" }),
+    ]);
   });
 });
 

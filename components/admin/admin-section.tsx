@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
 type AdminSectionProps = {
-  title: string;
+  // Usually text; a link when the section stands for another page.
+  title: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
 };

@@ -3,6 +3,7 @@ import {
   adminCallHref,
   adminRequestHref,
   adminRequestsHref,
+  adminWorkItemsHref,
   checkoutReturnHref,
   paymentRequestCheckoutReturnHref,
   portalPaymentHref,
@@ -78,6 +79,22 @@ describe("adminRequestsHref", () => {
 
   it("filters the list by status", () => {
     expect(adminRequestsHref("quoted")).toBe("/admin?status=quoted");
+  });
+});
+
+describe("adminWorkItemsHref", () => {
+  it("leaves the default open items out of the URL", () => {
+    expect(adminWorkItemsHref()).toBe("/admin/work-items");
+    expect(adminWorkItemsHref({ status: "open" })).toBe("/admin/work-items");
+  });
+
+  it("filters by client and status together", () => {
+    expect(adminWorkItemsHref({ client: "ada uid", status: "done" })).toBe(
+      "/admin/work-items?client=ada+uid&status=done",
+    );
+    expect(adminWorkItemsHref({ status: "all" })).toBe(
+      "/admin/work-items?status=all",
+    );
   });
 });
 

@@ -10,7 +10,7 @@ import {
   type Control,
 } from "react-hook-form";
 import { FormTextField } from "@/components/shared/form-text-field";
-import { useMountedRef } from "@/components/admin/use-mounted-ref";
+import { useMountedRef } from "@/components/shared/use-mounted-ref";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { formatUsd } from "@/lib/format/currency";

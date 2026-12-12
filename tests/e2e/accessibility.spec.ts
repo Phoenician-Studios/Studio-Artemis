@@ -183,6 +183,7 @@ test("the admin client pages have no serious accessibility violations", async ({
   await createAdminAccount(admin);
   const client = await seedBilledClient("Linus");
   await seedSubscriptionRequest({ uid: client.uid });
+  await seedWorkItem({ uid: client.uid, change: "Swap the hero photo." });
   await signIn(page, admin, "/admin/clients");
 
   await expect(
@@ -206,6 +207,50 @@ test("the admin client pages have no serious accessibility violations", async ({
   await page.getByRole("button", { name: "Set up monthly plan" }).click();
   await expect(
     page.getByRole("dialog", { name: "Set up a monthly plan" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Add item" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Add a work item" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
+  await page.keyboard.press("Escape");
+
+  await page
+    .getByRole("button", { name: "Edit Home + Services" })
+    .filter({ visible: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Edit work item" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
+});
+
+test("the admin work items page has no serious accessibility violations", async ({
+  page,
+}, testInfo) => {
+  const admin = newAccount("Studio Owner");
+  await createAdminAccount(admin);
+  const client = await seedBilledClient("Ada");
+  await seedWorkItem({ uid: client.uid, change: "Swap the hero photo." });
+  await signIn(page, admin, `/admin/work-items?client=${client.uid}`);
+
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Work items" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Ada" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
+
+  await page
+    .getByRole("button", { name: "Delete Home + Services" })
+    .filter({ visible: true })
+    .click();
+  await expect(
+    page.getByRole("alertdialog", { name: "Delete this work item?" }),
   ).toBeVisible();
   await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });

@@ -11,6 +11,7 @@ import type {
   Subscription,
   SubscriptionRequest,
   User,
+  WorkItem,
 } from "@/lib/types/models";
 
 const ada: User = {
@@ -35,6 +36,8 @@ const subscriptionRequest = { id: "sr_1" } as const satisfies Pick<
   "id"
 >;
 
+const workItem = { id: "wi_1" } as const satisfies Pick<WorkItem, "id">;
+
 const setup = () => {
   const users = {
     listAll: vi.fn().mockResolvedValue([ada]),
@@ -49,6 +52,7 @@ const setup = () => {
   const subscriptionRequests = {
     listByUid: vi.fn().mockResolvedValue([subscriptionRequest]),
   };
+  const workItems = { listByUid: vi.fn().mockResolvedValue([workItem]) };
   const service = createAdminClientService({
     users,
     subscriptions,
@@ -56,8 +60,16 @@ const setup = () => {
     projectRequests,
     paymentRequests,
     subscriptionRequests,
+    workItems,
   });
-  return { service, users, subscriptions, payments, projectRequests };
+  return {
+    service,
+    users,
+    subscriptions,
+    payments,
+    projectRequests,
+    workItems,
+  };
 };
 
 let context: ReturnType<typeof setup>;
@@ -81,8 +93,10 @@ describe("getClientDetail", () => {
       paymentRequests: [paymentRequest],
       subscriptionRequests: [subscriptionRequest],
       requests: [request],
+      workItems: [workItem],
     });
     expect(context.subscriptions.listByUid).toHaveBeenCalledWith("ada-uid");
+    expect(context.workItems.listByUid).toHaveBeenCalledWith("ada-uid");
   });
 
   it("refuses an unknown client", async () => {
