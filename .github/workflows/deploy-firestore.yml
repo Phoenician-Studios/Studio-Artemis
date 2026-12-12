@@ -17,8 +17,11 @@ concurrency:
   group: deploy-firestore
   cancel-in-progress: false
 
+# id-token lets the job trade GitHub's OIDC token for short-lived Google
+# credentials (workload identity federation), so no service account key exists.
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   deploy:
@@ -30,22 +33,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      # Forks and fresh clones have no secret; skip rather than fail there.
-      - id: credentials
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::FIREBASE_SERVICE_ACCOUNT is not set, skipping the Firestore deploy"
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.credentials.outputs.present == 'true'
-        run: npm ci
-      - if: steps.credentials.outputs.present == 'true'
-        uses: google-github-actions/auth@v2
+      - run: npm ci
+      # The provider only accepts tokens from this repository's main branch.
+      - uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-      - if: steps.credentials.outputs.present == 'true'
-        run: npx firebase deploy --only firestore:rules,firestore:indexes --project prod --non-interactive
+          workload_identity_provider: projects/554127446373/locations/global/workloadIdentityPools/github/providers/studio-artemis
+          service_account: github-firestore-deploy@studio-artemis-app.iam.gserviceaccount.com
+      - run: npx firebase deploy --only firestore:rules,firestore:indexes --project prod --non-interactive

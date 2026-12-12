@@ -145,7 +145,7 @@ Created per issue; see each issue's "Files" section.
 
 - The owner's [go-live checklist](../../README.md#go-live-checklist): Firestore rules and indexes deploy, Auth providers and domains, admin claim, Customer Portal config, webhook endpoint and `STRIPE_WEBHOOK_SECRET`, live Stripe keys and `stripe:seed -- --live`, booking URL.
 - Nice to have: query limits on the portal overview (it loads all records, then slices). Payment requests replace admin payment links for clients with an account; links stay for guests.
-- Deploy the updated `firestore.rules` and `firestore.indexes.json` (payment and plan requests, and the `workItems` rules and composite indexes for client work items) before using them in production. The `Deploy Firestore` workflow does this once its `FIREBASE_SERVICE_ACCOUNT` secret is set; see the [work items handoff](client-work-items-plan.md#deploy).
+- Deploy the updated `firestore.rules` and `firestore.indexes.json` (payment and plan requests, and the `workItems` rules and composite indexes for client work items) before using them in production. The `Deploy Firestore` workflow does this on every push to `main` that changes them; see the [work items handoff](client-work-items-plan.md#deploy).
 
 ### Blockers / risks
 
