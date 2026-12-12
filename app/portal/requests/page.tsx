@@ -1,20 +1,20 @@
+import { RequestsTabs } from "@/components/navigation/requests-tabs";
 import { ChangeList } from "@/components/portal/change-list";
 import { PortalPage } from "@/components/portal/portal-page";
 import { RequestActions } from "@/components/portal/request-actions";
 import { RequestList } from "@/components/portal/request-list";
-import { RequestsTabs } from "@/components/portal/requests-tabs";
 import { requireUser } from "@/lib/auth/current-user";
-import { portalRequestsHref, type PortalRequestsTab } from "@/lib/routes";
+import { portalRequestsHref, type RequestsTab } from "@/lib/routes";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import { getClientPortalService } from "@/lib/services/client-portal-service";
 import { getWorkItemService } from "@/lib/services/work-item-service";
-import { parsePortalRequestsTab } from "@/lib/validation/portal-requests";
+import { parseRequestsTab } from "@/lib/validation/requests-tab";
 import { addWorkItem, importWorkItems, previewWorkItemImport } from "./actions";
 
 export const metadata = privatePageMetadata("Requests");
 
 // Only the open tab's list is read.
-const renderTab = async (tab: PortalRequestsTab, uid: string) => {
+const renderTab = async (tab: RequestsTab, uid: string) => {
   if (tab === "changes") {
     const items = await getWorkItemService().listClientWorkItems(uid);
     return (
@@ -32,7 +32,7 @@ const renderTab = async (tab: PortalRequestsTab, uid: string) => {
 const PortalRequestsPage = async ({
   searchParams,
 }: PageProps<"/portal/requests">) => {
-  const tab = parsePortalRequestsTab((await searchParams).tab);
+  const tab = parseRequestsTab((await searchParams).tab);
   const user = await requireUser(portalRequestsHref(tab));
   const tabContent = await renderTab(tab, user.uid);
 
@@ -43,7 +43,7 @@ const PortalRequestsPage = async ({
     >
       <RequestActions onAddWorkItem={addWorkItem} />
       <div className="flex flex-col gap-6">
-        <RequestsTabs current={tab} />
+        <RequestsTabs current={tab} hrefFor={portalRequestsHref} />
         {tabContent}
       </div>
     </PortalPage>

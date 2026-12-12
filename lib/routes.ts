@@ -35,13 +35,13 @@ export const routes = {
   demo: "/demo",
 } as const;
 
-// The admin home's tabs: project requests, and every client's changes and
-// bug reports. Projects is the default, so it stays out of the URL.
-export const adminRequestsTabs = ["projects", "changes"] as const;
+// The tabs of the client and admin Requests pages: project requests, and
+// changes and bug reports. Projects is the default, so it stays out of URLs.
+export const requestsTabs = ["projects", "changes"] as const;
 
-export type AdminRequestsTab = (typeof adminRequestsTabs)[number];
+export type RequestsTab = (typeof requestsTabs)[number];
 
-export const adminRequestsTabHref = (tab: AdminRequestsTab = "projects") =>
+export const adminRequestsTabHref = (tab: RequestsTab = "projects") =>
   tab === "projects"
     ? routes.admin
     : `${routes.admin}?${new URLSearchParams({ tab })}`;
@@ -57,7 +57,7 @@ export const adminWorkItemsHref = ({
   status,
 }: Partial<WorkItemFilters> = {}) => {
   const params = new URLSearchParams({
-    tab: "changes" satisfies AdminRequestsTab,
+    tab: "changes" satisfies RequestsTab,
   });
   if (client) params.set("client", client);
   if (status && status !== "open") params.set("status", status);
@@ -159,13 +159,7 @@ export const withCheckoutSessionId = (href: string) =>
 export const checkoutReturnHref = (outcome: CheckoutOutcome) =>
   `${routes.portalBilling}?${new URLSearchParams({ checkout: outcome })}`;
 
-// The Requests page's tabs: project requests, and changes to a project the
-// client already has. Projects is the default, so it stays out of the URL.
-export const portalRequestsTabs = ["projects", "changes"] as const;
-
-export type PortalRequestsTab = (typeof portalRequestsTabs)[number];
-
-export const portalRequestsHref = (tab: PortalRequestsTab = "projects") =>
+export const portalRequestsHref = (tab: RequestsTab = "projects") =>
   tab === "projects"
     ? routes.portalRequests
     : `${routes.portalRequests}?${new URLSearchParams({ tab })}`;

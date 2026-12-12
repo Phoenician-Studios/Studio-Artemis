@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { AdminEmptyMessage } from "@/components/admin/admin-empty-message";
 import { AdminPage } from "@/components/admin/admin-page";
-import { AdminRequestsTabs } from "@/components/admin/admin-requests-tabs";
 import { AdminSection } from "@/components/admin/admin-section";
 import { AdminWorkItemsTable } from "@/components/admin/admin-work-items-table";
 import { RequestStatusFilter } from "@/components/admin/request-status-filter";
 import { RequestsTable } from "@/components/admin/requests-table";
 import { WorkItemFilterLinks } from "@/components/admin/work-item-filter-links";
+import { RequestsTabs } from "@/components/navigation/requests-tabs";
 import { requireAdmin } from "@/lib/auth/current-user";
 import { requestStatusLabel } from "@/lib/content/request-statuses";
 import { adminClientHref, adminRequestsTabHref } from "@/lib/routes";
@@ -15,7 +15,7 @@ import { getAdminRequestService } from "@/lib/services/admin-request-service";
 import { getWorkItemService } from "@/lib/services/work-item-service";
 import type { ProjectRequestStatus } from "@/lib/types/models";
 import { requestStatusFilterSchema } from "@/lib/validation/admin";
-import { parseAdminRequestsTab } from "@/lib/validation/admin-requests";
+import { parseRequestsTab } from "@/lib/validation/requests-tab";
 import { workItemFiltersSchema } from "@/lib/validation/work-item";
 import { workItemActions } from "./work-item-row-actions";
 
@@ -87,7 +87,7 @@ const renderChangesTab = async (searchParams: SearchParams) => {
 
 const AdminRequestsPage = async ({ searchParams }: PageProps<"/admin">) => {
   const params = await searchParams;
-  const tab = parseAdminRequestsTab(params.tab);
+  const tab = parseRequestsTab(params.tab);
   await requireAdmin(adminRequestsTabHref(tab));
   // Only the open tab's list is read.
   const tabContent =
@@ -100,7 +100,7 @@ const AdminRequestsPage = async ({ searchParams }: PageProps<"/admin">) => {
       title="Requests"
       description="Project requests from Start a project, and every client's changes and bug reports."
     >
-      <AdminRequestsTabs current={tab} />
+      <RequestsTabs current={tab} hrefFor={adminRequestsTabHref} />
       {tabContent}
     </AdminPage>
   );
