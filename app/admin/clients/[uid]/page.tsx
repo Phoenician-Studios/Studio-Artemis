@@ -25,9 +25,14 @@ import { PlansTable } from "@/components/admin/plans-table";
 import { RequestPayments } from "@/components/admin/request-payments";
 import { RequestsTable } from "@/components/admin/requests-table";
 import { SubscriptionRequestsTable } from "@/components/admin/subscription-requests-table";
+import { DownloadWorkItemsLink } from "@/components/work-items/download-work-items-link";
 import { ImportWorkItemsDialog } from "@/components/work-items/import-work-items-dialog";
 import { requireAdmin } from "@/lib/auth/current-user";
-import { adminClientHref, routes } from "@/lib/routes";
+import {
+  adminClientHref,
+  adminClientWorkItemsCsvHref,
+  routes,
+} from "@/lib/routes";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import {
   ClientNotFoundError,
@@ -89,6 +94,11 @@ const AdminClientPage = async ({
               clientName={clientName}
               onAdd={addWorkItemForClient.bind(null, client.id)}
             />
+            {workItems.length > 0 && (
+              <DownloadWorkItemsLink
+                href={adminClientWorkItemsCsvHref(client.id)}
+              />
+            )}
           </div>
         }
       >

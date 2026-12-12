@@ -162,6 +162,10 @@ describe("AdminClientPage", () => {
     expect(
       screen.getByRole("button", { name: "Import a sheet" }),
     ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Download CSV" })).toHaveAttribute(
+      "href",
+      "/admin/clients/ada-uid/work-items.csv",
+    );
     const table = screen.getByRole("table", {
       name: "Work items for Ada Lovelace",
     });
@@ -177,6 +181,9 @@ describe("AdminClientPage", () => {
     await renderPage();
 
     expect(screen.getByText(/No work items yet/)).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "Download CSV" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows a 404 for an unknown client", async () => {

@@ -49,6 +49,10 @@ describe("PortalWorkItemsPage", () => {
     expect(
       screen.getByRole("button", { name: "Import a sheet" }),
     ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Download CSV" })).toHaveAttribute(
+      "href",
+      "/portal/work-items/export.csv",
+    );
   });
 
   it("explains the list when there's nothing on it yet", async () => {
@@ -59,5 +63,8 @@ describe("PortalWorkItemsPage", () => {
     expect(
       screen.getByRole("heading", { name: "No work items yet" }),
     ).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "Download CSV" }),
+    ).not.toBeInTheDocument();
   });
 });

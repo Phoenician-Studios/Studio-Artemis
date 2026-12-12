@@ -43,6 +43,32 @@ describe("transformRows", () => {
     });
   });
 
+  // The export writes '=, '+, '- and '@ so a spreadsheet app shows text,
+  // not a formula; re-importing that file gives back the original text.
+  it("drops the quote the export puts before formula-like text", () => {
+    const [row] = transform([
+      "1",
+      "",
+      "",
+      "",
+      "'-Header",
+      "'=Swap the date.",
+      "'@studio checks it",
+    ]).rows;
+
+    expect(row).toMatchObject({
+      where: "-Header",
+      change: "=Swap the date.",
+      doneWhen: "@studio checks it",
+    });
+  });
+
+  it("keeps a quote that starts ordinary text", () => {
+    const [row] = transform(["1", "", "", "", "'Home'", "Fix it.", ""]).rows;
+
+    expect(row?.where).toBe("'Home'");
+  });
+
   it("fills in empty cells with the defaults", () => {
     const { rows } = transform(["", "", "", "", "Home", "Swap the photo.", ""]);
 

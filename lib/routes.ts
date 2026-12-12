@@ -19,6 +19,8 @@ export const routes = {
   portalWorkItems: "/portal/work-items",
   // A blank import sheet, for clients and admins alike.
   workItemsTemplate: "/portal/work-items/template.csv",
+  // The signed-in client's own list as a CSV sheet.
+  portalWorkItemsCsv: "/portal/work-items/export.csv",
   portalPayments: "/portal/payments",
   portalBilling: "/portal/billing",
   portalDemos: "/portal/demos",
@@ -51,6 +53,10 @@ export const adminRequestHref = (requestId: string) =>
 
 export const adminClientHref = (uid: string) =>
   `${routes.adminClients}/${encodeURIComponent(uid)}`;
+
+// One client's list as a CSV sheet, named after the client.
+export const adminClientWorkItemsCsvHref = (uid: string) =>
+  `${adminClientHref(uid)}/work-items.csv`;
 
 export const adminCallHref = (callId: string) =>
   `${routes.adminCalls}/${encodeURIComponent(callId)}`;

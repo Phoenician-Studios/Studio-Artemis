@@ -2,6 +2,7 @@ import { ClipboardDocumentListIcon } from "@heroicons/react/24/outline";
 import { AddWorkItemDialog } from "@/components/portal/add-work-item-dialog";
 import { EmptyState } from "@/components/portal/empty-state";
 import { PortalPage } from "@/components/portal/portal-page";
+import { DownloadWorkItemsLink } from "@/components/work-items/download-work-items-link";
 import { ImportWorkItemsDialog } from "@/components/work-items/import-work-items-dialog";
 import { WorkItemList } from "@/components/work-items/work-item-list";
 import { requireUser } from "@/lib/auth/current-user";
@@ -35,6 +36,9 @@ const PortalWorkItemsPage = async () => {
           onPreview={previewWorkItemImport}
           onImport={importWorkItems}
         />
+        {items.length > 0 && (
+          <DownloadWorkItemsLink href={routes.portalWorkItemsCsv} />
+        )}
       </div>
       <WorkItemList items={items} emptyState={<NoWorkItems />} />
     </PortalPage>
