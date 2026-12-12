@@ -14,7 +14,7 @@ import { addWorkItem, importWorkItems, previewWorkItemImport } from "./actions";
 export const metadata = privatePageMetadata("Requests");
 
 // Only the open tab's list is read.
-const loadTab = async (tab: PortalRequestsTab, uid: string) => {
+const renderTab = async (tab: PortalRequestsTab, uid: string) => {
   if (tab === "changes") {
     const items = await getWorkItemService().listClientWorkItems(uid);
     return (
@@ -34,7 +34,7 @@ const PortalRequestsPage = async ({
 }: PageProps<"/portal/requests">) => {
   const tab = parsePortalRequestsTab((await searchParams).tab);
   const user = await requireUser(portalRequestsHref(tab));
-  const tabContent = await loadTab(tab, user.uid);
+  const tabContent = await renderTab(tab, user.uid);
 
   return (
     <PortalPage

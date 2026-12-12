@@ -14,6 +14,8 @@ type ActionCardContentProps = {
   icon: IconComponent;
   title: string;
   description: string;
+  titleId: string;
+  descriptionId: string;
 };
 
 const actionCardClassName =
@@ -32,7 +34,7 @@ const ActionCardContent = ({
   description,
   titleId,
   descriptionId,
-}: ActionCardContentProps & ReturnType<typeof useActionCardIds>) => (
+}: ActionCardContentProps) => (
   <>
     <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
       <Icon aria-hidden className="size-6" />
