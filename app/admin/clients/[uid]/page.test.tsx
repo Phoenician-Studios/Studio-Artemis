@@ -28,6 +28,8 @@ vi.mock("@/app/admin/actions", () => ({
 }));
 vi.mock("@/app/admin/work-items/actions", () => ({
   addWorkItemForClient: vi.fn(),
+  previewClientWorkItemImport: vi.fn(),
+  importClientWorkItems: vi.fn(),
   updateWorkItemStatus: vi.fn(),
   updateWorkItem: vi.fn(),
   deleteWorkItem: vi.fn(),
@@ -157,6 +159,9 @@ describe("AdminClientPage", () => {
 
     expect(screen.getByRole("heading", { name: "Work items" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Add item" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Import a sheet" }),
+    ).toBeVisible();
     const table = screen.getByRole("table", {
       name: "Work items for Ada Lovelace",
     });

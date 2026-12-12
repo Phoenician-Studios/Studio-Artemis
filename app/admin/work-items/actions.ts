@@ -15,6 +15,14 @@ import {
   workItemEditSchema,
   workItemStatusChangeSchema,
 } from "@/lib/validation/work-item";
+import {
+  importPreviewedRows,
+  previewUploadedSheet,
+} from "@/lib/services/work-item-sheet-service";
+import type {
+  WorkItemImportPreviewResult,
+  WorkItemImportResult,
+} from "@/lib/work-items/import/import-results";
 
 const invalidItemMessage = "That work item isn't valid.";
 const invalidClientMessage = "That client isn't valid.";
@@ -112,4 +120,35 @@ export const addWorkItemForClient = async (
   }
   refresh();
   return success;
+};
+
+// Reads a sheet uploaded for a client; nothing is stored yet. The client is
+// bound by the page, and checked again when the rows are imported.
+export const previewClientWorkItemImport = async (
+  clientUid: unknown,
+  formData: FormData,
+): Promise<WorkItemImportPreviewResult> => {
+  await requireAdmin(routes.adminWorkItems);
+  if (!clientIdSchema.safeParse(clientUid).success) {
+    return failure(invalidClientMessage);
+  }
+  return previewUploadedSheet(formData);
+};
+
+// Admins set status, so the sheet's statuses are kept.
+export const importClientWorkItems = async (
+  clientUid: unknown,
+  rows: unknown,
+): Promise<WorkItemImportResult> => {
+  const admin = await requireAdmin(routes.adminWorkItems);
+  const parsedUid = clientIdSchema.safeParse(clientUid);
+  if (!parsedUid.success) return failure(invalidClientMessage);
+
+  const result = await importPreviewedRows(rows, {
+    createdBy: admin.uid,
+    clientUid: parsedUid.data,
+    byAdmin: true,
+  });
+  if (result.status === "success") refresh();
+  return result;
 };

@@ -1,0 +1,3 @@
+Area,Description,Type,Acceptance criteria,Notes
+Blog,Add an author box under each post.,Feature,The author's name and photo show on every post.,Ask for headshots
+About,Fix the typo in the team section.,bug,,

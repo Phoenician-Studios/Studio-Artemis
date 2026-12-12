@@ -15,23 +15,32 @@ import {
 import type { WorkItem } from "@/lib/types/models";
 import { cn } from "@/lib/utils";
 
-type WorkItemSlots = {
+// What the list shows of an item. An import preview's rows have no order
+// until they are stored, when they go to the end of the list.
+export type WorkItemListItem = Pick<
+  WorkItem,
+  "id" | "priority" | "kind" | "status" | "where" | "change" | "doneWhen"
+> & { order?: number };
+
+type WorkItemSlots<Item extends WorkItemListItem> = {
   // Names the list for screen readers.
   label?: string;
   // Admins change the status in place; clients see a badge.
-  renderStatus?: (item: WorkItem) => ReactNode;
+  renderStatus?: (item: Item) => ReactNode;
   // Controls for one item, such as edit and delete.
-  renderActions?: (item: WorkItem) => ReactNode;
+  renderActions?: (item: Item) => ReactNode;
 };
 
-type WorkItemListProps = WorkItemSlots & {
-  items: readonly WorkItem[];
+type WorkItemListProps<Item extends WorkItemListItem> = WorkItemSlots<Item> & {
+  items: readonly Item[];
   // Shown instead of the list when there are no items.
   emptyState: ReactNode;
 };
 
-type WorkItemLayoutProps = Required<WorkItemSlots> & {
-  items: readonly WorkItem[];
+type WorkItemLayoutProps<Item extends WorkItemListItem> = Required<
+  WorkItemSlots<Item>
+> & {
+  items: readonly Item[];
   hasActions: boolean;
 };
 
@@ -56,7 +65,7 @@ const columnWidths = {
   },
 } as const;
 
-const statusBadge = (item: WorkItem) => (
+const statusBadge = (item: WorkItemListItem) => (
   <WorkItemStatusBadge status={item.status} />
 );
 
@@ -68,14 +77,16 @@ const longTextClassName = "whitespace-pre-line wrap-anywhere";
 
 const NoDoneWhen = () => <span className="text-subtle-foreground">None</span>;
 
+const orderOf = ({ order }: WorkItemListItem) => order ?? "Last";
+
 // The columns of the client's own spreadsheet, in the same order.
-const WorkItemTable = ({
+const WorkItemTable = <Item extends WorkItemListItem>({
   items,
   label,
   renderStatus,
   renderActions,
   hasActions,
-}: WorkItemLayoutProps) => {
+}: WorkItemLayoutProps<Item>) => {
   const widths = columnWidths[hasActions ? "admin" : "client"];
   return (
     <div className="hidden rounded-2xl border border-border bg-card lg:block">
@@ -105,7 +116,9 @@ const WorkItemTable = ({
         <TableBody>
           {items.map((item) => (
             <TableRow key={item.id}>
-              <TableCell className="px-4 tabular-nums">{item.order}</TableCell>
+              <TableCell className="px-4 tabular-nums">
+                {orderOf(item)}
+              </TableCell>
               <TableCell>{workItemPriorityLabel(item.priority)}</TableCell>
               <TableCell>{renderStatus(item)}</TableCell>
               <TableCell>{workItemKindLabel(item.kind)}</TableCell>
@@ -142,16 +155,16 @@ const CardDetail = ({ term, className, children }: CardDetailProps) => (
   </div>
 );
 
-type WorkItemCardProps = Pick<
-  WorkItemLayoutProps,
+type WorkItemCardProps<Item extends WorkItemListItem> = Pick<
+  WorkItemLayoutProps<Item>,
   "renderStatus" | "renderActions"
-> & { item: WorkItem };
+> & { item: Item };
 
-const WorkItemCard = ({
+const WorkItemCard = <Item extends WorkItemListItem>({
   item,
   renderStatus,
   renderActions,
-}: WorkItemCardProps) => (
+}: WorkItemCardProps<Item>) => (
   <li className="flex flex-col gap-3 px-5 py-4">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <p className={cn("font-medium", longTextClassName)}>{item.where}</p>
@@ -160,7 +173,7 @@ const WorkItemCard = ({
     <p className={longTextClassName}>{item.change}</p>
     <dl className="grid grid-cols-3 gap-3 text-sm">
       <CardDetail term="Order">
-        <span className="tabular-nums">{item.order}</span>
+        <span className="tabular-nums">{orderOf(item)}</span>
       </CardDetail>
       <CardDetail term="Priority">
         {workItemPriorityLabel(item.priority)}
@@ -180,12 +193,12 @@ const WorkItemCard = ({
 );
 
 // Seven columns don't fit a phone, so narrow screens get one card per item.
-const WorkItemCards = ({
+const WorkItemCards = <Item extends WorkItemListItem>({
   items,
   label,
   renderStatus,
   renderActions,
-}: WorkItemLayoutProps) => (
+}: WorkItemLayoutProps<Item>) => (
   <ul
     aria-label={label}
     className="flex flex-col divide-y divide-border rounded-2xl border border-border bg-card lg:hidden"
@@ -201,16 +214,16 @@ const WorkItemCards = ({
   </ul>
 );
 
-export const WorkItemList = ({
+export const WorkItemList = <Item extends WorkItemListItem>({
   items,
   emptyState,
   label = "Your work items",
   renderStatus = statusBadge,
   renderActions,
-}: WorkItemListProps) => {
+}: WorkItemListProps<Item>) => {
   if (items.length === 0) return emptyState;
 
-  const layout: WorkItemLayoutProps = {
+  const layout: WorkItemLayoutProps<Item> = {
     items,
     label,
     renderStatus,

@@ -104,4 +104,16 @@ describe("WorkItemList", () => {
     expect(screen.getByText("Nothing yet")).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
+
+  it("puts an item without an order last, the way an import does", () => {
+    render(
+      <WorkItemList
+        items={[{ ...aWorkItem(), order: undefined }]}
+        emptyState={null}
+      />,
+    );
+
+    const table = screen.getByRole("table", { name: "Your work items" });
+    expect(within(table).getAllByRole("row")[1]).toHaveTextContent(/^Last/);
+  });
 });

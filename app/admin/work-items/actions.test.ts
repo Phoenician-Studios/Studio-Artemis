@@ -5,6 +5,8 @@ import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
 import {
   addWorkItemForClient,
   deleteWorkItem,
+  importClientWorkItems,
+  previewClientWorkItemImport,
   updateWorkItem,
   updateWorkItemStatus,
 } from "./actions";
@@ -13,6 +15,7 @@ const workItems = vi.hoisted(() => ({
   addAdminWorkItem: vi.fn(),
   updateWorkItem: vi.fn(),
   deleteWorkItem: vi.fn(),
+  importWorkItems: vi.fn(),
 }));
 const refresh = vi.hoisted(() => vi.fn());
 const requireAdmin = vi.hoisted(() => vi.fn());
@@ -246,5 +249,117 @@ describe("addWorkItemForClient", () => {
       status: "error",
       message: "We couldn't add the item. Please try again.",
     });
+  });
+});
+
+describe("previewClientWorkItemImport", () => {
+  const upload = (text: string, name = "list.csv") => {
+    const formData = new FormData();
+    formData.set("file", new File([text], name));
+    return formData;
+  };
+
+  it("parses the sheet for the client, keeping its statuses", async () => {
+    const result = await previewClientWorkItemImport(
+      "ada-uid",
+      upload("Where,Exact change,Status\nHome,Swap the photo.,Done\n"),
+    );
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        status: "success",
+        rows: [expect.objectContaining({ status: "done", where: "Home" })],
+      }),
+    );
+    expect(requireAdmin).toHaveBeenCalledWith("/admin/work-items");
+    expect(workItems.importWorkItems).not.toHaveBeenCalled();
+  });
+
+  it("refuses a file that isn't a sheet", async () => {
+    expect(
+      await previewClientWorkItemImport("ada-uid", upload("x", "list.docx")),
+    ).toEqual({ status: "error", message: "Choose a .csv or .xlsx file." });
+  });
+
+  it("refuses an invalid client", async () => {
+    expect(
+      await previewClientWorkItemImport("a/b", upload("Where,Change\n")),
+    ).toEqual({ status: "error", message: "That client isn't valid." });
+  });
+
+  it("stops at the admin check for everyone else", async () => {
+    notAnAdmin();
+
+    await expect(
+      previewClientWorkItemImport("ada-uid", upload("Where,Change\n")),
+    ).rejects.toThrow("404");
+  });
+});
+
+describe("importClientWorkItems", () => {
+  const rows = [
+    {
+      priority: "next",
+      status: "in_progress",
+      kind: "other",
+      where: "Home",
+      change: "Swap the photo.",
+    },
+  ];
+
+  it("imports the rows for the client as the admin, keeping status", async () => {
+    workItems.importWorkItems.mockResolvedValue([{ id: "wi_1" }]);
+
+    expect(await importClientWorkItems("ada-uid", rows)).toEqual({
+      status: "success",
+      imported: 1,
+    });
+    expect(workItems.importWorkItems).toHaveBeenCalledWith({
+      createdBy: "admin-uid",
+      clientUid: "ada-uid",
+      byAdmin: true,
+      rows,
+    });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("checks the rows again instead of trusting the browser's copy", async () => {
+    expect(
+      await importClientWorkItems("ada-uid", [
+        { ...rows[0], status: "shipped" },
+      ]),
+    ).toEqual({
+      status: "error",
+      message: "Those rows aren't valid any more. Preview the file again.",
+    });
+    expect(workItems.importWorkItems).not.toHaveBeenCalled();
+  });
+
+  it("refuses more rows than one import takes", async () => {
+    const tooMany = Array.from({ length: 501 }, () => rows[0]);
+
+    expect(await importClientWorkItems("ada-uid", tooMany)).toEqual(
+      expect.objectContaining({ status: "error" }),
+    );
+    expect(workItems.importWorkItems).not.toHaveBeenCalled();
+  });
+
+  it("explains a client whose account is gone", async () => {
+    workItems.importWorkItems.mockRejectedValue(
+      new ClientNotFoundError("ada-uid"),
+    );
+
+    expect(await importClientWorkItems("ada-uid", rows)).toEqual({
+      status: "error",
+      message: "This client's account no longer exists.",
+    });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("stops at the admin check for everyone else", async () => {
+    notAnAdmin();
+
+    await expect(importClientWorkItems("ada-uid", rows)).rejects.toThrow("404");
+    expect(workItems.importWorkItems).not.toHaveBeenCalled();
   });
 });

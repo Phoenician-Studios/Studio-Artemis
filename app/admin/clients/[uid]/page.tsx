@@ -6,7 +6,11 @@ import {
   createClientPaymentRequest,
   createClientSubscriptionRequest,
 } from "@/app/admin/actions";
-import { addWorkItemForClient } from "@/app/admin/work-items/actions";
+import {
+  addWorkItemForClient,
+  importClientWorkItems,
+  previewClientWorkItemImport,
+} from "@/app/admin/work-items/actions";
 import { workItemActions } from "@/app/admin/work-items/work-item-actions";
 import { AddClientWorkItemDialog } from "@/components/admin/add-client-work-item-dialog";
 import { AdminEmptyMessage } from "@/components/admin/admin-empty-message";
@@ -21,6 +25,7 @@ import { PlansTable } from "@/components/admin/plans-table";
 import { RequestPayments } from "@/components/admin/request-payments";
 import { RequestsTable } from "@/components/admin/requests-table";
 import { SubscriptionRequestsTable } from "@/components/admin/subscription-requests-table";
+import { ImportWorkItemsDialog } from "@/components/work-items/import-work-items-dialog";
 import { requireAdmin } from "@/lib/auth/current-user";
 import { adminClientHref, routes } from "@/lib/routes";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
@@ -73,10 +78,18 @@ const AdminClientPage = async ({
       <AdminSection
         title="Work items"
         actions={
-          <AddClientWorkItemDialog
-            clientName={clientName}
-            onAdd={addWorkItemForClient.bind(null, client.id)}
-          />
+          <div className="flex flex-wrap gap-3">
+            <ImportWorkItemsDialog
+              variant="admin"
+              clientName={clientName}
+              onPreview={previewClientWorkItemImport.bind(null, client.id)}
+              onImport={importClientWorkItems.bind(null, client.id)}
+            />
+            <AddClientWorkItemDialog
+              clientName={clientName}
+              onAdd={addWorkItemForClient.bind(null, client.id)}
+            />
+          </div>
         }
       >
         <AdminWorkItemsTable
