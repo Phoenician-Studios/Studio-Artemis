@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "firebase emulators:exec --only auth,firestore --project demo-studio-artemis \"playwright test\"",
+    "test:e2e:desktop": "firebase emulators:exec --only auth,firestore --project demo-studio-artemis \"playwright test --project=desktop\"",
     "emulators": "firebase emulators:start --project demo-studio-artemis",
     "test:rules": "firebase emulators:exec --only auth,firestore --project demo-studio-artemis \"vitest run --config vitest.emulator.config.mts\"",
     "set-admin": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/set-admin.ts",

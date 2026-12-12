@@ -1,16 +1,25 @@
 name: CI
 
+# No push trigger: a squash merge lands the exact tree its PR already tested,
+# and the nightly run covers main.
 on:
   pull_request:
-  push:
-    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
 
+# Adding a label only starts e2e, in its own group, so it never cancels the
+# push's verify run.
 concurrency:
-  group: ci-${{ github.ref }}
+  # Each label gets its own group so adding an unrelated label never cancels a requested e2e run.
+  group: ci-${{ github.ref }}-${{ github.event.action == 'labeled' && format('label-{0}', github.event.label.name) || 'push' }}
   cancel-in-progress: true
 
 jobs:
+  # A label changes no code, so the checks from the last push still stand.
   verify:
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -26,6 +35,7 @@ jobs:
       - run: npm run build
 
   emulator-tests:
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -46,7 +56,40 @@ jobs:
       - run: npm ci
       - run: npm run test:rules
 
+  # Only runs on labeled PRs, so unlabeled PRs don't pay for it either.
+  changes:
+    if: >-
+      github.event_name == 'pull_request' &&
+      contains(github.event.pull_request.labels.*.name, 'run-e2e') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'run-e2e')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          changed="$(git diff --name-only "origin/${BASE_REF}...HEAD")"
+          code_paths="$(printf '%s\n' "$changed" | grep -vE '^docs/|\.md$|^\.github/workflows/deploy-firestore\.yml$' | grep -v '^$' || true)"
+          if [ -n "$code_paths" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # PRs: desktop only, opt in with the run-e2e label. Nightly and manual runs: full suite.
   e2e:
+    needs: changes
+    if: >-
+      !cancelled() && (
+        github.event_name != 'pull_request' ||
+        (contains(github.event.pull_request.labels.*.name, 'run-e2e') && needs.changes.outputs.code == 'true')
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -64,9 +107,17 @@ jobs:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ hashFiles('package-lock.json') }}
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
       # Emulators, a Stripe stand-in and the dev server; no real accounts.
-      - run: npm run test:e2e
+      - run: npm run ${{ github.event_name == 'pull_request' && 'test:e2e:desktop' || 'test:e2e' }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
