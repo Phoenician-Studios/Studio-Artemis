@@ -10,7 +10,7 @@ import {
 } from "@heroicons/react/24/outline";
 import type { FormEvent } from "react";
 import { useFieldArray, useForm, type Control } from "react-hook-form";
-import { AdminTextField } from "@/components/admin/admin-text-field";
+import { FormTextField } from "@/components/shared/form-text-field";
 import { CheckoutLinkDialog } from "@/components/admin/checkout-link-dialog";
 import {
   useCreateLink,
@@ -74,12 +74,12 @@ const LineItemFields = ({ control, index, onRemove }: LineItemFieldsProps) => (
         <TrashIcon aria-hidden />
       </Button>
     )}
-    <AdminTextField
+    <FormTextField
       control={control}
       name={`lineItems.${index}.description`}
       label="Description"
     />
-    <AdminTextField
+    <FormTextField
       control={control}
       name={`lineItems.${index}.amount`}
       label="Amount (USD, before tax)"

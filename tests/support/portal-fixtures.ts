@@ -4,6 +4,7 @@ import type {
   ProjectRequest,
   Subscription,
   SubscriptionRequest,
+  WorkItem,
 } from "@/lib/types/models";
 
 // Shared fixture records for portal unit and component tests.
@@ -79,5 +80,22 @@ export const aSubscriptionRequest = (
   currency: "usd",
   status: "open",
   createdAt: new Date("2026-10-26T15:00:00.000Z"),
+  ...overrides,
+});
+
+export const aWorkItem = (overrides: Partial<WorkItem> = {}): WorkItem => ({
+  id: "wi_1",
+  uid: "ada",
+  order: 1,
+  priority: "quick_win",
+  kind: "content",
+  status: "to_do",
+  where: "Home + Services",
+  change: "Swap the hero photo for the new crew shot.",
+  doneWhen: "New photo shows on phones.",
+  source: "portal",
+  createdBy: "ada",
+  createdAt: new Date("2026-12-01T15:00:00.000Z"),
+  updatedAt: new Date("2026-12-01T15:00:00.000Z"),
   ...overrides,
 });

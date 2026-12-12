@@ -10,7 +10,7 @@ import {
   type FormEvent,
 } from "react";
 import { useForm } from "react-hook-form";
-import { AdminTextField } from "@/components/admin/admin-text-field";
+import { FormTextField } from "@/components/shared/form-text-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -80,7 +80,7 @@ const PlanAmountForm = ({ onChange, onChanged }: PlanAmountFormProps) => {
   return (
     <form noValidate onSubmit={submit}>
       <FieldGroup>
-        <AdminTextField
+        <FormTextField
           control={form.control}
           name="amount"
           label="New monthly amount (USD, before tax)"

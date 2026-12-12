@@ -16,7 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-type AdminTextFieldProps<
+type FormTextFieldProps<
   Values extends FieldValues,
   Parsed extends FieldValues,
 > = Pick<ComponentProps<"input">, "inputMode" | "placeholder"> & {
@@ -30,7 +30,7 @@ type AdminTextFieldProps<
 
 // A labelled text input wired to react-hook-form, with its hint and
 // validation message linked for screen readers.
-export const AdminTextField = <
+export const FormTextField = <
   Values extends FieldValues,
   Parsed extends FieldValues,
 >({
@@ -40,12 +40,16 @@ export const AdminTextField = <
   hint,
   multiline = false,
   ...inputProps
-}: AdminTextFieldProps<Values, Parsed>) => (
+}: FormTextFieldProps<Values, Parsed>) => (
   <Controller
     control={control}
     name={name}
     render={({ field, fieldState }) => {
       const errorId = `${field.name}-error`;
+      const hintId = `${field.name}-hint`;
+      const describedBy = [hint && hintId, fieldState.error && errorId]
+        .filter(Boolean)
+        .join(" ");
       const Control = multiline ? Textarea : Input;
       return (
         <Field data-invalid={fieldState.invalid}>
@@ -56,9 +60,9 @@ export const AdminTextField = <
             id={field.name}
             autoComplete="off"
             aria-invalid={fieldState.invalid}
-            aria-describedby={fieldState.error ? errorId : undefined}
+            aria-describedby={describedBy || undefined}
           />
-          {hint && <FieldDescription>{hint}</FieldDescription>}
+          {hint && <FieldDescription id={hintId}>{hint}</FieldDescription>}
           <FieldError id={errorId} errors={[fieldState.error]} />
         </Field>
       );

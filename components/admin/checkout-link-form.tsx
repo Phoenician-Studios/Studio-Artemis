@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { FormEvent } from "react";
 import { useForm } from "react-hook-form";
-import { AdminTextField } from "@/components/admin/admin-text-field";
+import { FormTextField } from "@/components/shared/form-text-field";
 import {
   useCreateLink,
   type CreateCheckoutLink,
@@ -58,7 +58,7 @@ export const CheckoutLinkForm = ({
   return (
     <form noValidate onSubmit={submit}>
       <FieldGroup>
-        <AdminTextField
+        <FormTextField
           control={form.control}
           name="amount"
           label={copy.amountLabel}
@@ -66,7 +66,7 @@ export const CheckoutLinkForm = ({
           inputMode="decimal"
           placeholder="2,375.00"
         />
-        <AdminTextField
+        <FormTextField
           control={form.control}
           name="description"
           label={copy.descriptionLabel}

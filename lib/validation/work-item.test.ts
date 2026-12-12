@@ -107,6 +107,36 @@ describe("workItemInputSchema", () => {
     ).toBe(false);
   });
 
+  it("explains each problem in words a client can act on", () => {
+    const result = workItemInputSchema.safeParse({
+      where: " ",
+      change: "",
+      doneWhen: "x".repeat(1001),
+      kind: "wish",
+    });
+
+    expect(result.error?.flatten().fieldErrors).toEqual({
+      where: ["Say where on your site this goes."],
+      change: ["Describe the change."],
+      doneWhen: ["Use 1,000 characters or fewer."],
+      kind: ["Choose a type."],
+      priority: ["Choose a priority."],
+    });
+  });
+
+  it("names the limit when where or change runs long", () => {
+    const result = workItemInputSchema.safeParse({
+      ...input,
+      where: "x".repeat(121),
+      change: "x".repeat(2001),
+    });
+
+    expect(result.error?.flatten().fieldErrors).toEqual({
+      where: ["Use 120 characters or fewer."],
+      change: ["Use 2,000 characters or fewer."],
+    });
+  });
+
   it("ignores a status a client sends", () => {
     expect(
       workItemInputSchema.parse({ ...input, status: "done" }),

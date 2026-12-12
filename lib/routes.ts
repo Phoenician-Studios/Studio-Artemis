@@ -16,6 +16,7 @@ export const routes = {
   verifyEmail: "/verify-email",
   portal: "/portal",
   portalRequests: "/portal/requests",
+  portalWorkItems: "/portal/work-items",
   portalPayments: "/portal/payments",
   portalBilling: "/portal/billing",
   portalDemos: "/portal/demos",

@@ -4,6 +4,7 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { z } from "zod";
 import { emulatorProjectId, getServerEnv } from "@/lib/env";
+import type { WorkItemData } from "@/lib/types/models";
 import { testPassword, uniqueSuffix, type Account } from "./accounts";
 
 // Seeds and reads the emulators that `npm run test:e2e` starts; never a real
@@ -251,6 +252,34 @@ export const seedPaymentRequest = async ({
     }),
   });
   return document.id;
+};
+
+type SeededWorkItem = Pick<WorkItemData, "uid" | "change"> &
+  Partial<
+    Pick<
+      WorkItemData,
+      "order" | "priority" | "kind" | "status" | "where" | "doneWhen"
+    >
+  >;
+
+// One item on a client's list, as an admin would add it.
+export const seedWorkItem = async (item: SeededWorkItem) => {
+  const createdAt = new Date();
+  await db()
+    .collection("workItems")
+    .add({
+      order: 1,
+      priority: "quick_win",
+      kind: "content",
+      status: "in_progress",
+      where: "Home + Services",
+      doneWhen: "New photo shows on phones.",
+      source: "admin",
+      createdBy: item.uid,
+      createdAt,
+      updatedAt: createdAt,
+      ...item,
+    });
 };
 
 type SeededCall = { id: string; callerName: string };
