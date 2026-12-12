@@ -1,0 +1,6 @@
+Order,Priority,Status,Where,Exact change,Done when / dependency
+1,Urgent,To do,Home,Swap the hero photo.,
+2,Next,Started,Services,Add the FAQ block.,
+3,Next,To do,,Explain the warranty.,
+x,Later,To do,Gallery,Add captions to every photo.,
+5,Later,To do,Footer,Update the copyright line.,

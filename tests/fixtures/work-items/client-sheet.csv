@@ -1,0 +1,8 @@
+﻿ACME PLUMBING / Developer assignments • Work top to bottom.,,,,,
+Order,Priority,Status,Where,Exact change,Done when / dependency
+01,Quick win,To do,Home + Services,"Replace the hero headline with ""Same-day repairs, no call-out fee."" Keep the subhead, but cut it to one line.",The headline matches the approved copy on desktop and phones.
+02,Quick win,In progress,Header + footer,"Make the phone number tappable on phones. Use the main line, not the after-hours one.","Tapping the number starts a call on iOS and Android."
+03,Next,Done,Contact,"Add a ""Preferred time"" field to the form, with morning, afternoon and evening options.","Waiting on the office's final list of time slots."
+,,,,,
+04,Later,To do,Pricing,"Add a second care plan card.
+Show the monthly price, and list what's included.",

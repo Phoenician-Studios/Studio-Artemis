@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -18,22 +19,30 @@ type WorkItemDialogProps = {
   // Set both to close the dialog from inside, such as after a save.
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  // Room for a table of items, such as an import preview.
+  wide?: boolean;
   // The work item form.
   children: ReactNode;
 };
 
-/** The dialog around a work item form, for adding or editing an item. */
+/** The dialog around a work item form, for adding, editing or importing. */
 export const WorkItemDialog = ({
   trigger,
   title,
   description,
   open,
   onOpenChange,
+  wide = false,
   children,
 }: WorkItemDialogProps) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogTrigger asChild>{trigger}</DialogTrigger>
-    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+    <DialogContent
+      className={cn(
+        "max-h-[90vh] overflow-y-auto",
+        wide ? "sm:max-w-5xl" : "sm:max-w-xl",
+      )}
+    >
       <DialogHeader>
         <DialogTitle className="font-heading text-xl">{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>

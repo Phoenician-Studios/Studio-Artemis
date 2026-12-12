@@ -6,6 +6,14 @@ import { routes } from "@/lib/routes";
 import { getWorkItemService } from "@/lib/services/work-item-service";
 import type { ActionResult } from "@/lib/types/action-result";
 import { workItemInputSchema } from "@/lib/validation/work-item";
+import {
+  importPreviewedRows,
+  previewUploadedSheet,
+} from "@/lib/services/work-item-sheet-service";
+import type {
+  WorkItemImportPreviewResult,
+  WorkItemImportResult,
+} from "@/lib/work-items/import/import-results";
 
 const invalidItemMessage = "Check the form and try again.";
 const addFailedMessage = "We couldn't add the item. Please try again.";
@@ -28,4 +36,26 @@ export const addWorkItem = async (input: unknown): Promise<ActionResult> => {
   }
   refresh();
   return { status: "success" };
+};
+
+// Reads an uploaded sheet for the preview; nothing is stored yet.
+export const previewWorkItemImport = async (
+  formData: FormData,
+): Promise<WorkItemImportPreviewResult> => {
+  await requireUser(routes.portalWorkItems);
+  return previewUploadedSheet(formData);
+};
+
+// Clients don't set status, so every imported item starts as to do.
+export const importWorkItems = async (
+  rows: unknown,
+): Promise<WorkItemImportResult> => {
+  const user = await requireUser(routes.portalWorkItems);
+  const result = await importPreviewedRows(rows, {
+    createdBy: user.uid,
+    clientUid: user.uid,
+    byAdmin: false,
+  });
+  if (result.status === "success") refresh();
+  return result;
 };

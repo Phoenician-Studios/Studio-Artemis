@@ -17,6 +17,8 @@ export const routes = {
   portal: "/portal",
   portalRequests: "/portal/requests",
   portalWorkItems: "/portal/work-items",
+  // A blank import sheet, for clients and admins alike.
+  workItemsTemplate: "/portal/work-items/template.csv",
   portalPayments: "/portal/payments",
   portalBilling: "/portal/billing",
   portalDemos: "/portal/demos",

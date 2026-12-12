@@ -2,12 +2,13 @@ import { ClipboardDocumentListIcon } from "@heroicons/react/24/outline";
 import { AddWorkItemDialog } from "@/components/portal/add-work-item-dialog";
 import { EmptyState } from "@/components/portal/empty-state";
 import { PortalPage } from "@/components/portal/portal-page";
+import { ImportWorkItemsDialog } from "@/components/work-items/import-work-items-dialog";
 import { WorkItemList } from "@/components/work-items/work-item-list";
 import { requireUser } from "@/lib/auth/current-user";
 import { routes } from "@/lib/routes";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import { getWorkItemService } from "@/lib/services/work-item-service";
-import { addWorkItem } from "./actions";
+import { addWorkItem, importWorkItems, previewWorkItemImport } from "./actions";
 
 export const metadata = privatePageMetadata("Work items");
 
@@ -28,7 +29,13 @@ const PortalWorkItemsPage = async () => {
       title="Work items"
       description="Changes you've asked for on your site, in the order the studio works through them."
     >
-      <AddWorkItemDialog onAdd={addWorkItem} />
+      <div className="flex flex-wrap gap-3">
+        <AddWorkItemDialog onAdd={addWorkItem} />
+        <ImportWorkItemsDialog
+          onPreview={previewWorkItemImport}
+          onImport={importWorkItems}
+        />
+      </div>
       <WorkItemList items={items} emptyState={<NoWorkItems />} />
     </PortalPage>
   );

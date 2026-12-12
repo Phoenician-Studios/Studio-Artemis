@@ -8,6 +8,7 @@ import {
   uniqueSuffix,
 } from "./support/accounts";
 import { randomBytes } from "node:crypto";
+import { workItemFixturePath } from "../fixtures/work-items/client-sheet-xlsx";
 import {
   createAdminAccount,
   seedBilledClient,
@@ -140,6 +141,29 @@ test("the client portal has no serious accessibility violations", async ({
   await page.getByRole("button", { name: "Add a request" }).click();
   await expect(
     page.getByRole("dialog", { name: "Add a request" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
+});
+
+test("the work item import dialog has no serious accessibility violations", async ({
+  page,
+}, testInfo) => {
+  const client = await seedClient("Ada");
+  await signIn(page, { email: client.email, password: testPassword });
+  await expect(page).toHaveURL("/portal");
+  await page.goto("/portal/work-items");
+
+  await page.getByRole("button", { name: "Import a sheet" }).click();
+  const dialog = page.getByRole("dialog", { name: "Import a sheet" });
+  await expect(dialog.getByLabel("Spreadsheet")).toBeVisible();
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
+
+  await dialog
+    .getByLabel("Spreadsheet")
+    .setInputFiles(workItemFixturePath("bad-rows.csv"));
+  await dialog.getByRole("button", { name: "Preview" }).click();
+  await expect(
+    dialog.getByRole("list", { name: "Rows left out" }),
   ).toBeVisible();
   await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });

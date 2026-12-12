@@ -177,3 +177,9 @@ export const workItemImportRowsSchema = z
   .array(workItemImportRowSchema)
   .min(1)
   .max(maxWorkItemImportRows);
+
+// The uploaded sheet from the import dialog. Its name and size are checked
+// before it is read.
+export const workItemSheetUploadSchema = z.object({
+  file: z.file({ error: "Choose a .csv or .xlsx file." }),
+});

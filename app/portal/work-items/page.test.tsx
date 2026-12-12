@@ -10,7 +10,11 @@ vi.mock("@/lib/auth/current-user", () => ({ requireUser }));
 vi.mock("@/lib/services/work-item-service", () => ({
   getWorkItemService: () => workItems,
 }));
-vi.mock("@/app/portal/work-items/actions", () => ({ addWorkItem: vi.fn() }));
+vi.mock("@/app/portal/work-items/actions", () => ({
+  addWorkItem: vi.fn(),
+  previewWorkItemImport: vi.fn(),
+  importWorkItems: vi.fn(),
+}));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -31,7 +35,7 @@ describe("PortalWorkItemsPage", () => {
     expect(workItems.listClientWorkItems).not.toHaveBeenCalled();
   });
 
-  it("lists the client's own items with a way to add one", async () => {
+  it("lists the client's own items with ways to add some", async () => {
     render(await PortalWorkItemsPage());
 
     expect(workItems.listClientWorkItems).toHaveBeenCalledWith("ada");
@@ -42,6 +46,9 @@ describe("PortalWorkItemsPage", () => {
       screen.getByRole("table", { name: "Your work items" }),
     ).toHaveTextContent("Home + Services");
     expect(screen.getByRole("button", { name: "Add a request" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Import a sheet" }),
+    ).toBeVisible();
   });
 
   it("explains the list when there's nothing on it yet", async () => {
