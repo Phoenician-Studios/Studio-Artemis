@@ -23,6 +23,13 @@ import type { stripeEventSchema } from "@/lib/validation/stripe-event";
 import type { subscriptionSchema } from "@/lib/validation/subscription";
 import type { subscriptionRequestSchema } from "@/lib/validation/subscription-request";
 import type { userSchema } from "@/lib/validation/user";
+import type {
+  adminWorkItemInputSchema,
+  workItemImportRowSchema,
+  workItemInputSchema,
+  workItemSchema,
+  workItemUpdateSchema,
+} from "@/lib/validation/work-item";
 
 export type WithId<Data> = Data & { id: string };
 
@@ -59,6 +66,17 @@ export type Subscription = WithId<SubscriptionData>;
 export type SubscriptionPlan = SubscriptionData["plan"];
 export type CatalogPlanId = Exclude<SubscriptionPlan, "custom">;
 export type SubscriptionStatus = SubscriptionData["status"];
+
+export type WorkItemData = z.infer<typeof workItemSchema>;
+export type WorkItem = WithId<WorkItemData>;
+export type WorkItemPriority = WorkItemData["priority"];
+export type WorkItemKind = WorkItemData["kind"];
+export type WorkItemStatus = WorkItemData["status"];
+export type WorkItemSource = WorkItemData["source"];
+export type WorkItemInput = z.output<typeof workItemInputSchema>;
+export type AdminWorkItemInput = z.output<typeof adminWorkItemInputSchema>;
+export type WorkItemUpdate = z.output<typeof workItemUpdateSchema>;
+export type WorkItemImportRow = z.output<typeof workItemImportRowSchema>;
 
 export type ProcessedStripeEvent = WithId<z.infer<typeof stripeEventSchema>>;
 
