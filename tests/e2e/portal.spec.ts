@@ -55,7 +55,7 @@ test("a new client sees empty states and the plans", async ({ page }) => {
   ).toHaveCount(0);
 });
 
-test("a client adds a work item and sees it on their own list", async ({
+test("a client asks for a change and sees it on their own list", async ({
   page,
 }) => {
   const ada = await seedClient("Ada");
@@ -67,18 +67,35 @@ test("a client adds a work item and sees it on their own list", async ({
   await signIn(page, { email: ada.email, password: testPassword });
   await expect(page).toHaveURL("/portal");
 
+  // Old links to the change list land on its tab of the Requests page.
   await page.goto("/portal/work-items");
+  await expect(page).toHaveURL("/portal/requests?tab=changes");
+  await page
+    .getByRole("navigation", { name: "Request type" })
+    .getByRole("link", { name: "Projects" })
+    .click();
+  await expect(page).toHaveURL("/portal/requests");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Work items" }),
+    page.getByRole("heading", { level: 1, name: "Requests" }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Start a new project" }),
+  ).toHaveAttribute("href", "/start-project");
+  await page
+    .getByRole("navigation", { name: "Request type" })
+    .getByRole("link", { name: "Changes & bugs" })
+    .click();
+  await expect(page).toHaveURL("/portal/requests?tab=changes");
   // Phones get cards and wider screens a table; only one shows at a time.
   const visibleText = (text: string) =>
     page.getByText(text).filter({ visible: true });
   await expect(visibleText(adaItem)).toBeVisible();
   await expect(page.getByText(graceItem)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Add a request" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add a request" });
+  await page
+    .getByRole("button", { name: "Request a change or report a bug" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Request a change" });
   await dialog.getByRole("combobox", { name: "Type" }).click();
   await page.getByRole("option", { name: "Bug" }).click();
   await dialog.getByLabel("Where").fill("Header + footer");

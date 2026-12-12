@@ -12,13 +12,18 @@ beforeAll(() => {
 });
 
 describe("AddWorkItemDialog", () => {
-  it("opens the request form and sends an item", async () => {
+  it("opens the change form from its trigger and sends an item", async () => {
     const onAdd = vi.fn<SubmitWorkItem>(async () => ({ status: "success" }));
     const user = userEvent.setup();
-    render(<AddWorkItemDialog onAdd={onAdd} />);
+    render(
+      <AddWorkItemDialog
+        onAdd={onAdd}
+        trigger={<button type="button">Open</button>}
+      />,
+    );
 
-    await user.click(screen.getByRole("button", { name: "Add a request" }));
-    const dialog = screen.getByRole("dialog", { name: "Add a request" });
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    const dialog = screen.getByRole("dialog", { name: "Request a change" });
     expect(dialog).toHaveTextContent("end of your list");
 
     await user.type(screen.getByLabelText("Where"), "Pricing");

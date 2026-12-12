@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { adminClientHref, routes } from "@/lib/routes";
+import { adminClientHref, portalRequestsHref, routes } from "@/lib/routes";
 import {
   buildClientSheetXlsx,
   workItemFixturePath,
@@ -26,7 +26,7 @@ const signInAsClient = async (page: Page) => {
   const client = await seedClient("Ada");
   await signIn(page, { email: client.email, password: testPassword });
   await expect(page).toHaveURL(routes.portal);
-  await page.goto(routes.portalWorkItems);
+  await page.goto(portalRequestsHref("changes"));
 };
 
 const openImportDialog = async (page: Page) => {

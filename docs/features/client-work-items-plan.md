@@ -7,7 +7,7 @@
 | Status | shipped |
 | Owner session | Orchestrator session, one agent and one PR per slice |
 | Last updated | 2026-12-12 |
-| Related PR / branch | #78 (foundation), #79 (client portal), #80 (admin), #81 (import), #82 (export and docs) |
+| Related PR / branch | #78 (foundation), #79 (client portal), #80 (admin), #81 (import), #82 (export and docs), #85 (portal Requests merge) |
 
 ## Why
 
@@ -67,7 +67,8 @@ Export writes the same columns in this order: Order, Priority, Status, Type, Whe
 
 ### Done
 
-- All five slices shipped. Clients add items and import sheets on `/portal/work-items`; admins see every client's list on `/admin/work-items`, change status inline, edit, delete, and add or import items from `/admin/clients/[uid]`.
+- All five slices shipped. Clients add items and import sheets on `/portal/requests?tab=changes` (originally `/portal/work-items`); admins see every client's list on `/admin/work-items`, change status inline, edit, delete, and add or import items from `/admin/clients/[uid]`.
+- Issue #85 merged the client's change list into the portal's Requests page. `/portal/requests` opens with two actions, "Start a new project" (the Start a project form) and "Request a change or report a bug" (the add form), above two link tabs driven by `?tab=`: Projects (default, project requests) and Changes & bugs (`?tab=changes`, the change list with Import a sheet and Download CSV). Client-facing copy calls work items "changes"; code keeps the `workItem*` names. `/portal/work-items` redirects to `/portal/requests?tab=changes` and is no longer in the portal nav; its `export.csv` and `template.csv` routes stay where they are. The tabs are the generic `TabLinks` component in `components/navigation/tab-links.tsx`.
 - Both pages offer "Download CSV" (hidden while the list is empty), written in the sheet's column order with labels, so the file re-imports as the same items. The importer drops the `'` the export puts before text starting with `=`, `+`, `-` or `@`.
 
 ### Deploy

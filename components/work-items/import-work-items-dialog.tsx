@@ -37,7 +37,7 @@ const itemsImported = (count: number) => `Imported ${countOf(count, "item")}.`;
 
 const clientVariant: ImportVariant = {
   description:
-    "Add many requests at once from a spreadsheet. You'll see a preview before anything is added.",
+    "Add many changes at once from a spreadsheet. You'll see a preview before anything is added.",
   statusNote: `New items start as ${toDo}; the studio keeps their status up to date.`,
   forcedStatus: "to_do",
   importedMessage: (count) =>

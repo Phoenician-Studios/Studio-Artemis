@@ -125,7 +125,7 @@ test("the client portal has no serious accessibility violations", async ({
     "/portal",
     "/portal/requests",
     `/portal/requests/${client.requestId}`,
-    "/portal/work-items",
+    "/portal/requests?tab=changes",
     "/portal/billing",
     "/portal/payments",
     `/portal/payments/${paymentRequestId}`,
@@ -137,10 +137,12 @@ test("the client portal has no serious accessibility violations", async ({
     await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
   }
 
-  await page.goto("/portal/work-items");
-  await page.getByRole("button", { name: "Add a request" }).click();
+  await page.goto("/portal/requests");
+  await page
+    .getByRole("button", { name: "Request a change or report a bug" })
+    .click();
   await expect(
-    page.getByRole("dialog", { name: "Add a request" }),
+    page.getByRole("dialog", { name: "Request a change" }),
   ).toBeVisible();
   await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });
@@ -151,7 +153,7 @@ test("the work item import dialog has no serious accessibility violations", asyn
   const client = await seedClient("Ada");
   await signIn(page, { email: client.email, password: testPassword });
   await expect(page).toHaveURL("/portal");
-  await page.goto("/portal/work-items");
+  await page.goto("/portal/requests?tab=changes");
 
   await page.getByRole("button", { name: "Import a sheet" }).click();
   const dialog = page.getByRole("dialog", { name: "Import a sheet" });

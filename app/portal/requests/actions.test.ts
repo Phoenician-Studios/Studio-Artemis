@@ -39,7 +39,7 @@ describe("addWorkItem", () => {
     workItems.addClientWorkItem.mockResolvedValue({ id: "wi_1" });
 
     expect(await addWorkItem(input)).toEqual({ status: "success" });
-    expect(requireUser).toHaveBeenCalledWith("/portal/work-items");
+    expect(requireUser).toHaveBeenCalledWith("/portal/requests?tab=changes");
     expect(workItems.addClientWorkItem).toHaveBeenCalledWith("client-uid", {
       kind: "bug",
       priority: "quick_win",
@@ -116,7 +116,7 @@ describe("previewWorkItemImport", () => {
       errors: [],
       skipped: 0,
     });
-    expect(requireUser).toHaveBeenCalledWith("/portal/work-items");
+    expect(requireUser).toHaveBeenCalledWith("/portal/requests?tab=changes");
     expect(workItems.importWorkItems).not.toHaveBeenCalled();
   });
 

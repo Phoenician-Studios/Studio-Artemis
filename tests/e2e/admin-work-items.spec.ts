@@ -55,7 +55,7 @@ test("an admin moves an item along and the client sees its new status", async ({
   await page.context().clearCookies();
   await signIn(page, { email: ada.email, password: testPassword });
   await expect(page).toHaveURL("/portal");
-  await page.goto("/portal/work-items");
+  await page.goto("/portal/requests?tab=changes");
   await expect(visibleItem(page, where)).toContainText("Ready for review");
 });
 
