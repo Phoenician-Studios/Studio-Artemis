@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import type { z } from "zod";
 import { requireAdmin } from "@/lib/auth/current-user";
-import { routes } from "@/lib/routes";
+import { adminWorkItemsHref } from "@/lib/routes";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
 import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
 import { getWorkItemService } from "@/lib/services/work-item-service";
@@ -23,6 +23,9 @@ import type {
   WorkItemImportPreviewResult,
   WorkItemImportResult,
 } from "@/lib/work-items/import/import-results";
+
+// Where a signed-out admin returns to: the admin home's changes tab.
+const workItemsPath = adminWorkItemsHref();
 
 const invalidItemMessage = "That work item isn't valid.";
 const invalidClientMessage = "That client isn't valid.";
@@ -57,7 +60,7 @@ const saveChanges = async (
   schema: z.ZodType<WorkItemUpdate>,
 ): Promise<ActionResult> => {
   // Actions are callable without their page, so each checks the claim itself.
-  await requireAdmin(routes.adminWorkItems);
+  await requireAdmin(workItemsPath);
   const parsedId = workItemIdSchema.safeParse(itemId);
   if (!parsedId.success) return failure(invalidItemMessage);
   const parsedChanges = schema.safeParse(changes);
@@ -85,7 +88,7 @@ export const updateWorkItem = async (itemId: unknown, form: unknown) =>
 export const deleteWorkItem = async (
   itemId: unknown,
 ): Promise<ActionResult> => {
-  await requireAdmin(routes.adminWorkItems);
+  await requireAdmin(workItemsPath);
   const parsedId = workItemIdSchema.safeParse(itemId);
   if (!parsedId.success) return failure(invalidItemMessage);
 
@@ -103,7 +106,7 @@ export const addWorkItemForClient = async (
   clientUid: unknown,
   form: unknown,
 ): Promise<ActionResult> => {
-  const admin = await requireAdmin(routes.adminWorkItems);
+  const admin = await requireAdmin(workItemsPath);
   const parsedUid = clientIdSchema.safeParse(clientUid);
   if (!parsedUid.success) return failure(invalidClientMessage);
   const parsedForm = adminWorkItemInputSchema.safeParse(form);
@@ -128,7 +131,7 @@ export const previewClientWorkItemImport = async (
   clientUid: unknown,
   formData: FormData,
 ): Promise<WorkItemImportPreviewResult> => {
-  await requireAdmin(routes.adminWorkItems);
+  await requireAdmin(workItemsPath);
   if (!clientIdSchema.safeParse(clientUid).success) {
     return failure(invalidClientMessage);
   }
@@ -140,7 +143,7 @@ export const importClientWorkItems = async (
   clientUid: unknown,
   rows: unknown,
 ): Promise<WorkItemImportResult> => {
-  const admin = await requireAdmin(routes.adminWorkItems);
+  const admin = await requireAdmin(workItemsPath);
   const parsedUid = clientIdSchema.safeParse(clientUid);
   if (!parsedUid.success) return failure(invalidClientMessage);
 

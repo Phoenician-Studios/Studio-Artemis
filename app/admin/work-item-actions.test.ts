@@ -9,7 +9,7 @@ import {
   previewClientWorkItemImport,
   updateWorkItem,
   updateWorkItemStatus,
-} from "./actions";
+} from "./work-item-actions";
 
 const workItems = vi.hoisted(() => ({
   addAdminWorkItem: vi.fn(),
@@ -56,7 +56,7 @@ describe("updateWorkItemStatus", () => {
     expect(await updateWorkItemStatus("wi_1", "done")).toEqual({
       status: "success",
     });
-    expect(requireAdmin).toHaveBeenCalledWith("/admin/work-items");
+    expect(requireAdmin).toHaveBeenCalledWith("/admin?tab=changes");
     expect(workItems.updateWorkItem).toHaveBeenCalledWith("wi_1", {
       status: "done",
     });
@@ -271,7 +271,7 @@ describe("previewClientWorkItemImport", () => {
         rows: [expect.objectContaining({ status: "done", where: "Home" })],
       }),
     );
-    expect(requireAdmin).toHaveBeenCalledWith("/admin/work-items");
+    expect(requireAdmin).toHaveBeenCalledWith("/admin?tab=changes");
     expect(workItems.importWorkItems).not.toHaveBeenCalled();
   });
 

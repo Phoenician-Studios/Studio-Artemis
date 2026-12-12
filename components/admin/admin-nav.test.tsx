@@ -59,18 +59,18 @@ describe("AdminNav on the demo access page", () => {
   });
 });
 
-describe("AdminNav on the work items page", () => {
-  it("marks Work items current", () => {
-    pathname.current = "/admin/work-items";
+describe("AdminNav on the admin home", () => {
+  it("marks Requests current, which also holds the changes tab", () => {
+    pathname.current = "/admin";
     render(<AdminNav />);
 
-    expect(screen.getByRole("link", { name: "Work items" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Requests" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    expect(screen.getByRole("link", { name: "Requests" })).not.toHaveAttribute(
-      "aria-current",
-    );
+    expect(
+      screen.queryByRole("link", { name: "Work items" }),
+    ).not.toBeInTheDocument();
   });
 });
 

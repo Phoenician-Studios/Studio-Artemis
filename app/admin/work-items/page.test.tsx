@@ -1,108 +1,39 @@
-import { render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import AdminWorkItemsPage, { metadata } from "@/app/admin/work-items/page";
-import { aWorkItem } from "@/tests/support/portal-fixtures";
+import { describe, expect, it, vi } from "vitest";
+import AdminWorkItemsPage from "@/app/admin/work-items/page";
 
-const workItems = vi.hoisted(() => ({ listWorkItemsByClient: vi.fn() }));
-const requireAdmin = vi.hoisted(() => vi.fn());
+const redirect = vi.hoisted(() =>
+  vi.fn(() => {
+    throw new Error("NEXT_REDIRECT");
+  }),
+);
 
-vi.mock("@/lib/auth/current-user", () => ({ requireAdmin }));
-vi.mock("@/lib/services/work-item-service", () => ({
-  getWorkItemService: () => workItems,
-}));
-vi.mock("@/app/admin/work-items/actions", () => ({
-  updateWorkItemStatus: vi.fn(),
-  updateWorkItem: vi.fn(),
-  deleteWorkItem: vi.fn(),
-}));
+vi.mock("next/navigation", () => ({ redirect }));
 
-const ada = { uid: "ada", name: "Ada Lovelace" };
-
-const renderPage = async (searchParams: Record<string, string> = {}) =>
-  render(
-    await AdminWorkItemsPage({
-      params: Promise.resolve({}),
-      searchParams: Promise.resolve(searchParams),
-    }),
-  );
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  requireAdmin.mockResolvedValue({ uid: "admin-uid", isAdmin: true });
-  workItems.listWorkItemsByClient.mockResolvedValue({
-    clients: [ada],
-    groups: [{ ...ada, items: [aWorkItem()] }],
+const visit = (searchParams: Record<string, string | string[]> = {}) =>
+  AdminWorkItemsPage({
+    params: Promise.resolve({}),
+    searchParams: Promise.resolve(searchParams),
   });
-});
 
 describe("AdminWorkItemsPage", () => {
-  it("keeps admin pages out of search engines", () => {
-    expect(metadata.robots).toEqual({ index: false, follow: false });
+  it("sends old links to the changes tab of Requests", async () => {
+    await expect(visit()).rejects.toThrow("NEXT_REDIRECT");
+    expect(redirect).toHaveBeenLastCalledWith("/admin?tab=changes");
   });
 
-  it("lets only admins in, before reading any item", async () => {
-    requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
-
-    await expect(renderPage()).rejects.toThrow("404");
-    expect(requireAdmin).toHaveBeenCalledWith("/admin/work-items");
-    expect(workItems.listWorkItemsByClient).not.toHaveBeenCalled();
-  });
-
-  it("groups open items under each client, linked to their page", async () => {
-    await renderPage();
-
-    expect(workItems.listWorkItemsByClient).toHaveBeenCalledWith({
-      status: "open",
-    });
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Work items" }),
-    ).toBeVisible();
-    const group = screen.getByRole("heading", {
-      level: 2,
-      name: "Ada Lovelace",
-    });
-    expect(within(group).getByRole("link")).toHaveAttribute(
-      "href",
-      "/admin/clients/ada",
+  it("keeps the client and status filters", async () => {
+    await expect(visit({ client: "ada", status: "done" })).rejects.toThrow(
+      "NEXT_REDIRECT",
     );
-    expect(
-      screen.getByRole("table", { name: "Work items for Ada Lovelace" }),
-    ).toHaveTextContent("Home + Services");
+    expect(redirect).toHaveBeenLastCalledWith(
+      "/admin?tab=changes&client=ada&status=done",
+    );
   });
 
-  it("filters by the client and status in the URL", async () => {
-    await renderPage({ client: "ada", status: "done" });
-
-    expect(workItems.listWorkItemsByClient).toHaveBeenCalledWith({
-      client: "ada",
-      status: "done",
-    });
-  });
-
-  it("says when nothing matches the filters", async () => {
-    workItems.listWorkItemsByClient.mockResolvedValue({
-      clients: [ada],
-      groups: [],
-    });
-
-    await renderPage({ status: "blocked" });
-
-    expect(
-      screen.getByText("No work items match these filters."),
-    ).toBeVisible();
-  });
-
-  it("explains where items come from before there are any", async () => {
-    workItems.listWorkItemsByClient.mockResolvedValue({
-      clients: [],
-      groups: [],
-    });
-
-    await renderPage();
-
-    expect(screen.getByText(/No work items yet/)).toBeVisible();
-    expect(
-      screen.queryByRole("navigation", { name: "Filter by client" }),
-    ).not.toBeInTheDocument();
+  it("drops filters that aren't valid", async () => {
+    await expect(visit({ client: "a/b", status: "shipped" })).rejects.toThrow(
+      "NEXT_REDIRECT",
+    );
+    expect(redirect).toHaveBeenLastCalledWith("/admin?tab=changes");
   });
 });

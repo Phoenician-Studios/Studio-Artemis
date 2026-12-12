@@ -28,25 +28,40 @@ export const routes = {
   admin: "/admin",
   adminRequests: "/admin/requests",
   adminClients: "/admin/clients",
+  // Old address of every client's changes, kept as a redirect to its tab.
   adminWorkItems: "/admin/work-items",
   adminCalls: "/admin/calls",
   adminDemoAccess: "/admin/demo-access",
   demo: "/demo",
 } as const;
 
+// The admin home's tabs: project requests, and every client's changes and
+// bug reports. Projects is the default, so it stays out of the URL.
+export const adminRequestsTabs = ["projects", "changes"] as const;
+
+export type AdminRequestsTab = (typeof adminRequestsTabs)[number];
+
+export const adminRequestsTabHref = (tab: AdminRequestsTab = "projects") =>
+  tab === "projects"
+    ? routes.admin
+    : `${routes.admin}?${new URLSearchParams({ tab })}`;
+
+// Project request filters live on the default tab, so they need no `tab`.
 export const adminRequestsHref = (status?: ProjectRequestStatus) =>
   status ? `${routes.admin}?${new URLSearchParams({ status })}` : routes.admin;
 
-// Open items are the list's default, so that filter stays out of the URL.
+// Work item filters live on the changes tab. Open items are the list's
+// default, so that filter stays out of the URL.
 export const adminWorkItemsHref = ({
   client,
   status,
 }: Partial<WorkItemFilters> = {}) => {
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({
+    tab: "changes" satisfies AdminRequestsTab,
+  });
   if (client) params.set("client", client);
   if (status && status !== "open") params.set("status", status);
-  const query = params.toString();
-  return query ? `${routes.adminWorkItems}?${query}` : routes.adminWorkItems;
+  return `${routes.admin}?${params}`;
 };
 
 export const adminRequestHref = (requestId: string) =>

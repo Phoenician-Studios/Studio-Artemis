@@ -185,7 +185,7 @@ test("the admin view has no serious accessibility violations", async ({
   await expect(page).toHaveURL("/admin");
 
   await expect(
-    page.getByRole("heading", { level: 1, name: "Project requests" }),
+    page.getByRole("heading", { level: 1, name: "Requests" }),
   ).toBeVisible();
   await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 
@@ -254,17 +254,17 @@ test("the admin client pages have no serious accessibility violations", async ({
   await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });
 
-test("the admin work items page has no serious accessibility violations", async ({
+test("the admin changes tab has no serious accessibility violations", async ({
   page,
 }, testInfo) => {
   const admin = newAccount("Studio Owner");
   await createAdminAccount(admin);
   const client = await seedBilledClient("Ada");
   await seedWorkItem({ uid: client.uid, change: "Swap the hero photo." });
-  await signIn(page, admin, `/admin/work-items?client=${client.uid}`);
+  await signIn(page, admin, `/admin?tab=changes&client=${client.uid}`);
 
   await expect(
-    page.getByRole("heading", { level: 1, name: "Work items" }),
+    page.getByRole("heading", { level: 1, name: "Requests" }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { level: 2, name: "Ada" }),

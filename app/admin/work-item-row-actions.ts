@@ -3,7 +3,7 @@ import {
   deleteWorkItem,
   updateWorkItem,
   updateWorkItemStatus,
-} from "./actions";
+} from "./work-item-actions";
 
 // The row controls on both admin pages that list work items.
 export const workItemActions: WorkItemActions = {

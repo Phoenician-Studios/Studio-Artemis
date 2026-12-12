@@ -23,13 +23,13 @@ describe("WorkItemFilterLinks", () => {
     ).toHaveAttribute("aria-current", "page");
     expect(
       within(statusFilter()).getByRole("link", { name: "Done" }),
-    ).toHaveAttribute("href", "/admin/work-items?status=done");
+    ).toHaveAttribute("href", "/admin?tab=changes&status=done");
     expect(
       within(clientFilter()).getByRole("link", { name: "All clients" }),
     ).toHaveAttribute("aria-current", "page");
     expect(
       within(clientFilter()).getByRole("link", { name: "Grace Hopper" }),
-    ).toHaveAttribute("href", "/admin/work-items?client=grace");
+    ).toHaveAttribute("href", "/admin?tab=changes&client=grace");
   });
 
   it("keeps the other filter when switching one", () => {
@@ -42,13 +42,13 @@ describe("WorkItemFilterLinks", () => {
 
     expect(
       within(statusFilter()).getByRole("link", { name: "All" }),
-    ).toHaveAttribute("href", "/admin/work-items?client=ada&status=all");
+    ).toHaveAttribute("href", "/admin?tab=changes&client=ada&status=all");
     expect(
       within(clientFilter()).getByRole("link", { name: "Grace Hopper" }),
-    ).toHaveAttribute("href", "/admin/work-items?client=grace&status=blocked");
+    ).toHaveAttribute("href", "/admin?tab=changes&client=grace&status=blocked");
     expect(
       within(clientFilter()).getByRole("link", { name: "All clients" }),
-    ).toHaveAttribute("href", "/admin/work-items?status=blocked");
+    ).toHaveAttribute("href", "/admin?tab=changes&status=blocked");
     expect(
       within(clientFilter()).getByRole("link", { name: "Ada Lovelace" }),
     ).toHaveAttribute("aria-current", "page");
