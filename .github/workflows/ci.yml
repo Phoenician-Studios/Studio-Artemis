@@ -9,12 +9,16 @@ on:
     - cron: "17 7 * * *"
   workflow_dispatch:
 
+# Adding a label only starts e2e, in its own group, so it never cancels the
+# push's verify run.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event.action == 'labeled' && 'label' || 'push' }}
   cancel-in-progress: true
 
 jobs:
+  # A label changes no code, so the checks from the last push still stand.
   verify:
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -30,6 +34,7 @@ jobs:
       - run: npm run build
 
   emulator-tests:
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -52,7 +57,10 @@ jobs:
 
   # Only runs on labeled PRs, so unlabeled PRs don't pay for it either.
   changes:
-    if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-e2e')
+    if: >-
+      github.event_name == 'pull_request' &&
+      contains(github.event.pull_request.labels.*.name, 'run-e2e') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'run-e2e')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
