@@ -3,6 +3,7 @@ import {
   adminCallHref,
   adminRequestHref,
   adminRequestsHref,
+  adminRequestsTabHref,
   adminWorkItemsHref,
   checkoutReturnHref,
   paymentRequestCheckoutReturnHref,
@@ -83,18 +84,29 @@ describe("adminRequestsHref", () => {
   });
 });
 
-describe("adminWorkItemsHref", () => {
-  it("leaves the default open items out of the URL", () => {
-    expect(adminWorkItemsHref()).toBe("/admin/work-items");
-    expect(adminWorkItemsHref({ status: "open" })).toBe("/admin/work-items");
+describe("adminRequestsTabHref", () => {
+  it("leaves the default projects tab out of the URL", () => {
+    expect(adminRequestsTabHref()).toBe("/admin");
+    expect(adminRequestsTabHref("projects")).toBe("/admin");
   });
 
-  it("filters by client and status together", () => {
+  it("opens the changes tab", () => {
+    expect(adminRequestsTabHref("changes")).toBe("/admin?tab=changes");
+  });
+});
+
+describe("adminWorkItemsHref", () => {
+  it("opens the changes tab, leaving the default open items out of the URL", () => {
+    expect(adminWorkItemsHref()).toBe("/admin?tab=changes");
+    expect(adminWorkItemsHref({ status: "open" })).toBe("/admin?tab=changes");
+  });
+
+  it("filters by client and status together, keeping the tab", () => {
     expect(adminWorkItemsHref({ client: "ada uid", status: "done" })).toBe(
-      "/admin/work-items?client=ada+uid&status=done",
+      "/admin?tab=changes&client=ada+uid&status=done",
     );
     expect(adminWorkItemsHref({ status: "all" })).toBe(
-      "/admin/work-items?status=all",
+      "/admin?tab=changes&status=all",
     );
   });
 });

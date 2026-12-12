@@ -26,7 +26,7 @@ vi.mock("@/app/admin/actions", () => ({
   createClientPaymentRequest: vi.fn(),
   createClientSubscriptionRequest: vi.fn(),
 }));
-vi.mock("@/app/admin/work-items/actions", () => ({
+vi.mock("@/app/admin/work-item-actions", () => ({
   addWorkItemForClient: vi.fn(),
   previewClientWorkItemImport: vi.fn(),
   importClientWorkItems: vi.fn(),

@@ -22,7 +22,9 @@ test("clients without the admin claim get a 404", async ({ page }) => {
 
   await page.goto("/admin");
   await expect(page.getByText("This page could not be found.")).toBeVisible();
-  await expect(page.getByText("Project requests")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Requests" }),
+  ).toHaveCount(0);
 });
 
 test("an admin signing in reaches the admin area from the portal", async ({
@@ -40,7 +42,7 @@ test("an admin signing in reaches the admin area from the portal", async ({
 
   await expect(page).toHaveURL("/admin");
   await expect(
-    page.getByRole("heading", { name: "Project requests" }),
+    page.getByRole("heading", { level: 1, name: "Requests" }),
   ).toBeVisible();
 });
 

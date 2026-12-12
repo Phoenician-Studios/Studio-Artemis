@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { adminClientHref, adminWorkItemsHref } from "@/lib/routes";
+import { adminClientHref, adminWorkItemsHref, routes } from "@/lib/routes";
 import {
   newAccount,
   signIn,
@@ -84,6 +84,31 @@ test("an admin filters the list by status", async ({ page }) => {
   );
   await expect(visibleItem(page, doneWhere)).toBeVisible();
   await expect(visibleItem(page, openWhere)).toHaveCount(0);
+});
+
+test("an admin opens the changes tab, and old work items links land on it", async ({
+  page,
+}) => {
+  const ada = await seedBilledClient("Ada");
+  await seedWorkItem({ uid: ada.uid, change: "Swap the hero photo." });
+
+  await signInAsAdmin(page, routes.admin);
+  await page
+    .getByRole("navigation", { name: "Request type" })
+    .getByRole("link", { name: "Changes & bugs" })
+    .click();
+  await expect(page).toHaveURL(adminWorkItemsHref());
+  await expect(
+    page
+      .getByRole("navigation", { name: "Admin", exact: true })
+      .getByRole("link", { name: "Requests" }),
+  ).toHaveAttribute("aria-current", "page");
+
+  await page.goto(`${routes.adminWorkItems}?client=${ada.uid}`);
+  await expect(page).toHaveURL(adminWorkItemsHref({ client: ada.uid }));
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Ada" }),
+  ).toBeVisible();
 });
 
 test("an admin adds, edits and deletes items on a client's page", async ({

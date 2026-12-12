@@ -10,8 +10,8 @@ import {
   addWorkItemForClient,
   importClientWorkItems,
   previewClientWorkItemImport,
-} from "@/app/admin/work-items/actions";
-import { workItemActions } from "@/app/admin/work-items/work-item-actions";
+} from "@/app/admin/work-item-actions";
+import { workItemActions } from "@/app/admin/work-item-row-actions";
 import { AddClientWorkItemDialog } from "@/components/admin/add-client-work-item-dialog";
 import { AdminEmptyMessage } from "@/components/admin/admin-empty-message";
 import { AdminPage } from "@/components/admin/admin-page";

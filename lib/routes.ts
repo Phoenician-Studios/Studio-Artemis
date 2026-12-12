@@ -28,25 +28,40 @@ export const routes = {
   admin: "/admin",
   adminRequests: "/admin/requests",
   adminClients: "/admin/clients",
+  // Old address of every client's changes, kept as a redirect to its tab.
   adminWorkItems: "/admin/work-items",
   adminCalls: "/admin/calls",
   adminDemoAccess: "/admin/demo-access",
   demo: "/demo",
 } as const;
 
+// The tabs of the client and admin Requests pages: project requests, and
+// changes and bug reports. Projects is the default, so it stays out of URLs.
+export const requestsTabs = ["projects", "changes"] as const;
+
+export type RequestsTab = (typeof requestsTabs)[number];
+
+export const adminRequestsTabHref = (tab: RequestsTab = "projects") =>
+  tab === "projects"
+    ? routes.admin
+    : `${routes.admin}?${new URLSearchParams({ tab })}`;
+
+// Project request filters live on the default tab, so they need no `tab`.
 export const adminRequestsHref = (status?: ProjectRequestStatus) =>
   status ? `${routes.admin}?${new URLSearchParams({ status })}` : routes.admin;
 
-// Open items are the list's default, so that filter stays out of the URL.
+// Work item filters live on the changes tab. Open items are the list's
+// default, so that filter stays out of the URL.
 export const adminWorkItemsHref = ({
   client,
   status,
 }: Partial<WorkItemFilters> = {}) => {
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({
+    tab: "changes" satisfies RequestsTab,
+  });
   if (client) params.set("client", client);
   if (status && status !== "open") params.set("status", status);
-  const query = params.toString();
-  return query ? `${routes.adminWorkItems}?${query}` : routes.adminWorkItems;
+  return `${routes.admin}?${params}`;
 };
 
 export const adminRequestHref = (requestId: string) =>
@@ -144,13 +159,7 @@ export const withCheckoutSessionId = (href: string) =>
 export const checkoutReturnHref = (outcome: CheckoutOutcome) =>
   `${routes.portalBilling}?${new URLSearchParams({ checkout: outcome })}`;
 
-// The Requests page's tabs: project requests, and changes to a project the
-// client already has. Projects is the default, so it stays out of the URL.
-export const portalRequestsTabs = ["projects", "changes"] as const;
-
-export type PortalRequestsTab = (typeof portalRequestsTabs)[number];
-
-export const portalRequestsHref = (tab: PortalRequestsTab = "projects") =>
+export const portalRequestsHref = (tab: RequestsTab = "projects") =>
   tab === "projects"
     ? routes.portalRequests
     : `${routes.portalRequests}?${new URLSearchParams({ tab })}`;
