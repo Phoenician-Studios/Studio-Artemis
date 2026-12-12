@@ -3,93 +3,84 @@ import {
   WrenchScrewdriverIcon,
 } from "@heroicons/react/24/outline";
 import Link from "next/link";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { AddWorkItemDialog } from "@/components/portal/add-work-item-dialog";
 import type { SubmitWorkItem } from "@/components/work-items/work-item-form";
 import type { IconComponent } from "@/lib/content/types";
 import { startProjectLink } from "@/lib/site-config";
-import { cn } from "@/lib/utils";
 
-type ActionCardContentProps = {
+// The control holds only the title, so its accessible name matches its visible
+// text; its ::after stretches over the card so the whole card is clickable.
+const stretchedControlClassName =
+  "cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-2xl";
+
+type ActionCardProps = {
   icon: IconComponent;
-  title: string;
   description: string;
-  titleId: string;
   descriptionId: string;
+  // The card's link or button, holding the title.
+  children: ReactNode;
 };
 
-const actionCardClassName =
-  "flex h-full items-start gap-4 rounded-2xl border border-border bg-card p-6 text-left transition-colors outline-none hover:border-primary/60 hover:bg-secondary/40 focus-visible:ring-3 focus-visible:ring-ring/50";
-
-// The title names the card and the description describes it, so a screen
-// reader hears "Start a new project, link" rather than the whole card.
-const useActionCardIds = () => {
-  const id = useId();
-  return { titleId: `${id}-title`, descriptionId: `${id}-description` };
-};
-
-const ActionCardContent = ({
+const ActionCard = ({
   icon: Icon,
-  title,
   description,
-  titleId,
   descriptionId,
-}: ActionCardContentProps) => (
-  <>
+  children,
+}: ActionCardProps) => (
+  <div className="relative flex h-full items-start gap-4 rounded-2xl border border-border bg-card p-6 transition-colors hover:border-primary/60 hover:bg-secondary/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
     <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
       <Icon aria-hidden className="size-6" />
     </span>
-    <span className="flex flex-col gap-1">
-      <span id={titleId} className="font-heading text-lg font-bold">
-        {title}
-      </span>
-      <span id={descriptionId} className="text-[15px] text-muted-foreground">
+    <div className="flex flex-col gap-1">
+      <span className="font-heading text-lg font-bold">{children}</span>
+      <p id={descriptionId} className="text-[15px] text-muted-foreground">
         {description}
-      </span>
-    </span>
-  </>
+      </p>
+    </div>
+  </div>
 );
 
 const StartProjectCard = () => {
-  const ids = useActionCardIds();
+  const descriptionId = useId();
   return (
-    <Link
-      href={startProjectLink.href}
-      aria-labelledby={ids.titleId}
-      aria-describedby={ids.descriptionId}
-      className={actionCardClassName}
+    <ActionCard
+      icon={RocketLaunchIcon}
+      description="A website, web app, mobile app or AI assistant. Tell the studio what you need and get a quote."
+      descriptionId={descriptionId}
     >
-      <ActionCardContent
-        icon={RocketLaunchIcon}
-        title="Start a new project"
-        description="A website, web app, mobile app or AI assistant. Tell the studio what you need and get a quote."
-        {...ids}
-      />
-    </Link>
+      <Link
+        href={startProjectLink.href}
+        aria-describedby={descriptionId}
+        className={stretchedControlClassName}
+      >
+        Start a new project
+      </Link>
+    </ActionCard>
   );
 };
 
 const RequestChangeCard = ({ onAdd }: { onAdd: SubmitWorkItem }) => {
-  const ids = useActionCardIds();
+  const descriptionId = useId();
   return (
-    <AddWorkItemDialog
-      onAdd={onAdd}
-      trigger={
-        <button
-          type="button"
-          aria-labelledby={ids.titleId}
-          aria-describedby={ids.descriptionId}
-          className={cn(actionCardClassName, "cursor-pointer")}
-        >
-          <ActionCardContent
-            icon={WrenchScrewdriverIcon}
-            title="Request a change or report a bug"
-            description="A new feature, a fix or a content change to a project you have. It joins your list of changes."
-            {...ids}
-          />
-        </button>
-      }
-    />
+    <ActionCard
+      icon={WrenchScrewdriverIcon}
+      description="A new feature, a fix or a content change to a project you have. It joins your list of changes."
+      descriptionId={descriptionId}
+    >
+      <AddWorkItemDialog
+        onAdd={onAdd}
+        trigger={
+          <button
+            type="button"
+            aria-describedby={descriptionId}
+            className={stretchedControlClassName}
+          >
+            Request a change or report a bug
+          </button>
+        }
+      />
+    </ActionCard>
   );
 };
 
