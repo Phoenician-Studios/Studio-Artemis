@@ -1,24 +1,25 @@
 "use client";
 
-import { PlusIcon } from "@heroicons/react/24/outline";
+import type { ReactNode } from "react";
 import { WorkItemDialog } from "@/components/work-items/work-item-dialog";
 import {
   WorkItemForm,
   type SubmitWorkItem,
 } from "@/components/work-items/work-item-form";
-import { Button } from "@/components/ui/button";
 
-type AddWorkItemDialogProps = { onAdd: SubmitWorkItem };
+type AddWorkItemDialogProps = {
+  onAdd: SubmitWorkItem;
+  // The control that opens the dialog.
+  trigger: ReactNode;
+};
 
-export const AddWorkItemDialog = ({ onAdd }: AddWorkItemDialogProps) => (
+export const AddWorkItemDialog = ({
+  onAdd,
+  trigger,
+}: AddWorkItemDialogProps) => (
   <WorkItemDialog
-    trigger={
-      <Button className="self-start">
-        <PlusIcon aria-hidden />
-        Add a request
-      </Button>
-    }
-    title="Add a request"
+    trigger={trigger}
+    title="Request a change"
     description="A feature, a fix or a content change. It goes to the end of your list, and you can add several in a row."
   >
     <WorkItemForm onSubmit={onAdd} />

@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { requireUser } from "@/lib/auth/current-user";
-import { routes } from "@/lib/routes";
+import { portalRequestsHref } from "@/lib/routes";
 import { getWorkItemService } from "@/lib/services/work-item-service";
 import type { ActionResult } from "@/lib/types/action-result";
 import { workItemInputSchema } from "@/lib/validation/work-item";
@@ -15,11 +15,14 @@ import type {
   WorkItemImportResult,
 } from "@/lib/work-items/import/import-results";
 
+// Where the client lands after signing in again: the list these act on.
+const changesHref = portalRequestsHref("changes");
+
 const invalidItemMessage = "Check the form and try again.";
 const addFailedMessage = "We couldn't add the item. Please try again.";
 
 export const addWorkItem = async (input: unknown): Promise<ActionResult> => {
-  const user = await requireUser(routes.portalWorkItems);
+  const user = await requireUser(changesHref);
   const parsed = workItemInputSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -42,7 +45,7 @@ export const addWorkItem = async (input: unknown): Promise<ActionResult> => {
 export const previewWorkItemImport = async (
   formData: FormData,
 ): Promise<WorkItemImportPreviewResult> => {
-  await requireUser(routes.portalWorkItems);
+  await requireUser(changesHref);
   return previewUploadedSheet(formData);
 };
 
@@ -50,7 +53,7 @@ export const previewWorkItemImport = async (
 export const importWorkItems = async (
   rows: unknown,
 ): Promise<WorkItemImportResult> => {
-  const user = await requireUser(routes.portalWorkItems);
+  const user = await requireUser(changesHref);
   const result = await importPreviewedRows(rows, {
     createdBy: user.uid,
     clientUid: user.uid,

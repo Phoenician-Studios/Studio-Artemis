@@ -26,7 +26,7 @@ describe("GET /portal/work-items/export.csv", () => {
   it("downloads the signed-in client's own list", async () => {
     const response = await GET();
 
-    expect(requireUser).toHaveBeenCalledWith("/portal/work-items");
+    expect(requireUser).toHaveBeenCalledWith("/portal/requests?tab=changes");
     expect(exportService.exportForClient).toHaveBeenCalledWith("client-uid");
     expect(response.headers.get("Content-Type")).toBe(
       "text/csv; charset=utf-8",

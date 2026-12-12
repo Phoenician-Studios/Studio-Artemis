@@ -9,6 +9,7 @@ import {
   portalPaymentHref,
   withCheckoutSessionId,
   portalRequestHref,
+  portalRequestsHref,
   blogPostHref,
   demoHref,
   receptionistCallEndHref,
@@ -107,6 +108,17 @@ describe("adminRequestHref", () => {
 describe("portalRequestHref", () => {
   it("points at one request's detail page", () => {
     expect(portalRequestHref("req 1")).toBe("/portal/requests/req%201");
+  });
+});
+
+describe("portalRequestsHref", () => {
+  it("keeps the default projects tab out of the URL", () => {
+    expect(portalRequestsHref()).toBe("/portal/requests");
+    expect(portalRequestsHref("projects")).toBe("/portal/requests");
+  });
+
+  it("links to the changes tab", () => {
+    expect(portalRequestsHref("changes")).toBe("/portal/requests?tab=changes");
   });
 });
 

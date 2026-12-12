@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
-import { adminClientHref, routes } from "@/lib/routes";
+import { adminClientHref, portalRequestsHref, routes } from "@/lib/routes";
 import {
   newAccount,
   signIn,
@@ -55,7 +55,7 @@ test("a client downloads their list as a CSV sheet", async ({ page }) => {
 
   await signIn(page, { email: ada.email, password: testPassword });
   await expect(page).toHaveURL(routes.portal);
-  await page.goto(routes.portalWorkItems);
+  await page.goto(portalRequestsHref("changes"));
   const { filename, lines } = await downloadCsv(page);
 
   expect(filename).toBe(`work-items-${today()}.csv`);
@@ -71,9 +71,9 @@ test("a client with no items has nothing to download", async ({ page }) => {
 
   await signIn(page, { email: ada.email, password: testPassword });
   await expect(page).toHaveURL(routes.portal);
-  await page.goto(routes.portalWorkItems);
+  await page.goto(portalRequestsHref("changes"));
 
-  await expect(page.getByText("No work items yet")).toBeVisible();
+  await expect(page.getByText("No changes requested yet")).toBeVisible();
   await expect(page.getByRole("link", { name: "Download CSV" })).toHaveCount(0);
 });
 

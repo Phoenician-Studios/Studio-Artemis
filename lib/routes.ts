@@ -16,6 +16,7 @@ export const routes = {
   verifyEmail: "/verify-email",
   portal: "/portal",
   portalRequests: "/portal/requests",
+  // Old address of the change list, kept as a redirect to the Requests page.
   portalWorkItems: "/portal/work-items",
   // A blank import sheet, for clients and admins alike.
   workItemsTemplate: "/portal/work-items/template.csv",
@@ -142,6 +143,17 @@ export const withCheckoutSessionId = (href: string) =>
 
 export const checkoutReturnHref = (outcome: CheckoutOutcome) =>
   `${routes.portalBilling}?${new URLSearchParams({ checkout: outcome })}`;
+
+// The Requests page's tabs: project requests, and changes to a project the
+// client already has. Projects is the default, so it stays out of the URL.
+export const portalRequestsTabs = ["projects", "changes"] as const;
+
+export type PortalRequestsTab = (typeof portalRequestsTabs)[number];
+
+export const portalRequestsHref = (tab: PortalRequestsTab = "projects") =>
+  tab === "projects"
+    ? routes.portalRequests
+    : `${routes.portalRequests}?${new URLSearchParams({ tab })}`;
 
 export const portalRequestHref = (requestId: string) =>
   `${routes.portalRequests}/${encodeURIComponent(requestId)}`;
