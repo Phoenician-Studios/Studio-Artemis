@@ -3,10 +3,12 @@ import type {
   WorkItemKind,
   WorkItemPriority,
   WorkItemStatus,
+  WorkItemStatusFilter,
 } from "@/lib/types/models";
 import {
   workItemKinds,
   workItemPriorities,
+  workItemStatusFilters,
   workItemStatuses,
 } from "@/lib/validation/work-item";
 
@@ -47,6 +49,17 @@ export const workItemKindOptions = optionsOf(workItemKinds, workItemKindLabels);
 export const workItemStatusOptions = optionsOf(
   workItemStatuses,
   workItemStatusLabels,
+);
+
+const workItemStatusFilterLabels: Record<WorkItemStatusFilter, string> = {
+  open: "Open",
+  all: "All",
+  ...workItemStatusLabels,
+};
+
+export const workItemStatusFilterOptions = optionsOf(
+  workItemStatusFilters,
+  workItemStatusFilterLabels,
 );
 
 export const workItemPriorityLabel = (priority: WorkItemPriority) =>

@@ -6,9 +6,13 @@ import {
   createClientPaymentRequest,
   createClientSubscriptionRequest,
 } from "@/app/admin/actions";
+import { addWorkItemForClient } from "@/app/admin/work-items/actions";
+import { workItemActions } from "@/app/admin/work-items/work-item-actions";
+import { AddClientWorkItemDialog } from "@/components/admin/add-client-work-item-dialog";
 import { AdminEmptyMessage } from "@/components/admin/admin-empty-message";
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminSection } from "@/components/admin/admin-section";
+import { AdminWorkItemsTable } from "@/components/admin/admin-work-items-table";
 import { ClientSummary } from "@/components/admin/client-summary";
 import { MonthlyPlanDialog } from "@/components/admin/monthly-plan-dialog";
 import { PaymentRequestDialog } from "@/components/admin/payment-request-dialog";
@@ -53,6 +57,7 @@ const AdminClientPage = async ({
     paymentRequests,
     subscriptionRequests,
     requests,
+    workItems,
   } = await findClientDetail(uid);
   const clientName = client.displayName ?? client.email;
 
@@ -64,6 +69,22 @@ const AdminClientPage = async ({
     >
       <AdminSection title="Account">
         <ClientSummary client={client} />
+      </AdminSection>
+      <AdminSection
+        title="Work items"
+        actions={
+          <AddClientWorkItemDialog
+            clientName={clientName}
+            onAdd={addWorkItemForClient.bind(null, client.id)}
+          />
+        }
+      >
+        <AdminWorkItemsTable
+          items={workItems}
+          label={`Work items for ${clientName}`}
+          emptyMessage="No work items yet. Add one here, or the client adds them from their portal."
+          actions={workItemActions}
+        />
       </AdminSection>
       <AdminSection
         title="Payment requests"

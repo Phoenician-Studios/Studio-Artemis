@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { clientIdSchema } from "@/lib/validation/admin";
 
 export const workItemPriorities = ["quick_win", "next", "later"] as const;
 
@@ -15,6 +16,19 @@ export const workItemStatuses = [
 ] as const;
 
 export const workItemSources = ["portal", "admin", "import"] as const;
+
+// Statuses the studio still has to act on; the admin list shows these first.
+export const openWorkItemStatuses: readonly (typeof workItemStatuses)[number][] =
+  workItemStatuses.filter(
+    (status) => status !== "done" && status !== "wont_do",
+  );
+
+// "open" and "all" group statuses; any other filter is one status.
+export const workItemStatusFilters = [
+  "open",
+  "all",
+  ...workItemStatuses,
+] as const;
 
 export const maxWorkItemWhereLength = 120;
 export const maxWorkItemChangeLength = 2000;
@@ -118,6 +132,34 @@ export const workItemUpdateSchema = z
     doneWhen: doneWhenChangeSchema.optional(),
   })
   .refine(hasAnyChange, { error: "Change at least one field." });
+
+export const workItemStatusChangeSchema = z.object({ status: statusSchema });
+
+const orderMessage = "Enter a whole number from 1, like 3.";
+
+// Admins type the order into a text field; the pattern only lets whole
+// numbers through.
+const orderTextSchema = z
+  .string({ error: orderMessage })
+  .trim()
+  .regex(/^\d+$/, { error: orderMessage })
+  .transform(Number)
+  .pipe(z.number().min(1, { error: orderMessage }));
+
+// The admin's edit form: every field at once, so a cleared done-when check
+// is sent as blank and stored as none.
+export const workItemEditSchema = workItemInputSchema.extend({
+  doneWhen: doneWhenChangeSchema,
+  status: statusSchema,
+  order: orderTextSchema,
+});
+
+// Filters from the admin list's URL. Anything unknown falls back to every
+// client's open items.
+export const workItemFiltersSchema = z.object({
+  client: clientIdSchema.optional().catch(undefined),
+  status: z.enum(workItemStatusFilters).catch("open"),
+});
 
 // One normalized sheet row, as the importer hands it to the service. A row
 // without an order is appended after the client's current list.

@@ -6,6 +6,7 @@ import {
   workItemPriorityFromText,
   workItemPriorityLabel,
   workItemPriorityOptions,
+  workItemStatusFilterOptions,
   workItemStatusFromText,
   workItemStatusLabel,
   workItemStatusOptions,
@@ -33,6 +34,21 @@ describe("work item options", () => {
     ];
 
     for (const { label } of options) expect(label).not.toBe("");
+  });
+});
+
+describe("work item status filters", () => {
+  it("offers open items first, then all, then each status", () => {
+    expect(workItemStatusFilterOptions.map(({ label }) => label)).toEqual([
+      "Open",
+      "All",
+      "To do",
+      "In progress",
+      "Blocked",
+      "Ready for review",
+      "Done",
+      "Won't do",
+    ]);
   });
 });
 

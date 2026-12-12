@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { TrashIcon } from "@heroicons/react/24/outline";
 import { describe, expect, it, vi } from "vitest";
 import { AdminActionButton } from "@/components/admin/admin-action-button";
 import type { ActionResult } from "@/lib/types/action-result";
@@ -28,6 +29,23 @@ describe("AdminActionButton", () => {
 
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("can show only an icon, named for screen readers", () => {
+    render(
+      <AdminActionButton
+        label="Delete"
+        icon={<TrashIcon aria-hidden />}
+        aria-label="Delete Pricing"
+        pendingLabel="Deleting…"
+        confirm={confirmation}
+        onAction={vi.fn(succeed)}
+      />,
+    );
+
+    const button = screen.getByRole("button", { name: "Delete Pricing" });
+    expect(button).toHaveAttribute("title", "Delete");
+    expect(button).not.toHaveTextContent("Delete");
   });
 
   it("shows why the action failed", async () => {

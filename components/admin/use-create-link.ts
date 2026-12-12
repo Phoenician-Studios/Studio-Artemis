@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useMountedRef } from "@/components/admin/use-mounted-ref";
+import { useMountedRef } from "@/components/shared/use-mounted-ref";
 import type { ActionResult } from "@/lib/types/action-result";
 
 export type CreateCheckoutLink<Input> = (

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminClientPage from "@/app/admin/clients/[uid]/page";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
@@ -6,6 +6,7 @@ import type { User } from "@/lib/types/models";
 import {
   aPaymentRequest,
   aSubscriptionRequest,
+  aWorkItem,
 } from "@/tests/support/portal-fixtures";
 
 const adminClients = vi.hoisted(() => ({ getClientDetail: vi.fn() }));
@@ -24,6 +25,12 @@ vi.mock("@/app/admin/actions", () => ({
   changeMonthlyPlanAmount: vi.fn(),
   createClientPaymentRequest: vi.fn(),
   createClientSubscriptionRequest: vi.fn(),
+}));
+vi.mock("@/app/admin/work-items/actions", () => ({
+  addWorkItemForClient: vi.fn(),
+  updateWorkItemStatus: vi.fn(),
+  updateWorkItem: vi.fn(),
+  deleteWorkItem: vi.fn(),
 }));
 vi.mock("@/lib/services/admin-client-service", async (importOriginal) => ({
   ...(await importOriginal<
@@ -59,6 +66,7 @@ beforeEach(() => {
     paymentRequests: [],
     subscriptionRequests: [],
     requests: [],
+    workItems: [],
   });
 });
 
@@ -95,6 +103,7 @@ describe("AdminClientPage", () => {
       paymentRequests: [aPaymentRequest({ uid: "ada-uid" })],
       subscriptionRequests: [],
       requests: [],
+      workItems: [],
     });
 
     await renderPage();
@@ -118,6 +127,7 @@ describe("AdminClientPage", () => {
       paymentRequests: [],
       subscriptionRequests: [aSubscriptionRequest({ uid: "ada-uid" })],
       requests: [],
+      workItems: [],
     });
 
     await renderPage();
@@ -130,6 +140,38 @@ describe("AdminClientPage", () => {
     expect(
       screen.getByRole("button", { name: "Withdraw Website care" }),
     ).toBeVisible();
+  });
+
+  it("lists the client's work items with a way to add one", async () => {
+    adminClients.getClientDetail.mockResolvedValue({
+      client: ada,
+      plans: [],
+      payments: [],
+      paymentRequests: [],
+      subscriptionRequests: [],
+      requests: [],
+      workItems: [aWorkItem({ uid: "ada-uid" })],
+    });
+
+    await renderPage();
+
+    expect(screen.getByRole("heading", { name: "Work items" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Add item" })).toBeVisible();
+    const table = screen.getByRole("table", {
+      name: "Work items for Ada Lovelace",
+    });
+    expect(table).toHaveTextContent("Home + Services");
+    expect(
+      within(table).getByRole("combobox", {
+        name: "Status of Home + Services",
+      }),
+    ).toBeVisible();
+  });
+
+  it("explains an empty work item list", async () => {
+    await renderPage();
+
+    expect(screen.getByText(/No work items yet/)).toBeVisible();
   });
 
   it("shows a 404 for an unknown client", async () => {

@@ -13,12 +13,17 @@ import { ClientNotFoundError } from "@/lib/services/admin-client-service";
 import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
 import type {
   AdminWorkItemInput,
+  User,
   WorkItem,
   WorkItemData,
+  WorkItemFilters,
   WorkItemImportRow,
   WorkItemInput,
+  WorkItemStatus,
+  WorkItemStatusFilter,
   WorkItemUpdate,
 } from "@/lib/types/models";
+import { openWorkItemStatuses } from "@/lib/validation/work-item";
 
 type WorkItemServiceDependencies = {
   workItems: Pick<
@@ -31,7 +36,7 @@ type WorkItemServiceDependencies = {
     | "listAll"
     | "maxOrderByUid"
   >;
-  users: Pick<UsersRepository, "findById">;
+  users: Pick<UsersRepository, "findById" | "listAll">;
   now: () => Date;
   newImportId: () => string;
 };
@@ -43,6 +48,43 @@ export type WorkItemImport = {
   rows: readonly WorkItemImportRow[];
   // Only admins set status, so a client's rows all start as to do.
   byAdmin: boolean;
+};
+
+export type WorkItemClient = { uid: string; name: string };
+
+export type ClientWorkItems = WorkItemClient & { items: WorkItem[] };
+
+export type WorkItemsByClient = {
+  // Everyone with items, whatever the filters, so the admin can switch.
+  clients: WorkItemClient[];
+  groups: ClientWorkItems[];
+};
+
+const matchesStatusFilter = (
+  filter: WorkItemStatusFilter,
+  status: WorkItemStatus,
+) => {
+  if (filter === "all") return true;
+  if (filter === "open") return openWorkItemStatuses.includes(status);
+  return filter === status;
+};
+
+// The same order as a client's own list.
+const byListOrder = (a: WorkItem, b: WorkItem) =>
+  a.order - b.order || a.createdAt.getTime() - b.createdAt.getTime();
+
+// An item can outlive its account, so it falls back to the uid.
+const clientsOf = (
+  items: readonly WorkItem[],
+  accounts: readonly User[],
+): WorkItemClient[] => {
+  const names = new Map(
+    accounts.map(({ id, displayName, email }) => [id, displayName ?? email]),
+  );
+  const uids = [...new Set(items.map(({ uid }) => uid))];
+  return uids
+    .map((uid) => ({ uid, name: names.get(uid) ?? uid }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 };
 
 // Rows without an order go after both the stored list and the sheet's own
@@ -159,6 +201,28 @@ export const createWorkItemService = ({
 
   const listAllWorkItems = (): Promise<WorkItem[]> => workItems.listAll();
 
+  const listWorkItemsByClient = async ({
+    client,
+    status,
+  }: WorkItemFilters): Promise<WorkItemsByClient> => {
+    const [items, accounts] = await Promise.all([
+      workItems.listAll(),
+      users.listAll(),
+    ]);
+    const clients = clientsOf(items, accounts);
+    const shown = items
+      .filter((item) => matchesStatusFilter(status, item.status))
+      .sort(byListOrder);
+    const groups = clients
+      .filter(({ uid }) => client === undefined || uid === client)
+      .map((owner) => ({
+        ...owner,
+        items: shown.filter(({ uid }) => uid === owner.uid),
+      }))
+      .filter(({ items: ownItems }) => ownItems.length > 0);
+    return { clients, groups };
+  };
+
   const updateWorkItem = async (
     id: string,
     update: WorkItemUpdate,
@@ -180,6 +244,7 @@ export const createWorkItemService = ({
     importWorkItems,
     listClientWorkItems,
     listAllWorkItems,
+    listWorkItemsByClient,
     updateWorkItem,
     deleteWorkItem,
   };

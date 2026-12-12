@@ -1,0 +1,135 @@
+import { expect, type Page, test } from "@playwright/test";
+import { adminClientHref, adminWorkItemsHref } from "@/lib/routes";
+import {
+  newAccount,
+  signIn,
+  testPassword,
+  uniqueSuffix,
+} from "./support/accounts";
+import {
+  createAdminAccount,
+  seedBilledClient,
+  seedWorkItem,
+} from "./support/emulators";
+
+// Phones get cards and wider screens a table; only one shows at a time.
+const visibleItem = (page: Page, text: string) =>
+  page
+    .getByRole("row")
+    .or(page.getByRole("listitem"))
+    .filter({ hasText: text })
+    .filter({ visible: true });
+
+const signInAsAdmin = async (page: Page, returnTo: string) => {
+  const admin = newAccount("Studio Owner");
+  await createAdminAccount(admin);
+  await signIn(page, admin, returnTo);
+  await expect(page).toHaveURL(returnTo);
+};
+
+test("an admin moves an item along and the client sees its new status", async ({
+  page,
+}) => {
+  const ada = await seedBilledClient("Ada");
+  const where = `Pricing ${uniqueSuffix()}`;
+  await seedWorkItem({
+    uid: ada.uid,
+    where,
+    change: "Add the care plan.",
+    status: "to_do",
+  });
+
+  await signInAsAdmin(page, adminWorkItemsHref({ client: ada.uid }));
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Ada" }),
+  ).toBeVisible();
+  const status = page.getByRole("combobox", { name: `Status of ${where}` });
+  await expect(status).toHaveText("To do");
+  await status.click();
+  await page.getByRole("option", { name: "Ready for review" }).click();
+  await expect(status).toBeEnabled();
+
+  await page.reload();
+  await expect(status).toHaveText("Ready for review");
+
+  await page.context().clearCookies();
+  await signIn(page, { email: ada.email, password: testPassword });
+  await expect(page).toHaveURL("/portal");
+  await page.goto("/portal/work-items");
+  await expect(visibleItem(page, where)).toContainText("Ready for review");
+});
+
+test("an admin filters the list by status", async ({ page }) => {
+  const ada = await seedBilledClient("Ada");
+  const openWhere = `Header ${uniqueSuffix()}`;
+  const doneWhere = `Footer ${uniqueSuffix()}`;
+  await seedWorkItem({ uid: ada.uid, where: openWhere, change: "Open item." });
+  await seedWorkItem({
+    uid: ada.uid,
+    where: doneWhere,
+    change: "Finished item.",
+    status: "done",
+  });
+
+  await signInAsAdmin(page, adminWorkItemsHref({ client: ada.uid }));
+  await expect(visibleItem(page, openWhere)).toBeVisible();
+  await expect(visibleItem(page, doneWhere)).toHaveCount(0);
+
+  await page
+    .getByRole("navigation", { name: "Filter by status" })
+    .getByRole("link", { name: "Done", exact: true })
+    .click();
+  await expect(page).toHaveURL(
+    adminWorkItemsHref({ client: ada.uid, status: "done" }),
+  );
+  await expect(visibleItem(page, doneWhere)).toBeVisible();
+  await expect(visibleItem(page, openWhere)).toHaveCount(0);
+});
+
+test("an admin adds, edits and deletes items on a client's page", async ({
+  page,
+}) => {
+  const ada = await seedBilledClient("Ada");
+  const where = `Contact ${uniqueSuffix()}`;
+
+  await signInAsAdmin(page, adminClientHref(ada.uid));
+  await page.getByRole("button", { name: "Add item" }).click();
+  const addDialog = page.getByRole("dialog", { name: "Add a work item" });
+  await addDialog.getByRole("combobox", { name: "Status" }).click();
+  await page.getByRole("option", { name: "In progress" }).click();
+  await addDialog.getByLabel("Where").fill(where);
+  await addDialog.getByLabel("Exact change").fill("Fix the form's error.");
+  await addDialog.getByRole("button", { name: "Add item" }).click();
+  await expect(addDialog.getByRole("status")).toHaveText(
+    "Added to the end of the list.",
+  );
+  await page.keyboard.press("Escape");
+
+  const added = visibleItem(page, where);
+  await expect(added).toContainText("Fix the form's error.");
+  await expect(
+    added.getByRole("combobox", { name: `Status of ${where}` }),
+  ).toHaveText("In progress");
+
+  await added.getByRole("button", { name: `Edit ${where}` }).click();
+  const editDialog = page.getByRole("dialog", { name: "Edit work item" });
+  await editDialog
+    .getByLabel("Exact change")
+    .fill("Show the form's error under each field.");
+  await editDialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(editDialog).toBeHidden();
+  await expect(visibleItem(page, where)).toContainText(
+    "Show the form's error under each field.",
+  );
+
+  await visibleItem(page, where)
+    .getByRole("button", { name: `Delete ${where}` })
+    .click();
+  const confirm = page.getByRole("alertdialog", {
+    name: "Delete this work item?",
+  });
+  await confirm.getByRole("button", { name: "Delete item" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(visibleItem(page, where)).toHaveCount(0);
+  await expect(page.getByText(/No work items yet/)).toBeVisible();
+});

@@ -3,6 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState, useTransition, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
+import type { z } from "zod";
+import { useMountedRef } from "@/components/shared/use-mounted-ref";
 import { FormSelectField } from "@/components/shared/form-select-field";
 import { FormTextField } from "@/components/shared/form-text-field";
 import { PendingLabel } from "@/components/shared/pending-label";
@@ -12,17 +14,88 @@ import {
   workItemKindOptions,
   workItemPriorityOptions,
   workItemStatusLabel,
+  workItemStatusOptions,
 } from "@/lib/content/work-item-labels";
 import type { ActionResult } from "@/lib/types/action-result";
-import type { WorkItemFormInput, WorkItemInput } from "@/lib/types/models";
-import { workItemInputSchema } from "@/lib/validation/work-item";
+import type {
+  AdminWorkItemInput,
+  WorkItem,
+  WorkItemEditFormInput,
+  WorkItemFormInput,
+  WorkItemInput,
+} from "@/lib/types/models";
+import {
+  adminWorkItemInputSchema,
+  workItemEditSchema,
+  workItemInputSchema,
+} from "@/lib/validation/work-item";
 
-// A server action that stores the item and refreshes the list.
-export type AddWorkItem = (input: WorkItemFormInput) => Promise<ActionResult>;
+// Every field any variant shows; admins add status, and order when editing.
+export type WorkItemFormValues = WorkItemFormInput &
+  Partial<Pick<WorkItemEditFormInput, "status" | "order">>;
 
-type WorkItemFormProps = { onAdd: AddWorkItem };
+// A server action that stores the item and refreshes the list. It parses the
+// raw values with the variant's schema.
+export type SubmitWorkItem = (
+  values: WorkItemFormValues,
+) => Promise<ActionResult>;
 
-const emptyItem: WorkItemFormInput = {
+type ParsedWorkItemForm =
+  WorkItemInput | AdminWorkItemInput | z.output<typeof workItemEditSchema>;
+
+type WorkItemFormVariant = {
+  schema: z.ZodType<ParsedWorkItemForm, WorkItemFormValues>;
+  showStatus: boolean;
+  showOrder: boolean;
+  submitLabel: string;
+  pendingLabel: string;
+  // Shown after a save that clears the form for the next item. Without it the
+  // form keeps the values and leaves the next step to `onSaved`.
+  savedMessage?: string;
+  note?: string;
+};
+
+const variants = {
+  // A client adding to their own list.
+  client: {
+    schema: workItemInputSchema,
+    showStatus: false,
+    showOrder: false,
+    submitLabel: "Send request",
+    pendingLabel: "Sending…",
+    savedMessage: `Added to your list as ${workItemStatusLabel("to_do")}.`,
+    note: "The studio keeps each item's status up to date. You can't edit an item after you send it, so add a follow-up if anything changes.",
+  },
+  // An admin adding to a client's list.
+  admin: {
+    schema: adminWorkItemInputSchema,
+    showStatus: true,
+    showOrder: false,
+    submitLabel: "Add item",
+    pendingLabel: "Adding…",
+    savedMessage: "Added to the end of the list.",
+  },
+  // An admin changing an item already on the list.
+  edit: {
+    schema: workItemEditSchema,
+    showStatus: true,
+    showOrder: true,
+    submitLabel: "Save changes",
+    pendingLabel: "Saving…",
+  },
+} as const satisfies Record<string, WorkItemFormVariant>;
+
+type WorkItemFormProps = { onSubmit: SubmitWorkItem } & (
+  | { variant?: "client" | "admin" }
+  | {
+      variant: "edit";
+      item: WorkItem;
+      // Runs once the changes are saved, such as closing the dialog.
+      onSaved: () => void;
+    }
+);
+
+const emptyItem: WorkItemFormValues = {
   kind: "feature",
   priority: "next",
   where: "",
@@ -30,23 +103,46 @@ const emptyItem: WorkItemFormInput = {
   doneWhen: "",
 };
 
-const addedMessage = `Added to your list as ${workItemStatusLabel("to_do")}.`;
+const initialValuesFor = (props: WorkItemFormProps): WorkItemFormValues => {
+  if (props.variant === "edit") {
+    const { kind, priority, where, change, doneWhen, status, order } =
+      props.item;
+    return {
+      kind,
+      priority,
+      where,
+      change,
+      doneWhen: doneWhen ?? "",
+      status,
+      order: String(order),
+    };
+  }
+  if (props.variant === "admin") return { ...emptyItem, status: "to_do" };
+  return emptyItem;
+};
 
-export const WorkItemForm = ({ onAdd }: WorkItemFormProps) => {
+export const WorkItemForm = (props: WorkItemFormProps) => {
+  const variant: WorkItemFormVariant = variants[props.variant ?? "client"];
+  const initialValues = initialValuesFor(props);
   const [isPending, startTransition] = useTransition();
   const [result, setResult] = useState<ActionResult>();
-  const form = useForm<WorkItemFormInput, unknown, WorkItemInput>({
-    resolver: zodResolver(workItemInputSchema),
-    defaultValues: emptyItem,
+  // An edit dialog may close before the save finishes.
+  const isMounted = useMountedRef();
+  const form = useForm<WorkItemFormValues, unknown, ParsedWorkItemForm>({
+    resolver: zodResolver(variant.schema),
+    defaultValues: initialValues,
   });
 
-  // The server parses the raw input with the same schema.
+  // The server parses the raw values with the same schema.
   const sendItem = () => {
     setResult(undefined);
     startTransition(async () => {
-      const outcome = await onAdd(form.getValues());
-      if (outcome.status === "success") form.reset(emptyItem);
+      const outcome = await props.onSubmit(form.getValues());
+      if (!isMounted.current) return;
       setResult(outcome);
+      if (outcome.status === "error") return;
+      if (variant.savedMessage) form.reset(initialValues);
+      if (props.variant === "edit") props.onSaved();
     });
   };
 
@@ -69,6 +165,22 @@ export const WorkItemForm = ({ onAdd }: WorkItemFormProps) => {
             label="Priority"
             options={workItemPriorityOptions}
           />
+          {variant.showStatus && (
+            <FormSelectField
+              control={form.control}
+              name="status"
+              label="Status"
+              options={workItemStatusOptions}
+            />
+          )}
+          {variant.showOrder && (
+            <FormTextField
+              control={form.control}
+              name="order"
+              label="Order"
+              inputMode="numeric"
+            />
+          )}
         </div>
         <FormTextField
           control={form.control}
@@ -96,22 +208,23 @@ export const WorkItemForm = ({ onAdd }: WorkItemFormProps) => {
             {result.message}
           </p>
         )}
-        {result?.status === "success" && (
+        {result?.status === "success" && variant.savedMessage && (
           <p role="status" className="text-sm text-primary">
-            {addedMessage}
+            {variant.savedMessage}
           </p>
         )}
         <div className="flex flex-col gap-3">
           <Button type="submit" disabled={isPending} className="self-start">
-            <PendingLabel isPending={isPending} pendingText="Sending…">
-              Send request
+            <PendingLabel
+              isPending={isPending}
+              pendingText={variant.pendingLabel}
+            >
+              {variant.submitLabel}
             </PendingLabel>
           </Button>
-          <p className="text-sm text-muted-foreground">
-            The studio keeps each item&apos;s status up to date. You can&apos;t
-            edit an item after you send it, so add a follow-up if anything
-            changes.
-          </p>
+          {variant.note && (
+            <p className="text-sm text-muted-foreground">{variant.note}</p>
+          )}
         </div>
       </FieldGroup>
     </form>

@@ -5,6 +5,7 @@ import {
   useTransition,
   type ComponentProps,
   type MouseEvent,
+  type ReactNode,
 } from "react";
 import { PendingLabel } from "@/components/shared/pending-label";
 import {
@@ -33,6 +34,10 @@ type AdminActionButtonProps = Pick<
   "variant" | "size" | "aria-label"
 > & {
   label: string;
+  // Shows only this icon where space is tight; `aria-label` then names it.
+  // Meant for confirmed actions, whose dialog shows the pending text.
+  // An element, not a component, so a server component can pass it.
+  icon?: ReactNode;
   // What the button says while the action runs, like "Declining…".
   pendingLabel: string;
   // Asks before running, for actions that can't be undone.
@@ -60,6 +65,7 @@ const useAdminAction = (onAction: AdminActionButtonProps["onAction"]) => {
 /** An admin action, such as declining or revoking, with its error. */
 export const AdminActionButton = ({
   label,
+  icon,
   pendingLabel,
   confirm,
   onAction,
@@ -76,7 +82,9 @@ export const AdminActionButton = ({
     size,
     "aria-label": ariaLabel,
     disabled: isPending,
+    title: icon ? label : undefined,
   } satisfies ComponentProps<typeof Button>;
+  const triggerContent = icon ?? label;
 
   // The dialog stays open while the action runs, so focus has somewhere to
   // be and the admin sees it working; it closes once the result is in.
@@ -95,7 +103,7 @@ export const AdminActionButton = ({
       {confirm ? (
         <AlertDialog open={isConfirming} onOpenChange={keepOpenWhilePending}>
           <AlertDialogTrigger asChild>
-            <Button {...triggerProps}>{label}</Button>
+            <Button {...triggerProps}>{triggerContent}</Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -124,7 +132,7 @@ export const AdminActionButton = ({
       ) : (
         <Button {...triggerProps} aria-busy={isPending} onClick={() => run()}>
           <PendingLabel isPending={isPending} pendingText={pendingLabel}>
-            {label}
+            {triggerContent}
           </PendingLabel>
         </Button>
       )}

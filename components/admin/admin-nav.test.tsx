@@ -59,6 +59,21 @@ describe("AdminNav on the demo access page", () => {
   });
 });
 
+describe("AdminNav on the work items page", () => {
+  it("marks Work items current", () => {
+    pathname.current = "/admin/work-items";
+    render(<AdminNav />);
+
+    expect(screen.getByRole("link", { name: "Work items" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Requests" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+});
+
 describe("AdminNavLinks", () => {
   it("marks nothing current while the path is unknown", () => {
     render(<AdminNavLinks />);

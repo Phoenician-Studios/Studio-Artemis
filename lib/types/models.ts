@@ -25,6 +25,8 @@ import type { subscriptionRequestSchema } from "@/lib/validation/subscription-re
 import type { userSchema } from "@/lib/validation/user";
 import type {
   adminWorkItemInputSchema,
+  workItemEditSchema,
+  workItemFiltersSchema,
   workItemImportRowSchema,
   workItemInputSchema,
   workItemSchema,
@@ -78,6 +80,10 @@ export type WorkItemInput = z.output<typeof workItemInputSchema>;
 export type WorkItemFormInput = z.input<typeof workItemInputSchema>;
 export type AdminWorkItemInput = z.output<typeof adminWorkItemInputSchema>;
 export type WorkItemUpdate = z.output<typeof workItemUpdateSchema>;
+// What the admin's edit form holds before parsing: the order is typed text.
+export type WorkItemEditFormInput = z.input<typeof workItemEditSchema>;
+export type WorkItemFilters = z.output<typeof workItemFiltersSchema>;
+export type WorkItemStatusFilter = WorkItemFilters["status"];
 export type WorkItemImportRow = z.output<typeof workItemImportRowSchema>;
 
 export type ProcessedStripeEvent = WithId<z.infer<typeof stripeEventSchema>>;
