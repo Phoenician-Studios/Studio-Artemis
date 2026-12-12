@@ -63,6 +63,20 @@ describe("transformRows", () => {
     });
   });
 
+  it("drops only the escaping quote before a quote the export kept", () => {
+    const [row] = transform([
+      "1",
+      "",
+      "",
+      "",
+      "''@studio",
+      "''Fix it.",
+      "",
+    ]).rows;
+
+    expect(row).toMatchObject({ where: "'@studio", change: "'Fix it." });
+  });
+
   it("keeps a quote that starts ordinary text", () => {
     const [row] = transform(["1", "", "", "", "'Home'", "Fix it.", ""]).rows;
 

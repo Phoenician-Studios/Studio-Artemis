@@ -29,6 +29,31 @@ describe("workItemSheetCsv", () => {
     ).toContain(`"'=HYPERLINK()"`);
   });
 
+  it("escapes a leading quote that the importer would otherwise drop", () => {
+    expect(
+      workItemSheetCsv([
+        ["1", "Next", "To do", "Bug", "'@studio", "'Home'", ""],
+      ]),
+    ).toContain(`"''@studio",'Home',`);
+  });
+
+  it("reads back text that already starts with a quote", async () => {
+    const csv = workItemSheetCsv([
+      ["1", "Next", "To do", "Bug", "'@studio", "''Swap it.", "'=A1"],
+    ]);
+
+    const { rows } = await parseWorkItemSheet(
+      new TextEncoder().encode(csv),
+      "export.csv",
+    );
+
+    expect(rows[0]).toMatchObject({
+      where: "'@studio",
+      change: "''Swap it.",
+      doneWhen: "'=A1",
+    });
+  });
+
   it("writes rows the importer reads back", async () => {
     const csv = workItemSheetCsv([
       ["2", "Quick win", "Done", "Content", "Blog", "Fix the date.", "Soon"],
