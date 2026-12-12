@@ -74,11 +74,7 @@ Export writes the same columns in this order: Order, Priority, Status, Type, Whe
 
 Before using work items in production, deploy `firestore.rules` (the `workItems` rules) and `firestore.indexes.json` (the two `workItems` composite indexes: `uid, order, createdAt` and `uid, order desc`). Without the indexes the list and "add to the end" queries fail.
 
-The `Deploy Firestore` workflow (`.github/workflows/deploy-firestore.yml`) deploys both whenever a push to `main` changes `firestore.rules`, `firestore.indexes.json`, `firebase.json` or the workflow itself. It skips with a warning until its secret is set. One-time setup:
-
-1. In the `studio-artemis-app` Google Cloud project, create a service account with the roles Firebase Rules Admin, Cloud Datastore Index Admin and Service Usage Consumer.
-2. Save its JSON key as the repository secret `FIREBASE_SERVICE_ACCOUNT`.
-3. Run the workflow once from the Actions tab (Run workflow) to deploy what is already on `main`.
+The `Deploy Firestore` workflow (`.github/workflows/deploy-firestore.yml`) deploys both whenever a push to `main` changes `firestore.rules`, `firestore.indexes.json`, `firebase.json` or the workflow itself, and can be run by hand from the Actions tab. It needs no secret: it authenticates to Google through workload identity federation, using the `github` pool and `studio-artemis` provider in `studio-artemis-app`, which only accept tokens from this repository's `main` branch. It acts as the `github-firestore-deploy` service account, which has Firebase Rules Admin, Cloud Datastore Index Admin, Service Usage Consumer and Firebase Viewer.
 
 To deploy by hand instead: `npx firebase deploy --only firestore --project prod`.
 

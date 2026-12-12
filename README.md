@@ -101,7 +101,7 @@ Production currently runs on Stripe test keys and shows a "Test mode" banner on 
 
 **Firebase**
 
-- [ ] Set up the `Deploy Firestore` workflow, which deploys rules and indexes on every push to `main` that changes them: in `studio-artemis-app`, create a service account with the roles Firebase Rules Admin, Cloud Datastore Index Admin and Service Usage Consumer, save its JSON key as the repository secret `FIREBASE_SERVICE_ACCOUNT`, then run the workflow once from the Actions tab to deploy what is already on `main` (including the `workItems` rules and indexes for client work items). Until the secret is set the workflow skips with a warning; `npx firebase deploy --only firestore --project prod` deploys by hand.
+- [x] The `Deploy Firestore` workflow deploys rules and indexes on every push to `main` that changes them, authenticating through workload identity federation (no secret). See the [work items deploy notes](docs/features/client-work-items-plan.md#deploy). `npx firebase deploy --only firestore --project prod` deploys by hand.
 - [ ] In Firebase Auth, enable the Email/Password and Google providers, and add `studioartemis.io` (plus any Vercel preview hosts you sign in on) to Authorized domains.
 - [ ] Confirm Vercel has `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` and the `NEXT_PUBLIC_FIREBASE_*` values for Production. Sessions can't be created without the service account.
 - [ ] Make yourself admin: put the three server Firebase values in `.env.local`, sign up on the live site once, run `npm run set-admin -- you@example.com`, then sign in again.
