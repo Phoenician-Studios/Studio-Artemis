@@ -24,6 +24,7 @@ type FormSelectFieldProps<
   name: FieldPath<Values>;
   label: string;
   options: readonly ProjectOption<string>[];
+  disabled?: boolean;
 };
 
 // A labelled single-choice menu wired to react-hook-form, with its
@@ -36,6 +37,7 @@ export const FormSelectField = <
   name,
   label,
   options,
+  disabled,
 }: FormSelectFieldProps<Values, Parsed>) => (
   <Controller
     control={control}
@@ -45,7 +47,12 @@ export const FormSelectField = <
       return (
         <Field data-invalid={fieldState.invalid}>
           <FieldLabel htmlFor={name}>{label}</FieldLabel>
-          <Select name={name} value={value} onValueChange={onChange}>
+          <Select
+            name={name}
+            value={value}
+            onValueChange={onChange}
+            disabled={disabled}
+          >
             <SelectTrigger
               ref={ref}
               id={name}

@@ -91,6 +91,7 @@ const PortalBillingPage = async ({
   const [
     payments,
     activePlans,
+    recordedPlans,
     duePaymentRequests,
     dueSubscriptionRequests,
     invoiceListing,
@@ -99,6 +100,7 @@ const PortalBillingPage = async ({
   ] = await Promise.all([
     portal.listPayments(user.uid),
     portal.listActivePlans(user.uid),
+    portal.listRecordedPlans(user.uid),
     portal.listDuePaymentRequests(user.uid),
     portal.listDueSubscriptionRequests(user.uid),
     loadInvoices(user.uid),
@@ -140,6 +142,7 @@ const PortalBillingPage = async ({
         <PortalSection title="Your plans">
           <ActivePlansCard
             plans={activePlans}
+            recordedPlans={recordedPlans}
             autoPayFor={autoPayFor}
             action={<BillingActions hasPaymentMethod={hasPaymentMethod} />}
           />

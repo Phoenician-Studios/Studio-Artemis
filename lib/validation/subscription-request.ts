@@ -4,6 +4,7 @@ import type {
   SubscriptionRequestStatus,
   SubscriptionStatus,
 } from "@/lib/types/models";
+import { paymentSources } from "@/lib/validation/payment";
 import { paymentRequestStatuses } from "@/lib/validation/payment-request";
 
 // A monthly plan the studio asks a client to start, paid from the portal like
@@ -31,6 +32,10 @@ export const subscriptionRequestSchema = z.object({
   failedSubscriptionIds: z.array(z.string().min(1)).optional(),
   paidAt: z.date().optional(),
   canceledAt: z.date().optional(),
+  // Requests stored before manual ones existed have no source; all were
+  // started through Checkout. A manual plan runs outside Stripe and was
+  // recorded by an admin: paid means it is running, canceled that it ended.
+  source: z.enum(paymentSources).default("stripe"),
 });
 
 type SubscriptionChange = {
@@ -66,6 +71,8 @@ export const subscriptionRequestAfterSubscription = (
   stored: SubscriptionRequest,
   { status, subscriptionId, at }: SubscriptionChange,
 ): SubscriptionRequest | undefined => {
+  // Recorded by the studio, so no subscription ever settles it.
+  if (stored.source === "manual") return undefined;
   if (stored.status === "paid") return undefined;
   // Only an expired first invoice proves the plan never started. A
   // cancellation may arrive ahead of the event that started the plan, and
@@ -114,3 +121,18 @@ export type ClosedSubscriptionRequestStatus = Exclude<
   SubscriptionRequestStatus,
   "open"
 >;
+
+// Stripe holds the truth about a plan request once a subscription touched it
+// or it left open: its amount, status and dates are then the webhook's alone.
+export const isStripeBackedSubscriptionRequest = ({
+  source,
+  status,
+  subscriptionId,
+  failedSubscriptionIds = [],
+}: Pick<
+  SubscriptionRequest,
+  "source" | "status" | "subscriptionId" | "failedSubscriptionIds"
+>): boolean =>
+  subscriptionId !== undefined ||
+  failedSubscriptionIds.length > 0 ||
+  (source === "stripe" && status !== "open");

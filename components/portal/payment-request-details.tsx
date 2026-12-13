@@ -19,11 +19,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { recordedByStudioLabel } from "@/lib/content/manual-payments";
 import { describePaymentRequest } from "@/lib/content/payment-requests";
 import { workItemKindLabel } from "@/lib/content/work-item-labels";
 import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
 import type { PaymentRequest, WorkItem } from "@/lib/types/models";
+import { isRecordedByStudio } from "@/lib/validation/payment";
 import {
   chargedAmountOf,
   isPaymentRequestDue,
@@ -42,7 +44,14 @@ const RequestDates = ({ request }: { request: PaymentRequest }) => (
   <dl className="grid gap-6 sm:grid-cols-3">
     <Detail term="Requested">{formatDate(request.createdAt)}</Detail>
     {request.paidAt && (
-      <Detail term="Paid">{formatDate(request.paidAt)}</Detail>
+      <Detail term="Paid">
+        {formatDate(request.paidAt)}
+        {isRecordedByStudio(request) && (
+          <span className="block text-sm text-muted-foreground">
+            {recordedByStudioLabel}
+          </span>
+        )}
+      </Detail>
     )}
     {request.canceledAt && (
       <Detail term="Canceled">{formatDate(request.canceledAt)}</Detail>

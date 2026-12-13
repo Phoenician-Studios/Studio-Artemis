@@ -60,6 +60,9 @@ const setup = (stored: ProjectRequest[] = [request()]) => {
     listByStatus: vi.fn().mockResolvedValue(stored.slice(0, 1)),
     findById: vi.fn(async (id: string) => stored.find((r) => r.id === id)),
     updateStatus: vi.fn().mockResolvedValue(undefined),
+    listByUid: vi.fn(async (uid: string) =>
+      stored.filter((project) => project.uid === uid),
+    ),
   };
   const payments = {
     listByProjectRequestId: vi.fn().mockResolvedValue([deposit]),
@@ -114,10 +117,22 @@ describe("getRequestDetail", () => {
       paymentRequests: [itemisedRequest],
       subscriptionRequests: [planRequest],
       plans: [customPlan],
+      clientProjects: [request()],
     });
     expect(context.payments.listByProjectRequestId).toHaveBeenCalledWith(
       "request-1",
     );
+  });
+
+  it("lists the client's projects its requests may move between", async () => {
+    const own = request({ uid: "ada" });
+    const other = request({ id: "request-2", uid: "ada" });
+    const foreign = request({ id: "request-3", uid: "grace" });
+    context = setup([own, other, foreign]);
+
+    expect(
+      (await context.service.getRequestDetail("request-1")).clientProjects,
+    ).toEqual([own, other]);
   });
 
   it("throws for an unknown request", async () => {

@@ -1,8 +1,12 @@
 import { z } from "zod";
+import { billingCurrency } from "@/lib/stripe/catalog";
+import { isDocumentId } from "@/lib/validation/document-id";
 import {
   dollarAmountPattern,
   dollarsToCents,
 } from "@/lib/validation/dollar-amount";
+import { pastOrTodaySchema } from "@/lib/validation/past-day";
+import { manualPaymentCurrencies } from "@/lib/validation/payment";
 import {
   maxPaymentRequestItems,
   maxPaymentRequestNoteLength,
@@ -104,48 +108,181 @@ export const paymentLinkSchema = z.object({
     }),
 });
 
+const planNameSchema = checkoutLabelSchema("Name the plan, like Website care.");
+
 // A monthly plan is one recurring service line: the amount is charged every
 // month before tax, and the description names the plan.
 export const monthlyPlanLinkSchema = z
-  .object({
-    description: checkoutLabelSchema("Name the plan, like Website care."),
-    amount: amountInCentsSchema,
-  })
+  .object({ description: planNameSchema, amount: amountInCentsSchema })
   .superRefine(refineServiceWording);
+
+const paymentRequestItemsSchema = z
+  .array(
+    z
+      .object({
+        description: checkoutLabelSchema("Describe the service."),
+        amount: amountInCentsSchema,
+      })
+      .superRefine(refineServiceWording),
+  )
+  .min(1, { error: "Add at least one service." })
+  .max(maxPaymentRequestItems, {
+    error: `A request can list up to ${maxPaymentRequestItems} services.`,
+  })
+  .refine((items) => totalOf(items) <= maximumChargeCents, {
+    error: "The total can't be more than $999,999.99.",
+  });
+
+// Shown to the client above the services; empty means none.
+const paymentRequestNoteSchema = z
+  .string()
+  .trim()
+  .max(maxPaymentRequestNoteLength)
+  .transform((note) => note || undefined);
+
+// open: the client pays in the portal. paid: the client already paid outside
+// Stripe, and the admin records it as settled.
+export const paymentRequestSettlements = ["open", "paid"] as const;
+
+// open: the client starts the plan in the portal. paid: it already runs
+// outside Stripe. canceled: it ran outside Stripe and has ended.
+export const planRequestSettlements = ["open", "paid", "canceled"] as const;
+
+// What the portal charges in: the studio's billing currency on Checkout.
+export const portalCurrency = billingCurrency;
+
+// Checkout charges in the studio's billing currency, so a request the client
+// pays in the portal is in it whatever the form held; money that moved
+// outside Stripe may be in any of the manual payment currencies.
+const inChargedCurrency = <
+  History extends { status: string; currency: string },
+>(
+  history: History,
+): History =>
+  history.status === "open"
+    ? { ...history, currency: portalCurrency }
+    : history;
+
+// The day the request was made and whether it is already settled. For a
+// settled one the day is also when it was paid or the plan started.
+export const paymentRequestHistorySchema = z
+  .object({
+    date: pastOrTodaySchema,
+    status: z.enum(paymentRequestSettlements),
+    currency: z.enum(manualPaymentCurrencies),
+  })
+  .transform(inChargedCurrency);
+
+const missingEndMessage = "Enter the day the plan ended.";
+const endBeforeStartMessage = "The plan can't end before it started.";
+
+// The end day is typed only for an ended plan, so it is checked only then.
+const refinePlanEnd = (
+  { status, date, endedOn }: { status: string; date: Date; endedOn: string },
+  context: z.RefinementCtx,
+) => {
+  if (status !== "canceled") return;
+  const parsed = pastOrTodaySchema.safeParse(endedOn);
+  const message = parsed.success
+    ? parsed.data < date
+      ? endBeforeStartMessage
+      : undefined
+    : endedOn.trim()
+      ? (parsed.error.issues[0]?.message ?? missingEndMessage)
+      : missingEndMessage;
+  if (message) context.addIssue({ code: "custom", message, path: ["endedOn"] });
+};
+
+export const planRequestHistorySchema = z
+  .object({
+    date: pastOrTodaySchema,
+    status: z.enum(planRequestSettlements),
+    currency: z.enum(manualPaymentCurrencies),
+    endedOn: z.string(),
+  })
+  .superRefine(refinePlanEnd)
+  .transform(({ endedOn, ...history }) => ({
+    ...inChargedCurrency(history),
+    endedOn:
+      history.status === "canceled"
+        ? pastOrTodaySchema.parse(endedOn)
+        : undefined,
+  }));
 
 // An itemised request the client pays from their portal. Each service is
 // one line on Checkout; the total must still fit one Checkout payment.
 export const paymentRequestFormSchema = z.object({
-  items: z
-    .array(
-      z
-        .object({
-          description: checkoutLabelSchema("Describe the service."),
-          amount: amountInCentsSchema,
-        })
-        .superRefine(refineServiceWording),
-    )
-    .min(1, { error: "Add at least one service." })
-    .max(maxPaymentRequestItems, {
-      error: `A request can list up to ${maxPaymentRequestItems} services.`,
-    })
-    .refine((items) => totalOf(items) <= maximumChargeCents, {
-      error: "The total can't be more than $999,999.99.",
-    }),
-  // Shown to the client above the services; empty means none.
-  note: z
-    .string()
-    .trim()
-    .max(maxPaymentRequestNoteLength)
-    .transform((note) => note || undefined),
+  items: paymentRequestItemsSchema,
+  note: paymentRequestNoteSchema,
   // Set when the admin bills selected work items; never typed by them.
   workItemIds: paymentRequestWorkItemIdsSchema.optional(),
+  // Left out, the request is dated now and waits for the client.
+  history: paymentRequestHistorySchema.optional(),
 });
+
+// A monthly plan the client starts from their portal, or one the studio
+// records as running or ended outside Stripe.
+export const planRequestFormSchema = z
+  .object({
+    description: planNameSchema,
+    amount: amountInCentsSchema,
+    // Left out, the plan is dated now and waits for the client.
+    history: planRequestHistorySchema.optional(),
+  })
+  .superRefine(refineServiceWording);
+
+// What a project select holds for "no project". Firestore reserves ids like
+// this, so no project can have it.
+export const noProjectLink = "__none__";
+
+const projectLinkSchema = z
+  .string()
+  .refine((id) => id === noProjectLink || isDocumentId(id), {
+    error: "That project isn't valid.",
+  })
+  .transform((id) => (id === noProjectLink ? null : id));
+
+// Every field an admin can change on a payment request. The note and the
+// project link always apply; the services and history only while Stripe
+// holds nothing for the request, so they are left out otherwise.
+export const paymentRequestEditSchema = z.object({
+  note: paymentRequestNoteSchema,
+  projectRequestId: projectLinkSchema,
+  items: paymentRequestItemsSchema.optional(),
+  history: paymentRequestHistorySchema.optional(),
+});
+
+// The same for a plan request, which has no note.
+export const planRequestEditSchema = z
+  .object({
+    projectRequestId: projectLinkSchema,
+    description: planNameSchema.optional(),
+    amount: amountInCentsSchema.optional(),
+    history: planRequestHistorySchema.optional(),
+  })
+  .superRefine(({ description }, context) => {
+    if (description) refineServiceWording({ description }, context);
+  });
 
 export type PaymentRequestFormInput = z.input<typeof paymentRequestFormSchema>;
 export type ParsedPaymentRequestForm = z.output<
   typeof paymentRequestFormSchema
 >;
+export type PaymentRequestHistoryInput = z.input<
+  typeof paymentRequestHistorySchema
+>;
+export type PaymentRequestHistory = z.output<
+  typeof paymentRequestHistorySchema
+>;
+export type PaymentRequestEditInput = z.input<typeof paymentRequestEditSchema>;
+export type PaymentRequestEdit = z.output<typeof paymentRequestEditSchema>;
+
+export type PlanRequestFormInput = z.input<typeof planRequestFormSchema>;
+export type ParsedPlanRequestForm = z.output<typeof planRequestFormSchema>;
+export type PlanRequestHistoryInput = z.input<typeof planRequestHistorySchema>;
+export type PlanRequestHistory = z.output<typeof planRequestHistorySchema>;
+export type PlanRequestEditInput = z.input<typeof planRequestEditSchema>;
+export type PlanRequestEdit = z.output<typeof planRequestEditSchema>;
 
 // Changing a running custom plan only touches its price.
 export const planAmountSchema = z.object({ amount: amountInCentsSchema });

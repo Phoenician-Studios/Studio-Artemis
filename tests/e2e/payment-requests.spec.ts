@@ -3,6 +3,7 @@ import {
   adminClientHref,
   portalPaymentHref,
   portalRequestsHref,
+  routes,
 } from "@/lib/routes";
 import {
   newAccount,
@@ -70,6 +71,40 @@ test("an admin requests an itemised payment from a client's page", async ({
     .click();
   await page.getByRole("button", { name: "Cancel request" }).click();
   await expect(row).toContainText("Canceled");
+});
+
+test("an admin back-fills a paid payment request, and the client sees it paid in billing", async ({
+  page,
+}) => {
+  const admin = newAccount("Studio Owner");
+  await createAdminAccount(admin);
+  const client = await seedBilledClient("Ada");
+
+  await signIn(page, admin, adminClientHref(client.uid));
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Ada" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Request payment" }).click();
+  const dialog = page.getByRole("dialog", { name: "Request a payment" });
+  await dialog.getByLabel("Service 1", { exact: true }).fill("Logo refresh");
+  await dialog.getByLabel("Amount 1 (USD)").fill("900");
+  await dialog.getByRole("combobox", { name: "Status" }).click();
+  await page
+    .getByRole("option", { name: "Already paid outside Stripe" })
+    .click();
+  await dialog.getByLabel("Paid on").fill("2024-06-10");
+  await dialog.getByRole("button", { name: "Record as paid" }).click();
+  await expect(dialog.getByText(/Recorded as paid/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+
+  await page.context().clearCookies();
+  await signIn(page, { email: client.email, password: testPassword });
+  await expect(page).toHaveURL(routes.portal);
+  await page.goto(routes.portalBilling);
+  const row = page.getByRole("row", { name: /Logo refresh/ });
+  await expect(row).toContainText("Recorded by the studio");
+  await expect(row).toContainText("$900");
+  await expect(row).toContainText("Paid");
 });
 
 test("a client is told about a payment request and pays it from its page", async ({

@@ -27,6 +27,7 @@ import { getWorkItemService } from "@/lib/services/work-item-service";
 import { siteConfig } from "@/lib/site-config";
 import type { PaymentRequest, WorkItem } from "@/lib/types/models";
 import { parseCheckoutOutcome } from "@/lib/validation/checkout-outcome";
+import { isRecordedByStudio } from "@/lib/validation/payment";
 import { isPaymentRequestDue } from "@/lib/validation/payment-request";
 import { startPaymentRequestCheckout } from "../actions";
 
@@ -61,7 +62,10 @@ const requestAction = ({
 }: RequestActionState) => {
   if (isAwaitingWebhook) return undefined;
   if (isDue) return <PayButton request={request} />;
-  if (request.status === "paid") return <ReceiptLink paymentId={request.id} />;
+  // Money the studio recorded moved outside Stripe, so it has no receipt.
+  if (request.status === "paid" && !isRecordedByStudio(request)) {
+    return <ReceiptLink paymentId={request.id} />;
+  }
   return undefined;
 };
 

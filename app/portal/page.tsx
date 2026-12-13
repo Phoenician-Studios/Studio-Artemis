@@ -22,6 +22,7 @@ const PortalOverviewPage = async () => {
     recentRequests,
     recentPayments,
     activePlans,
+    recordedPlans,
     duePaymentRequests,
     dueSubscriptionRequests,
   } = await getClientPortalService().getOverview(user.uid);
@@ -48,6 +49,7 @@ const PortalOverviewPage = async () => {
         <PortalSection title="Your plans">
           <ActivePlansCard
             plans={activePlans}
+            recordedPlans={recordedPlans}
             action={
               <Button asChild variant="outline">
                 <Link href={routes.portalBilling}>View billing</Link>

@@ -1,6 +1,5 @@
 import "server-only";
 import { getAdminFirestore } from "@/lib/firebase/admin";
-import { formatIsoDay } from "@/lib/format/date";
 import { isProjectDeletable } from "@/lib/project-requests/deletion";
 import {
   createPaymentRequestsRepository,
@@ -44,7 +43,7 @@ import type {
   ProjectRequest,
   User,
 } from "@/lib/types/models";
-import { startOfUtcDay } from "@/lib/validation/past-day";
+import { movedTimestamp, timestampForDay } from "@/lib/validation/past-day";
 import { maxProjectRequestNameLength } from "@/lib/validation/project-request";
 
 type AdminProjectServiceDependencies = {
@@ -73,11 +72,6 @@ const projectNameFor = ({
 }: Pick<User, "displayName" | "email">) =>
   (displayName ?? email).trim().slice(0, maxProjectRequestNameLength);
 
-// A picked day carries no time, so a project dated today is stamped now and
-// sorts above the day's earlier requests. A past day stays at its midnight.
-const createdAtFor = (date: Date, now: Date) =>
-  date >= startOfUtcDay(now) ? now : date;
-
 // Callers must have checked the admin claim. Unlike the public wizard there is
 // no rate limit or honeypot: the admin is trusted and signed in.
 export const createAdminProjectService = ({
@@ -104,16 +98,9 @@ export const createAdminProjectService = ({
       uid,
       name: projectNameFor(client),
       email: client.email,
-      createdAt: createdAtFor(date, now()),
+      createdAt: timestampForDay(date, now()),
     });
   };
-
-  // An unchanged day keeps the stored time, so saving other fields doesn't
-  // reorder the project among others from that day.
-  const movedCreatedAt = (stored: ProjectRequest, date: Date) =>
-    formatIsoDay(stored.createdAt) === formatIsoDay(date)
-      ? stored.createdAt
-      : createdAtFor(date, now());
 
   // Works on any request, a client's or a guest's. Who sent it stays as it
   // was; a blank website clears the stored one.
@@ -126,7 +113,7 @@ export const createAdminProjectService = ({
       ...project,
       // Set even when undefined, so a cleared website overwrites the stored one.
       website: project.website,
-      createdAt: movedCreatedAt(stored, date),
+      createdAt: movedTimestamp(stored.createdAt, date, now()),
     }));
     if (!updated) throw new ProjectRequestNotFoundError(id);
     return updated;

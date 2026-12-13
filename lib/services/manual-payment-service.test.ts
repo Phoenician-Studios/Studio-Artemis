@@ -3,8 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { z } from "zod";
 import {
   ManualPaymentNotFoundError,
+  RequestPaymentReadOnlyError,
   StripePaymentReadOnlyError,
 } from "@/lib/services/manual-payment-errors";
+import { requestPaymentSync } from "@/lib/payment-requests/request-payment";
 import { createManualPaymentService } from "@/lib/services/manual-payment-service";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import type {
@@ -41,6 +43,7 @@ const setup = ({
   stored = [aManualPayment(), stripePayment],
 }: { requests?: ProjectRequest[]; stored?: Payment[] } = {}) => {
   const store = new Map(stored.map((payment) => [payment.id, payment]));
+  let created = 0;
   const projectRequests = {
     findById: vi.fn(async (id: string) =>
       requests.find((request) => request.id === id),
@@ -48,7 +51,9 @@ const setup = ({
   };
   const payments = {
     create: vi.fn(async (data: z.input<typeof paymentSchema>) => {
-      const payment = { ...paymentSchema.parse(data), id: "pay_new" };
+      created += 1;
+      const id = created === 1 ? "pay_new" : `pay_new_${created}`;
+      const payment = { ...paymentSchema.parse(data), id };
       store.set(payment.id, payment);
       return payment;
     }),
@@ -63,8 +68,13 @@ const setup = ({
     ),
     remove: vi.fn(async (id: string) => store.delete(id)),
   };
-  const service = createManualPaymentService({ projectRequests, payments });
-  return { service, store, payments };
+  const paymentRequests = { reconcilePayment: vi.fn(async () => {}) };
+  const service = createManualPaymentService({
+    projectRequests,
+    paymentRequests,
+    payments,
+  });
+  return { service, store, payments, paymentRequests };
 };
 
 describe("recordPayment", () => {
@@ -207,5 +217,51 @@ describe("deletePayment", () => {
     await expect(service.deletePayment(target)).rejects.toThrow(
       ManualPaymentNotFoundError,
     );
+  });
+});
+
+describe("payments that follow a payment request", () => {
+  const requestPayment = aManualPayment({
+    id: "pay_request",
+    paymentRequestId: "pr_1",
+  });
+
+  it("refuses to edit one directly", async () => {
+    const { service } = setup({ stored: [requestPayment] });
+
+    await expect(
+      service.updatePayment(
+        { projectRequestId: "req_1", paymentId: "pay_request" },
+        input,
+      ),
+    ).rejects.toThrow(RequestPaymentReadOnlyError);
+  });
+
+  it("refuses to delete one directly", async () => {
+    const { service, store } = setup({ stored: [requestPayment] });
+
+    await expect(
+      service.deletePayment({
+        projectRequestId: "req_1",
+        paymentId: "pay_request",
+      }),
+    ).rejects.toThrow(RequestPaymentReadOnlyError);
+    expect(store.has("pay_request")).toBe(true);
+  });
+});
+
+// The mapping and the transaction are tested in request-payment.test.ts and
+// the payment requests repository's emulator tests.
+describe("syncRequestPayment", () => {
+  it("reconciles the request's payment from the request as stored", async () => {
+    const { service, paymentRequests, payments } = setup();
+
+    await service.syncRequestPayment("pr_1");
+
+    expect(paymentRequests.reconcilePayment).toHaveBeenCalledWith(
+      "pr_1",
+      requestPaymentSync,
+    );
+    expect(payments.create).not.toHaveBeenCalled();
   });
 });

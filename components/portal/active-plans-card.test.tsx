@@ -1,7 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ActivePlansCard } from "@/components/portal/active-plans-card";
-import { aSubscription } from "@/tests/support/portal-fixtures";
+import {
+  aSubscription,
+  aSubscriptionRequest,
+} from "@/tests/support/portal-fixtures";
 
 describe("ActivePlansCard", () => {
   it("shows the plan, its status and when the period ends", () => {
@@ -119,6 +122,31 @@ describe("ActivePlansCard", () => {
     expect(screen.getByText("No monthly plan")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "View billing" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a plan the studio recorded, with nothing to manage", () => {
+    render(
+      <ActivePlansCard
+        plans={[aSubscription({ plan: "care_pro" })]}
+        recordedPlans={[
+          aSubscriptionRequest({
+            planName: "Hosting",
+            monthlyAmount: 4000,
+            currency: "gbp",
+            status: "paid",
+            source: "manual",
+            paidAt: new Date("2025-06-01T00:00:00.000Z"),
+          }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("Monthly plans")).toBeInTheDocument();
+    expect(screen.getByText("Hosting")).toBeInTheDocument();
+    expect(screen.getByText("£40.00/mo")).toBeInTheDocument();
+    expect(
+      screen.getByText("Recorded by the studio, since Jun 1, 2025"),
     ).toBeInTheDocument();
   });
 });

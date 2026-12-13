@@ -31,7 +31,7 @@ import {
 } from "@/lib/stripe/stripe-gateway";
 import { fixedTermEndFor } from "@/lib/stripe/catalog";
 import type { BillingEvent, BillingOwner } from "@/lib/stripe/webhook-events";
-import type { Subscription } from "@/lib/types/models";
+import type { Payment, PaymentRequest, Subscription } from "@/lib/types/models";
 import {
   canTransitionPayment,
   isRecordedByStudio,
@@ -60,7 +60,7 @@ type StripeWebhookServiceDependencies = {
     | "syncAutoPayChoice"
     | "listCustomPlanEvents"
   >;
-  payments: Pick<PaymentsRepository, "replaceIf">;
+  payments: Pick<PaymentsRepository, "upsertWithRequest">;
   subscriptions: Pick<SubscriptionsRepository, "replaceIf">;
   paymentRequests: Pick<PaymentRequestsRepository, "update">;
   subscriptionRequests: Pick<SubscriptionRequestsRepository, "update">;
@@ -75,6 +75,51 @@ const ignored = (reason: string): WebhookOutcome => ({
   status: "ignored",
   reason,
 });
+
+type PaymentDecision =
+  | { kind: "write"; payment: Payment }
+  | { kind: "skip"; reason: "no-owner" | "studio-record" | "later-status" };
+
+// An admin may move a payment request to another project after Checkout
+// started, so the request's current link wins over Checkout's metadata.
+// A request deleted since leaves the metadata as the only record.
+const currentProjectOf = (
+  { paymentRequestId, projectRequestId }: PaymentEvent["payment"],
+  request: PaymentRequest | undefined,
+): string | undefined =>
+  paymentRequestId && request ? request.projectRequestId : projectRequestId;
+
+const decidePayment = ({
+  payment,
+  uid,
+  stored,
+  request,
+}: {
+  payment: PaymentEvent["payment"];
+  uid: string | null;
+  stored: Payment | undefined;
+  request: PaymentRequest | undefined;
+}): PaymentDecision => {
+  const projectRequestId = currentProjectOf(payment, request);
+  // A payment requested from a project request is kept even when its
+  // client has no account, so the admin still sees it settle.
+  if (!uid && !projectRequestId) return { kind: "skip", reason: "no-owner" };
+
+  const incoming = { ...payment, uid, projectRequestId };
+  if (!stored) return { kind: "write", payment: incoming };
+  // A payment the studio recorded is never Stripe's to change. A stored
+  // one keeps its project: moving its request moved it there.
+  if (isRecordedByStudio(stored)) {
+    return { kind: "skip", reason: "studio-record" };
+  }
+  if (!canTransitionPayment(stored.status, payment.status)) {
+    return { kind: "skip", reason: "later-status" };
+  }
+  return {
+    kind: "write",
+    payment: { ...incoming, projectRequestId: stored.projectRequestId },
+  };
+};
 
 export const createStripeWebhookService = ({
   stripe,
@@ -124,26 +169,27 @@ export const createStripeWebhookService = ({
     { payment, owner }: PaymentEvent,
     eventAt: Date,
   ): Promise<WebhookOutcome> => {
-    // A payment requested from a project request is kept even when its
-    // client has no account, so the admin still sees it settle.
     const uid = (await resolveUid(owner)) ?? null;
-    if (!uid && !payment.projectRequestId) {
+    // Decided in the transaction that reads the request, which may run more
+    // than once, so only its last run counts.
+    let decision: PaymentDecision | undefined;
+    await payments.upsertWithRequest(
+      payment.id,
+      payment.paymentRequestId,
+      (stored, request) => {
+        decision = decidePayment({ payment, uid, stored, request });
+        return decision.kind === "write" ? decision.payment : undefined;
+      },
+    );
+    if (!decision) throw new Error(`Payment ${payment.id} was not decided.`);
+    if (decision.kind === "skip" && decision.reason === "no-owner") {
       return ignored(`No user owns payment ${payment.id}.`);
     }
 
-    // A payment the studio recorded is never Stripe's to change.
-    let isStudioRecord = false;
-    const written = await payments.replaceIf({ ...payment, uid }, (stored) => {
-      if (!stored) return true;
-      isStudioRecord = isRecordedByStudio(stored);
-      return (
-        !isStudioRecord && canTransitionPayment(stored.status, payment.status)
-      );
-    });
     await settlePaymentRequest(payment, eventAt);
-    if (written) return processed;
+    if (decision.kind === "write") return processed;
     return ignored(
-      isStudioRecord
+      decision.reason === "studio-record"
         ? `Payment ${payment.id} was recorded by the studio.`
         : `Payment ${payment.id} already has a later status.`,
     );

@@ -1,6 +1,11 @@
 import "server-only";
 import { recordedPaymentDescription } from "@/lib/content/manual-payments";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { requestPaymentSync } from "@/lib/payment-requests/request-payment";
+import {
+  createPaymentRequestsRepository,
+  type PaymentRequestsRepository,
+} from "@/lib/repositories/payment-requests-repository";
 import {
   createPaymentsRepository,
   type PaymentsRepository,
@@ -11,6 +16,7 @@ import {
 } from "@/lib/repositories/project-requests-repository";
 import {
   ManualPaymentNotFoundError,
+  RequestPaymentReadOnlyError,
   StripePaymentReadOnlyError,
 } from "@/lib/services/manual-payment-errors";
 import { findProjectRequestOrThrow } from "@/lib/services/project-request-errors";
@@ -19,6 +25,7 @@ import { isRecordedByStudio } from "@/lib/validation/payment";
 
 type ManualPaymentServiceDependencies = {
   projectRequests: Pick<ProjectRequestsRepository, "findById">;
+  paymentRequests: Pick<PaymentRequestsRepository, "reconcilePayment">;
   payments: Pick<
     PaymentsRepository,
     "create" | "findById" | "update" | "remove"
@@ -55,6 +62,9 @@ const ensureEditable = (
   if (!isRecordedByStudio(payment)) {
     throw new StripePaymentReadOnlyError(paymentId);
   }
+  if (payment.paymentRequestId) {
+    throw new RequestPaymentReadOnlyError(paymentId);
+  }
   return payment;
 };
 
@@ -62,6 +72,7 @@ const ensureEditable = (
 // earlier invoice. Callers must have checked the admin claim.
 export const createManualPaymentService = ({
   projectRequests,
+  paymentRequests,
   payments,
 }: ManualPaymentServiceDependencies) => {
   // Already settled, so it is stored as paid. A guest project's payment has
@@ -106,7 +117,15 @@ export const createManualPaymentService = ({
     }
   };
 
-  return { recordPayment, updatePayment, deletePayment };
+  // Keeps a request's manual payment in step with the request as stored
+  // now: written while the studio has it recorded as paid, removed once it
+  // isn't, with any it recorded under older ids. Only the id is taken, so a
+  // sync that runs after a newer save can't bring back what that save
+  // changed. Stripe's payments for the request are never touched.
+  const syncRequestPayment = (paymentRequestId: string): Promise<void> =>
+    paymentRequests.reconcilePayment(paymentRequestId, requestPaymentSync);
+
+  return { recordPayment, updatePayment, deletePayment, syncRequestPayment };
 };
 
 export type ManualPaymentService = ReturnType<
@@ -117,6 +136,7 @@ export const getManualPaymentService = (): ManualPaymentService => {
   const db = getAdminFirestore();
   return createManualPaymentService({
     projectRequests: createProjectRequestsRepository(db),
+    paymentRequests: createPaymentRequestsRepository(db),
     payments: createPaymentsRepository(db),
   });
 };

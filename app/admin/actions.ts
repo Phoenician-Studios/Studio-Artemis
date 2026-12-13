@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { absoluteUrl } from "@/lib/absolute-url";
 import { requireAdmin } from "@/lib/auth/current-user";
+import { stripePlanProjectLockedMessage } from "@/lib/content/request-history";
 import { portalPaymentHref, routes } from "@/lib/routes";
 import { getAdminRequestService } from "@/lib/services/admin-request-service";
 import {
@@ -20,6 +21,13 @@ import {
 } from "@/lib/services/payment-request-errors";
 import { getPaymentRequestService } from "@/lib/services/payment-request-service";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
+import {
+  ProjectOfAnotherClientError,
+  RequestCheckoutStartedError,
+  RequestCheckoutUnknownError,
+  StripePlanProjectLockedError,
+  StripeRequestReadOnlyError,
+} from "@/lib/services/request-edit-errors";
 import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
 import {
   SubscriptionRequestClosedError,
@@ -42,10 +50,13 @@ import type { z } from "zod";
 import {
   monthlyPlanLinkSchema,
   paymentLinkSchema,
+  paymentRequestEditSchema,
   paymentRequestFormSchema,
   planAmountSchema,
-  type MonthlyPlanLink,
+  planRequestEditSchema,
+  planRequestFormSchema,
   type ParsedPaymentRequestForm,
+  type ParsedPlanRequestForm,
 } from "@/lib/validation/billing";
 
 const invalidRequestMessage = "That request or status isn't valid.";
@@ -99,6 +110,15 @@ const closedSubscriptionRequestMessages: Record<
   canceled: "This plan request is already withdrawn.",
 };
 
+const editFailedMessage = "We couldn't save the request. Please try again.";
+const stripeRequestMessage =
+  "Stripe handles this request's amount, status and dates, so only its note and project can change.";
+const checkoutStartedMessage =
+  "The client has opened or finished paying this request in Stripe, so its amount and status can't change now. Cancel it and send a new one instead.";
+const checkoutUnknownMessage =
+  "We couldn't check Stripe for a payment in progress, so the amount stays as it is. Please try again.";
+const foreignProjectMessage = "That project belongs to another client.";
+
 const failure = (message: string) => ({ status: "error", message }) as const;
 
 const failureFor = (error: unknown, fallbackMessage: string) => {
@@ -137,6 +157,21 @@ const failureFor = (error: unknown, fallbackMessage: string) => {
   }
   if (error instanceof SubscriptionRequestClosedError) {
     return failure(closedSubscriptionRequestMessages[error.status]);
+  }
+  if (error instanceof StripeRequestReadOnlyError) {
+    return failure(stripeRequestMessage);
+  }
+  if (error instanceof StripePlanProjectLockedError) {
+    return failure(stripePlanProjectLockedMessage);
+  }
+  if (error instanceof RequestCheckoutStartedError) {
+    return failure(checkoutStartedMessage);
+  }
+  if (error instanceof RequestCheckoutUnknownError) {
+    return failure(checkoutUnknownMessage);
+  }
+  if (error instanceof ProjectOfAnotherClientError) {
+    return failure(foreignProjectMessage);
   }
   console.error("Admin action failed", error);
   return failure(fallbackMessage);
@@ -319,11 +354,12 @@ export const createProjectPaymentRequest = async (
   createPaymentRequest({
     ownerId: requestId,
     form,
-    create: async (projectRequestId, { items, note }) => {
+    create: async (projectRequestId, { items, note, history }) => {
       const { id } = await getPaymentRequestService().createForProjectRequest({
         projectRequestId,
         items,
         note,
+        history,
       });
       return id;
     },
@@ -349,7 +385,7 @@ type SubscriptionRequestCreation = {
   // The client account or project request the plan bills.
   ownerId: unknown;
   form: unknown;
-  create: (ownerId: string, plan: MonthlyPlanLink) => Promise<void>;
+  create: (ownerId: string, plan: ParsedPlanRequestForm) => Promise<void>;
 };
 
 // Returns the client's billing page, where the request waits, so the admin
@@ -362,7 +398,7 @@ const createSubscriptionRequest = async ({
   await requireAdmin(routes.admin);
   const parsedId = documentIdSchema.safeParse(ownerId);
   if (!parsedId.success) return failure(invalidRequestMessage);
-  const parsedForm = monthlyPlanLinkSchema.safeParse(form);
+  const parsedForm = planRequestFormSchema.safeParse(form);
   if (!parsedForm.success) {
     return failure(
       parsedForm.error.issues[0]?.message ?? invalidRequestMessage,
@@ -387,11 +423,12 @@ export const createClientSubscriptionRequest = async (
   createSubscriptionRequest({
     ownerId: uid,
     form,
-    create: async (clientUid, { amount, description }) => {
+    create: async (clientUid, { amount, description, history }) => {
       await getSubscriptionRequestService().createForClient({
         uid: clientUid,
         monthlyAmount: amount,
         planName: description,
+        history,
       });
     },
   });
@@ -404,13 +441,72 @@ export const createProjectSubscriptionRequest = async (
   createSubscriptionRequest({
     ownerId: requestId,
     form,
-    create: async (projectRequestId, { amount, description }) => {
+    create: async (projectRequestId, { amount, description, history }) => {
       await getSubscriptionRequestService().createForProjectRequest({
         projectRequestId,
         monthlyAmount: amount,
         planName: description,
+        history,
       });
     },
+  });
+
+type RequestEdit<Schema extends z.ZodType> = {
+  requestId: unknown;
+  form: unknown;
+  schema: Schema;
+  invalidMessage: string;
+  save: (requestId: string, edit: z.output<Schema>) => Promise<unknown>;
+};
+
+const editRequest = async <Schema extends z.ZodType>({
+  requestId,
+  form,
+  schema,
+  invalidMessage,
+  save,
+}: RequestEdit<Schema>): Promise<ActionResult> => {
+  await requireAdmin(routes.admin);
+  const parsedId = documentIdSchema.safeParse(requestId);
+  if (!parsedId.success) return failure(invalidMessage);
+  const parsedForm = schema.safeParse(form);
+  if (!parsedForm.success) {
+    return failure(parsedForm.error.issues[0]?.message ?? invalidMessage);
+  }
+
+  try {
+    await save(parsedId.data, parsedForm.data);
+  } catch (error) {
+    return failureFor(error, editFailedMessage);
+  }
+  refresh();
+  return { status: "success" };
+};
+
+// Back-fills or corrects a request. Stripe-backed ones take only a new note
+// and project link; the service refuses the rest.
+export const updatePaymentRequest = async (
+  paymentRequestId: unknown,
+  form: unknown,
+) =>
+  editRequest({
+    requestId: paymentRequestId,
+    form,
+    schema: paymentRequestEditSchema,
+    invalidMessage: invalidPaymentRequestMessage,
+    save: (id, edit) => getPaymentRequestService().update(id, edit),
+  });
+
+export const updateSubscriptionRequest = async (
+  subscriptionRequestId: unknown,
+  form: unknown,
+) =>
+  editRequest({
+    requestId: subscriptionRequestId,
+    form,
+    schema: planRequestEditSchema,
+    invalidMessage: invalidSubscriptionRequestMessage,
+    save: (id, edit) => getSubscriptionRequestService().update(id, edit),
   });
 
 export const cancelSubscriptionRequest = async (

@@ -249,6 +249,42 @@ describe("listDueSubscriptionRequests and countDueSubscriptionRequests", () => {
   });
 });
 
+describe("listRecordedPlans", () => {
+  const service = setup({
+    subscriptionRequests: [
+      aSubscriptionRequest({
+        id: "sr_running",
+        status: "paid",
+        source: "manual",
+      }),
+      aSubscriptionRequest({
+        id: "sr_ended",
+        status: "canceled",
+        source: "manual",
+      }),
+      aSubscriptionRequest({ id: "sr_stripe", status: "paid" }),
+      aSubscriptionRequest({
+        id: "sr_theirs",
+        uid: "grace",
+        status: "paid",
+        source: "manual",
+      }),
+    ],
+  });
+
+  it("lists the client's running plans the studio recorded", async () => {
+    const recorded = await service.listRecordedPlans("ada");
+
+    expect(recorded.map(({ id }) => id)).toEqual(["sr_running"]);
+  });
+
+  it("shows them on the overview", async () => {
+    const overview = await service.getOverview("ada");
+
+    expect(overview.recordedPlans.map(({ id }) => id)).toEqual(["sr_running"]);
+  });
+});
+
 describe("listDuePaymentRequests and countDuePaymentRequests", () => {
   const service = setup({
     paymentRequests: [

@@ -2,8 +2,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { FormEvent } from "react";
-import { useForm } from "react-hook-form";
-import { FormTextField } from "@/components/shared/form-text-field";
+import { FormProvider, useForm } from "react-hook-form";
+import {
+  MonthlyPlanFields,
+  type MonthlyPlanFieldsCopy,
+} from "@/components/admin/monthly-plan-fields";
 import {
   useCreateLink,
   type CreateCheckoutLink,
@@ -18,13 +21,9 @@ import type {
 
 // The labels and starting values of a monthly plan form: an amount and the
 // plan's name.
-export type CheckoutLinkFormCopy = {
+export type CheckoutLinkFormCopy = MonthlyPlanFieldsCopy & {
   schema: typeof monthlyPlanLinkSchema;
   defaultValues: MonthlyPlanLinkInput;
-  amountLabel: string;
-  amountHint?: string;
-  descriptionLabel: string;
-  descriptionHint: string;
   // What the submit button says; a link unless the form makes something else.
   submitLabel?: { idle: string; pending: string };
 };
@@ -56,31 +55,20 @@ export const CheckoutLinkForm = ({
     form.handleSubmit(() => createLink(form.getValues()))(event);
 
   return (
-    <form noValidate onSubmit={submit}>
-      <FieldGroup>
-        <FormTextField
-          control={form.control}
-          name="amount"
-          label={copy.amountLabel}
-          hint={copy.amountHint}
-          inputMode="decimal"
-          placeholder="2,375.00"
-        />
-        <FormTextField
-          control={form.control}
-          name="description"
-          label={copy.descriptionLabel}
-          hint={copy.descriptionHint}
-        />
-        {formError && (
-          <p role="alert" className="text-sm text-destructive">
-            {formError}
-          </p>
-        )}
-        <Button type="submit" disabled={isPending}>
-          {isPending ? submitLabel.pending : submitLabel.idle}
-        </Button>
-      </FieldGroup>
-    </form>
+    <FormProvider {...form}>
+      <form noValidate onSubmit={submit}>
+        <FieldGroup>
+          <MonthlyPlanFields {...copy} />
+          {formError && (
+            <p role="alert" className="text-sm text-destructive">
+              {formError}
+            </p>
+          )}
+          <Button type="submit" disabled={isPending}>
+            {isPending ? submitLabel.pending : submitLabel.idle}
+          </Button>
+        </FieldGroup>
+      </form>
+    </FormProvider>
   );
 };

@@ -5,6 +5,8 @@ import {
   changeMonthlyPlanAmount,
   createClientPaymentRequest,
   createClientSubscriptionRequest,
+  updatePaymentRequest,
+  updateSubscriptionRequest,
 } from "@/app/admin/actions";
 import {
   addWorkItemForClient,
@@ -20,9 +22,9 @@ import { AdminPage } from "@/components/admin/admin-page";
 import { AdminSection } from "@/components/admin/admin-section";
 import { BillableWorkItems } from "@/components/admin/billable-work-items";
 import { ClientSummary } from "@/components/admin/client-summary";
-import { MonthlyPlanDialog } from "@/components/admin/monthly-plan-dialog";
 import { PaymentRequestDialog } from "@/components/admin/payment-request-dialog";
 import { PaymentRequestsTable } from "@/components/admin/payment-requests-table";
+import { PlanRequestDialog } from "@/components/admin/plan-request-dialog";
 import { PlansTable } from "@/components/admin/plans-table";
 import { RequestPayments } from "@/components/admin/request-payments";
 import { RequestsTable } from "@/components/admin/requests-table";
@@ -127,15 +129,18 @@ const AdminClientPage = async ({
         <PaymentRequestsTable
           requests={paymentRequests}
           cancelFor={(id) => cancelPaymentRequest.bind(null, id)}
+          editing={{
+            projects: requests,
+            saveFor: (id) => updatePaymentRequest.bind(null, id),
+          }}
           emptyMessage="No payment requests yet. List the services you provided and the client pays from their portal."
         />
       </AdminSection>
       <AdminSection
         title="Plan requests"
         actions={
-          <MonthlyPlanDialog
+          <PlanRequestDialog
             clientName={clientName}
-            delivery="portal"
             onCreate={createClientSubscriptionRequest.bind(null, client.id)}
           />
         }
@@ -143,6 +148,10 @@ const AdminClientPage = async ({
         <SubscriptionRequestsTable
           requests={subscriptionRequests}
           cancelFor={(id) => cancelSubscriptionRequest.bind(null, id)}
+          editing={{
+            projects: requests,
+            saveFor: (id) => updateSubscriptionRequest.bind(null, id),
+          }}
           emptyMessage="No plan requests yet. Set up a monthly plan and the client starts it from their portal."
         />
       </AdminSection>

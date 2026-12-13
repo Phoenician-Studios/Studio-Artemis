@@ -1,4 +1,8 @@
 import { AdminActionButton } from "@/components/admin/admin-action-button";
+import {
+  EditPaymentRequestDialog,
+  type SavePaymentRequest,
+} from "@/components/admin/edit-payment-request-dialog";
 import { PaymentRequestStatusBadge } from "@/components/admin/status-badges";
 import {
   Table,
@@ -8,18 +12,30 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { recordedByStudioLabel } from "@/lib/content/manual-payments";
 import { describePaymentRequest } from "@/lib/content/payment-requests";
 import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
 import type { ActionResult } from "@/lib/types/action-result";
-import type { PaymentRequest } from "@/lib/types/models";
-import { canCancelPaymentRequest } from "@/lib/validation/payment-request";
-import { chargedAmountOf } from "@/lib/validation/payment-request";
+import type { PaymentRequest, ProjectRequest } from "@/lib/types/models";
+import { isRecordedByStudio } from "@/lib/validation/payment";
+import {
+  canCancelPaymentRequest,
+  chargedAmountOf,
+} from "@/lib/validation/payment-request";
+
+// Binds the edit action to one request, and lists the client's projects it
+// may link to. Left out where requests are only listed.
+export type PaymentRequestEditing = {
+  projects: readonly ProjectRequest[];
+  saveFor: (paymentRequestId: string) => SavePaymentRequest;
+};
 
 type PaymentRequestsTableProps = {
   requests: readonly PaymentRequest[];
   // Binds the cancel action to one request.
   cancelFor: (paymentRequestId: string) => () => Promise<ActionResult>;
+  editing?: PaymentRequestEditing;
   emptyMessage: string;
 };
 
@@ -48,10 +64,12 @@ const WorkItemCount = ({ request }: { request: PaymentRequest }) => {
   );
 };
 
-// Statuses come from the Stripe webhook, or the admin canceling.
+// Statuses come from the Stripe webhook, the admin canceling, or the admin
+// recording a request paid outside Stripe.
 export const PaymentRequestsTable = ({
   requests,
   cancelFor,
+  editing,
   emptyMessage,
 }: PaymentRequestsTableProps) => {
   if (requests.length === 0) {
@@ -87,27 +105,41 @@ export const PaymentRequestsTable = ({
               <TableCell className="hidden tabular-nums sm:table-cell">
                 {total}
               </TableCell>
-              <TableCell>
+              <TableCell className="whitespace-normal">
                 <PaymentRequestStatusBadge status={request.status} />
+                {isRecordedByStudio(request) && (
+                  <p className="text-sm text-muted-foreground">
+                    {recordedByStudioLabel}
+                  </p>
+                )}
               </TableCell>
               <TableCell className="hidden text-muted-foreground sm:table-cell">
                 {formatDate(request.createdAt)}
               </TableCell>
-              <TableCell className="text-right">
-                {canCancelPaymentRequest(request.status) && (
-                  <AdminActionButton
-                    label="Cancel"
-                    pendingLabel="Canceling…"
-                    aria-label={`Cancel the request for ${summary}`}
-                    size="sm"
-                    confirm={{
-                      title: "Cancel this payment request?",
-                      description: `The client can no longer pay ${total} for ${summary}. This can't be undone.`,
-                      confirmLabel: "Cancel request",
-                    }}
-                    onAction={cancelFor(request.id)}
-                  />
-                )}
+              <TableCell>
+                <div className="flex items-start justify-end gap-2">
+                  {editing && (
+                    <EditPaymentRequestDialog
+                      request={request}
+                      projects={editing.projects}
+                      onSave={editing.saveFor(request.id)}
+                    />
+                  )}
+                  {canCancelPaymentRequest(request.status) && (
+                    <AdminActionButton
+                      label="Cancel"
+                      pendingLabel="Canceling…"
+                      aria-label={`Cancel the request for ${summary}`}
+                      size="sm"
+                      confirm={{
+                        title: "Cancel this payment request?",
+                        description: `The client can no longer pay ${total} for ${summary}. This can't be undone.`,
+                        confirmLabel: "Cancel request",
+                      }}
+                      onAction={cancelFor(request.id)}
+                    />
+                  )}
+                </div>
               </TableCell>
             </TableRow>
           );

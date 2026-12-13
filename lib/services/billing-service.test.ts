@@ -104,6 +104,7 @@ const paymentRequest: PaymentRequest = {
   currency: "usd",
   status: "open",
   createdAt: new Date("2026-10-30T00:00:00.000Z"),
+  source: "stripe",
 };
 
 const subscriptionRequest: SubscriptionRequest = {
@@ -114,6 +115,7 @@ const subscriptionRequest: SubscriptionRequest = {
   currency: "usd",
   status: "open",
   createdAt: new Date("2026-10-30T00:00:00.000Z"),
+  source: "stripe",
 };
 
 const setup = ({

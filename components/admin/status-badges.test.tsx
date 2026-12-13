@@ -29,9 +29,21 @@ describe("status badges", () => {
   });
 
   it("labels a subscription request status", () => {
-    render(<SubscriptionRequestStatusBadge status="open" />);
+    render(<SubscriptionRequestStatusBadge status="open" source="stripe" />);
 
     expect(screen.getByText("Pending")).toBeInTheDocument();
+  });
+
+  it("labels a plan the studio recorded as active or ended", () => {
+    render(
+      <>
+        <SubscriptionRequestStatusBadge status="paid" source="manual" />
+        <SubscriptionRequestStatusBadge status="canceled" source="manual" />
+      </>,
+    );
+
+    expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByText("Ended")).toBeInTheDocument();
   });
 
   it("labels a demo request status", () => {

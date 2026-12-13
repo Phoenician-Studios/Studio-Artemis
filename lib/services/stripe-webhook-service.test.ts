@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createStripeWebhookService } from "@/lib/services/stripe-webhook-service";
 import type { ParsedWebhookEvent } from "@/lib/stripe/stripe-gateway";
-import type { BillingEvent } from "@/lib/stripe/webhook-events";
+import type { BillingEvent, BillingOwner } from "@/lib/stripe/webhook-events";
 import type {
   Payment,
   PaymentRequest,
@@ -61,6 +61,16 @@ const inMemory = <Entity extends { id: string }>(seed: Entity[] = []) => {
         return true;
       },
     ),
+    upsert: vi.fn(
+      async (
+        id: string,
+        change: (stored: Entity | undefined) => Entity | undefined,
+      ) => {
+        const changed = change(store.get(id));
+        if (changed) store.set(id, changed);
+        return changed;
+      },
+    ),
   };
 };
 
@@ -80,6 +90,33 @@ const inMemoryRequests = <Request extends { id: string }>(seed: Request[]) => {
   };
 };
 
+// Stands in for the repository's transaction: the request is read when the
+// payment is written, never before.
+const inMemoryPayments = (
+  seed: Payment[],
+  requests: Map<string, PaymentRequest>,
+) => {
+  const payments = inMemory(seed);
+  const upsertWithRequest = vi.fn(
+    async (
+      id: string,
+      paymentRequestId: string | undefined,
+      change: (
+        stored: Payment | undefined,
+        request: PaymentRequest | undefined,
+      ) => Payment | undefined,
+    ) => {
+      const request = paymentRequestId
+        ? requests.get(paymentRequestId)
+        : undefined;
+      const changed = change(payments.store.get(id), request);
+      if (changed) payments.store.set(id, changed);
+      return changed;
+    },
+  );
+  return { store: payments.store, upsertWithRequest };
+};
+
 const setup = ({
   payments = [] as Payment[],
   subscriptions = [] as Subscription[],
@@ -88,6 +125,7 @@ const setup = ({
 } = {}) => {
   let nextEvent: ParsedWebhookEvent;
   const processed = new Set<string>();
+  const paymentRequestsRepository = inMemoryRequests(paymentRequests);
   const deps = {
     stripe: {
       parseWebhookEvent: vi.fn(() => nextEvent),
@@ -99,9 +137,9 @@ const setup = ({
         > => [],
       ),
     },
-    payments: inMemory(payments),
+    payments: inMemoryPayments(payments, paymentRequestsRepository.store),
     subscriptions: inMemory(subscriptions),
-    paymentRequests: inMemoryRequests(paymentRequests),
+    paymentRequests: paymentRequestsRepository,
     subscriptionRequests: inMemoryRequests(subscriptionRequests),
     users: {
       findByStripeCustomerId: vi.fn(async (customerId: string) =>
@@ -151,6 +189,7 @@ describe("payment requests", () => {
     currency: "usd",
     status: "open",
     createdAt: new Date("2026-10-30T00:00:00.000Z"),
+    source: "stripe",
   };
 
   const requestPayment = (status: Payment["status"]): BillingEvent => ({
@@ -190,6 +229,21 @@ describe("payment requests", () => {
     });
   });
 
+  it("never changes a request the studio recorded", async () => {
+    const recorded: PaymentRequest = {
+      ...openRequest,
+      status: "paid",
+      source: "manual",
+      paidAt: new Date("2025-03-14T00:00:00.000Z"),
+      paidAmount: 120000,
+    };
+    context = setup({ paymentRequests: [recorded] });
+
+    await context.deliver(requestPayment("failed"));
+
+    expect(storedRequest()).toEqual(recorded);
+  });
+
   it("keeps the first payment date when the same payment is replayed", async () => {
     await context.deliver(requestPayment("paid"), { id: "evt_1" });
     await context.deliver(requestPayment("paid"), {
@@ -223,6 +277,108 @@ describe("payment requests", () => {
     await context.deliver(requestPayment("pending"), { id: "evt_2" });
 
     expect(storedRequest()?.status).toBe("open");
+  });
+
+  // An admin can move the request to another project after Checkout
+  // started, so the metadata's project may be out of date.
+  describe("after the request moved to another project", () => {
+    const movedPayment = (
+      status: Payment["status"],
+      eventOwner: BillingOwner = owner,
+    ): BillingEvent => ({
+      kind: "payment",
+      payment: {
+        ...payment,
+        amount: 120000,
+        description: "Homepage design",
+        paymentRequestId: "pr_1",
+        projectRequestId: "req_old",
+        status,
+      },
+      owner: eventOwner,
+    });
+
+    it("files a new payment under the request's current project", async () => {
+      context = setup({
+        paymentRequests: [{ ...openRequest, projectRequestId: "req_new" }],
+      });
+
+      await context.deliver(movedPayment("paid"));
+
+      expect(context.deps.payments.store.get("cs_1")?.projectRequestId).toBe(
+        "req_new",
+      );
+    });
+
+    // The move lands while the webhook looks up the client, after any read
+    // made ahead of the payment write.
+    it("files a new payment under the project the request moved to mid-delivery", async () => {
+      context = setup({
+        paymentRequests: [{ ...openRequest, projectRequestId: "req_old" }],
+      });
+      context.deps.users.findByStripeCustomerId.mockImplementationOnce(
+        async () => {
+          context.deps.paymentRequests.store.set(openRequest.id, {
+            ...openRequest,
+            projectRequestId: "req_new",
+          });
+          return undefined;
+        },
+      );
+
+      await context.deliver(
+        movedPayment("paid", { uid: null, customerId: "cus_guest" }),
+      );
+
+      expect(context.deps.payments.store.get("cs_1")?.projectRequestId).toBe(
+        "req_new",
+      );
+    });
+
+    it("ignores a guest's payment whose request has left every project", async () => {
+      context = setup({ paymentRequests: [openRequest] });
+
+      const outcome = await context.deliver(
+        movedPayment("paid", { uid: null, customerId: "cus_guest" }),
+      );
+
+      expect(outcome).toEqual({
+        status: "ignored",
+        reason: expect.any(String),
+      });
+      expect(context.deps.payments.store.size).toBe(0);
+      expect(context.deps.paymentRequests.update).not.toHaveBeenCalled();
+    });
+
+    it("leaves a new payment off any project when the request has none", async () => {
+      await context.deliver(movedPayment("paid"));
+
+      expect(
+        context.deps.payments.store.get("cs_1")?.projectRequestId,
+      ).toBeUndefined();
+    });
+
+    it("keeps a stored payment on the project it was moved to", async () => {
+      // The request is gone, so only the stored payment knows the move.
+      context = setup({
+        payments: [
+          {
+            ...payment,
+            uid: "client-uid",
+            paymentRequestId: "pr_1",
+            projectRequestId: "req_new",
+            status: "pending",
+          },
+        ],
+      });
+
+      await context.deliver(movedPayment("paid"));
+
+      expect(context.deps.payments.store.get("cs_1")).toMatchObject({
+        status: "paid",
+        projectRequestId: "req_new",
+      });
+    });
   });
 
   it("still records a payment whose request no longer exists", async () => {
@@ -535,12 +691,12 @@ describe("handleEvent", () => {
 
   it("skips an event it has already processed", async () => {
     await context.deliver({ kind: "payment", payment, owner });
-    context.deps.payments.replaceIf.mockClear();
+    context.deps.payments.upsertWithRequest.mockClear();
 
     const outcome = await context.deliver({ kind: "payment", payment, owner });
 
     expect(outcome).toEqual({ status: "duplicate" });
-    expect(context.deps.payments.replaceIf).not.toHaveBeenCalled();
+    expect(context.deps.payments.upsertWithRequest).not.toHaveBeenCalled();
   });
 
   it("finds the owner from the Stripe customer when metadata has no uid", async () => {
@@ -563,7 +719,7 @@ describe("handleEvent", () => {
     });
 
     expect(outcome).toEqual({ status: "ignored", reason: expect.any(String) });
-    expect(context.deps.payments.replaceIf).not.toHaveBeenCalled();
+    expect(context.deps.payments.store.size).toBe(0);
     expect(context.deps.stripeEvents.markProcessed).toHaveBeenCalled();
   });
 
@@ -627,7 +783,7 @@ describe("handleEvent", () => {
   });
 
   it("does not mark an event whose write failed, so Stripe retries it", async () => {
-    context.deps.payments.replaceIf.mockRejectedValueOnce(
+    context.deps.payments.upsertWithRequest.mockRejectedValueOnce(
       new Error("Firestore down"),
     );
 

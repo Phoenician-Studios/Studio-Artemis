@@ -68,10 +68,13 @@ export type PaymentRequestData = z.infer<typeof paymentRequestSchema>;
 export type PaymentRequest = WithId<PaymentRequestData>;
 export type PaymentRequestItem = PaymentRequestData["items"][number];
 export type PaymentRequestStatus = PaymentRequestData["status"];
+// What a repository stores, before the schema fills in defaults like source.
+export type NewPaymentRequest = z.input<typeof paymentRequestSchema>;
 
 export type SubscriptionRequestData = z.infer<typeof subscriptionRequestSchema>;
 export type SubscriptionRequest = WithId<SubscriptionRequestData>;
 export type SubscriptionRequestStatus = SubscriptionRequestData["status"];
+export type NewSubscriptionRequest = z.input<typeof subscriptionRequestSchema>;
 
 export type SubscriptionData = z.infer<typeof subscriptionSchema>;
 export type Subscription = WithId<SubscriptionData>;

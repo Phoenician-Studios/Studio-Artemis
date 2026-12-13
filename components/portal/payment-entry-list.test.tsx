@@ -50,6 +50,23 @@ describe("PaymentEntryList", () => {
     expect(within(payment).getByText(/Recorded by the studio/)).toBeVisible();
   });
 
+  it("labels a request the studio recorded as paid", () => {
+    render(
+      <PaymentEntryList
+        entries={[
+          {
+            kind: "request",
+            request: aPaymentRequest({ status: "paid", source: "manual" }),
+          },
+        ]}
+      />,
+    );
+
+    const [request] = screen.getAllByRole("listitem");
+    expect(within(request).getByText(/Recorded by the studio/)).toBeVisible();
+    expect(within(request).getByText("Paid")).toBeVisible();
+  });
+
   it("says so when there is nothing yet", () => {
     render(<PaymentEntryList entries={[]} />);
 

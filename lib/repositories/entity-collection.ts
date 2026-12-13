@@ -86,19 +86,31 @@ export const createEntityCollection = <Schema extends EntitySchema>(
   };
 
   // Reads and writes in one transaction, so two concurrent webhooks can't
-  // both pass the check and let the older write land last.
-  const replaceIf = (
+  // both act on the same stored state and let the older write land last.
+  // `change` gets undefined when there is no document yet, and returns
+  // undefined to write nothing. Resolves to the written entity, if any.
+  const upsert = (
+    id: string,
+    change: (stored: Entity | undefined) => Entity | undefined,
+  ): Promise<Entity | undefined> =>
+    db.runTransaction(async (transaction) => {
+      const document = collection.doc(id);
+      const changed = change((await transaction.get(document)).data());
+      if (!changed) return undefined;
+
+      transaction.set(document, changed);
+      return changed;
+    });
+
+  const replaceIf = async (
     entity: Entity,
     shouldReplace: (stored: Entity | undefined) => boolean,
-  ): Promise<boolean> =>
-    db.runTransaction(async (transaction) => {
-      const document = collection.doc(entity.id);
-      const stored = (await transaction.get(document)).data();
-      if (!shouldReplace(stored)) return false;
-
-      transaction.set(document, entity);
-      return true;
-    });
+  ): Promise<boolean> => {
+    const written = await upsert(entity.id, (stored) =>
+      shouldReplace(stored) ? entity : undefined,
+    );
+    return written !== undefined;
+  };
 
   // Like replaceIf, but the new entity is built from the stored one. `change`
   // returns undefined to leave the document as it is, and may throw to abort.
@@ -145,6 +157,7 @@ export const createEntityCollection = <Schema extends EntitySchema>(
     collection,
     findById,
     save,
+    upsert,
     replaceIf,
     update,
     remove,

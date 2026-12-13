@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   localIsoDayOf,
+  movedTimestamp,
   pastOrTodaySchema,
   startOfUtcDay,
+  timestampForDay,
 } from "@/lib/validation/past-day";
 
 beforeEach(() => {
@@ -71,5 +73,37 @@ describe("startOfUtcDay", () => {
 describe("localIsoDayOf", () => {
   it("gives the day in the browser's own time zone", () => {
     expect(localIsoDayOf(new Date(2024, 2, 5, 23, 30))).toBe("2024-03-05");
+  });
+});
+
+describe("timestampForDay", () => {
+  const now = new Date("2026-12-13T09:00:00.000Z");
+
+  it("stamps a record dated today with the current time", () => {
+    expect(timestampForDay(new Date("2026-12-13T00:00:00.000Z"), now)).toBe(
+      now,
+    );
+  });
+
+  it("keeps a past day at its midnight", () => {
+    const day = new Date("2026-03-14T00:00:00.000Z");
+    expect(timestampForDay(day, now)).toBe(day);
+  });
+});
+
+describe("movedTimestamp", () => {
+  const now = new Date("2026-12-13T09:00:00.000Z");
+  const stored = new Date("2026-03-14T15:30:00.000Z");
+
+  it("keeps the stored time when the day is unchanged", () => {
+    expect(
+      movedTimestamp(stored, new Date("2026-03-14T00:00:00.000Z"), now),
+    ).toBe(stored);
+  });
+
+  it("moves to a new day's midnight", () => {
+    expect(
+      movedTimestamp(stored, new Date("2026-03-10T00:00:00.000Z"), now),
+    ).toEqual(new Date("2026-03-10T00:00:00.000Z"));
   });
 });

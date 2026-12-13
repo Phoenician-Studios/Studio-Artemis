@@ -5,6 +5,7 @@ import type {
 } from "@/lib/types/models";
 import {
   canCancelSubscriptionRequest,
+  isStripeBackedSubscriptionRequest,
   isSubscriptionRequestDue,
   subscriptionRequestAfterSubscription,
   subscriptionRequestSchema,
@@ -17,6 +18,7 @@ const requestData: SubscriptionRequestData = {
   currency: "usd",
   status: "open",
   createdAt: new Date("2026-11-01T00:00:00.000Z"),
+  source: "stripe",
 };
 
 const openRequest: SubscriptionRequest = { ...requestData, id: "sr_1" };
@@ -200,5 +202,71 @@ describe("request status helpers", () => {
     for (const status of ["processing", "paid", "canceled"] as const) {
       expect(canCancelSubscriptionRequest(status)).toBe(false);
     }
+  });
+});
+
+describe("subscriptionRequestSchema source", () => {
+  it("reads a request stored before manual ones existed as Stripe's", () => {
+    const older = { ...requestData, source: undefined };
+    expect(subscriptionRequestSchema.parse(older).source).toBe("stripe");
+  });
+});
+
+describe("subscriptionRequestAfterSubscription on a manual plan", () => {
+  it("never lets a Stripe event change a plan the studio recorded", () => {
+    const manual: SubscriptionRequest = {
+      ...openRequest,
+      source: "manual",
+      status: "canceled",
+      canceledAt: startedAt,
+    };
+    expect(
+      subscriptionRequestAfterSubscription(manual, {
+        status: "active",
+        subscriptionId: "sub_1",
+        at: startedAt,
+      }),
+    ).toBeUndefined();
+  });
+});
+
+describe("isStripeBackedSubscriptionRequest", () => {
+  it("is false for an open request no subscription has touched", () => {
+    expect(isStripeBackedSubscriptionRequest(openRequest)).toBe(false);
+  });
+
+  it("is false for a plan the studio recorded", () => {
+    expect(
+      isStripeBackedSubscriptionRequest({
+        ...openRequest,
+        source: "manual",
+        status: "paid",
+      }),
+    ).toBe(false);
+  });
+
+  it("is true once a subscription is stored on it", () => {
+    expect(
+      isStripeBackedSubscriptionRequest({
+        ...openRequest,
+        status: "processing",
+        subscriptionId: "sub_1",
+      }),
+    ).toBe(true);
+  });
+
+  it("is true once a subscription's first payment failed", () => {
+    expect(
+      isStripeBackedSubscriptionRequest({
+        ...openRequest,
+        failedSubscriptionIds: ["sub_1"],
+      }),
+    ).toBe(true);
+  });
+
+  it("is true for a Stripe plan request that is no longer open", () => {
+    expect(
+      isStripeBackedSubscriptionRequest({ ...openRequest, status: "paid" }),
+    ).toBe(true);
   });
 });
