@@ -377,6 +377,9 @@ describe("payments repository", () => {
       expect((await payments.findById("cs_taken"))?.source).toBe("stripe");
     });
 
+    // The emulator settles two transactions that read the same missing
+    // document by making one wait for the other's lock for a few seconds,
+    // longer than the default test timeout on a slow runner.
     it("lets only one of two concurrent saves claim an id", async () => {
       const claim = () =>
         payments.relocate(undefined, () => ({
@@ -390,6 +393,6 @@ describe("payments repository", () => {
         "saved",
         "taken",
       ]);
-    });
+    }, 20_000);
   });
 });
