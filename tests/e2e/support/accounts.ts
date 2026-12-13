@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { routes, signInHref } from "@/lib/routes";
 import { verifyEmail } from "./emulators";
+import { openSidebar } from "./sidebar";
 
 export type Account = { name: string; email: string; password: string };
 
@@ -70,10 +71,8 @@ export const signIn = async (
 const hideDevIndicator = (page: Page) =>
   page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
 
-// On phones the account controls live in the sidebar drawer.
 export const signOut = async (page: Page) => {
   await hideDevIndicator(page);
-  const menuButton = page.getByRole("button", { name: "Menu" });
-  if (await menuButton.isVisible()) await menuButton.click();
+  await openSidebar(page);
   await page.getByRole("button", { name: "Sign out" }).click();
 };
