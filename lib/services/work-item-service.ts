@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { formatIsoDay } from "@/lib/format/date";
 import {
   createPaymentRequestsRepository,
   type PaymentRequestsRepository,
@@ -67,6 +68,12 @@ export type WorkItemImport = {
   byAdmin: boolean;
 };
 
+// An item to store: the service numbers it, and dates it now unless an
+// admin picked a day.
+type NewWorkItem = Omit<WorkItemData, "order" | "createdAt" | "updatedAt"> & {
+  createdAt?: Date;
+};
+
 export type WorkItemClient = { uid: string; name: string };
 
 export type ClientWorkItems = WorkItemClient & { items: WorkItem[] };
@@ -117,10 +124,17 @@ const withImportOrders = (
   return rows.map((row) => ({ ...row, order: row.order ?? nextOrder++ }));
 };
 
+const isSameUtcDay = (a: Date, b: Date) => formatIsoDay(a) === formatIsoDay(b);
+
+// Admins pick a day, not a time. Keeping the time already known for that day
+// keeps items from one day in the order they were added.
+const createdAtFor = (day: Date | undefined, knownTime: Date) =>
+  day && !isSameUtcDay(day, knownTime) ? day : knownTime;
+
 // Null clears the done-when check; the repository drops undefined fields.
 const withUpdate = (
   stored: WorkItem,
-  { doneWhen, ...fields }: WorkItemUpdate,
+  { doneWhen, createdAt, ...fields }: WorkItemUpdate,
   updatedAt: Date,
 ): WorkItem => ({
   ...stored,
@@ -131,6 +145,7 @@ const withUpdate = (
   where: fields.where ?? stored.where,
   change: fields.change ?? stored.change,
   doneWhen: doneWhen === null ? undefined : (doneWhen ?? stored.doneWhen),
+  createdAt: createdAtFor(createdAt, stored.createdAt),
   updatedAt,
 });
 
@@ -148,17 +163,19 @@ export const createWorkItemService = ({
   };
 
   // Two items added at the same moment may share an order; the list shows
-  // the older one first, and an admin can renumber them.
-  const store = async (
-    item: Omit<WorkItemData, "order" | "createdAt" | "updatedAt">,
-  ): Promise<WorkItem> => {
+  // the older one first, and an admin can renumber them. A back-filled item
+  // still goes to the end of the list, dated on its day.
+  const store = async ({
+    createdAt: day,
+    ...item
+  }: NewWorkItem): Promise<WorkItem> => {
     const order = (await workItems.maxOrderByUid(item.uid)) + 1;
-    const createdAt = now();
+    const updatedAt = now();
     return workItems.create({
       ...item,
       order,
-      createdAt,
-      updatedAt: createdAt,
+      createdAt: createdAtFor(day, updatedAt),
+      updatedAt,
     });
   };
 

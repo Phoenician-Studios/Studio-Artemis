@@ -10,6 +10,7 @@ import { FormTextField } from "@/components/shared/form-text-field";
 import { PendingLabel } from "@/components/shared/pending-label";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
+import { formatIsoDay } from "@/lib/format/date";
 import {
   workItemKindOptions,
   workItemPriorityOptions,
@@ -31,9 +32,10 @@ import {
   workItemInputSchema,
 } from "@/lib/validation/work-item";
 
-// Every field any variant shows; admins add status, and order when editing.
+// Every field any variant shows; admins add status and date, and order when
+// editing.
 export type WorkItemFormValues = WorkItemFormInput &
-  Partial<Pick<WorkItemEditFormInput, "status" | "order">>;
+  Partial<Pick<WorkItemEditFormInput, "status" | "order" | "createdAt">>;
 
 // A server action that stores the item and refreshes the list. It parses the
 // raw values with the variant's schema.
@@ -48,6 +50,8 @@ type WorkItemFormVariant = {
   schema: z.ZodType<ParsedWorkItemForm, WorkItemFormValues>;
   showStatus: boolean;
   showOrder: boolean;
+  // Admins date an item to back-fill past work.
+  showDate: boolean;
   submitLabel: string;
   pendingLabel: string;
   // Shown after a save that clears the form for the next item. Without it the
@@ -62,6 +66,7 @@ const variants = {
     schema: workItemInputSchema,
     showStatus: false,
     showOrder: false,
+    showDate: false,
     submitLabel: "Send request",
     pendingLabel: "Sending…",
     savedMessage: `Added to your list as ${workItemStatusLabel("to_do")}.`,
@@ -72,6 +77,7 @@ const variants = {
     schema: adminWorkItemInputSchema,
     showStatus: true,
     showOrder: false,
+    showDate: true,
     submitLabel: "Add item",
     pendingLabel: "Adding…",
     savedMessage: "Added to the end of the list.",
@@ -81,6 +87,7 @@ const variants = {
     schema: workItemEditSchema,
     showStatus: true,
     showOrder: true,
+    showDate: true,
     submitLabel: "Save changes",
     pendingLabel: "Saving…",
   },
@@ -108,10 +115,21 @@ const emptyItem: WorkItemFormValues = {
   doneWhen: "",
 };
 
-const initialValuesFor = (props: WorkItemFormProps): WorkItemFormValues => {
+const initialValuesFor = (
+  props: WorkItemFormProps,
+  today: string,
+): WorkItemFormValues => {
   if (props.variant === "edit") {
-    const { kind, priority, where, change, doneWhen, status, order } =
-      props.item;
+    const {
+      kind,
+      priority,
+      where,
+      change,
+      doneWhen,
+      status,
+      order,
+      createdAt,
+    } = props.item;
     return {
       kind,
       priority,
@@ -120,16 +138,21 @@ const initialValuesFor = (props: WorkItemFormProps): WorkItemFormValues => {
       doneWhen: doneWhen ?? "",
       status,
       order: String(order),
+      createdAt: formatIsoDay(createdAt),
     };
   }
   const newItem = { ...emptyItem, kind: props.initialKind ?? emptyItem.kind };
-  if (props.variant === "admin") return { ...newItem, status: "to_do" };
+  if (props.variant === "admin") {
+    return { ...newItem, status: "to_do", createdAt: today };
+  }
   return newItem;
 };
 
 export const WorkItemForm = (props: WorkItemFormProps) => {
   const variant: WorkItemFormVariant = variants[props.variant ?? "client"];
-  const initialValues = initialValuesFor(props);
+  // Read once on mount, so the default and the limit stay put while open.
+  const [today] = useState(() => formatIsoDay(new Date()));
+  const initialValues = initialValuesFor(props, today);
   const [isPending, startTransition] = useTransition();
   const [result, setResult] = useState<ActionResult>();
   // An edit dialog may close before the save finishes.
@@ -185,6 +208,16 @@ export const WorkItemForm = (props: WorkItemFormProps) => {
               name="order"
               label="Order"
               inputMode="numeric"
+            />
+          )}
+          {variant.showDate && (
+            <FormTextField
+              control={form.control}
+              name="createdAt"
+              label="Date"
+              type="date"
+              max={today}
+              hint="When it was asked for. Pick an earlier day to back-fill past work."
             />
           )}
         </div>

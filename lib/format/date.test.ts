@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime } from "@/lib/format/date";
+import { formatDate, formatDateTime, formatIsoDay } from "@/lib/format/date";
 
 describe("formatDate", () => {
   it("formats a day the same way on every server and browser", () => {
@@ -13,6 +13,14 @@ describe("formatDateTime", () => {
   it("adds the time in UTC, labelled as such", () => {
     expect(formatDateTime(new Date("2026-10-20T23:30:00.000Z"))).toBe(
       "Oct 20, 2026, 11:30 PM UTC",
+    );
+  });
+});
+
+describe("formatIsoDay", () => {
+  it("gives the UTC day as a date input reads it", () => {
+    expect(formatIsoDay(new Date("2026-10-20T23:30:00.000Z"))).toBe(
+      "2026-10-20",
     );
   });
 });

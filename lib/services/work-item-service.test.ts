@@ -167,6 +167,36 @@ describe("addAdminWorkItem", () => {
     });
   });
 
+  it("back-fills an earlier day, still stamping the real save", async () => {
+    const { service, deps } = setup();
+    const day = new Date("2025-03-14T00:00:00.000Z");
+
+    await service.addAdminWorkItem("admin-uid", "ada", {
+      ...input,
+      status: "done",
+      createdAt: day,
+    });
+
+    expect(deps.workItems.create).toHaveBeenCalledWith(
+      expect.objectContaining({ createdAt: day, updatedAt: now }),
+    );
+  });
+
+  // Items added the same day keep the order they were added in.
+  it("keeps the time of adding when the admin leaves the date as today", async () => {
+    const { service, deps } = setup();
+
+    await service.addAdminWorkItem("admin-uid", "ada", {
+      ...input,
+      status: "to_do",
+      createdAt: new Date("2026-12-12T00:00:00.000Z"),
+    });
+
+    expect(deps.workItems.create).toHaveBeenCalledWith(
+      expect.objectContaining({ createdAt: now, updatedAt: now }),
+    );
+  });
+
   it("refuses a client whose account doesn't exist", async () => {
     const { service, deps } = setup({ users: [] });
 
@@ -520,6 +550,43 @@ describe("updateWorkItem", () => {
     const updated = await service.updateWorkItem("item-1", { doneWhen: null });
 
     expect(updated.doneWhen).toBeUndefined();
+  });
+
+  it("moves the item to another day", async () => {
+    const { service } = setup({ items: [buildItem()] });
+    const day = new Date("2025-03-14T00:00:00.000Z");
+
+    const updated = await service.updateWorkItem("item-1", { createdAt: day });
+
+    expect(updated.createdAt).toEqual(day);
+    expect(updated.updatedAt).toEqual(now);
+  });
+
+  it("keeps the stored time when the day stays the same", async () => {
+    const addedAt = new Date("2026-12-01T15:45:00.000Z");
+    const { service } = setup({ items: [buildItem({ createdAt: addedAt })] });
+
+    const updated = await service.updateWorkItem("item-1", {
+      createdAt: new Date("2026-12-01T00:00:00.000Z"),
+    });
+
+    expect(updated.createdAt).toEqual(addedAt);
+  });
+
+  // Billing only stops deletion; the item's details stay editable.
+  it("edits an item that is already billed", async () => {
+    const { service } = setup({
+      items: [buildItem()],
+      paymentRequests: [aPaymentRequest({ workItemIds: ["item-1"] })],
+    });
+
+    const updated = await service.updateWorkItem("item-1", {
+      kind: "bug",
+      status: "done",
+      change: "Swap the hero video.",
+    });
+
+    expect(updated).toMatchObject({ kind: "bug", status: "done", uid: "ada" });
   });
 
   it("throws for an unknown item", async () => {

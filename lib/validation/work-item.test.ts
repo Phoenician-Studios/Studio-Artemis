@@ -162,6 +162,24 @@ describe("adminWorkItemInputSchema", () => {
         .status,
     ).toBe("in_progress");
   });
+
+  it("dates the item today unless the admin back-fills an earlier day", () => {
+    expect(adminWorkItemInputSchema.parse(input).createdAt).toBeUndefined();
+    expect(
+      adminWorkItemInputSchema.parse({ ...input, createdAt: "2025-03-14" })
+        .createdAt,
+    ).toEqual(new Date("2025-03-14T00:00:00.000Z"));
+  });
+
+  it("refuses a date in the future or a blank one", () => {
+    expect(
+      adminWorkItemInputSchema.safeParse({ ...input, createdAt: "2999-01-01" })
+        .error?.issues[0]?.message,
+    ).toBe("Pick today or an earlier day.");
+    expect(
+      adminWorkItemInputSchema.safeParse({ ...input, createdAt: "" }).success,
+    ).toBe(false);
+  });
 });
 
 describe("workItemUpdateSchema", () => {
@@ -170,6 +188,8 @@ describe("workItemUpdateSchema", () => {
       status: "done",
     });
     expect(workItemUpdateSchema.parse({ order: 3 })).toEqual({ order: 3 });
+    const createdAt = new Date("2025-03-14T00:00:00.000Z");
+    expect(workItemUpdateSchema.parse({ createdAt })).toEqual({ createdAt });
   });
 
   it("needs at least one field", () => {
@@ -212,6 +232,7 @@ describe("workItemEditSchema", () => {
     priority: "later",
     status: "in_review",
     order: " 4 ",
+    createdAt: "2025-03-14",
   };
 
   it("reads the order the admin typed and clears a blank done-when check", () => {
@@ -223,7 +244,26 @@ describe("workItemEditSchema", () => {
       priority: "later",
       status: "in_review",
       order: 4,
+      createdAt: new Date("2025-03-14T00:00:00.000Z"),
     });
+  });
+
+  it("needs a date that isn't in the future", () => {
+    expect(
+      workItemEditSchema.safeParse({ ...form, createdAt: undefined }).error
+        ?.issues[0]?.message,
+    ).toBe("Enter a date, like 2026-03-14.");
+    expect(
+      workItemEditSchema.safeParse({ ...form, createdAt: "2999-01-01" }).error
+        ?.issues[0]?.message,
+    ).toBe("Pick today or an earlier day.");
+  });
+
+  // Keeps a billed item on the client its payment request bills.
+  it("drops a client sent with the form, so an edit can't move the item", () => {
+    expect(
+      workItemEditSchema.parse({ ...form, uid: "grace" }),
+    ).not.toHaveProperty("uid");
   });
 
   it.each(["", "0", "2.5", "two"])("rejects the order %j", (order) => {
