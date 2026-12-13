@@ -1,6 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   WorkItemForm,
   type SubmitWorkItem,
@@ -145,6 +153,12 @@ describe("WorkItemForm", () => {
     expect(screen.getByLabelText("Where")).toHaveValue("Header + footer");
   });
 
+  it("leaves the date to the studio", () => {
+    renderForm(vi.fn());
+
+    expect(screen.queryByLabelText("Date")).not.toBeInTheDocument();
+  });
+
   it("tells the client the studio owns the status from here", () => {
     renderForm(vi.fn());
 
@@ -182,6 +196,53 @@ describe("WorkItemForm for admins adding an item", () => {
       screen.queryByText(/can't edit an item after you send it/),
     ).not.toBeInTheDocument();
   });
+
+  describe("dating the item", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-13T09:00:00.000Z"));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("starts at today and back-fills an earlier day", async () => {
+      const onSubmit = vi.fn<SubmitWorkItem>(async () => ({
+        status: "success",
+      }));
+      const user = userEvent.setup();
+      render(<WorkItemForm variant="admin" onSubmit={onSubmit} />);
+
+      const date = screen.getByLabelText("Date");
+      expect(date).toHaveValue("2026-12-13");
+      expect(date).toHaveAttribute("max", "2026-12-13");
+      await user.clear(date);
+      await user.type(date, "2025-03-14");
+      await fillRequiredFields(user);
+      await user.click(screen.getByRole("button", { name: "Add item" }));
+
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ createdAt: "2025-03-14" }),
+      );
+    });
+
+    it("refuses a future day before calling the server", async () => {
+      const onSubmit = vi.fn<SubmitWorkItem>();
+      const user = userEvent.setup();
+      render(<WorkItemForm variant="admin" onSubmit={onSubmit} />);
+
+      await user.clear(screen.getByLabelText("Date"));
+      await user.type(screen.getByLabelText("Date"), "2026-12-14");
+      await fillRequiredFields(user);
+      await user.click(screen.getByRole("button", { name: "Add item" }));
+
+      expect(
+        await screen.findByText("Pick today or an earlier day."),
+      ).toBeVisible();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe("WorkItemForm for admins editing an item", () => {
@@ -205,25 +266,31 @@ describe("WorkItemForm for admins editing an item", () => {
     const { user, onSaved } = renderEdit(onSubmit);
 
     expect(screen.getByLabelText("Where")).toHaveValue(item.where);
+    expect(screen.getByLabelText("Date")).toHaveValue("2026-12-01");
     expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent(
       "Blocked",
     );
+    await pick(user, "Type", "Bug");
+    await pick(user, "Priority", "Later");
     await pick(user, "Status", "Done");
     await user.clear(screen.getByLabelText("Order"));
     await user.type(screen.getByLabelText("Order"), "2");
     await user.clear(
       screen.getByLabelText("Done when / dependency (optional)"),
     );
+    await user.clear(screen.getByLabelText("Date"));
+    await user.type(screen.getByLabelText("Date"), "2025-03-14");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     expect(onSubmit).toHaveBeenCalledWith({
-      kind: item.kind,
-      priority: item.priority,
+      kind: "bug",
+      priority: "later",
       where: item.where,
       change: item.change,
       doneWhen: "",
       status: "done",
       order: "2",
+      createdAt: "2025-03-14",
     });
     expect(onSaved).toHaveBeenCalled();
   });

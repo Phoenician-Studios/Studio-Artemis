@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { clientIdSchema } from "@/lib/validation/admin";
+import { pastOrTodaySchema } from "@/lib/validation/past-day";
 
 export const workItemPriorities = ["quick_win", "next", "later"] as const;
 
@@ -108,8 +109,10 @@ export const workItemInputSchema = z.object({
   priority: prioritySchema,
 });
 
+// Admins back-fill past work by dating it; without a date it's dated now.
 export const adminWorkItemInputSchema = workItemInputSchema.extend({
   status: statusSchema.default("to_do"),
+  createdAt: pastOrTodaySchema.optional(),
 });
 
 // Null clears the done-when check; undefined leaves it as it is.
@@ -130,6 +133,8 @@ export const workItemUpdateSchema = z
     where: whereSchema.optional(),
     change: changeSchema.optional(),
     doneWhen: doneWhenChangeSchema.optional(),
+    // The day the item is dated; the service keeps the time within it.
+    createdAt: z.date().optional(),
   })
   .refine(hasAnyChange, { error: "Change at least one field." });
 
@@ -147,11 +152,13 @@ const orderTextSchema = z
   .pipe(z.number().min(1, { error: orderMessage }));
 
 // The admin's edit form: every field at once, so a cleared done-when check
-// is sent as blank and stored as none.
+// is sent as blank and stored as none. The client isn't among them, so an
+// item, billed or not, stays on the list it was added to.
 export const workItemEditSchema = workItemInputSchema.extend({
   doneWhen: doneWhenChangeSchema,
   status: statusSchema,
   order: orderTextSchema,
+  createdAt: pastOrTodaySchema,
 });
 
 // Filters from the admin list's URL. Anything unknown falls back to every

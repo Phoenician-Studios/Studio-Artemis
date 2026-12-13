@@ -20,3 +20,7 @@ const shortDateTime = new Intl.DateTimeFormat("en-US", {
 
 export const formatDateTime = (date: Date): string =>
   shortDateTime.format(date);
+
+// YYYY-MM-DD in UTC: what a date input holds, and the day formatDate shows.
+export const formatIsoDay = (date: Date): string =>
+  date.toISOString().slice(0, 10);
