@@ -228,6 +228,8 @@ export const e2ePaymentRequestItems = [
 type SeededPaymentRequest = {
   uid: string;
   status?: "open" | "paid";
+  // The client's work items the request bills.
+  workItemIds?: string[];
 };
 
 // An itemised request as the admin's dialog stores it, or as the webhook
@@ -235,6 +237,7 @@ type SeededPaymentRequest = {
 export const seedPaymentRequest = async ({
   uid,
   status = "open",
+  workItemIds,
 }: SeededPaymentRequest): Promise<string> => {
   const createdAt = new Date();
   const document = db().collection("paymentRequests").doc();
@@ -246,6 +249,7 @@ export const seedPaymentRequest = async ({
     note: "Due before we start the build.",
     status,
     createdAt,
+    ...(workItemIds && { workItemIds }),
     ...(status === "paid" && {
       checkoutSessionId: `cs_e2e_${document.id}`,
       paidAt: createdAt,
@@ -262,10 +266,10 @@ type SeededWorkItem = Pick<WorkItemData, "uid" | "change"> &
     >
   >;
 
-// One item on a client's list, as an admin would add it.
-export const seedWorkItem = async (item: SeededWorkItem) => {
+// One item on a client's list, as an admin would add it. Returns its id.
+export const seedWorkItem = async (item: SeededWorkItem): Promise<string> => {
   const createdAt = new Date();
-  await db()
+  const document = await db()
     .collection("workItems")
     .add({
       order: 1,
@@ -280,6 +284,7 @@ export const seedWorkItem = async (item: SeededWorkItem) => {
       updatedAt: createdAt,
       ...item,
     });
+  return document.id;
 };
 
 type SeededCall = { id: string; callerName: string };

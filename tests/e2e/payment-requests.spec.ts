@@ -1,12 +1,22 @@
 import { expect, test } from "@playwright/test";
-import { adminClientHref } from "@/lib/routes";
-import { newAccount, signIn, testPassword } from "./support/accounts";
+import {
+  adminClientHref,
+  portalPaymentHref,
+  portalRequestsHref,
+} from "@/lib/routes";
+import {
+  newAccount,
+  signIn,
+  testPassword,
+  uniqueSuffix,
+} from "./support/accounts";
 import { openSidebar } from "./support/app-shell";
 import {
   createAdminAccount,
   seedBilledClient,
   seedClient,
   seedPaymentRequest,
+  seedWorkItem,
 } from "./support/emulators";
 import { fakeClientSecret, stubStripeJs } from "./support/stripe-js";
 
@@ -144,4 +154,39 @@ test("a client can't open another client's payment request", async ({
   await expect(
     page.getByRole("heading", { name: "We couldn't find that" }),
   ).toBeVisible();
+});
+
+test("a client follows a billed change to the payment request that covers it", async ({
+  page,
+}) => {
+  const client = await seedClient("Ada");
+  const where = `Booking page ${uniqueSuffix()}`;
+  const workItemId = await seedWorkItem({
+    uid: client.uid,
+    where,
+    kind: "feature",
+    change: "Add online booking.",
+  });
+  const requestId = await seedPaymentRequest({
+    uid: client.uid,
+    workItemIds: [workItemId],
+  });
+
+  await signIn(page, { email: client.email, password: testPassword });
+  await expect(page).toHaveURL("/portal");
+  await page.goto(portalRequestsHref("changes"));
+
+  // Phones get cards and wider screens a table; only one shows at a time.
+  await page
+    .getByRole("link", {
+      name: `Awaiting payment: see the payment request for ${where}`,
+    })
+    .filter({ visible: true })
+    .click();
+  await expect(page).toHaveURL(portalPaymentHref(requestId));
+  const covered = page.getByRole("list", {
+    name: "Changes this request covers",
+  });
+  await expect(covered).toContainText(where);
+  await expect(covered).toContainText("Feature");
 });

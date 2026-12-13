@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  adminProjectInputSchema,
   budgetTimelineStepSchema,
   contactStepSchema,
   intakeDraftSchema,
@@ -197,6 +198,74 @@ describe("intakeDraftSchema", () => {
     ).toBe(false);
     expect(
       intakeDraftSchema.safeParse({ ...draft, stepIndex: -1 }).success,
+    ).toBe(false);
+  });
+});
+
+describe("adminProjectInputSchema", () => {
+  const adminInput = {
+    services: ["web-app"],
+    budget: "5k-10k",
+    timeline: "3-6-months",
+    company: " Analytical Engines ",
+    website: "engines.example.com",
+    problem: " A booking portal for the workshop. ",
+    status: "won",
+  };
+
+  it("accepts a project without the client's name or email", () => {
+    expect(adminProjectInputSchema.parse(adminInput)).toEqual({
+      services: ["web-app"],
+      budget: "5k-10k",
+      timeline: "3-6-months",
+      company: "Analytical Engines",
+      website: "https://engines.example.com",
+      problem: "A booking portal for the workshop.",
+      status: "won",
+    });
+  });
+
+  it("leaves the website out when it's blank", () => {
+    expect(
+      adminProjectInputSchema.parse({ ...adminInput, website: " " }).website,
+    ).toBeUndefined();
+  });
+
+  it("drops a name, email or honeypot sent with it", () => {
+    const parsed = adminProjectInputSchema.parse({
+      ...adminInput,
+      name: "Someone else",
+      email: "someone@example.com",
+      honeypot: "bot",
+    });
+
+    expect(parsed).not.toHaveProperty("name");
+    expect(parsed).not.toHaveProperty("email");
+    expect(parsed).not.toHaveProperty("honeypot");
+  });
+
+  it("asks for each required answer in words an admin reads", () => {
+    const result = adminProjectInputSchema.safeParse({
+      services: [],
+      company: "",
+      website: "",
+      problem: "",
+    });
+
+    expect(result.error?.issues.map(({ message }) => message)).toEqual([
+      "Pick at least one service.",
+      "Pick a budget range.",
+      "Pick a launch window.",
+      "Enter the client's company name.",
+      "Describe what the project covers.",
+      "Pick a status.",
+    ]);
+  });
+
+  it("rejects a status outside the pipeline", () => {
+    expect(
+      adminProjectInputSchema.safeParse({ ...adminInput, status: "paid" })
+        .success,
     ).toBe(false);
   });
 });

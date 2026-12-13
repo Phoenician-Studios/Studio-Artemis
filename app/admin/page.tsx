@@ -51,7 +51,7 @@ const renderProjectsTab = async (searchParams: SearchParams) => {
 
 const renderChangesTab = async (searchParams: SearchParams) => {
   const filters = workItemFiltersSchema.parse(searchParams);
-  const { clients, groups } =
+  const { clients, groups, billingStates } =
     await getWorkItemService().listWorkItemsByClient(filters);
 
   return (
@@ -78,6 +78,7 @@ const renderChangesTab = async (searchParams: SearchParams) => {
             label={`Work items for ${name}`}
             emptyMessage={unmatchedWorkItemsMessage}
             actions={workItemActions}
+            billingStates={billingStates}
           />
         </AdminSection>
       ))}

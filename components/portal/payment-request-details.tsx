@@ -20,9 +20,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { describePaymentRequest } from "@/lib/content/payment-requests";
+import { workItemKindLabel } from "@/lib/content/work-item-labels";
 import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
-import type { PaymentRequest } from "@/lib/types/models";
+import type { PaymentRequest, WorkItem } from "@/lib/types/models";
 import {
   chargedAmountOf,
   isPaymentRequestDue,
@@ -33,6 +34,8 @@ type PaymentRequestDetailsProps = {
   request: PaymentRequest;
   // The Pay button, while the request is due.
   action?: ReactNode;
+  // The changes and bug fixes the request bills, in its order.
+  workItems?: readonly WorkItem[];
 };
 
 const RequestDates = ({ request }: { request: PaymentRequest }) => (
@@ -112,9 +115,39 @@ const ServicesTable = ({ request }: { request: PaymentRequest }) => {
   );
 };
 
+const coveredChangesHeadingId = "covered-changes-heading";
+
+const CoveredChanges = ({ items }: { items: readonly WorkItem[] }) => (
+  <section className="flex flex-col gap-3">
+    <h2
+      id={coveredChangesHeadingId}
+      className="text-sm font-medium text-subtle-foreground"
+    >
+      Changes this request covers
+    </h2>
+    <ul
+      aria-labelledby={coveredChangesHeadingId}
+      className="flex flex-col divide-y divide-border rounded-2xl border border-border"
+    >
+      {items.map((item) => (
+        <li
+          key={item.id}
+          className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3"
+        >
+          <span className="font-medium wrap-anywhere">{item.where}</span>
+          <span className="text-sm text-muted-foreground">
+            {workItemKindLabel(item.kind)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  </section>
+);
+
 export const PaymentRequestDetails = ({
   request,
   action,
+  workItems = [],
 }: PaymentRequestDetailsProps) => (
   <Card className="gap-6 rounded-2xl py-6 [--card-spacing:--spacing(6)]">
     <CardHeader>
@@ -133,6 +166,7 @@ export const PaymentRequestDetails = ({
         </p>
       )}
       <ServicesTable request={request} />
+      {workItems.length > 0 && <CoveredChanges items={workItems} />}
       {isPaymentRequestDue(request.status) && (
         <p className="text-sm text-muted-foreground">
           Any sales tax that applies is added at checkout.

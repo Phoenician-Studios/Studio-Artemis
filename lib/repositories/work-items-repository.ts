@@ -46,6 +46,13 @@ export const createWorkItemsRepository = (db: Firestore) => {
     return last?.order ?? 0;
   };
 
+  // Read in parallel, as a payment request bills only a few. Missing items come
+  // back undefined, in place.
+  const findByIds = (
+    ids: readonly string[],
+  ): Promise<(WorkItem | undefined)[]> =>
+    Promise.all(ids.map((id) => workItems.findById(id)));
+
   const listAll = () => workItems.list(collection.orderBy("updatedAt", "desc"));
 
   // Read and deleted in one transaction, so the caller learns whether the
@@ -63,6 +70,7 @@ export const createWorkItemsRepository = (db: Firestore) => {
     create: workItems.create,
     createMany,
     findById: workItems.findById,
+    findByIds,
     update: workItems.update,
     delete: remove,
     listByUid,

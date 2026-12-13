@@ -27,9 +27,18 @@ export type CreatePaymentRequest = (
   form: PaymentRequestFormInput,
 ) => Promise<ActionResult<{ url: string }>>;
 
+// Lines to start from, such as one per selected work item. The admin still
+// sets each amount, and can edit, merge or add lines.
+export type PaymentRequestPrefill = {
+  descriptions: readonly string[];
+  // The work items the request bills, sent along unseen.
+  workItemIds: readonly string[];
+};
+
 type PaymentRequestFormProps = {
   onCreate: CreatePaymentRequest;
   onCreated: (url: string) => void;
+  prefill?: PaymentRequestPrefill;
 };
 
 type FormControl = Control<
@@ -39,6 +48,11 @@ type FormControl = Control<
 >;
 
 const emptyItem = { description: "", amount: "" };
+
+const initialItemsFor = (prefill?: PaymentRequestPrefill) =>
+  prefill?.descriptions.length
+    ? prefill.descriptions.map((description) => ({ description, amount: "" }))
+    : [emptyItem];
 
 const RunningTotal = ({ control }: { control: FormControl }) => {
   const items = useWatch({ control, name: "items" });
@@ -56,6 +70,7 @@ const RunningTotal = ({ control }: { control: FormControl }) => {
 export const PaymentRequestForm = ({
   onCreate,
   onCreated,
+  prefill,
 }: PaymentRequestFormProps) => {
   const [isPending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string>();
@@ -66,7 +81,7 @@ export const PaymentRequestForm = ({
     ParsedPaymentRequestForm
   >({
     resolver: zodResolver(paymentRequestFormSchema),
-    defaultValues: { items: [emptyItem], note: "" },
+    defaultValues: { items: initialItemsFor(prefill), note: "" },
   });
   const services = useFieldArray({ control: form.control, name: "items" });
   const listError = form.formState.errors.items?.root?.message;
@@ -76,7 +91,12 @@ export const PaymentRequestForm = ({
   const sendRequest = () => {
     setFormError(undefined);
     startTransition(async () => {
-      const result = await onCreate(form.getValues());
+      const result = await onCreate({
+        ...form.getValues(),
+        ...(prefill?.workItemIds.length && {
+          workItemIds: [...prefill.workItemIds],
+        }),
+      });
       if (!isMounted.current) return;
       if (result.status === "error") {
         setFormError(result.message);

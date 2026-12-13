@@ -160,3 +160,61 @@ test("an admin adds, edits and deletes items on a client's page", async ({
   await expect(visibleItem(page, where)).toHaveCount(0);
   await expect(page.getByText(/No work items yet/)).toBeVisible();
 });
+
+test("an admin bills two items in one payment request", async ({ page }) => {
+  const ada = await seedBilledClient("Ada");
+  const headerWhere = `Header ${uniqueSuffix()}`;
+  const menuWhere = `Menu ${uniqueSuffix()}`;
+  await seedWorkItem({
+    uid: ada.uid,
+    where: headerWhere,
+    kind: "feature",
+    change: "Add the phone number.",
+  });
+  await seedWorkItem({
+    uid: ada.uid,
+    order: 2,
+    where: menuWhere,
+    kind: "bug",
+    change: "Fix the menu on phones.",
+  });
+
+  await signInAsAdmin(page, adminClientHref(ada.uid));
+  for (const where of [headerWhere, menuWhere]) {
+    await visibleItem(page, where)
+      .getByRole("checkbox", { name: `Select ${where} to bill` })
+      .check();
+  }
+  await page.getByRole("button", { name: "Bill selected (2)" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Request a payment" });
+  await expect(dialog.getByLabel("Service 1", { exact: true })).toHaveValue(
+    "Feature: Add the phone number.",
+  );
+  await expect(dialog.getByLabel("Service 2", { exact: true })).toHaveValue(
+    "Bug: Fix the menu on phones.",
+  );
+  await dialog.getByLabel("Amount 1 (USD)").fill("300");
+  await dialog.getByLabel("Amount 2 (USD)").fill("150");
+  await dialog.getByRole("button", { name: "Send request" }).click();
+  await expect(dialog.getByLabel("Payment page")).toHaveValue(
+    /\/portal\/payments\/[A-Za-z0-9]{20}$/,
+  );
+  await dialog.getByRole("button", { name: "Done" }).click();
+
+  const request = page.getByRole("row", {
+    name: /Feature: Add the phone number\. and 1 more service/,
+  });
+  await expect(request).toContainText("$450");
+  await expect(request).toContainText("Covers 2 changes");
+  for (const where of [headerWhere, menuWhere]) {
+    const item = visibleItem(page, where);
+    await expect(item).toContainText("Awaiting payment");
+    await expect(
+      item.getByRole("checkbox", { name: `Select ${where} to bill` }),
+    ).toHaveCount(0);
+  }
+  await expect(
+    page.getByRole("button", { name: "Bill selected (0)" }),
+  ).toBeDisabled();
+});

@@ -3,6 +3,7 @@ import type { PaymentRequest, PaymentRequestData } from "@/lib/types/models";
 import {
   canCancelPaymentRequest,
   chargedAmountOf,
+  maxPaymentRequestWorkItems,
   paymentRequestAfterPayment,
   paymentRequestSchema,
   taxPaidOn,
@@ -41,6 +42,25 @@ describe("paymentRequestSchema", () => {
       paymentRequestSchema.safeParse({ ...requestData, items: [], amount: 0 })
         .success,
     ).toBe(false);
+  });
+
+  it("keeps the work items a request bills", () => {
+    const bundled = { ...requestData, workItemIds: ["wi_1", "wi_2"] };
+
+    expect(paymentRequestSchema.parse(bundled)).toEqual(bundled);
+  });
+
+  it("rejects an empty, repeated or oversized list of work items", () => {
+    const parses = (workItemIds: string[]) =>
+      paymentRequestSchema.safeParse({ ...requestData, workItemIds }).success;
+    const tooMany = Array.from(
+      { length: maxPaymentRequestWorkItems + 1 },
+      (_, index) => `wi_${index}`,
+    );
+
+    expect(parses([])).toBe(false);
+    expect(parses(["wi_1", "wi_1"])).toBe(false);
+    expect(parses(tooMany)).toBe(false);
   });
 });
 

@@ -6,8 +6,8 @@
 |-------|-------|
 | Status | shipped |
 | Owner session | Orchestrator session, one agent and one PR per slice |
-| Last updated | 2026-12-12 |
-| Related PR / branch | #78 (foundation), #79 (client portal), #80 (admin), #81 (import), #82 (export and docs), #85 (portal Requests merge) |
+| Last updated | 2026-12-13 |
+| Related PR / branch | #78 (foundation), #79 (client portal), #80 (admin), #81 (import), #82 (export and docs), #85 (portal Requests merge), #101 (admin billing), portal billing (#99) |
 
 ## Why
 
@@ -73,6 +73,22 @@ Export writes the same columns in this order: Order, Priority, Status, Type, Whe
 - Follow-up: the two cards at the top of `/portal/requests` now only switch tabs ("Start a new project" opens Projects, "Request a change or report a bug" opens Changes & bugs, and the open tab's card is highlighted). The Projects tab carries the Start a project button; the Changes & bugs tab has "Request a feature" and "Report a bug" buttons, which open the add form with its Type preset, beside Import a sheet. An info tooltip next to Import a sheet (on the client and admin pages) explains it bulk uploads features and bug reports; a tap opens it too, for touch screens.
 - The Request a feature and Report a bug forms open with a "Bulk upload from a sheet" option that closes the form and opens Import a sheet. `ChangeActions` keeps one dialog open at a time; `AddWorkItemDialog` and `ImportWorkItemsDialog` take optional `open` and `onOpenChange` for this.
 - Both pages offer "Download CSV" (hidden while the list is empty), written in the sheet's column order with labels, so the file re-imports as the same items. The importer drops the `'` the export puts before text starting with `=`, `+`, `-` or `@`.
+
+### Billing work items (issue #98)
+
+An admin bills a client's work items from `/admin/clients/[uid]`: tick items in the Work items table, then "Bill selected (N)" opens the payment request dialog with one line per item (`Feature: <change>`, trimmed to Checkout's 120 characters; the kind label is left off `other` items) and blank amounts. The admin prices each line, merges them into one package or adds lines, and sends one payment request that stores the items in `paymentRequests.workItemIds` (optional, unique, 1 to 20 ids; older requests have none). Up to 20 items can be ticked at once.
+
+- `createForClient` in `lib/services/payment-request-service.ts` checks every id exists (`WorkItemNotFoundError`), belongs to the client (`WorkItemOfAnotherClientError`) and isn't on another open, processing or paid request (`WorkItemAlreadyBilledError`). A canceled request frees its items. Project payment requests never carry work items.
+- `workItemBillingStates(paymentRequests)` in `lib/work-items/billing-state.ts` maps each item id to `{ status: "billed" | "paid", paymentRequestId }`: open and processing are billed (shown as "Awaiting payment"), paid is paid, canceled is ignored.
+- Billed and paid items show a badge under their status and can't be ticked. The admin Requests page's Changes & bugs tab shows the same badges, from one query for every request with `workItemIds` (`listBillingWorkItems`, a `!=` filter, so no composite index). The payment requests table says how many changes a request covers.
+- Read paths for the client portal (issue #99): `getWorkItemService().listPaymentRequestWorkItems(request)` returns the request's items in its order, skipping deleted items and any that aren't the client's; `listWorkItemBillingStates(uid)` gives the billing state of each of a client's items.
+- Two admins billing the same item at the same moment could both pass the check; it isn't transactional.
+
+### Billed work items in the portal (issue #99)
+
+- `/portal/payments/[id]` lists the changes a payment request covers (where and type) under its services, from `listPaymentRequestWorkItems`, read only after `findPaymentEntry` has confirmed the request is the signed-in client's. Requests without `workItemIds` render as before.
+- The portal Changes & bugs tab (`/portal/requests?tab=changes`) shows an "Awaiting payment" or "Paid" badge under each billed item's status, from `listWorkItemBillingStates(uid)`. The badge links to that request's portal page.
+- `WorkItemBillingBadge` moved to `components/work-items/work-item-billing-badge.tsx`, shared by the admin table and the portal list; given `href` and `linkLabel` it renders as a link.
 
 ### Deploy
 

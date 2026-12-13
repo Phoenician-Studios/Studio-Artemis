@@ -18,6 +18,17 @@ vi.stubGlobal(
   })),
 );
 
+// jsdom has no ResizeObserver either, and Radix Checkbox measures itself
+// with one. Nothing in a test resizes, so it never needs to report.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe = () => undefined;
+    unobserve = () => undefined;
+    disconnect = () => undefined;
+  },
+);
+
 afterEach(() => {
   cleanup();
   // jsdom keeps one sessionStorage per file; a saved draft must not leak

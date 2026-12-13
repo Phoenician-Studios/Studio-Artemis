@@ -1,9 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PortalPaymentPage from "@/app/portal/payments/[id]/page";
-import { aPayment, aPaymentRequest } from "@/tests/support/portal-fixtures";
+import {
+  aPayment,
+  aPaymentRequest,
+  aWorkItem,
+} from "@/tests/support/portal-fixtures";
 
 const portal = vi.hoisted(() => ({ findPaymentEntry: vi.fn() }));
+const workItems = vi.hoisted(() => ({ listPaymentRequestWorkItems: vi.fn() }));
 const requireUser = vi.hoisted(() => vi.fn());
 const notFound = vi.hoisted(() =>
   vi.fn(() => {
@@ -30,6 +35,9 @@ vi.mock("@/lib/auth/current-user", () => ({ requireUser }));
 vi.mock("@/lib/services/client-portal-service", () => ({
   getClientPortalService: () => portal,
 }));
+vi.mock("@/lib/services/work-item-service", () => ({
+  getWorkItemService: () => workItems,
+}));
 vi.mock("@/lib/services/billing-service", () => ({
   isBillingTestMode: () => true,
 }));
@@ -50,6 +58,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   requireUser.mockResolvedValue({ uid: "ada", isAdmin: false });
   loadReturnedCheckout.mockResolvedValue(null);
+  workItems.listPaymentRequestWorkItems.mockResolvedValue([]);
 });
 
 describe("PortalPaymentPage", () => {
@@ -151,5 +160,38 @@ describe("PortalPaymentPage", () => {
     portal.findPaymentEntry.mockResolvedValue(undefined);
 
     await expect(renderPage("pr_theirs")).rejects.toThrow("404");
+  });
+
+  it("lists the changes a request covers, once it is the client's own", async () => {
+    const request = aPaymentRequest({ workItemIds: ["wi_1"] });
+    portal.findPaymentEntry.mockResolvedValue({ kind: "request", request });
+    workItems.listPaymentRequestWorkItems.mockResolvedValue([
+      aWorkItem({ id: "wi_1", kind: "bug", where: "Contact form" }),
+    ]);
+
+    await renderPage("pr_1");
+
+    expect(workItems.listPaymentRequestWorkItems).toHaveBeenCalledWith(request);
+    expect(
+      screen.getByRole("list", { name: "Changes this request covers" }),
+    ).toHaveTextContent("Contact form");
+  });
+
+  it("reads no work items for someone else's request", async () => {
+    portal.findPaymentEntry.mockResolvedValue(undefined);
+
+    await expect(renderPage("pr_theirs")).rejects.toThrow("404");
+    expect(workItems.listPaymentRequestWorkItems).not.toHaveBeenCalled();
+  });
+
+  it("reads no work items for a payment made outside a request", async () => {
+    portal.findPaymentEntry.mockResolvedValue({
+      kind: "payment",
+      payment: aPayment(),
+    });
+
+    await renderPage("cs_1");
+
+    expect(workItems.listPaymentRequestWorkItems).not.toHaveBeenCalled();
   });
 });

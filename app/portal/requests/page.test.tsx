@@ -4,7 +4,10 @@ import PortalRequestsPage, { metadata } from "@/app/portal/requests/page";
 import { aProjectRequest, aWorkItem } from "@/tests/support/portal-fixtures";
 
 const portal = vi.hoisted(() => ({ listRequests: vi.fn() }));
-const workItems = vi.hoisted(() => ({ listClientWorkItems: vi.fn() }));
+const workItems = vi.hoisted(() => ({
+  listClientWorkItems: vi.fn(),
+  listWorkItemBillingStates: vi.fn(),
+}));
 const requireUser = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/auth/current-user", () => ({ requireUser }));
@@ -39,6 +42,7 @@ beforeEach(() => {
   requireUser.mockResolvedValue({ uid: "ada", isAdmin: false });
   portal.listRequests.mockResolvedValue([aProjectRequest({ id: "req_1" })]);
   workItems.listClientWorkItems.mockResolvedValue([aWorkItem()]);
+  workItems.listWorkItemBillingStates.mockResolvedValue(new Map());
 });
 
 describe("PortalRequestsPage", () => {
@@ -55,6 +59,7 @@ describe("PortalRequestsPage", () => {
     expect(requireUser).toHaveBeenCalledWith("/portal/requests?tab=changes");
     expect(portal.listRequests).not.toHaveBeenCalled();
     expect(workItems.listClientWorkItems).not.toHaveBeenCalled();
+    expect(workItems.listWorkItemBillingStates).not.toHaveBeenCalled();
   });
 
   it("offers both kinds of request at the top, each opening its tab", async () => {
@@ -134,5 +139,23 @@ describe("PortalRequestsPage", () => {
     expect(
       screen.queryByRole("link", { name: "Download CSV" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("links a billed change to its payment request", async () => {
+    workItems.listWorkItemBillingStates.mockResolvedValue(
+      new Map([["wi_1", { status: "billed", paymentRequestId: "pr_1" }]]),
+    );
+
+    await renderPage({ tab: "changes" });
+
+    expect(workItems.listWorkItemBillingStates).toHaveBeenCalledWith("ada");
+    expect(
+      within(screen.getByRole("table", { name: "Your changes" })).getByRole(
+        "link",
+        {
+          name: "Awaiting payment: see the payment request for Home + Services",
+        },
+      ),
+    ).toHaveAttribute("href", "/portal/payments/pr_1");
   });
 });

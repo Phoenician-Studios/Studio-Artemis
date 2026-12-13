@@ -12,11 +12,13 @@ import {
   previewClientWorkItemImport,
 } from "@/app/admin/work-item-actions";
 import { workItemActions } from "@/app/admin/work-item-row-actions";
+import { addProjectForClient } from "@/app/admin/project-actions";
 import { AddClientWorkItemDialog } from "@/components/admin/add-client-work-item-dialog";
+import { AddProjectDialog } from "@/components/admin/add-project-dialog";
 import { AdminEmptyMessage } from "@/components/admin/admin-empty-message";
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminSection } from "@/components/admin/admin-section";
-import { AdminWorkItemsTable } from "@/components/admin/admin-work-items-table";
+import { BillableWorkItems } from "@/components/admin/billable-work-items";
 import { ClientSummary } from "@/components/admin/client-summary";
 import { MonthlyPlanDialog } from "@/components/admin/monthly-plan-dialog";
 import { PaymentRequestDialog } from "@/components/admin/payment-request-dialog";
@@ -40,6 +42,7 @@ import {
   type ClientDetail,
 } from "@/lib/services/admin-client-service";
 import { clientIdSchema } from "@/lib/validation/admin";
+import { workItemBillingStates } from "@/lib/work-items/billing-state";
 
 export const metadata = privatePageMetadata("Client");
 
@@ -102,11 +105,14 @@ const AdminClientPage = async ({
           </div>
         }
       >
-        <AdminWorkItemsTable
+        <BillableWorkItems
           items={workItems}
           label={`Work items for ${clientName}`}
           emptyMessage="No work items yet. Add one here, or the client adds them from their portal."
           actions={workItemActions}
+          billingStates={workItemBillingStates(paymentRequests)}
+          clientName={clientName}
+          onBill={createClientPaymentRequest.bind(null, client.id)}
         />
       </AdminSection>
       <AdminSection
@@ -155,12 +161,23 @@ const AdminClientPage = async ({
           emptyMessage="No payments from this client yet."
         />
       </AdminSection>
-      <AdminSection title="Project requests">
+      <AdminSection
+        title="Project requests"
+        actions={
+          <AddProjectDialog
+            clientName={clientName}
+            // Accounts hold no company, so the latest request's is the best guess.
+            defaultCompany={requests[0]?.company}
+            onAdd={addProjectForClient.bind(null, client.id)}
+          />
+        }
+      >
         {requests.length > 0 ? (
           <RequestsTable requests={requests} />
         ) : (
           <AdminEmptyMessage>
-            This client hasn&apos;t sent a project request.
+            No projects yet. Add one here, or the client sends a request from
+            Start a project.
           </AdminEmptyMessage>
         )}
       </AdminSection>

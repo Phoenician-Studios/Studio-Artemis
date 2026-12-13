@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import {
+  type CheckoutReturnParams,
   isPaymentAwaitingWebhook,
   loadReturnedCheckout,
   type ReturnedCheckout,
@@ -22,8 +23,9 @@ import { portalPaymentHref, routes } from "@/lib/routes";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import { isBillingTestMode } from "@/lib/services/billing-service";
 import { getClientPortalService } from "@/lib/services/client-portal-service";
+import { getWorkItemService } from "@/lib/services/work-item-service";
 import { siteConfig } from "@/lib/site-config";
-import type { PaymentRequest } from "@/lib/types/models";
+import type { PaymentRequest, WorkItem } from "@/lib/types/models";
 import { parseCheckoutOutcome } from "@/lib/validation/checkout-outcome";
 import { isPaymentRequestDue } from "@/lib/validation/payment-request";
 import { startPaymentRequestCheckout } from "../actions";
@@ -65,10 +67,12 @@ const requestAction = ({
 
 const PaymentRequestPage = ({
   request,
+  workItems,
   returnedFromCheckout,
   returned,
 }: {
   request: PaymentRequest;
+  workItems: readonly WorkItem[];
   returnedFromCheckout: boolean;
   returned: ReturnedCheckout | null;
 }) => {
@@ -84,11 +88,23 @@ const PaymentRequestPage = ({
       )}
       <PaymentRequestDetails
         request={request}
+        workItems={workItems}
         action={requestAction({ request, isDue, isAwaitingWebhook })}
       />
     </>
   );
 };
+
+// Read only once the request is known to be the signed-in client's.
+const loadRequestExtras = (
+  uid: string,
+  request: PaymentRequest,
+  query: CheckoutReturnParams,
+) =>
+  Promise.all([
+    loadReturnedCheckout(uid, query),
+    getWorkItemService().listPaymentRequestWorkItems(request),
+  ]);
 
 const PortalPaymentPage = async ({
   params,
@@ -102,10 +118,10 @@ const PortalPaymentPage = async ({
     searchParams,
   ]);
   if (!entry) notFound();
-  const returned =
+  const [returned, workItems] =
     entry.kind === "request"
-      ? await loadReturnedCheckout(user.uid, query)
-      : null;
+      ? await loadRequestExtras(user.uid, entry.request, query)
+      : [null, []];
 
   return (
     <PortalPage
@@ -121,6 +137,7 @@ const PortalPaymentPage = async ({
       {entry.kind === "request" ? (
         <PaymentRequestPage
           request={entry.request}
+          workItems={workItems}
           returnedFromCheckout={
             parseCheckoutOutcome(query.checkout) === "success"
           }

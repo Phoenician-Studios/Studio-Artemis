@@ -5,17 +5,21 @@ import {
   PaymentRequestClosedError,
   PaymentRequestNotFoundError,
   ProjectRequestWithoutAccountError,
+  WorkItemAlreadyBilledError,
+  WorkItemOfAnotherClientError,
 } from "@/lib/services/payment-request-errors";
 import { createPaymentRequestService } from "@/lib/services/payment-request-service";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
+import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
 import type {
   PaymentRequest,
   PaymentRequestData,
   ProjectRequest,
   User,
+  WorkItem,
 } from "@/lib/types/models";
 import { buildProjectRequest } from "@/tests/support/billing-fixtures";
-import { aPaymentRequest } from "@/tests/support/portal-fixtures";
+import { aPaymentRequest, aWorkItem } from "@/tests/support/portal-fixtures";
 
 const now = new Date("2026-11-01T12:00:00.000Z");
 
@@ -37,6 +41,7 @@ const setup = ({
   users = [client],
   projectRequests = [] as ProjectRequest[],
   paymentRequests = [] as PaymentRequest[],
+  workItems = [] as WorkItem[],
 } = {}) => {
   const store = new Map(
     paymentRequests.map((request) => [request.id, request]),
@@ -58,6 +63,14 @@ const setup = ({
           if (changed) store.set(id, changed);
           return changed;
         },
+      ),
+      listByUid: vi.fn(async (uid: string) =>
+        [...store.values()].filter((request) => request.uid === uid),
+      ),
+    },
+    workItems: {
+      findByIds: vi.fn(async (ids: readonly string[]) =>
+        ids.map((id) => workItems.find((item) => item.id === id)),
       ),
     },
     users: {
@@ -116,6 +129,101 @@ describe("createForClient", () => {
   });
 });
 
+describe("createForClient with work items", () => {
+  const header = aWorkItem({ id: "wi_header", uid: "ada" });
+  const footer = aWorkItem({ id: "wi_footer", uid: "ada" });
+
+  it("stores the work items the request bills", async () => {
+    const { service, deps } = setup({ workItems: [header, footer] });
+
+    await service.createForClient({
+      uid: "ada",
+      items,
+      workItemIds: ["wi_header", "wi_footer"],
+    });
+
+    expect(deps.paymentRequests.create).toHaveBeenCalledWith(
+      expect.objectContaining({ workItemIds: ["wi_header", "wi_footer"] }),
+    );
+  });
+
+  it("refuses an item that no longer exists", async () => {
+    const { service, deps } = setup({ workItems: [header] });
+
+    await expect(
+      service.createForClient({
+        uid: "ada",
+        items,
+        workItemIds: ["wi_header", "wi_gone"],
+      }),
+    ).rejects.toThrow(WorkItemNotFoundError);
+    expect(deps.paymentRequests.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses another client's item", async () => {
+    const { service, deps } = setup({
+      workItems: [aWorkItem({ id: "wi_grace", uid: "grace" })],
+    });
+
+    await expect(
+      service.createForClient({ uid: "ada", items, workItemIds: ["wi_grace"] }),
+    ).rejects.toThrow(WorkItemOfAnotherClientError);
+    expect(deps.paymentRequests.create).not.toHaveBeenCalled();
+  });
+
+  it.each(["open", "processing", "paid"] as const)(
+    "refuses an item already on a %s request",
+    async (status) => {
+      const { service, deps } = setup({
+        workItems: [header],
+        paymentRequests: [
+          aPaymentRequest({ id: "pr_old", status, workItemIds: ["wi_header"] }),
+        ],
+      });
+
+      const creating = service.createForClient({
+        uid: "ada",
+        items,
+        workItemIds: ["wi_header"],
+      });
+
+      await expect(creating).rejects.toThrow(WorkItemAlreadyBilledError);
+      await expect(creating).rejects.toMatchObject({
+        status: status === "paid" ? "paid" : "billed",
+      });
+      expect(deps.paymentRequests.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it("bills an item again once its request was canceled", async () => {
+    const { service, deps } = setup({
+      workItems: [header],
+      paymentRequests: [
+        aPaymentRequest({ status: "canceled", workItemIds: ["wi_header"] }),
+      ],
+    });
+
+    await service.createForClient({
+      uid: "ada",
+      items,
+      workItemIds: ["wi_header"],
+    });
+
+    expect(deps.paymentRequests.create).toHaveBeenCalled();
+  });
+
+  it("reads no work items when the request bills none", async () => {
+    const { service, deps } = setup();
+
+    await service.createForClient({ uid: "ada", items });
+
+    expect(deps.workItems.findByIds).not.toHaveBeenCalled();
+    expect(deps.paymentRequests.create.mock.calls[0]?.[0]).not.toHaveProperty(
+      "workItemIds",
+    );
+  });
+});
+
 describe("createForProjectRequest", () => {
   it("bills the request's account and links the request", async () => {
     const { service, deps } = setup({
@@ -129,6 +237,23 @@ describe("createForProjectRequest", () => {
 
     expect(deps.paymentRequests.create).toHaveBeenCalledWith(
       expect.objectContaining({ uid: "ada", projectRequestId: "request-1" }),
+    );
+  });
+
+  it("never bills work items, which only the client's page checks", async () => {
+    const { service, deps } = setup({
+      projectRequests: [buildProjectRequest({ id: "request-1", uid: "ada" })],
+    });
+    const form = {
+      projectRequestId: "request-1",
+      items,
+      workItemIds: ["wi_1"],
+    };
+
+    await service.createForProjectRequest(form);
+
+    expect(deps.paymentRequests.create.mock.calls[0]?.[0]).not.toHaveProperty(
+      "workItemIds",
     );
   });
 
