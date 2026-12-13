@@ -92,7 +92,10 @@ test("an admin sets up a monthly plan from a client's page", async ({
     .click();
   await page.getByRole("button", { name: "Withdraw plan" }).click();
   await expect(request).toContainText("Canceled");
-  await expect(request.getByRole("button")).toHaveCount(0);
+  // Admins can still edit a canceled plan, but not withdraw it again.
+  await expect(
+    request.getByRole("button", { name: "Withdraw AI assistant care" }),
+  ).toHaveCount(0);
 });
 
 // Clicks the far end of a row, away from the name link in its first cell.
