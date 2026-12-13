@@ -26,6 +26,11 @@ export const createPaymentRequestsRepository = (db: Firestore) => {
         .orderBy("createdAt", "desc"),
     );
 
+  // Every request that bills work items, across clients. A != filter skips
+  // documents without the field, so older requests aren't read.
+  const listBillingWorkItems = () =>
+    paymentRequests.list(collection.where("workItemIds", "!=", null));
+
   // Equality filters only, so Firestore needs no composite index for it.
   const countDueByUid = async (uid: string): Promise<number> => {
     const snapshot = await collection
@@ -42,6 +47,7 @@ export const createPaymentRequestsRepository = (db: Firestore) => {
     update: paymentRequests.update,
     listByUid,
     listByProjectRequestId,
+    listBillingWorkItems,
     countDueByUid,
   };
 };

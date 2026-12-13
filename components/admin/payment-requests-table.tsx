@@ -37,6 +37,17 @@ const ServiceList = ({ request }: { request: PaymentRequest }) => (
   </ul>
 );
 
+// Bundled requests say how many of the client's changes they bill.
+const WorkItemCount = ({ request }: { request: PaymentRequest }) => {
+  const count = request.workItemIds?.length ?? 0;
+  if (count === 0) return null;
+  return (
+    <p className="text-sm text-subtle-foreground">
+      Covers {count} {count === 1 ? "change" : "changes"}
+    </p>
+  );
+};
+
 // Statuses come from the Stripe webhook, or the admin canceling.
 export const PaymentRequestsTable = ({
   requests,
@@ -69,6 +80,7 @@ export const PaymentRequestsTable = ({
               <TableCell className="whitespace-normal">
                 <span className="font-medium">{summary}</span>
                 <ServiceList request={request} />
+                <WorkItemCount request={request} />
                 {/* Narrow screens fold the total in here, so nothing scrolls. */}
                 <p className="tabular-nums sm:hidden">{total}</p>
               </TableCell>

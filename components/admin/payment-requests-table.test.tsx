@@ -50,6 +50,18 @@ describe("PaymentRequestsTable", () => {
     expect(cancel).toHaveBeenCalled();
   });
 
+  it("says how many changes a bundled request bills", () => {
+    render(
+      <PaymentRequestsTable
+        requests={[aPaymentRequest({ workItemIds: ["wi_1", "wi_2", "wi_3"] })]}
+        cancelFor={vi.fn()}
+        emptyMessage="None yet."
+      />,
+    );
+
+    expect(screen.getByText("Covers 3 changes")).toBeVisible();
+  });
+
   it("explains an empty list", () => {
     render(
       <PaymentRequestsTable

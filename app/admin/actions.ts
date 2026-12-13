@@ -15,9 +15,12 @@ import {
   PaymentRequestClosedError,
   PaymentRequestNotFoundError,
   ProjectRequestWithoutAccountError,
+  WorkItemAlreadyBilledError,
+  WorkItemOfAnotherClientError,
 } from "@/lib/services/payment-request-errors";
 import { getPaymentRequestService } from "@/lib/services/payment-request-service";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
+import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
 import {
   SubscriptionRequestClosedError,
   SubscriptionRequestNotFoundError,
@@ -25,6 +28,7 @@ import {
 import { getSubscriptionRequestService } from "@/lib/services/subscription-request-service";
 import type { ActionResult } from "@/lib/types/action-result";
 import type { ClosedPaymentRequestStatus } from "@/lib/validation/payment-request";
+import type { WorkItemBillingStatus } from "@/lib/work-items/billing-state";
 import type { ClosedSubscriptionRequestStatus } from "@/lib/validation/subscription-request";
 import {
   documentIdSchema,
@@ -61,6 +65,16 @@ const guestRequestMessage =
 const missingPaymentRequestMessage = "This payment request no longer exists.";
 const invalidPaymentRequestMessage = "That payment request isn't valid.";
 const cancelFailedMessage = "We couldn't cancel the request. Please try again.";
+const missingWorkItemMessage =
+  "One of the selected changes no longer exists. Reload the page and select again.";
+const foreignWorkItemMessage =
+  "One of the selected changes belongs to another client.";
+
+const billedWorkItemMessages: Record<WorkItemBillingStatus, string> = {
+  billed:
+    "One of the selected changes is already on a request awaiting payment. Cancel that request to bill it again.",
+  paid: "The client already paid for one of the selected changes.",
+};
 
 const closedPaymentRequestMessages: Record<ClosedPaymentRequestStatus, string> =
   {
@@ -108,6 +122,15 @@ const failureFor = (error: unknown, fallbackMessage: string) => {
   }
   if (error instanceof PaymentRequestClosedError) {
     return failure(closedPaymentRequestMessages[error.status]);
+  }
+  if (error instanceof WorkItemNotFoundError) {
+    return failure(missingWorkItemMessage);
+  }
+  if (error instanceof WorkItemOfAnotherClientError) {
+    return failure(foreignWorkItemMessage);
+  }
+  if (error instanceof WorkItemAlreadyBilledError) {
+    return failure(billedWorkItemMessages[error.status]);
   }
   if (error instanceof SubscriptionRequestNotFoundError) {
     return failure(missingSubscriptionRequestMessage);
@@ -296,10 +319,11 @@ export const createProjectPaymentRequest = async (
   createPaymentRequest({
     ownerId: requestId,
     form,
-    create: async (projectRequestId, services) => {
+    create: async (projectRequestId, { items, note }) => {
       const { id } = await getPaymentRequestService().createForProjectRequest({
         projectRequestId,
-        ...services,
+        items,
+        note,
       });
       return id;
     },

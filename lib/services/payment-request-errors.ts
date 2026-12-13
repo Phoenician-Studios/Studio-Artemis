@@ -1,4 +1,5 @@
 import type { ClosedPaymentRequestStatus } from "@/lib/validation/payment-request";
+import type { WorkItemBillingStatus } from "@/lib/work-items/billing-state";
 
 export class PaymentRequestNotFoundError extends Error {
   constructor(id: string) {
@@ -24,5 +25,31 @@ export class ProjectRequestWithoutAccountError extends Error {
   constructor(projectRequestId: string) {
     super(`Project request ${projectRequestId} has no client account.`);
     this.name = "ProjectRequestWithoutAccountError";
+  }
+}
+
+// A request only bills the client's own changes and bug reports.
+export class WorkItemOfAnotherClientError extends Error {
+  constructor(
+    readonly workItemId: string,
+    uid: string,
+  ) {
+    super(`Work item ${workItemId} doesn't belong to client ${uid}.`);
+    this.name = "WorkItemOfAnotherClientError";
+  }
+}
+
+// Already on a request that is awaiting payment or paid. Canceling that
+// request frees the item.
+export class WorkItemAlreadyBilledError extends Error {
+  constructor(
+    readonly workItemId: string,
+    readonly status: WorkItemBillingStatus,
+    readonly paymentRequestId: string,
+  ) {
+    super(
+      `Work item ${workItemId} is already ${status} on payment request ${paymentRequestId}.`,
+    );
+    this.name = "WorkItemAlreadyBilledError";
   }
 }

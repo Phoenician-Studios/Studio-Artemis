@@ -97,4 +97,44 @@ describe("PaymentRequestDialog", () => {
     );
     expect(screen.getByLabelText("Service 1")).toHaveValue("Hosting");
   });
+
+  it("starts from prefilled lines and bills the work items with them", async () => {
+    const onCreate = vi.fn<CreatePaymentRequest>(async () => ({
+      status: "success",
+      url: pageUrl,
+    }));
+    const onCreated = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <PaymentRequestDialog
+        clientName="Ada Lovelace"
+        onCreate={onCreate}
+        onCreated={onCreated}
+        trigger={<button type="button">Bill selected (2)</button>}
+        prefill={{
+          descriptions: ["Feature: Dark mode", "Bug: Fix the menu"],
+          workItemIds: ["wi_1", "wi_2"],
+        }}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Bill selected (2)" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Bills 2 changes");
+    expect(screen.getByLabelText("Service 1")).toHaveValue(
+      "Feature: Dark mode",
+    );
+    expect(screen.getByLabelText("Service 2")).toHaveValue("Bug: Fix the menu");
+    expect(screen.getByLabelText("Amount 1 (USD)")).toHaveValue("");
+    await user.type(screen.getByLabelText("Amount 1 (USD)"), "300");
+    await user.click(screen.getByRole("button", { name: "Remove service 2" }));
+    await user.click(screen.getByRole("button", { name: "Send request" }));
+
+    expect(onCreate).toHaveBeenCalledWith({
+      items: [{ description: "Feature: Dark mode", amount: "300" }],
+      note: "",
+      workItemIds: ["wi_1", "wi_2"],
+    });
+    expect(await screen.findByLabelText("Payment page")).toHaveValue(pageUrl);
+    expect(onCreated).toHaveBeenCalled();
+  });
 });
