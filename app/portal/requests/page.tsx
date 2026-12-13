@@ -16,10 +16,15 @@ export const metadata = privatePageMetadata("Requests");
 // Only the open tab's list is read.
 const renderTab = async (tab: RequestsTab, uid: string) => {
   if (tab === "changes") {
-    const items = await getWorkItemService().listClientWorkItems(uid);
+    const workItemService = getWorkItemService();
+    const [items, billingStates] = await Promise.all([
+      workItemService.listClientWorkItems(uid),
+      workItemService.listWorkItemBillingStates(uid),
+    ]);
     return (
       <ChangeList
         items={items}
+        billingStates={billingStates}
         onAdd={addWorkItem}
         onPreview={previewWorkItemImport}
         onImport={importWorkItems}

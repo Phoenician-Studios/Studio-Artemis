@@ -7,7 +7,7 @@
 | Status | shipped |
 | Owner session | Orchestrator session, one agent and one PR per slice |
 | Last updated | 2026-12-13 |
-| Related PR / branch | #78 (foundation), #79 (client portal), #80 (admin), #81 (import), #82 (export and docs), #85 (portal Requests merge) |
+| Related PR / branch | #78 (foundation), #79 (client portal), #80 (admin), #81 (import), #82 (export and docs), #85 (portal Requests merge), #101 (admin billing), portal billing (#99) |
 
 ## Why
 
@@ -83,6 +83,12 @@ An admin bills a client's work items from `/admin/clients/[uid]`: tick items in 
 - Billed and paid items show a badge under their status and can't be ticked. The admin Requests page's Changes & bugs tab shows the same badges, from one query for every request with `workItemIds` (`listBillingWorkItems`, a `!=` filter, so no composite index). The payment requests table says how many changes a request covers.
 - Read paths for the client portal (issue #99): `getWorkItemService().listPaymentRequestWorkItems(request)` returns the request's items in its order, skipping deleted items and any that aren't the client's; `listWorkItemBillingStates(uid)` gives the billing state of each of a client's items.
 - Two admins billing the same item at the same moment could both pass the check; it isn't transactional.
+
+### Billed work items in the portal (issue #99)
+
+- `/portal/payments/[id]` lists the changes a payment request covers (where and type) under its services, from `listPaymentRequestWorkItems`, read only after `findPaymentEntry` has confirmed the request is the signed-in client's. Requests without `workItemIds` render as before.
+- The portal Changes & bugs tab (`/portal/requests?tab=changes`) shows an "Awaiting payment" or "Paid" badge under each billed item's status, from `listWorkItemBillingStates(uid)`. The badge links to that request's portal page.
+- `WorkItemBillingBadge` moved to `components/work-items/work-item-billing-badge.tsx`, shared by the admin table and the portal list; given `href` and `linkLabel` it renders as a link.
 
 ### Deploy
 

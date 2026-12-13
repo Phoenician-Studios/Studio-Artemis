@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { PaymentRequestDetails } from "@/components/portal/payment-request-details";
-import { aPaymentRequest } from "@/tests/support/portal-fixtures";
+import { aPaymentRequest, aWorkItem } from "@/tests/support/portal-fixtures";
 
 describe("PaymentRequestDetails", () => {
   it("lists each service with its amount and the total", () => {
@@ -76,5 +76,34 @@ describe("PaymentRequestDetails", () => {
     expect(screen.getByText("Paid", { selector: "dt" })).toBeInTheDocument();
     expect(screen.getByText("Oct 27, 2026")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("lists the changes the request covers, each with its type", () => {
+    render(
+      <PaymentRequestDetails
+        request={aPaymentRequest({ workItemIds: ["wi_1", "wi_2"] })}
+        workItems={[
+          aWorkItem({ id: "wi_1", kind: "feature", where: "Booking page" }),
+          aWorkItem({ id: "wi_2", kind: "bug", where: "Contact form" }),
+        ]}
+      />,
+    );
+
+    const covered = within(
+      screen.getByRole("list", { name: "Changes this request covers" }),
+    ).getAllByRole("listitem");
+    expect(covered).toHaveLength(2);
+    expect(covered[0]).toHaveTextContent("Booking page");
+    expect(covered[0]).toHaveTextContent("Feature");
+    expect(covered[1]).toHaveTextContent("Contact form");
+    expect(covered[1]).toHaveTextContent("Bug");
+  });
+
+  it("has no changes section for a request without work items", () => {
+    render(<PaymentRequestDetails request={aPaymentRequest()} />);
+
+    expect(
+      screen.queryByRole("list", { name: "Changes this request covers" }),
+    ).not.toBeInTheDocument();
   });
 });

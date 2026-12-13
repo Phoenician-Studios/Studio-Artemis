@@ -18,7 +18,7 @@ import { isPaymentRequestDue } from "@/lib/validation/payment-request";
 // failed (the request lists it) from one still settling.
 export type ReturnedCheckout = CompletedCheckout & { sessionId: string };
 
-type CheckoutReturnParams = { checkout?: unknown; session_id?: unknown };
+export type CheckoutReturnParams = { checkout?: unknown; session_id?: unknown };
 
 // Which request the client just paid for on returning from Checkout, so its
 // button can hide until the webhook settles it. Stripe being unreachable

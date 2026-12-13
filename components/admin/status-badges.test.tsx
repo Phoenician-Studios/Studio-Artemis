@@ -7,7 +7,6 @@ import {
   PaymentStatusBadge,
   RequestStatusBadge,
   SubscriptionRequestStatusBadge,
-  WorkItemBillingBadge,
 } from "@/components/admin/status-badges";
 
 describe("status badges", () => {
@@ -21,18 +20,6 @@ describe("status badges", () => {
     render(<PaymentStatusBadge status="pending" />);
 
     expect(screen.getByText("Awaiting payment")).toBeInTheDocument();
-  });
-
-  it("labels a work item's billing", () => {
-    render(
-      <>
-        <WorkItemBillingBadge status="billed" />
-        <WorkItemBillingBadge status="paid" />
-      </>,
-    );
-
-    expect(screen.getByText("Awaiting payment")).toBeInTheDocument();
-    expect(screen.getByText("Paid")).toBeInTheDocument();
   });
 
   it("labels a payment request status", () => {

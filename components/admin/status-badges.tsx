@@ -6,7 +6,6 @@ import {
 } from "@/lib/content/demo-access";
 import { subscriptionStatusDisplay } from "@/lib/content/portal-statuses";
 import { callStatusLabel } from "@/lib/content/receptionist-demo";
-import { workItemBillingStatusLabel } from "@/lib/content/work-item-labels";
 import {
   paymentRequestStatusLabel,
   paymentStatusLabel,
@@ -22,7 +21,6 @@ import type {
   SubscriptionRequestStatus,
   SubscriptionStatus,
 } from "@/lib/types/models";
-import type { WorkItemBillingStatus } from "@/lib/work-items/billing-state";
 
 type BadgeVariant = "default" | "secondary" | "destructive" | "outline";
 
@@ -84,22 +82,6 @@ export const SubscriptionRequestStatusBadge = ({
 }) => (
   <Badge variant={paymentRequestStatusVariants[status]}>
     {subscriptionRequestStatusLabel(status)}
-  </Badge>
-);
-
-const workItemBillingVariants: Record<WorkItemBillingStatus, BadgeVariant> = {
-  billed: "secondary",
-  paid: "default",
-};
-
-// Whether a work item is on a request awaiting payment, or paid for.
-export const WorkItemBillingBadge = ({
-  status,
-}: {
-  status: WorkItemBillingStatus;
-}) => (
-  <Badge variant={workItemBillingVariants[status]}>
-    {workItemBillingStatusLabel(status)}
   </Badge>
 );
 
