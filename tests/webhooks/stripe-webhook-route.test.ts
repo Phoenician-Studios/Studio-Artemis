@@ -255,4 +255,56 @@ describe("POST /api/stripe/webhook", () => {
 
     expect(response.status).toBe(400);
   });
+
+  // An admin linked these historical payments, so they sit under the ids
+  // the webhook uses. A late event must find them and change nothing.
+  describe("payments the studio linked to Stripe", () => {
+    const linked = {
+      uid: "client-uid",
+      projectRequestId: "req_1",
+      checkoutSessionId: null,
+      amount: 475000,
+      currency: "usd",
+      description: "Bank transfer",
+      note: "Bank transfer",
+      status: "paid",
+      createdAt: new Date("2024-03-05T00:00:00.000Z"),
+      source: "manual",
+    } as const;
+
+    it.each([
+      [
+        "checkout.session.completed",
+        depositCheckoutSession(),
+        {
+          ...linked,
+          id: "cs_test_deposit",
+          invoiceId: null,
+          paymentIntentId: "pi_deposit",
+          stripeReference: "pi_deposit",
+        },
+      ],
+      [
+        "invoice.paid",
+        carePlanInvoice(),
+        {
+          ...linked,
+          id: "in_care_pro_1",
+          invoiceId: "in_care_pro_1",
+          paymentIntentId: null,
+          stripeReference: "in_care_pro_1",
+        },
+      ],
+    ])(
+      "leaves the studio's record alone on %s, without a duplicate",
+      async (type, object, recorded) => {
+        await payments.save(recorded);
+
+        const response = await deliver(stripeEvent("evt_late", type, object));
+
+        expect(response.body).toMatchObject({ status: "ignored" });
+        expect(await payments.listAll()).toEqual([recorded]);
+      },
+    );
+  });
 });

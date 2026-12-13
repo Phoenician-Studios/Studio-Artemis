@@ -21,7 +21,7 @@ type FormTextFieldProps<
   Parsed extends FieldValues,
 > = Pick<
   ComponentProps<"input">,
-  "inputMode" | "placeholder" | "type" | "max"
+  "inputMode" | "placeholder" | "type" | "max" | "disabled"
 > & {
   control: Control<Values, unknown, Parsed>;
   name: FieldPath<Values>;

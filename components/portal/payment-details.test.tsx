@@ -52,4 +52,24 @@ describe("PaymentDetails", () => {
       screen.queryByRole("link", { name: "Download receipt" }),
     ).not.toBeInTheDocument();
   });
+
+  it("offers Stripe's receipt for a recorded payment linked to Stripe", () => {
+    render(
+      <PaymentDetails
+        payment={aPayment({
+          id: "in_old",
+          checkoutSessionId: null,
+          paymentIntentId: null,
+          invoiceId: "in_old",
+          source: "manual",
+          stripeReference: "in_old",
+        })}
+      />,
+    );
+
+    expect(screen.getByText("Recorded by the studio")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Download receipt" }),
+    ).toHaveAttribute("href", "/portal/payments/in_old/receipt");
+  });
 });

@@ -898,6 +898,33 @@ describe("findReceiptUrl", () => {
     expect(context.stripe.findReceiptUrl).not.toHaveBeenCalled();
   });
 
+  it("reads Stripe's receipt for a recorded payment linked to Stripe", async () => {
+    context = setup({
+      payments: [
+        {
+          ...paidPayment,
+          id: "in_old",
+          checkoutSessionId: null,
+          paymentIntentId: null,
+          invoiceId: "in_old",
+          source: "manual",
+          stripeReference: "in_old",
+        },
+      ],
+    });
+
+    await expect(
+      context.service.findReceiptUrl({
+        uid: "client-uid",
+        paymentId: "in_old",
+      }),
+    ).resolves.toBe("https://pay.stripe.com/receipts/ch_1");
+    expect(context.stripe.findReceiptUrl).toHaveBeenCalledWith({
+      paymentIntentId: null,
+      invoiceId: "in_old",
+    });
+  });
+
   it("reports a receipt Stripe doesn't have yet", async () => {
     context = setup({ payments: [paidPayment] });
     context.stripe.findReceiptUrl.mockResolvedValue(null);

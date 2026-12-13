@@ -4,6 +4,7 @@ import { requestPaymentSync } from "@/lib/payment-requests/request-payment";
 import { createPaymentRequestsRepository } from "@/lib/repositories/payment-requests-repository";
 import { createPaymentsRepository } from "@/lib/repositories/payments-repository";
 import type { Payment, PaymentRequest } from "@/lib/types/models";
+import { paymentSchema } from "@/lib/validation/payment";
 import { clearFirestore } from "@/tests/support/emulator";
 
 const payments = createPaymentsRepository(getAdminFirestore());
@@ -299,5 +300,99 @@ describe("payments repository", () => {
         "kept",
       );
     });
+  });
+
+  describe("relocating a payment", () => {
+    const recorded = buildPayment({
+      id: "pay_manual",
+      checkoutSessionId: null,
+      paymentIntentId: null,
+      source: "manual",
+    });
+    const recordedData = paymentSchema.parse(recorded);
+
+    it("creates a payment under the id it is placed at", async () => {
+      const result = await payments.relocate(undefined, (stored) => {
+        expect(stored).toBeUndefined();
+        return { id: "cs_linked", payment: recordedData };
+      });
+
+      expect(result).toEqual({
+        status: "saved",
+        payment: { ...recorded, id: "cs_linked" },
+      });
+      expect(await payments.findById("cs_linked")).toEqual({
+        ...recorded,
+        id: "cs_linked",
+      });
+    });
+
+    it("generates an id when the placement has none", async () => {
+      const result = await payments.relocate(undefined, () => ({
+        id: undefined,
+        payment: recordedData,
+      }));
+
+      if (result.status !== "saved") throw new Error("Expected a save.");
+      expect(await payments.findById(result.payment.id)).toEqual(
+        result.payment,
+      );
+    });
+
+    it("moves a payment to its new id and removes the old one", async () => {
+      await payments.save(recorded);
+
+      await payments.relocate("pay_manual", (stored) => ({
+        id: "in_linked",
+        payment: { ...recordedData, note: stored?.note ?? "moved" },
+      }));
+
+      expect(await payments.findById("pay_manual")).toBeUndefined();
+      expect((await payments.findById("in_linked"))?.note).toBe("moved");
+    });
+
+    it("rewrites a payment in place when its id stays", async () => {
+      await payments.save(recorded);
+
+      const result = await payments.relocate("pay_manual", () => ({
+        id: "pay_manual",
+        payment: { ...recordedData, amount: 99 },
+      }));
+
+      expect(result.status).toBe("saved");
+      expect((await payments.findById("pay_manual"))?.amount).toBe(99);
+    });
+
+    it("writes nothing when another payment holds the id", async () => {
+      await payments.save(recorded);
+      await payments.save(buildPayment({ id: "cs_taken" }));
+
+      const result = await payments.relocate("pay_manual", () => ({
+        id: "cs_taken",
+        payment: recordedData,
+      }));
+
+      expect(result).toEqual({ status: "taken" });
+      expect(await payments.findById("pay_manual")).toEqual(recorded);
+      expect((await payments.findById("cs_taken"))?.source).toBe("stripe");
+    });
+
+    // The emulator settles two transactions that read the same missing
+    // document by making one wait for the other's lock for a few seconds,
+    // longer than the default test timeout on a slow runner.
+    it("lets only one of two concurrent saves claim an id", async () => {
+      const claim = () =>
+        payments.relocate(undefined, () => ({
+          id: "pi_claimed",
+          payment: recordedData,
+        }));
+
+      const results = await Promise.all([claim(), claim()]);
+
+      expect(results.map(({ status }) => status).sort()).toEqual([
+        "saved",
+        "taken",
+      ]);
+    }, 20_000);
   });
 });

@@ -8,6 +8,8 @@ import {
   ManualPaymentNotFoundError,
   RequestPaymentReadOnlyError,
   StripePaymentReadOnlyError,
+  StripeReferenceRefusedError,
+  type StripeReferenceRefusal,
 } from "@/lib/services/manual-payment-errors";
 import { getManualPaymentService } from "@/lib/services/manual-payment-service";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
@@ -25,6 +27,18 @@ const stripePaymentMessage =
   "Stripe payments update from Stripe only, so this one can't be changed here.";
 const requestPaymentMessage =
   "This payment follows its payment request. Edit the request to change it.";
+const stripeReferenceMessages: Record<StripeReferenceRefusal, string> = {
+  missing:
+    "Stripe has no invoice or payment with that ID in this account. Check it and try again.",
+  unpaid: "That Stripe invoice or payment isn't paid yet.",
+  refunded:
+    "That Stripe payment was refunded, so it can't be recorded as paid.",
+  "no-receipt":
+    "Stripe has no receipt for that ID. Use the invoice or payment ID the client paid with.",
+  "other-customer":
+    "That Stripe payment belongs to another customer, not this client.",
+  taken: "That Stripe payment is already recorded on another payment.",
+};
 const recordFailedMessage = "We couldn't record the payment. Please try again.";
 const saveFailedMessage = "We couldn't save the payment. Please try again.";
 const deleteFailedMessage = "We couldn't delete the payment. Please try again.";
@@ -43,6 +57,9 @@ const failureFor = (error: unknown, fallbackMessage: string) => {
   }
   if (error instanceof RequestPaymentReadOnlyError) {
     return failure(requestPaymentMessage);
+  }
+  if (error instanceof StripeReferenceRefusedError) {
+    return failure(stripeReferenceMessages[error.reason]);
   }
   console.error("Manual payment action failed", error);
   return failure(fallbackMessage);

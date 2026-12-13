@@ -23,3 +23,19 @@ export class RequestPaymentReadOnlyError extends Error {
     this.name = "RequestPaymentReadOnlyError";
   }
 }
+
+export type StripeReferenceRefusal =
+  "missing" | "unpaid" | "refunded" | "no-receipt" | "other-customer" | "taken";
+
+// A Stripe invoice or payment ID that can't be linked to a recorded payment.
+// `taken` means another payment in the app, the webhook's own or one the
+// studio linked, already stands for it.
+export class StripeReferenceRefusedError extends Error {
+  constructor(
+    reference: string,
+    readonly reason: StripeReferenceRefusal,
+  ) {
+    super(`Stripe ID ${reference} can't be linked: ${reason}.`);
+    this.name = "StripeReferenceRefusedError";
+  }
+}
