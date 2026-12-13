@@ -67,14 +67,23 @@ describe("demo chat usage repository", () => {
     expect((await grants.findById(grant.id))?.minutesUsed).toBe(6.5);
   });
 
-  it("never double-charges when requests race", async () => {
-    const grant = await seedGrant();
-    await seedCall(grant.id);
+  // Both transactions read-lock the same documents, so neither can commit
+  // until the emulator times one out (about 2.5s) and the SDK retries it,
+  // sometimes into the same deadlock. That can exceed vitest's 5s default on a
+  // 2-CPU runner. 30s covers the SDK's five attempts, so a timeout here means
+  // the transaction failed, not that it was slow.
+  it(
+    "never double-charges when requests race",
+    { timeout: 30_000 },
+    async () => {
+      const grant = await seedGrant();
+      await seedCall(grant.id);
 
-    await Promise.all([charge(grant.id, 3), charge(grant.id, 3)]);
+      await Promise.all([charge(grant.id, 3), charge(grant.id, 3)]);
 
-    expect((await grants.findById(grant.id))?.minutesUsed).toBe(7);
-  });
+      expect((await grants.findById(grant.id))?.minutesUsed).toBe(7);
+    },
+  );
 
   it("charges nothing for a call under another grant, or no grant", async () => {
     const grant = await seedGrant();
