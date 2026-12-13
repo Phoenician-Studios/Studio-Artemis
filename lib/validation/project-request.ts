@@ -81,8 +81,10 @@ export const budgetTimelineStepSchema = z.object({
   timeline: z.enum(timelineIds, { error: "Pick a launch window." }),
 });
 
+export const maxProjectRequestNameLength = 120;
+
 export const contactStepSchema = z.object({
-  name: requiredText(120, "Enter your name."),
+  name: requiredText(maxProjectRequestNameLength, "Enter your name."),
   email: z
     .string()
     .trim()

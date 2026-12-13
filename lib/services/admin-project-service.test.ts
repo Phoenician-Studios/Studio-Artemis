@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
 import { createAdminProjectService } from "@/lib/services/admin-project-service";
 import type { AdminProjectInput, User } from "@/lib/types/models";
+import { projectRequestSchema } from "@/lib/validation/project-request";
 
 const ada: User = {
   id: "ada-uid",
@@ -65,6 +66,32 @@ describe("addProjectForClient", () => {
       expect.objectContaining({ name: "ada@example.com" }),
     );
   });
+
+  // Account names and emails may be longer than a request's name allows.
+  it.each([
+    ["name", { ...ada, displayName: "A".repeat(200) }],
+    [
+      "email",
+      { ...ada, displayName: null, email: `${"a".repeat(200)}@example.com` },
+    ],
+  ])(
+    "cuts a long account %s to a name the request accepts",
+    async (_, client) => {
+      const { service, projectRequests } = setup(client);
+
+      await service.addProjectForClient("ada-uid", project);
+
+      const [stored] = projectRequests.create.mock.calls[0];
+      expect(stored.name).toHaveLength(120);
+      expect(
+        projectRequestSchema.safeParse({
+          ...stored,
+          uid: "ada-uid",
+          status: "won",
+        }).success,
+      ).toBe(true);
+    },
+  );
 
   it("refuses a client whose account doesn't exist", async () => {
     const { service, projectRequests } = setup(null);

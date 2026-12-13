@@ -9,13 +9,23 @@ import {
   type UsersRepository,
 } from "@/lib/repositories/users-repository";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
-import type { AdminProjectInput } from "@/lib/types/models";
+import type { AdminProjectInput, User } from "@/lib/types/models";
+import { maxProjectRequestNameLength } from "@/lib/validation/project-request";
 
 type AdminProjectServiceDependencies = {
   users: Pick<UsersRepository, "findById">;
   projectRequests: Pick<ProjectRequestsRepository, "create">;
   now: () => Date;
 };
+
+// A request needs a name; accounts made with email alone have none. Account
+// names and emails may run longer than a request's name allows, so the name is
+// cut to fit rather than failing the save.
+const projectNameFor = ({
+  displayName,
+  email,
+}: Pick<User, "displayName" | "email">) =>
+  (displayName ?? email).trim().slice(0, maxProjectRequestNameLength);
 
 // Callers must have checked the admin claim. Unlike the public wizard there is
 // no rate limit or honeypot: the admin is trusted and signed in.
@@ -36,8 +46,7 @@ export const createAdminProjectService = ({
     return projectRequests.create({
       ...project,
       uid,
-      // A request needs a name; accounts made with email alone have none.
-      name: client.displayName ?? client.email,
+      name: projectNameFor(client),
       email: client.email,
       createdAt: now(),
     });
