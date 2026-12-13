@@ -1,6 +1,7 @@
 import { expect, type Locator, test } from "@playwright/test";
 import { adminRequestHref } from "@/lib/routes";
 import { newAccount, signIn, signUp, uniqueSuffix } from "./support/accounts";
+import { openSidebar } from "./support/app-shell";
 import {
   createAdminAccount,
   seedBilledClient,
@@ -35,9 +36,7 @@ test("an admin signing in reaches the admin area from the portal", async ({
 
   await signIn(page, admin);
   await expect(page).toHaveURL("/portal");
-  // On phones the account controls live in the sidebar drawer.
-  const menuButton = page.getByRole("button", { name: "Menu" });
-  if (await menuButton.isVisible()) await menuButton.click();
+  await openSidebar(page);
   await page.getByRole("link", { name: "Admin", exact: true }).click();
 
   await expect(page).toHaveURL("/admin");

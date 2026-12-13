@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { adminClientHref } from "@/lib/routes";
 import { newAccount, signIn, testPassword } from "./support/accounts";
+import { openSidebar } from "./support/app-shell";
 import {
   createAdminAccount,
   seedBilledClient,
@@ -13,12 +14,6 @@ import { fakeClientSecret, stubStripeJs } from "./support/stripe-js";
 // server started by playwright.config.ts.
 const dueMessage =
   "Studio Artemis requested $2,000 for Homepage design and 1 more service.";
-
-// On phones the nav lives in the sidebar drawer.
-const openNav = async (page: Page) => {
-  const menuButton = page.getByRole("button", { name: "Menu" });
-  if (await menuButton.isVisible()) await menuButton.click();
-};
 
 test("an admin requests an itemised payment from a client's page", async ({
   page,
@@ -79,7 +74,7 @@ test("a client is told about a payment request and pays it from its page", async
 
   const banner = page.getByRole("region", { name: dueMessage });
   await expect(banner).toBeVisible();
-  await openNav(page);
+  await openSidebar(page);
   await expect(
     page.getByRole("link", { name: "Payments (1 due)" }),
   ).toBeVisible();

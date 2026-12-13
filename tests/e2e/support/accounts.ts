@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { routes, signInHref } from "@/lib/routes";
+import { openSidebar } from "./app-shell";
 import { verifyEmail } from "./emulators";
 
 export type Account = { name: string; email: string; password: string };
@@ -65,7 +66,6 @@ const hideDevIndicator = (page: Page) =>
 // On phones the account controls live in the sidebar drawer.
 export const signOut = async (page: Page) => {
   await hideDevIndicator(page);
-  const menuButton = page.getByRole("button", { name: "Menu" });
-  if (await menuButton.isVisible()) await menuButton.click();
+  await openSidebar(page);
   await page.getByRole("button", { name: "Sign out" }).click();
 };
