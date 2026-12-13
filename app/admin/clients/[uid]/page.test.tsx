@@ -1,10 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminClientPage from "@/app/admin/clients/[uid]/page";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
 import type { User } from "@/lib/types/models";
 import {
   aPaymentRequest,
+  aProjectRequest,
   aSubscriptionRequest,
   aWorkItem,
 } from "@/tests/support/portal-fixtures";
@@ -33,6 +35,9 @@ vi.mock("@/app/admin/work-item-actions", () => ({
   updateWorkItemStatus: vi.fn(),
   updateWorkItem: vi.fn(),
   deleteWorkItem: vi.fn(),
+}));
+vi.mock("@/app/admin/project-actions", () => ({
+  addProjectForClient: vi.fn(),
 }));
 vi.mock("@/lib/services/admin-client-service", async (importOriginal) => ({
   ...(await importOriginal<
@@ -184,6 +189,44 @@ describe("AdminClientPage", () => {
     expect(
       screen.queryByRole("link", { name: "Download CSV" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("lists the client's projects with a way to add one", async () => {
+    adminClients.getClientDetail.mockResolvedValue({
+      client: ada,
+      plans: [],
+      payments: [],
+      paymentRequests: [],
+      subscriptionRequests: [],
+      requests: [
+        aProjectRequest({ uid: "ada-uid", company: "Analytical Engines" }),
+      ],
+      workItems: [],
+    });
+    const user = userEvent.setup();
+
+    await renderPage();
+
+    expect(
+      screen.getByRole("heading", { name: "Project requests" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("row", { name: /Analytical Engines/ }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Add project" }));
+    // The latest request's company starts the form.
+    expect(
+      within(
+        screen.getByRole("dialog", { name: "Add a project" }),
+      ).getByLabelText("Company"),
+    ).toHaveValue("Analytical Engines");
+  });
+
+  it("explains an empty project list", async () => {
+    await renderPage();
+
+    expect(screen.getByText(/No projects yet/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Add project" })).toBeVisible();
   });
 
   it("shows a 404 for an unknown client", async () => {

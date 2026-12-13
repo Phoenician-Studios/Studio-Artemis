@@ -99,6 +99,17 @@ export const projectRequestInputSchema = z.object({
   ...contactStepSchema.shape,
 });
 
+// What an admin records for a client with an account. Name and email come
+// from the account, and the admin sets where it stands in the pipeline.
+export const adminProjectInputSchema = z.object({
+  ...servicesStepSchema.shape,
+  ...budgetTimelineStepSchema.shape,
+  company: requiredText(120, "Enter the client's company name."),
+  website: websiteSchema,
+  problem: requiredText(5000, "Describe what the project covers."),
+  status: z.enum(projectRequestStatuses, { error: "Pick a status." }),
+});
+
 // What the wizard posts: the input plus a hidden field only bots fill in.
 export const projectRequestSubmissionSchema = projectRequestInputSchema.extend({
   honeypot: z.string().max(1000).default(""),
