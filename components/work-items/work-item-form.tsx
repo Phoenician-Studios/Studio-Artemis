@@ -23,6 +23,7 @@ import type {
   WorkItemEditFormInput,
   WorkItemFormInput,
   WorkItemInput,
+  WorkItemKind,
 } from "@/lib/types/models";
 import {
   adminWorkItemInputSchema,
@@ -86,7 +87,11 @@ const variants = {
 } as const satisfies Record<string, WorkItemFormVariant>;
 
 type WorkItemFormProps = { onSubmit: SubmitWorkItem } & (
-  | { variant?: "client" | "admin" }
+  | {
+      variant?: "client" | "admin";
+      // The type a new item starts as, such as from a "Report a bug" button.
+      initialKind?: WorkItemKind;
+    }
   | {
       variant: "edit";
       item: WorkItem;
@@ -117,8 +122,9 @@ const initialValuesFor = (props: WorkItemFormProps): WorkItemFormValues => {
       order: String(order),
     };
   }
-  if (props.variant === "admin") return { ...emptyItem, status: "to_do" };
-  return emptyItem;
+  const newItem = { ...emptyItem, kind: props.initialKind ?? emptyItem.kind };
+  if (props.variant === "admin") return { ...newItem, status: "to_do" };
+  return newItem;
 };
 
 export const WorkItemForm = (props: WorkItemFormProps) => {

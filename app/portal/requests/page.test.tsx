@@ -57,7 +57,7 @@ describe("PortalRequestsPage", () => {
     expect(workItems.listClientWorkItems).not.toHaveBeenCalled();
   });
 
-  it("offers both kinds of request at the top", async () => {
+  it("offers both kinds of request at the top, each opening its tab", async () => {
     await renderPage();
 
     expect(
@@ -65,10 +65,10 @@ describe("PortalRequestsPage", () => {
     ).toBeVisible();
     expect(
       screen.getByRole("link", { name: "Start a new project" }),
-    ).toHaveAttribute("href", "/start-project");
+    ).toHaveAttribute("aria-current", "page");
     expect(
-      screen.getByRole("button", { name: "Request a change or report a bug" }),
-    ).toBeVisible();
+      screen.getByRole("link", { name: "Request a change or report a bug" }),
+    ).toHaveAttribute("href", "/portal/requests?tab=changes");
   });
 
   it("shows the client's project requests by default", async () => {
@@ -85,6 +85,9 @@ describe("PortalRequestsPage", () => {
     expect(
       screen.getByRole("link", { name: /Website, AI phone or chat assistant/ }),
     ).toHaveAttribute("href", "/portal/requests/req_1");
+    expect(
+      screen.getByRole("link", { name: "Start a project" }),
+    ).toHaveAttribute("href", "/start-project");
   });
 
   it("falls back to projects for an unknown tab", async () => {
@@ -94,7 +97,7 @@ describe("PortalRequestsPage", () => {
     expect(tab("Projects")).toHaveAttribute("aria-current", "page");
   });
 
-  it("lists the client's own changes with ways to import and download", async () => {
+  it("lists the client's own changes with ways to add, import and download", async () => {
     await renderPage({ tab: "changes" });
 
     expect(workItems.listClientWorkItems).toHaveBeenCalledWith("ada");
@@ -104,6 +107,10 @@ describe("PortalRequestsPage", () => {
     expect(
       screen.getByRole("table", { name: "Your changes" }),
     ).toHaveTextContent("Home + Services");
+    expect(
+      screen.getByRole("button", { name: "Request a feature" }),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Report a bug" })).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Import a sheet" }),
     ).toBeVisible();

@@ -12,19 +12,23 @@ beforeAll(() => {
 });
 
 describe("AddWorkItemDialog", () => {
-  it("opens the change form from its trigger and sends an item", async () => {
+  it("opens a bug report with the type set to Bug and sends it", async () => {
     const onAdd = vi.fn<SubmitWorkItem>(async () => ({ status: "success" }));
     const user = userEvent.setup();
     render(
       <AddWorkItemDialog
+        kind="bug"
         onAdd={onAdd}
         trigger={<button type="button">Open</button>}
       />,
     );
 
     await user.click(screen.getByRole("button", { name: "Open" }));
-    const dialog = screen.getByRole("dialog", { name: "Request a change" });
+    const dialog = screen.getByRole("dialog", { name: "Report a bug" });
     expect(dialog).toHaveTextContent("end of your list");
+    expect(screen.getByRole("combobox", { name: "Type" })).toHaveTextContent(
+      "Bug",
+    );
 
     await user.type(screen.getByLabelText("Where"), "Pricing");
     await user.type(
@@ -34,8 +38,32 @@ describe("AddWorkItemDialog", () => {
     await user.click(screen.getByRole("button", { name: "Send request" }));
 
     expect(onAdd).toHaveBeenCalledWith(
-      expect.objectContaining({ where: "Pricing" }),
+      expect.objectContaining({ kind: "bug", where: "Pricing" }),
     );
     expect(await screen.findByRole("status")).toHaveTextContent("Added");
+    // The next item in a row starts as a bug too.
+    expect(screen.getByRole("combobox", { name: "Type" })).toHaveTextContent(
+      "Bug",
+    );
+  });
+
+  it("opens a feature request with the type set to Feature", async () => {
+    const user = userEvent.setup();
+    render(
+      <AddWorkItemDialog
+        kind="feature"
+        onAdd={vi.fn<SubmitWorkItem>()}
+        trigger={<button type="button">Open</button>}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Open" }));
+
+    expect(
+      screen.getByRole("dialog", { name: "Request a feature" }),
+    ).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Type" })).toHaveTextContent(
+      "Feature",
+    );
   });
 });

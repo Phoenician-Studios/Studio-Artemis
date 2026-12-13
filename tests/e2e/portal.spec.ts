@@ -78,13 +78,24 @@ test("a client asks for a change and sees it on their own list", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Requests" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Start a new project" }),
-  ).toHaveAttribute("href", "/start-project");
+  // The two cards above the tabs switch between them.
+  const requestTabs = page.getByRole("navigation", { name: "Request type" });
   await page
-    .getByRole("navigation", { name: "Request type" })
-    .getByRole("link", { name: "Changes & bugs" })
+    .getByRole("link", { name: "Request a change or report a bug" })
     .click();
+  await expect(page).toHaveURL("/portal/requests?tab=changes");
+  await expect(
+    requestTabs.getByRole("link", { name: "Changes & bugs" }),
+  ).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "Start a new project" }).click();
+  await expect(page).toHaveURL("/portal/requests");
+  await expect(
+    requestTabs.getByRole("link", { name: "Projects" }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByRole("link", { name: "Start a project" }).first(),
+  ).toHaveAttribute("href", "/start-project");
+  await requestTabs.getByRole("link", { name: "Changes & bugs" }).click();
   await expect(page).toHaveURL("/portal/requests?tab=changes");
   // Phones get cards and wider screens a table; only one shows at a time.
   const visibleText = (text: string) =>
@@ -92,12 +103,11 @@ test("a client asks for a change and sees it on their own list", async ({
   await expect(visibleText(adaItem)).toBeVisible();
   await expect(page.getByText(graceItem)).toHaveCount(0);
 
-  await page
-    .getByRole("button", { name: "Request a change or report a bug" })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Request a change" });
-  await dialog.getByRole("combobox", { name: "Type" }).click();
-  await page.getByRole("option", { name: "Bug" }).click();
+  await page.getByRole("button", { name: "Report a bug" }).click();
+  const dialog = page.getByRole("dialog", { name: "Report a bug" });
+  await expect(dialog.getByRole("combobox", { name: "Type" })).toHaveText(
+    "Bug",
+  );
   await dialog.getByLabel("Where").fill("Header + footer");
   await dialog
     .getByLabel("Exact change")

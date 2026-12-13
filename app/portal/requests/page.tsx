@@ -1,8 +1,8 @@
 import { RequestsTabs } from "@/components/navigation/requests-tabs";
 import { ChangeList } from "@/components/portal/change-list";
 import { PortalPage } from "@/components/portal/portal-page";
+import { ProjectList } from "@/components/portal/project-list";
 import { RequestActions } from "@/components/portal/request-actions";
-import { RequestList } from "@/components/portal/request-list";
 import { requireUser } from "@/lib/auth/current-user";
 import { portalRequestsHref, type RequestsTab } from "@/lib/routes";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
@@ -20,13 +20,14 @@ const renderTab = async (tab: RequestsTab, uid: string) => {
     return (
       <ChangeList
         items={items}
+        onAdd={addWorkItem}
         onPreview={previewWorkItemImport}
         onImport={importWorkItems}
       />
     );
   }
   const requests = await getClientPortalService().listRequests(uid);
-  return <RequestList requests={requests} />;
+  return <ProjectList requests={requests} />;
 };
 
 const PortalRequestsPage = async ({
@@ -41,7 +42,7 @@ const PortalRequestsPage = async ({
       title="Requests"
       description="Start a new project or ask for changes to one you have."
     >
-      <RequestActions onAddWorkItem={addWorkItem} />
+      <RequestActions current={tab} />
       <div className="flex flex-col gap-6">
         <RequestsTabs current={tab} hrefFor={portalRequestsHref} />
         {tabContent}
