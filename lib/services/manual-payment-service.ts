@@ -277,7 +277,11 @@ export const getManualPaymentService = (): ManualPaymentService => {
     projectRequests: createProjectRequestsRepository(db),
     paymentRequests: createPaymentRequestsRepository(db),
     payments: createPaymentsRepository(db),
-    stripe: getStripeGateway(),
+    // Built on first use, so payments without a Stripe ID are recorded,
+    // edited and deleted without Stripe configured.
+    stripe: {
+      findPaidPayment: (...args) => getStripeGateway().findPaidPayment(...args),
+    },
     users: createUsersRepository(db),
   });
 };

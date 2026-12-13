@@ -1022,10 +1022,23 @@ export const createStripeGateway = ({
       invoice: invoice.id,
       status: "paid",
     });
+    // An invoice paid in installments is still credited in full.
+    const invoiceTotals = {
+      customerId: idOf(invoice.customer),
+      amount: invoice.amount_paid,
+      currency: invoice.currency,
+      paidAt: fromUnixSeconds(
+        invoice.status_transitions.paid_at ?? invoice.created,
+      ),
+    };
     const payment = data[0]?.payment;
     const paymentIntentId = idOf(payment?.payment_intent ?? null);
-    if (paymentIntentId)
-      return paymentIntentRecord(paymentIntentId, invoice.id);
+    if (paymentIntentId) {
+      const lookup = await paymentIntentRecord(paymentIntentId, invoice.id);
+      return lookup.status === "paid"
+        ? { status: "paid", payment: { ...lookup.payment, ...invoiceTotals } }
+        : lookup;
+    }
     const chargeId = idOf(payment?.charge ?? null);
     if (!chargeId) return lookupOf("no-receipt");
     if ((await stripe.charges.retrieve(chargeId)).refunded) {
@@ -1037,12 +1050,7 @@ export const createStripeGateway = ({
         paymentId: invoice.id,
         paymentIntentId: null,
         invoiceId: invoice.id,
-        customerId: idOf(invoice.customer),
-        amount: invoice.amount_paid,
-        currency: invoice.currency,
-        paidAt: fromUnixSeconds(
-          invoice.status_transitions.paid_at ?? invoice.created,
-        ),
+        ...invoiceTotals,
       },
     };
   };

@@ -1457,12 +1457,18 @@ describe("findPaidPayment", () => {
       data: [{ payment: { type: "payment_intent", payment_intent: "pi_1" } }],
     });
 
-    await expect(gateway.findPaidPayment("in_1")).resolves.toMatchObject({
+    // An invoice paid in installments is credited in full, so its own
+    // amount and paid date win over its first PaymentIntent's.
+    await expect(gateway.findPaidPayment("in_1")).resolves.toEqual({
       status: "paid",
       payment: {
         paymentId: "in_1",
         paymentIntentId: "pi_1",
         invoiceId: "in_1",
+        customerId: "cus_ada",
+        amount: 8560,
+        currency: "usd",
+        paidAt: new Date(1_690_000_500 * 1000),
       },
     });
     expect(stripe.invoices.retrieve).toHaveBeenCalledWith("in_1");
