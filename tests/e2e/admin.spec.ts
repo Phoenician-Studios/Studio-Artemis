@@ -283,5 +283,5 @@ test("an admin adds a project to a client, and the client sees it", async ({
   await page.goto(routes.portalRequests);
   await expect(
     page.getByRole("listitem").filter({ hasText: "Mobile app" }),
-  ).toContainText("Won");
+  ).toContainText("Accepted");
 });
