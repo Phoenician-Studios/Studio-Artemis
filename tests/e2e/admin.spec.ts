@@ -159,7 +159,10 @@ test.describe("an admin", () => {
     await page.getByRole("link", { name: client.name }).click();
 
     await expect(
-      page.getByRole("heading", { level: 1, name: client.name }),
+      page.getByRole("heading", { level: 1, name: "Web application" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(`${client.name}, Hopper Logistics`),
     ).toBeVisible();
     await page.getByRole("combobox", { name: "Status" }).click();
     await page.getByRole("option", { name: "Contacted" }).click();
@@ -355,7 +358,9 @@ test("an admin edits and deletes a project", async ({ page }) => {
   await dialog.getByLabel("Company").fill("Hopper Freight");
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("Hopper Freight", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(`${request.name}, Hopper Freight`, { exact: true }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Delete project" }).click();
   const confirm = page.getByRole("alertdialog", {
