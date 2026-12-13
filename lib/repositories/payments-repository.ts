@@ -4,8 +4,10 @@ import { createEntityCollection } from "@/lib/repositories/entity-collection";
 import { paymentSchema } from "@/lib/validation/payment";
 
 // Stripe payments use the Checkout Session or invoice id, so webhook retries
-// overwrite one document instead of creating duplicates. Manual payments get
-// Firestore's generated ids, which never look like Stripe's.
+// overwrite one document instead of creating duplicates. The payment of a
+// request the studio recorded as paid uses `request-<request id>` for the
+// same reason; other manual payments get Firestore's generated ids. Neither
+// looks like Stripe's.
 export const createPaymentsRepository = (db: Firestore) => {
   const payments = createEntityCollection(db, "payments", paymentSchema);
   const { collection } = payments;

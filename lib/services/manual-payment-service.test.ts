@@ -46,6 +46,7 @@ const setup = ({
   stored = [aManualPayment(), stripePayment],
 }: { requests?: ProjectRequest[]; stored?: Payment[] } = {}) => {
   const store = new Map(stored.map((payment) => [payment.id, payment]));
+  let created = 0;
   const projectRequests = {
     findById: vi.fn(async (id: string) =>
       requests.find((request) => request.id === id),
@@ -53,7 +54,9 @@ const setup = ({
   };
   const payments = {
     create: vi.fn(async (data: z.input<typeof paymentSchema>) => {
-      const payment = { ...paymentSchema.parse(data), id: "pay_new" };
+      created += 1;
+      const id = created === 1 ? "pay_new" : `pay_new_${created}`;
+      const payment = { ...paymentSchema.parse(data), id };
       store.set(payment.id, payment);
       return payment;
     }),
@@ -62,6 +65,16 @@ const setup = ({
       async (id: string, change: (payment: Payment) => Payment | undefined) => {
         const payment = store.get(id);
         const changed = payment && change(payment);
+        if (changed) store.set(id, changed);
+        return changed;
+      },
+    ),
+    upsert: vi.fn(
+      async (
+        id: string,
+        change: (payment: Payment | undefined) => Payment | undefined,
+      ) => {
+        const changed = change(store.get(id));
         if (changed) store.set(id, changed);
         return changed;
       },
@@ -261,13 +274,20 @@ describe("syncRequestPayment", () => {
     paidAt: paidOn,
     paidAmount: 200000,
   });
+  const requestPaymentId = "request-pr_1";
+  const linkedTo = (store: Map<string, Payment>, paymentRequestId: string) =>
+    [...store.values()].filter(
+      (payment) => payment.paymentRequestId === paymentRequestId,
+    );
 
-  it("records the money of a request the studio marked paid", async () => {
-    const { service, payments } = setup({ stored: [] });
+  it("records the money of a request the studio marked paid under an id of its own", async () => {
+    const { service, store, payments } = setup({ stored: [] });
 
     await service.syncRequestPayment(paidRequest);
 
-    expect(payments.create).toHaveBeenCalledWith({
+    expect(payments.create).not.toHaveBeenCalled();
+    expect(store.get(requestPaymentId)).toEqual({
+      id: requestPaymentId,
       uid: "ada",
       projectRequestId: "req_1",
       paymentRequestId: "pr_1",
@@ -283,8 +303,22 @@ describe("syncRequestPayment", () => {
     });
   });
 
+  it("records one payment when two saves of the request overlap", async () => {
+    const { service, store } = setup({ stored: [] });
+
+    await Promise.all([
+      service.syncRequestPayment(paidRequest),
+      service.syncRequestPayment(paidRequest),
+    ]);
+
+    expect(linkedTo(store, "pr_1")).toHaveLength(1);
+  });
+
   it("updates the recorded payment when the request changes", async () => {
-    const recorded = aManualPayment({ id: "pay_pr", paymentRequestId: "pr_1" });
+    const recorded = aManualPayment({
+      id: requestPaymentId,
+      paymentRequestId: "pr_1",
+    });
     const { service, store, payments } = setup({ stored: [recorded] });
 
     await service.syncRequestPayment({
@@ -296,34 +330,41 @@ describe("syncRequestPayment", () => {
     });
 
     expect(payments.create).not.toHaveBeenCalled();
-    expect(store.get("pay_pr")).toMatchObject({
+    expect(store.get(requestPaymentId)).toMatchObject({
       amount: 90000,
       description: "Logo",
       projectRequestId: undefined,
     });
   });
 
-  it("keeps one recorded payment when the request has several", async () => {
-    const recorded = aManualPayment({ id: "pay_pr", paymentRequestId: "pr_1" });
+  // Payments recorded before the request's own id existed got generated ids.
+  it("replaces earlier recorded payments with the request's own", async () => {
+    const legacy = aManualPayment({ id: "pay_pr", paymentRequestId: "pr_1" });
     const duplicate = aManualPayment({
       id: "pay_pr_2",
       paymentRequestId: "pr_1",
     });
-    const { service, store } = setup({ stored: [recorded, duplicate] });
+    const { service, store } = setup({ stored: [legacy, duplicate] });
 
     await service.syncRequestPayment(paidRequest);
 
-    expect(store.get("pay_pr")).toMatchObject({ amount: paidRequest.amount });
-    expect(store.has("pay_pr_2")).toBe(false);
+    expect(linkedTo(store, "pr_1").map(({ id }) => id)).toEqual([
+      requestPaymentId,
+    ]);
+    expect(store.get(requestPaymentId)).toMatchObject({ amount: 200000 });
   });
 
-  it("removes the recorded payment once the request is no longer paid", async () => {
-    const recorded = aManualPayment({ id: "pay_pr", paymentRequestId: "pr_1" });
-    const { service, store } = setup({ stored: [recorded] });
+  it("removes the recorded payments once the request is no longer paid", async () => {
+    const recorded = aManualPayment({
+      id: requestPaymentId,
+      paymentRequestId: "pr_1",
+    });
+    const legacy = aManualPayment({ id: "pay_pr", paymentRequestId: "pr_1" });
+    const { service, store } = setup({ stored: [recorded, legacy] });
 
     await service.syncRequestPayment(aPaymentRequest());
 
-    expect(store.has("pay_pr")).toBe(false);
+    expect(linkedTo(store, "pr_1")).toEqual([]);
   });
 
   it("never touches the Stripe payment of a request", async () => {
@@ -333,6 +374,15 @@ describe("syncRequestPayment", () => {
     await service.syncRequestPayment(aPaymentRequest({ status: "paid" }));
 
     expect(store.get("cs_pr")).toEqual(stripe);
-    expect(payments.create).not.toHaveBeenCalled();
+    expect(payments.upsert).not.toHaveBeenCalled();
+  });
+
+  it("leaves the Stripe payment of a request the studio marked paid", async () => {
+    const stripe = aPayment({ id: "cs_pr", paymentRequestId: "pr_1" });
+    const { service, store } = setup({ stored: [stripe] });
+
+    await service.syncRequestPayment(paidRequest);
+
+    expect(store.get("cs_pr")).toEqual(stripe);
   });
 });

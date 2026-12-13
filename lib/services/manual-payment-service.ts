@@ -28,7 +28,12 @@ type ManualPaymentServiceDependencies = {
   projectRequests: Pick<ProjectRequestsRepository, "findById">;
   payments: Pick<
     PaymentsRepository,
-    "create" | "findById" | "update" | "remove" | "listByPaymentRequestId"
+    | "create"
+    | "findById"
+    | "update"
+    | "upsert"
+    | "remove"
+    | "listByPaymentRequestId"
   >;
 };
 
@@ -73,6 +78,11 @@ const isSettledByStudio = ({
   status,
 }: Pick<PaymentRequest, "source" | "status">) =>
   source === "manual" && status === "paid";
+
+// One id per request, so overlapping saves of it write the same document
+// instead of each creating one and counting its money twice.
+const requestPaymentIdOf = (paymentRequestId: string) =>
+  `request-${paymentRequestId}`;
 
 // The money of a request the studio recorded as paid, as the client's
 // billing and the totals count it.
@@ -139,29 +149,28 @@ export const createManualPaymentService = ({
     }
   };
 
+  // Payments recorded under another id before requests had their own. Read
+  // after the request's payment is written, so a concurrent save can't slip
+  // one in behind the cleanup.
+  const removeLegacyRequestPayments = async (paymentRequestId: string) => {
+    const ownId = requestPaymentIdOf(paymentRequestId);
+    const legacy = (await payments.listByPaymentRequestId(paymentRequestId))
+      .filter(isRecordedByStudio)
+      .filter(({ id }) => id !== ownId);
+    await Promise.all(legacy.map(({ id }) => payments.remove(id)));
+  };
+
   // Keeps a request's manual payment in step with it: written while the
   // studio has it recorded as paid, removed once it isn't. Stripe's payments
   // for the request are never touched.
   const syncRequestPayment = async (request: PaymentRequest): Promise<void> => {
-    const linked = (await payments.listByPaymentRequestId(request.id)).filter(
-      isRecordedByStudio,
-    );
-    const removeAll = (stale: readonly Payment[]) =>
-      Promise.all(stale.map(({ id }) => payments.remove(id)));
-    if (!isSettledByStudio(request)) {
-      await removeAll(linked);
-      return;
+    const id = requestPaymentIdOf(request.id);
+    if (isSettledByStudio(request)) {
+      await payments.upsert(id, () => ({ ...requestPaymentOf(request), id }));
+    } else {
+      await payments.remove(id);
     }
-    // A request is paid once, so any extra left by an earlier failed write
-    // would count its money twice.
-    const [current, ...extras] = linked;
-    await removeAll(extras);
-    const payment = requestPaymentOf(request);
-    if (!current) {
-      await payments.create(payment);
-      return;
-    }
-    await payments.update(current.id, () => ({ ...payment, id: current.id }));
+    await removeLegacyRequestPayments(request.id);
   };
 
   return { recordPayment, updatePayment, deletePayment, syncRequestPayment };
