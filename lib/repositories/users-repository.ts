@@ -33,6 +33,16 @@ export const createUsersRepository = (db: Firestore) => {
   // For the admin's client list. Small enough to read whole for now.
   const listAll = () => users.list(collection.orderBy("createdAt", "desc"));
 
+  // Sorted here so the role filter needs no composite index.
+  const listAdmins = async (): Promise<User[]> => {
+    const admins = await users.list(
+      collection.where("role", "==", "admin" satisfies UserRole),
+    );
+    return admins.toSorted(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+    );
+  };
+
   // Field updates, so the auth flow (role) and billing (customer id) can't
   // erase each other's writes. `update` skips the converter, so values are
   // validated here instead.
@@ -52,6 +62,7 @@ export const createUsersRepository = (db: Firestore) => {
     findByStripeCustomerId,
     findByEmail,
     listAll,
+    listAdmins,
     setStripeCustomerId,
     setRole,
   };

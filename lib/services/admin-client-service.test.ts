@@ -41,6 +41,7 @@ const workItem = { id: "wi_1" } as const satisfies Pick<WorkItem, "id">;
 const setup = () => {
   const users = {
     listAll: vi.fn().mockResolvedValue([ada]),
+    listAdmins: vi.fn().mockResolvedValue([]),
     findById: vi.fn(async (uid: string) => (uid === ada.id ? ada : undefined)),
   };
   const subscriptions = { listByUid: vi.fn().mockResolvedValue([plan]) };
@@ -81,6 +82,15 @@ beforeEach(() => {
 describe("listClients", () => {
   it("lists every account", async () => {
     expect(await context.service.listClients()).toEqual([ada]);
+  });
+});
+
+describe("listAdmins", () => {
+  it("lists the accounts with admin access", async () => {
+    const owner = { ...ada, id: "owner-uid", role: "admin" as const };
+    context.users.listAdmins.mockResolvedValue([owner]);
+
+    expect(await context.service.listAdmins()).toEqual([owner]);
   });
 });
 

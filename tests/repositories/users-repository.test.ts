@@ -42,6 +42,29 @@ describe("users repository", () => {
     ]);
   });
 
+  it("lists only admins, newest first", async () => {
+    await users.save(ada);
+    await users.save({
+      ...ada,
+      id: "owner-uid",
+      email: "owner@example.com",
+      role: "admin",
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    });
+    await users.save({
+      ...ada,
+      id: "grace-uid",
+      email: "grace@example.com",
+      role: "admin",
+      createdAt: new Date("2026-03-01T00:00:00.000Z"),
+    });
+
+    expect((await users.listAdmins()).map(({ id }) => id)).toEqual([
+      "grace-uid",
+      "owner-uid",
+    ]);
+  });
+
   it("returns undefined for an unknown uid", async () => {
     expect(await users.findById("missing")).toBeUndefined();
   });

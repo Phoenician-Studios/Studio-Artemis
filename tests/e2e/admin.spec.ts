@@ -3,6 +3,7 @@ import { adminClientHref, adminRequestHref, routes } from "@/lib/routes";
 import {
   newAccount,
   signIn,
+  signOut,
   signUp,
   testPassword,
   uniqueSuffix,
@@ -11,6 +12,7 @@ import { openSidebar } from "./support/app-shell";
 import {
   createAdminAccount,
   seedBilledClient,
+  seedClient,
   seedGuestCustomPlan,
   seedGuestProjectRequest,
 } from "./support/emulators";
@@ -371,4 +373,29 @@ test("an admin edits and deletes a project", async ({ page }) => {
   await expect(
     page.getByRole("row", { name: new RegExp(request.email) }),
   ).toHaveCount(0);
+});
+
+test("an admin makes a client an admin from settings", async ({ page }) => {
+  const admin = newAccount("Studio Owner");
+  await createAdminAccount(admin);
+  const client = await seedClient("Hedy");
+
+  await signIn(page, admin, routes.adminSettings);
+  await expect(page).toHaveURL(routes.adminSettings);
+  await page.getByRole("textbox", { name: "Email" }).fill(client.email);
+  await page.getByRole("button", { name: "Make admin" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    `${client.email} is now an admin.`,
+  );
+  await signOut(page);
+
+  await signIn(
+    page,
+    { email: client.email, password: testPassword },
+    routes.admin,
+  );
+  await expect(page).toHaveURL(routes.admin);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Requests" }),
+  ).toBeVisible();
 });

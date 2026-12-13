@@ -1,5 +1,6 @@
 import {
   BanknotesIcon,
+  Cog6ToothIcon,
   CreditCardIcon,
   InboxStackIcon,
   KeyIcon,
@@ -84,4 +85,5 @@ export const adminNavLinks: readonly AppNavLink[] = [
   { label: "Clients", href: routes.adminClients, icon: UsersIcon },
   { label: "Calls", href: routes.adminCalls, icon: PhoneIcon },
   { label: "Demo access", href: routes.adminDemoAccess, icon: KeyIcon },
+  { label: "Settings", href: routes.adminSettings, icon: Cog6ToothIcon },
 ];

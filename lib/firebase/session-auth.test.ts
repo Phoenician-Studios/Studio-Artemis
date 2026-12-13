@@ -164,10 +164,48 @@ describe("createSessionAuth", () => {
 
     await expect(
       createSessionAuth(adminAuth).grantAdminClaim("ada@example.com"),
-    ).resolves.toBe("uid-1");
+    ).resolves.toEqual({ uid: "uid-1", alreadyAdmin: false });
     expect(adminAuth.setCustomUserClaims).toHaveBeenCalledWith("uid-1", {
       beta: true,
       admin: true,
     });
+  });
+
+  it("leaves an admin's claims alone", async () => {
+    const adminAuth = fakeAdminAuth({
+      getUserByEmail: vi.fn(async () => ({
+        uid: "uid-1",
+        customClaims: { admin: true },
+      })),
+    });
+
+    await expect(
+      createSessionAuth(adminAuth).grantAdminClaim("ada@example.com"),
+    ).resolves.toEqual({ uid: "uid-1", alreadyAdmin: true });
+    expect(adminAuth.setCustomUserClaims).not.toHaveBeenCalled();
+  });
+
+  it("finds no one to grant when no account uses the email", async () => {
+    const adminAuth = fakeAdminAuth({
+      getUserByEmail: vi.fn(async () => {
+        throw authError("user-not-found");
+      }),
+    });
+
+    await expect(
+      createSessionAuth(adminAuth).grantAdminClaim("ada@example.com"),
+    ).resolves.toBeUndefined();
+  });
+
+  it("still throws when looking up the account fails", async () => {
+    const adminAuth = fakeAdminAuth({
+      getUserByEmail: vi.fn(async () => {
+        throw authError("internal-error");
+      }),
+    });
+
+    await expect(
+      createSessionAuth(adminAuth).grantAdminClaim("ada@example.com"),
+    ).rejects.toThrow("internal-error");
   });
 });

@@ -33,3 +33,17 @@ export const workItemIdSchema = documentIdSchema;
 
 // Payments are keyed by their Stripe id, or Firestore's for manual ones.
 export const paymentIdSchema = documentIdSchema;
+
+// Firebase Auth keeps emails lowercase, so the lookup matches however the
+// admin typed it.
+export const adminGrantSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.email("Enter a valid email address.")),
+});
+
+export type AdminGrantInput = z.input<typeof adminGrantSchema>;
+
+export type AdminGrant = z.output<typeof adminGrantSchema>;

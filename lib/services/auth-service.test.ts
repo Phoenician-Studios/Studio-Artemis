@@ -6,6 +6,8 @@ import type {
 } from "@/lib/firebase/session-auth";
 import type { UsersRepository } from "@/lib/repositories/users-repository";
 import {
+  AccountNotFoundError,
+  AlreadyAdminError,
   AuthenticationError,
   createAuthService,
 } from "@/lib/services/auth-service";
@@ -46,7 +48,7 @@ const setup = ({
     verifySessionCookie: vi.fn(async () => identity()),
     createSessionCookie: vi.fn(async () => "session-cookie"),
     revokeSessions: vi.fn(async () => undefined),
-    grantAdminClaim: vi.fn(async () => "uid-1"),
+    grantAdminClaim: vi.fn(async () => ({ uid: "uid-1", alreadyAdmin: false })),
     isEmailVerified: vi.fn(async () => false),
     ...sessionAuth,
   };
@@ -243,5 +245,33 @@ describe("grantAdmin", () => {
     await service.grantAdmin("ada@example.com");
 
     expect(users.setRole).not.toHaveBeenCalled();
+  });
+
+  it("refuses an email no account uses", async () => {
+    const { service, sessionAuth } = setup({
+      sessionAuth: { grantAdminClaim: vi.fn(async () => undefined) },
+    });
+
+    await expect(service.grantAdmin("ada@example.com")).rejects.toBeInstanceOf(
+      AccountNotFoundError,
+    );
+    expect(sessionAuth.revokeSessions).not.toHaveBeenCalled();
+  });
+
+  // Revoking would sign an admin out for nothing.
+  it("refuses an existing admin without ending their sessions", async () => {
+    const { service, sessionAuth } = setup({
+      sessionAuth: {
+        grantAdminClaim: vi.fn(async () => ({
+          uid: "uid-1",
+          alreadyAdmin: true,
+        })),
+      },
+    });
+
+    await expect(service.grantAdmin("ada@example.com")).rejects.toBeInstanceOf(
+      AlreadyAdminError,
+    );
+    expect(sessionAuth.revokeSessions).not.toHaveBeenCalled();
   });
 });

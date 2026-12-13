@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  adminGrantSchema,
   deliveryStatusSchema,
   requestIdSchema,
   requestStatusFilterSchema,
@@ -44,4 +45,18 @@ describe("requestIdSchema", () => {
       expect(requestIdSchema.safeParse(id).success).toBe(false);
     },
   );
+});
+
+describe("adminGrantSchema", () => {
+  it("trims and lowercases the email, as Firebase Auth stores it", () => {
+    expect(adminGrantSchema.parse({ email: "  Ada@Example.com " })).toEqual({
+      email: "ada@example.com",
+    });
+  });
+
+  it.each(["", "ada", "ada@"])("rejects %j", (email) => {
+    expect(
+      adminGrantSchema.safeParse({ email }).error?.issues[0]?.message,
+    ).toBe("Enter a valid email address.");
+  });
 });

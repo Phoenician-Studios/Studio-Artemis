@@ -46,7 +46,7 @@ export class ClientNotFoundError extends Error {
 }
 
 type AdminClientServiceDependencies = {
-  users: Pick<UsersRepository, "listAll" | "findById">;
+  users: Pick<UsersRepository, "listAll" | "listAdmins" | "findById">;
   subscriptions: Pick<SubscriptionsRepository, "listByUid">;
   payments: Pick<PaymentsRepository, "listByUid">;
   projectRequests: Pick<ProjectRequestsRepository, "listByUid">;
@@ -78,6 +78,10 @@ export const createAdminClientService = ({
   workItems,
 }: AdminClientServiceDependencies) => {
   const listClients = () => users.listAll();
+
+  // Profiles mirror the admin claim at sign-in, so someone granted admin
+  // shows here once they have signed in.
+  const listAdmins = () => users.listAdmins();
 
   const findClient = async (uid: string): Promise<User> => {
     const client = await users.findById(uid);
@@ -114,7 +118,7 @@ export const createAdminClientService = ({
     };
   };
 
-  return { listClients, getClientDetail };
+  return { listClients, listAdmins, getClientDetail };
 };
 
 export type AdminClientService = ReturnType<typeof createAdminClientService>;

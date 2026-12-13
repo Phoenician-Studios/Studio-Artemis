@@ -43,11 +43,18 @@ const invalidTokenCodes = new Set([
   "auth/user-not-found",
 ]);
 
-const isInvalidTokenError = (error: unknown): boolean =>
-  error instanceof Error &&
-  "code" in error &&
-  typeof error.code === "string" &&
-  invalidTokenCodes.has(error.code);
+const authErrorCode = (error: unknown): string | undefined =>
+  error instanceof Error && "code" in error && typeof error.code === "string"
+    ? error.code
+    : undefined;
+
+const hasAuthErrorCode = (error: unknown, code: string): boolean =>
+  authErrorCode(error) === code;
+
+const isInvalidTokenError = (error: unknown): boolean => {
+  const code = authErrorCode(error);
+  return code !== undefined && invalidTokenCodes.has(code);
+};
 
 const toIdentity = (token: DecodedIdToken): VerifiedIdentity => ({
   uid: token.uid,
@@ -71,6 +78,17 @@ const verifyOrUndefined = async (
   }
 };
 
+export type AdminClaimResult = { uid: string; alreadyAdmin: boolean };
+
+const findUserByEmail = async (auth: AdminAuth, email: string) => {
+  try {
+    return await auth.getUserByEmail(email);
+  } catch (error) {
+    if (hasAuthErrorCode(error, "auth/user-not-found")) return undefined;
+    throw error;
+  }
+};
+
 export const createSessionAuth = (auth: AdminAuth) => ({
   verifyIdToken: (idToken: string) =>
     verifyOrUndefined(() => auth.verifyIdToken(idToken)),
@@ -87,13 +105,20 @@ export const createSessionAuth = (auth: AdminAuth) => ({
   isEmailVerified: async (uid: string): Promise<boolean> =>
     (await auth.getUser(uid)).emailVerified,
 
-  grantAdminClaim: async (email: string): Promise<string> => {
-    const user = await auth.getUserByEmail(email);
+  // Undefined when no account uses the email.
+  grantAdminClaim: async (
+    email: string,
+  ): Promise<AdminClaimResult | undefined> => {
+    const user = await findUserByEmail(auth, email);
+    if (!user) return undefined;
+    if (user.customClaims?.admin === true) {
+      return { uid: user.uid, alreadyAdmin: true };
+    }
     await auth.setCustomUserClaims(user.uid, {
       ...user.customClaims,
       admin: true,
     });
-    return user.uid;
+    return { uid: user.uid, alreadyAdmin: false };
   },
 });
 

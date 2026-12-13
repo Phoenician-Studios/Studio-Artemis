@@ -32,6 +32,7 @@ export const routes = {
   adminWorkItems: "/admin/work-items",
   adminCalls: "/admin/calls",
   adminDemoAccess: "/admin/demo-access",
+  adminSettings: "/admin/settings",
   demo: "/demo",
 } as const;
 
