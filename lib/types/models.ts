@@ -7,6 +7,7 @@ import type { demoPhoneCallSchema } from "@/lib/validation/demo-phone";
 import type { paymentSchema } from "@/lib/validation/payment";
 import type { paymentRequestSchema } from "@/lib/validation/payment-request";
 import type {
+  adminProjectInputSchema,
   projectRequestInputSchema,
   projectRequestSchema,
   projectRequestSubmissionSchema,
@@ -43,6 +44,8 @@ export type ProjectRequestData = z.infer<typeof projectRequestSchema>;
 export type ProjectRequest = WithId<ProjectRequestData>;
 export type ProjectRequestStatus = ProjectRequestData["status"];
 export type ProjectRequestInput = z.output<typeof projectRequestInputSchema>;
+export type AdminProjectInput = z.output<typeof adminProjectInputSchema>;
+export type AdminProjectFormInput = z.input<typeof adminProjectInputSchema>;
 export type ProjectRequestSubmission = z.output<
   typeof projectRequestSubmissionSchema
 >;

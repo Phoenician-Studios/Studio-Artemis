@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   maxPaymentRequestItems,
   maxPaymentRequestNoteLength,
+  paymentRequestWorkItemIdsSchema,
   totalOf,
 } from "@/lib/validation/payment-request";
 import { catalogPlanIds } from "@/lib/validation/subscription";
@@ -140,6 +141,8 @@ export const paymentRequestFormSchema = z.object({
     .trim()
     .max(maxPaymentRequestNoteLength)
     .transform((note) => note || undefined),
+  // Set when the admin bills selected work items; never typed by them.
+  workItemIds: paymentRequestWorkItemIdsSchema.optional(),
 });
 
 export type PaymentRequestFormInput = z.input<typeof paymentRequestFormSchema>;

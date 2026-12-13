@@ -91,7 +91,7 @@ The webhook handles `checkout.session.completed`, `checkout.session.async_paymen
 | `npm run set-admin -- <email>` | Grants the `admin` claim (emulators or the real project)               |
 | `npm run stripe:seed`          | Creates the Stripe catalog (see above)                                 |
 
-The e2e suite in [`tests/e2e`](tests/e2e) starts the emulators, a Stripe stand-in ([`tests/support/fake-stripe-server.mjs`](tests/support/fake-stripe-server.mjs)) and a dev server, so it needs no accounts or network. It covers the homepage, legal pages, a wizard submission stored in Firestore, sign-up to the portal, plan Checkout, the admin payment link, SEO routes, and axe accessibility checks (serious and critical WCAG A/AA violations fail the run) on public, auth, portal and admin pages. Set `E2E_PORT=3100` when port 3000 is busy, since Playwright reuses whatever server is already there locally.
+The e2e suite in [`tests/e2e`](tests/e2e) starts the emulators, a Stripe stand-in ([`tests/support/fake-stripe-server.mjs`](tests/support/fake-stripe-server.mjs)) and the app (a dev server locally, a production build on CI), so it needs no accounts or network. It covers the homepage, legal pages, a wizard submission stored in Firestore, sign-up to the portal, plan Checkout, the admin payment link, SEO routes, and axe accessibility checks (serious and critical WCAG A/AA violations fail the run) on public, auth, portal and admin pages. Set `E2E_PORT=3100` when port 3000 is busy, since Playwright reuses whatever server is already there locally.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs lint, typecheck, unit tests and build, the emulator tests, and the e2e suite on every PR and on `main`.
 

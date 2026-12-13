@@ -2,7 +2,7 @@ import type { APIRequestContext } from "@playwright/test";
 // Relative, since playwright.config.ts imports this file too.
 import { computeTwilioSignature } from "../../../lib/twilio/signature";
 
-// The dev server runs with these (playwright.config.ts), never a real account.
+// The app server runs with these (playwright.config.ts), never a real account.
 export const e2eTwilioAuthToken = "twilio-e2e-token";
 export const e2eTwilioPhoneNumber = "+15550102030";
 

@@ -40,6 +40,7 @@ beforeEach(() => {
   workItems.listWorkItemsByClient.mockResolvedValue({
     clients: [ada],
     groups: [{ ...ada, items: [aWorkItem()] }],
+    billingStates: new Map(),
   });
 });
 
@@ -164,10 +165,25 @@ describe("AdminRequestsPage on the changes tab", () => {
     ).toHaveAttribute("href", "/admin?tab=changes&client=ada&status=blocked");
   });
 
+  it("badges the changes a client was billed for", async () => {
+    workItems.listWorkItemsByClient.mockResolvedValue({
+      clients: [ada],
+      groups: [{ ...ada, items: [aWorkItem({ id: "wi_1" })] }],
+      billingStates: new Map([
+        ["wi_1", { status: "paid", paymentRequestId: "pr_1" }],
+      ]),
+    });
+
+    await renderPage({ tab: "changes" });
+
+    expect(within(screen.getByRole("table")).getByText("Paid")).toBeVisible();
+  });
+
   it("says when nothing matches the filters", async () => {
     workItems.listWorkItemsByClient.mockResolvedValue({
       clients: [ada],
       groups: [],
+      billingStates: new Map(),
     });
 
     await renderPage({ tab: "changes", status: "blocked" });
@@ -181,6 +197,7 @@ describe("AdminRequestsPage on the changes tab", () => {
     workItems.listWorkItemsByClient.mockResolvedValue({
       clients: [],
       groups: [],
+      billingStates: new Map(),
     });
 
     await renderPage({ tab: "changes" });

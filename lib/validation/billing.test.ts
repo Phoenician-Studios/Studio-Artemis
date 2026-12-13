@@ -186,6 +186,28 @@ describe("paymentRequestFormSchema", () => {
     expect(result.error?.issues[0]?.path).toEqual(["items", 0, "description"]);
   });
 
+  it("carries the work items the request bills", () => {
+    expect(
+      paymentRequestFormSchema.parse({
+        items: [item("Feature: dark mode", "100")],
+        note: "",
+        workItemIds: ["wi_1", "wi_2"],
+      }).workItemIds,
+    ).toEqual(["wi_1", "wi_2"]);
+  });
+
+  it("refuses work item ids that repeat or aren't document ids", () => {
+    const parses = (workItemIds: string[]) =>
+      paymentRequestFormSchema.safeParse({
+        items: [item("Hosting", "10")],
+        note: "",
+        workItemIds,
+      }).success;
+
+    expect(parses(["wi_1", "wi_1"])).toBe(false);
+    expect(parses(["a/b"])).toBe(false);
+  });
+
   it("refuses more than 20 services", () => {
     expect(
       paymentRequestFormSchema.safeParse({

@@ -4,11 +4,13 @@ import { ClientNotFoundError } from "@/lib/services/admin-client-service";
 import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
 import { createWorkItemService } from "@/lib/services/work-item-service";
 import type {
+  PaymentRequest,
   User,
   WorkItem,
   WorkItemData,
   WorkItemImportRow,
 } from "@/lib/types/models";
+import { aPaymentRequest } from "@/tests/support/portal-fixtures";
 
 const now = new Date("2026-12-12T12:00:00.000Z");
 const earlier = new Date("2026-12-01T00:00:00.000Z");
@@ -49,6 +51,7 @@ const setup = ({
   items = [] as WorkItem[],
   users = [client],
   maxOrder = 0,
+  paymentRequests = [] as PaymentRequest[],
 } = {}) => {
   const store = new Map(items.map((item) => [item.id, item]));
   let nextId = 1;
@@ -80,6 +83,17 @@ const setup = ({
       ),
       listAll: vi.fn(async () => [...store.values()]),
       maxOrderByUid: vi.fn(async () => maxOrder),
+      findByIds: vi.fn(async (ids: readonly string[]) =>
+        ids.map((id) => store.get(id)),
+      ),
+    },
+    paymentRequests: {
+      listByUid: vi.fn(async (uid: string) =>
+        paymentRequests.filter((request) => request.uid === uid),
+      ),
+      listBillingWorkItems: vi.fn(async () =>
+        paymentRequests.filter(({ workItemIds }) => workItemIds),
+      ),
     },
     users: {
       findById: vi.fn(async (uid: string) =>
@@ -391,6 +405,77 @@ describe("listWorkItemsByClient", () => {
     expect(groups).toEqual([
       expect.objectContaining({ uid: "gone", name: "gone" }),
     ]);
+  });
+});
+
+describe("listWorkItemsByClient billing", () => {
+  it("says which items every client was billed for", async () => {
+    const { service } = setup({
+      items: [buildItem({ id: "ada-1" })],
+      paymentRequests: [
+        aPaymentRequest({ id: "pr_1", status: "paid", workItemIds: ["ada-1"] }),
+      ],
+    });
+
+    const { billingStates } = await service.listWorkItemsByClient({
+      status: "all",
+    });
+
+    expect(billingStates.get("ada-1")).toEqual({
+      status: "paid",
+      paymentRequestId: "pr_1",
+    });
+  });
+});
+
+describe("listWorkItemBillingStates", () => {
+  it("reads one client's payment requests", async () => {
+    const { service, deps } = setup({
+      paymentRequests: [aPaymentRequest({ id: "pr_1", workItemIds: ["a"] })],
+    });
+
+    const states = await service.listWorkItemBillingStates("ada");
+
+    expect(deps.paymentRequests.listByUid).toHaveBeenCalledWith("ada");
+    expect(states.get("a")).toEqual({
+      status: "billed",
+      paymentRequestId: "pr_1",
+    });
+  });
+});
+
+describe("listPaymentRequestWorkItems", () => {
+  it("lists the request's items in the order it bills them", async () => {
+    const { service } = setup({
+      items: [buildItem({ id: "first" }), buildItem({ id: "second" })],
+    });
+
+    const items = await service.listPaymentRequestWorkItems(
+      aPaymentRequest({ uid: "ada", workItemIds: ["second", "first"] }),
+    );
+
+    expect(items.map(({ id }) => id)).toEqual(["second", "first"]);
+  });
+
+  it("skips deleted items and any that aren't the client's", async () => {
+    const { service } = setup({
+      items: [buildItem({ id: "own" }), buildItem({ id: "other", uid: "x" })],
+    });
+
+    const items = await service.listPaymentRequestWorkItems(
+      aPaymentRequest({ uid: "ada", workItemIds: ["own", "gone", "other"] }),
+    );
+
+    expect(items.map(({ id }) => id)).toEqual(["own"]);
+  });
+
+  it("reads nothing for a request that bills no items", async () => {
+    const { service, deps } = setup();
+
+    await expect(
+      service.listPaymentRequestWorkItems(aPaymentRequest()),
+    ).resolves.toEqual([]);
+    expect(deps.workItems.findByIds).not.toHaveBeenCalled();
   });
 });
 

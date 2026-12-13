@@ -1,6 +1,13 @@
 import { expect, type Locator, test } from "@playwright/test";
-import { adminRequestHref } from "@/lib/routes";
-import { newAccount, signIn, signUp, uniqueSuffix } from "./support/accounts";
+import { adminClientHref, adminRequestHref, routes } from "@/lib/routes";
+import {
+  newAccount,
+  signIn,
+  signUp,
+  testPassword,
+  uniqueSuffix,
+} from "./support/accounts";
+import { openSidebar } from "./support/app-shell";
 import {
   createAdminAccount,
   seedBilledClient,
@@ -35,9 +42,7 @@ test("an admin signing in reaches the admin area from the portal", async ({
 
   await signIn(page, admin);
   await expect(page).toHaveURL("/portal");
-  // On phones the account controls live in the sidebar drawer.
-  const menuButton = page.getByRole("button", { name: "Menu" });
-  if (await menuButton.isVisible()) await menuButton.click();
+  await openSidebar(page);
   await page.getByRole("link", { name: "Admin", exact: true }).click();
 
   await expect(page).toHaveURL("/admin");
@@ -240,4 +245,42 @@ test.describe("an admin", () => {
 
     await expect(page.getByRole("status")).toContainText("Saved");
   });
+});
+
+test("an admin adds a project to a client, and the client sees it", async ({
+  page,
+}) => {
+  const admin = newAccount("Studio Owner");
+  await createAdminAccount(admin);
+  // Seeded with one quoted request, whose company starts the form.
+  const client = await seedBilledClient("Margaret");
+
+  await signIn(page, admin, adminClientHref(client.uid));
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Margaret" }),
+  ).toBeVisible();
+  const projects = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Project requests" }) });
+  await expect(projects.getByRole("row", { name: /Won/ })).toHaveCount(0);
+
+  await projects.getByRole("button", { name: "Add project" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a project" });
+  await expect(dialog.getByLabel("Company")).toHaveValue(client.company);
+  await dialog.getByRole("checkbox", { name: "Mobile app" }).click();
+  await dialog
+    .getByLabel("What the project covers")
+    .fill("An iOS and Android booking app.");
+  await dialog.getByRole("button", { name: "Add project" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(projects.getByRole("row", { name: /Won/ })).toHaveCount(1);
+
+  await page.context().clearCookies();
+  await signIn(page, { email: client.email, password: testPassword });
+  await expect(page).toHaveURL(routes.portal);
+  await page.goto(routes.portalRequests);
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Mobile app" }),
+  ).toContainText("Accepted");
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isDocumentId } from "@/lib/validation/document-id";
 import type {
   PaymentRequest,
   PaymentRequestStatus,
@@ -18,14 +19,31 @@ export const paymentRequestStatuses = [
 // Stripe allows up to 100 Checkout lines; a quote never needs that many.
 export const maxPaymentRequestItems = 20;
 
+export const maxPaymentRequestItemDescriptionLength = 120;
+
 // Shown on Checkout and the client's receipt, so it matches Stripe's limits.
 export const paymentRequestItemSchema = z.object({
-  description: z.string().min(1).max(120),
+  description: z.string().min(1).max(maxPaymentRequestItemDescriptionLength),
   // Smallest currency unit (cents).
   amount: z.number().int().positive(),
 });
 
 export const maxPaymentRequestNoteLength = 500;
+
+// Bundled items are usually priced one line each, so the same cap as lines.
+export const maxPaymentRequestWorkItems = maxPaymentRequestItems;
+
+const hasNoRepeats = (ids: readonly string[]) =>
+  new Set(ids).size === ids.length;
+
+// The client's work items (changes and bug reports) a request bills.
+export const paymentRequestWorkItemIdsSchema = z
+  .array(z.string().refine(isDocumentId))
+  .min(1, { error: "Choose at least one change to bill." })
+  .max(maxPaymentRequestWorkItems, {
+    error: `A request can bill up to ${maxPaymentRequestWorkItems} changes.`,
+  })
+  .refine(hasNoRepeats, { error: "Each change can be billed only once." });
 
 // Typed structurally, since the schema below refines with it.
 export const totalOf = (items: readonly { amount: number }[]) =>
@@ -37,6 +55,9 @@ export const paymentRequestSchema = z
     uid: z.string().min(1),
     // Set when the admin requested it from a project request.
     projectRequestId: z.string().min(1).optional(),
+    // Set when the admin billed some of the client's work items. Older
+    // requests have none.
+    workItemIds: paymentRequestWorkItemIdsSchema.optional(),
     items: z.array(paymentRequestItemSchema).min(1).max(maxPaymentRequestItems),
     // The sum of the items, stored so lists and queries needn't add them up.
     amount: z.number().int().positive(),

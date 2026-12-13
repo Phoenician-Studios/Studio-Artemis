@@ -116,7 +116,15 @@ jobs:
         run: npx playwright install-deps chromium
       - if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
-      # Emulators, a Stripe stand-in and the dev server; no real accounts.
+      # Warms the production build Playwright serves (Turbopack caches it here).
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: nextjs-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'public/**', 'next.config.ts', 'proxy.ts') }}
+          restore-keys: |
+            nextjs-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+      # Emulators, Stripe and Anthropic stand-ins and a production build of the
+      # app; no real accounts.
       - run: npm run ${{ github.event_name == 'pull_request' && 'test:e2e:desktop' || 'test:e2e' }}
       - uses: actions/upload-artifact@v4
         if: failure()

@@ -1,4 +1,5 @@
 import type { ProjectOption } from "@/lib/content/project-request-options";
+import type { WorkItemBillingStatus } from "@/lib/work-items/billing-state";
 import type {
   WorkItemKind,
   WorkItemPriority,
@@ -70,6 +71,15 @@ export const workItemKindLabel = (kind: WorkItemKind) =>
 
 export const workItemStatusLabel = (status: WorkItemStatus) =>
   workItemStatusLabels[status];
+
+// The same words as the payment request's own status.
+const workItemBillingStatusLabels: Record<WorkItemBillingStatus, string> = {
+  billed: "Awaiting payment",
+  paid: "Paid",
+};
+
+export const workItemBillingStatusLabel = (status: WorkItemBillingStatus) =>
+  workItemBillingStatusLabels[status];
 
 // People type "Won't do", "wont_do" or "WONT  DO" for the same value, so
 // apostrophes go and every other run of non-letters becomes one space.
