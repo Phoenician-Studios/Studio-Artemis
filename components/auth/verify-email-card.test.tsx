@@ -33,7 +33,9 @@ describe("VerifyEmailCard", () => {
   it("names the address the link went to", async () => {
     requireUnverifiedUser.mockResolvedValue(unverifiedClient);
 
-    render(await VerifyEmailCard({ next: "/portal/billing" }));
+    render(
+      await VerifyEmailCard({ next: "/portal/billing", wasChecked: false }),
+    );
 
     expect(requireUnverifiedUser).toHaveBeenCalledWith("/portal/billing");
     expect(
@@ -42,6 +44,29 @@ describe("VerifyEmailCard", () => {
     expect(screen.getByText(/ada@example\.com/)).toBeVisible();
     expect(
       screen.getByRole("link", { name: "I've verified it, continue" }),
-    ).toHaveAttribute("href", "/portal/billing");
+    ).toHaveAttribute("href", "/verify-email?next=%2Fportal%2Fbilling&check=1");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("checks with an untrusted destination resolved to the portal", async () => {
+    requireUnverifiedUser.mockResolvedValue(unverifiedClient);
+
+    render(
+      await VerifyEmailCard({ next: "//evil.example", wasChecked: false }),
+    );
+
+    expect(
+      screen.getByRole("link", { name: "I've verified it, continue" }),
+    ).toHaveAttribute("href", "/verify-email?next=%2Fportal&check=1");
+  });
+
+  it("says so when the address is still unverified after a check", async () => {
+    requireUnverifiedUser.mockResolvedValue(unverifiedClient);
+
+    render(await VerifyEmailCard({ next: "/portal", wasChecked: true }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Your address isn't verified yet. Open the link in the email, then continue.",
+    );
   });
 });

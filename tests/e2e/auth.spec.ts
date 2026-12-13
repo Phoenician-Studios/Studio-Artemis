@@ -81,12 +81,20 @@ test("a new account verifies its email before the portal opens", async ({
     .poll(async () => (await findVerificationEmails(account.email)).length)
     .toBe(1);
 
-  // Continuing before the link is used comes straight back.
+  // Continuing before the link is used comes back and says so. Waiting for
+  // the message, not just the URL, means the check has finished before the
+  // address is verified: otherwise it can land on the portal by itself.
   const continueLink = page.getByRole("link", {
     name: "I've verified it, continue",
   });
   await continueLink.click();
-  await expect(page).toHaveURL("/verify-email?next=%2Fportal");
+  await expect(page).toHaveURL("/verify-email?next=%2Fportal&check=1");
+  // Next's route announcer is also an alert, so match on the message.
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "Your address isn't verified yet." }),
+  ).toBeVisible();
 
   await verifyEmail(account.email);
   await continueLink.click();
