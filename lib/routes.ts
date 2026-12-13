@@ -142,6 +142,13 @@ export const signInHref = (returnTo?: string) =>
 export const verifyEmailHref = (returnTo?: string) =>
   withReturnTo(routes.verifyEmail, returnTo);
 
+// Continuing from the verification page comes back to it: a verified client is
+// sent on to `next`, and anyone else sees that the check ran and failed.
+export const verifyEmailCheckParam = "check";
+
+export const verifyEmailCheckHref = (returnTo: string) =>
+  `${verifyEmailHref(returnTo)}&${verifyEmailCheckParam}=1`;
+
 // Where Stripe Checkout returns the client. Pages may use the param to show a
 // notice, never as payment state: that comes only from webhooks.
 export const checkoutOutcomes = ["success", "canceled"] as const;
