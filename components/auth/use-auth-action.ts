@@ -12,7 +12,15 @@ const readRedirectPath = () =>
 
 export type AuthMethod = "email" | "google";
 
-/** Runs a sign-in method, then follows `?next=` or lands on the portal. */
+// Maps the page the client was headed to onto where this method lands them.
+type DestinationFor = (redirectPath: string) => string;
+
+const followRedirectPath: DestinationFor = (redirectPath) => redirectPath;
+
+/**
+ * Runs a sign-in method, then follows `?next=` (or lands on the portal),
+ * through `destinationFor` when the method lands somewhere else first.
+ */
 export const useAuthAction = () => {
   const router = useRouter();
   const [formError, setFormError] = useState<string>();
@@ -24,13 +32,17 @@ export const useAuthAction = () => {
   // while pending, so a restored page never shows a stale one.
   const [lastMethod, setLastMethod] = useState<AuthMethod>();
 
-  const run = (method: AuthMethod, authenticate: () => Promise<void>) => {
+  const run = (
+    method: AuthMethod,
+    authenticate: () => Promise<void>,
+    destinationFor: DestinationFor = followRedirectPath,
+  ) => {
     setFormError(undefined);
     setLastMethod(method);
     startTransition(async () => {
       try {
         await authenticate();
-        router.replace(readRedirectPath());
+        router.replace(destinationFor(readRedirectPath()));
         router.refresh();
       } catch (error) {
         setFormError(authErrorMessage(error));

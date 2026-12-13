@@ -14,6 +14,7 @@ import {
   signInWithGoogle,
   signUpWithPassword,
 } from "@/lib/auth/browser-session";
+import { verifyEmailHref } from "@/lib/routes";
 import {
   newPasswordMinLength,
   signUpSchema,
@@ -33,7 +34,9 @@ export const SignUpForm = () => {
   // A filled honeypot is a bot: create nothing and tell it nothing.
   const submit = form.handleSubmit((values) => {
     if (honeypot !== "") return;
-    run("email", () => signUpWithPassword(values));
+    // New addresses must be verified first, so go straight there: via the
+    // portal, a client-side redirect can land after the client has moved on.
+    run("email", () => signUpWithPassword(values), verifyEmailHref);
   });
 
   return (

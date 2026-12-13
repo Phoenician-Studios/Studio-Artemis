@@ -32,14 +32,22 @@ export const submitSignInForm = async (
   await page.getByRole("button", { name: "Sign in" }).click();
 };
 
+const verifyEmailPathPattern = /^[^?]*\/verify-email/;
+
 // New accounts wait on the verification page until the emailed link is used.
+// The URL alone changes before the page renders, so this waits for the page
+// itself, and after continuing for the client to have left it.
 export const completeEmailVerification = async (
   page: Page,
   { email }: Pick<Account, "email">,
 ) => {
-  await expect(page).toHaveURL(/^[^?]*\/verify-email/);
+  await expect(page).toHaveURL(verifyEmailPathPattern);
+  await expect(
+    page.getByRole("heading", { name: "Check your email" }),
+  ).toBeVisible();
   await verifyEmail(email);
   await page.getByRole("link", { name: "I've verified it, continue" }).click();
+  await expect(page).not.toHaveURL(verifyEmailPathPattern);
 };
 
 export const signUp = async (page: Page, account: Account) => {
