@@ -62,6 +62,18 @@ describe("payment requests repository", () => {
     expect(listed.map(({ id }) => id)).toEqual([fromRequest.id]);
   });
 
+  it("lists the requests that bill one work item", async () => {
+    const billing = await paymentRequests.create(
+      buildRequest({ workItemIds: ["item-1", "item-2"] }),
+    );
+    await paymentRequests.create(buildRequest({ workItemIds: ["item-3"] }));
+    await paymentRequests.create(buildRequest());
+
+    const listed = await paymentRequests.listByWorkItemId("item-2");
+
+    expect(listed.map(({ id }) => id)).toEqual([billing.id]);
+  });
+
   it("counts only a client's open requests", async () => {
     await paymentRequests.create(buildRequest());
     await paymentRequests.create(buildRequest());

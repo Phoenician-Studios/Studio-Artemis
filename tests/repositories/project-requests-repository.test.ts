@@ -128,4 +128,30 @@ describe("project requests repository", () => {
       projectRequests.updateStatus("missing", "won"),
     ).rejects.toThrow();
   });
+
+  it("updates a request from its stored state, clearing a dropped website", async () => {
+    const created = await projectRequests.create(
+      buildRequest({ website: "https://navy.example.com" }),
+    );
+
+    const updated = await projectRequests.update(created.id, (stored) => ({
+      ...stored,
+      company: "US Navy",
+      website: undefined,
+    }));
+
+    expect(updated?.company).toBe("US Navy");
+    const stored = await projectRequests.findById(created.id);
+    expect(stored?.company).toBe("US Navy");
+    expect(stored?.website).toBeUndefined();
+    expect(stored?.email).toBe("grace@example.com");
+  });
+
+  it("deletes a request and reports whether there was one", async () => {
+    const { id } = await projectRequests.create(buildRequest());
+
+    expect(await projectRequests.delete(id)).toBe(true);
+    expect(await projectRequests.findById(id)).toBeUndefined();
+    expect(await projectRequests.delete(id)).toBe(false);
+  });
 });

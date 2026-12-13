@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useId,
   useState,
   useTransition,
   type ComponentProps,
@@ -42,6 +43,9 @@ type AdminActionButtonProps = Pick<
   pendingLabel: string;
   // Asks before running, for actions that can't be undone.
   confirm?: ActionConfirmation;
+  // Why the action isn't allowed, such as deleting a paid item. The button
+  // turns off and this shows beneath it.
+  disabledReason?: string;
   // A server action that saves the change and refreshes the page.
   onAction: () => Promise<ActionResult>;
 };
@@ -68,6 +72,7 @@ export const AdminActionButton = ({
   icon,
   pendingLabel,
   confirm,
+  disabledReason,
   onAction,
   variant = "outline",
   size,
@@ -75,13 +80,16 @@ export const AdminActionButton = ({
 }: AdminActionButtonProps) => {
   const { isPending, error, run } = useAdminAction(onAction);
   const [isConfirming, setIsConfirming] = useState(false);
+  const reasonId = useId();
+  const isBlocked = Boolean(disabledReason);
 
   const triggerProps = {
     type: "button",
     variant,
     size,
     "aria-label": ariaLabel,
-    disabled: isPending,
+    "aria-describedby": isBlocked ? reasonId : undefined,
+    disabled: isPending || isBlocked,
     title: icon ? label : undefined,
   } satisfies ComponentProps<typeof Button>;
   const triggerContent = icon ?? label;
@@ -135,6 +143,14 @@ export const AdminActionButton = ({
             {triggerContent}
           </PendingLabel>
         </Button>
+      )}
+      {isBlocked && (
+        <p
+          id={reasonId}
+          className="max-w-xs text-xs whitespace-normal text-muted-foreground"
+        >
+          {disabledReason}
+        </p>
       )}
       {error && (
         <p role="alert" className="text-sm text-destructive">

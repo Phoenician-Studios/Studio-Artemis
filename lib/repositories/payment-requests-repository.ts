@@ -31,6 +31,12 @@ export const createPaymentRequestsRepository = (db: Firestore) => {
   const listBillingWorkItems = () =>
     paymentRequests.list(collection.where("workItemIds", "!=", null));
 
+  // A lone array-contains filter, so Firestore needs no composite index.
+  const listByWorkItemId = (workItemId: string) =>
+    paymentRequests.list(
+      collection.where("workItemIds", "array-contains", workItemId),
+    );
+
   // Equality filters only, so Firestore needs no composite index for it.
   const countDueByUid = async (uid: string): Promise<number> => {
     const snapshot = await collection
@@ -48,6 +54,7 @@ export const createPaymentRequestsRepository = (db: Firestore) => {
     listByUid,
     listByProjectRequestId,
     listBillingWorkItems,
+    listByWorkItemId,
     countDueByUid,
   };
 };

@@ -55,24 +55,13 @@ export const createWorkItemsRepository = (db: Firestore) => {
 
   const listAll = () => workItems.list(collection.orderBy("updatedAt", "desc"));
 
-  // Read and deleted in one transaction, so the caller learns whether the
-  // item was there.
-  const remove = (id: string): Promise<boolean> =>
-    db.runTransaction(async (transaction) => {
-      const document = collection.doc(id);
-      if (!(await transaction.get(document)).exists) return false;
-
-      transaction.delete(document);
-      return true;
-    });
-
   return {
     create: workItems.create,
     createMany,
     findById: workItems.findById,
     findByIds,
     update: workItems.update,
-    delete: remove,
+    delete: workItems.remove,
     listByUid,
     maxOrderByUid,
     listAll,

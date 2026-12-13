@@ -118,6 +118,17 @@ export const createEntityCollection = <Schema extends EntitySchema>(
       return changed;
     });
 
+  // Read and deleted in one transaction, so the caller learns whether the
+  // document was there.
+  const remove = (id: string): Promise<boolean> =>
+    db.runTransaction(async (transaction) => {
+      const document = collection.doc(id);
+      if (!(await transaction.get(document)).exists) return false;
+
+      transaction.delete(document);
+      return true;
+    });
+
   const create = async (data: z.input<Schema>): Promise<Entity> => {
     const document = collection.doc();
     const entity: Entity = { ...schema.parse(data), id: document.id };
@@ -130,5 +141,14 @@ export const createEntityCollection = <Schema extends EntitySchema>(
     return snapshot.docs.map((document) => document.data());
   };
 
-  return { collection, findById, save, replaceIf, update, create, list };
+  return {
+    collection,
+    findById,
+    save,
+    replaceIf,
+    update,
+    remove,
+    create,
+    list,
+  };
 };

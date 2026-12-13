@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
-import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
+import {
+  WorkItemBilledError,
+  WorkItemNotFoundError,
+} from "@/lib/services/work-item-errors";
 import {
   addWorkItemForClient,
   deleteWorkItem,
@@ -178,6 +181,18 @@ describe("deleteWorkItem", () => {
       status: "error",
       message: "This work item no longer exists. Refresh to see the list.",
     });
+  });
+
+  it.each([
+    ["billed", "Billed: cancel its payment request to delete it."],
+    ["paid", "Paid, so it stays on record."],
+  ] as const)("says why a %s item stays", async (billingStatus, message) => {
+    workItems.deleteWorkItem.mockRejectedValueOnce(
+      new WorkItemBilledError("wi_1", billingStatus),
+    );
+
+    expect(await deleteWorkItem("wi_1")).toEqual({ status: "error", message });
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("asks the admin to try again when deleting fails", async () => {

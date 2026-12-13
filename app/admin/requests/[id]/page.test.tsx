@@ -6,7 +6,10 @@ import {
   buildProjectRequest,
   buildRequestPayment,
 } from "@/tests/support/billing-fixtures";
-import { aSubscriptionRequest } from "@/tests/support/portal-fixtures";
+import {
+  aPaymentRequest,
+  aSubscriptionRequest,
+} from "@/tests/support/portal-fixtures";
 
 const adminRequests = vi.hoisted(() => ({ getRequestDetail: vi.fn() }));
 const requireAdmin = vi.hoisted(() => vi.fn());
@@ -27,6 +30,10 @@ vi.mock("@/app/admin/actions", () => ({
   createPaymentLink: vi.fn(),
   createMonthlyPlanLink: vi.fn(),
   changeMonthlyPlanAmount: vi.fn(),
+}));
+vi.mock("@/app/admin/project-actions", () => ({
+  updateProject: vi.fn(),
+  deleteProject: vi.fn(),
 }));
 vi.mock("@/lib/services/admin-request-service", () => ({
   getAdminRequestService: () => adminRequests,
@@ -98,6 +105,33 @@ describe("AdminRequestPage", () => {
     expect(
       screen.getByRole("button", { name: "Set up monthly plan" }),
     ).toBeVisible();
+  });
+
+  it("offers to edit and, once nothing is billed on it, delete the project", async () => {
+    adminRequests.getRequestDetail.mockResolvedValue({
+      request: buildProjectRequest(),
+      payments: [],
+      paymentRequests: [aPaymentRequest({ status: "canceled" })],
+      subscriptionRequests: [],
+      plans: [],
+    });
+
+    await renderPage();
+
+    expect(screen.getByRole("button", { name: "Edit project" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Delete project" }),
+    ).toBeEnabled();
+  });
+
+  it("keeps a project with payments, and says why", async () => {
+    await renderPage();
+
+    const deleteButton = screen.getByRole("button", { name: "Delete project" });
+    expect(deleteButton).toBeDisabled();
+    expect(deleteButton).toHaveAccessibleDescription(
+      "Payments, a plan or open requests are tied to this project, so it can't be deleted.",
+    );
   });
 
   it("lets only admins in, before reading the request", async () => {

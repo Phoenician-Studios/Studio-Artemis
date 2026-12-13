@@ -4,7 +4,7 @@ import { PlusIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 import {
   AdminProjectForm,
-  type AddProject,
+  type SaveProject,
 } from "@/components/admin/admin-project-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,7 +20,7 @@ type AddProjectDialogProps = {
   clientName: string;
   defaultCompany?: string;
   // A server action bound to the client's account.
-  onAdd: AddProject;
+  onAdd: SaveProject;
 };
 
 // Closes once the project is stored; the refreshed table shows it.
@@ -50,9 +50,10 @@ export const AddProjectDialog = ({
           </DialogDescription>
         </DialogHeader>
         <AdminProjectForm
+          variant="add"
           defaultCompany={defaultCompany}
-          onAdd={onAdd}
-          onAdded={() => setOpen(false)}
+          onSubmit={onAdd}
+          onSaved={() => setOpen(false)}
         />
       </DialogContent>
     </Dialog>

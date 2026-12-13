@@ -200,6 +200,32 @@ describe("AdminWorkItemsTable", () => {
       ).toBeDisabled();
     });
 
+    it("keeps billed and paid items from being deleted, and says why", () => {
+      const { table } = renderBilling();
+
+      expect(
+        within(table).getByRole("button", { name: "Delete Pricing" }),
+      ).toHaveAccessibleDescription(
+        "Billed: cancel its payment request to delete it.",
+      );
+      expect(
+        within(table).getByRole("button", { name: "Delete Pricing" }),
+      ).toBeDisabled();
+      expect(
+        within(table).getByRole("button", { name: "Delete Footer" }),
+      ).toHaveAccessibleDescription("Paid, so it stays on record.");
+      expect(
+        within(table).getByRole("button", { name: "Delete Footer" }),
+      ).toBeDisabled();
+      expect(
+        within(table).getByRole("button", { name: "Delete Home + Services" }),
+      ).toBeEnabled();
+      // Editing a billed item stays open; only deleting would lose the record.
+      expect(
+        within(table).getByRole("button", { name: "Edit Pricing" }),
+      ).toBeEnabled();
+    });
+
     it("leaves the select column off without a selection", () => {
       const { table } = renderTable();
 

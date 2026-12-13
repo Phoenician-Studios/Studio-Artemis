@@ -2,8 +2,27 @@
 import { describe, expect, it, vi } from "vitest";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
 import { createAdminProjectService } from "@/lib/services/admin-project-service";
-import type { AdminProjectInput, User } from "@/lib/types/models";
+import {
+  ProjectHasBillingError,
+  ProjectRequestNotFoundError,
+} from "@/lib/services/project-request-errors";
+import type {
+  AdminProjectInput,
+  Payment,
+  PaymentRequest,
+  ProjectRequest,
+  Subscription,
+  SubscriptionRequest,
+  User,
+} from "@/lib/types/models";
 import { projectRequestSchema } from "@/lib/validation/project-request";
+import {
+  aPayment,
+  aPaymentRequest,
+  aProjectRequest,
+  aSubscription,
+  aSubscriptionRequest,
+} from "@/tests/support/portal-fixtures";
 
 const ada: User = {
   id: "ada-uid",
@@ -26,17 +45,53 @@ const project: AdminProjectInput = {
 
 const now = new Date("2026-12-13T10:00:00.000Z");
 
-const setup = (client: User | null = ada) => {
+type ProjectBilling = {
+  payments?: Payment[];
+  paymentRequests?: PaymentRequest[];
+  subscriptionRequests?: SubscriptionRequest[];
+  plans?: Subscription[];
+};
+
+const setup = (
+  client: User | null = ada,
+  {
+    stored = [aProjectRequest()],
+    billing = {},
+  }: { stored?: ProjectRequest[]; billing?: ProjectBilling } = {},
+) => {
+  const store = new Map(stored.map((request) => [request.id, request]));
   const users = { findById: vi.fn().mockResolvedValue(client ?? undefined) };
   const projectRequests = {
     create: vi.fn().mockResolvedValue({ id: "req_new" }),
+    update: vi.fn(
+      async (
+        id: string,
+        change: (request: ProjectRequest) => ProjectRequest | undefined,
+      ) => {
+        const request = store.get(id);
+        const changed = request && change(request);
+        if (changed) store.set(id, changed);
+        return changed;
+      },
+    ),
+    delete: vi.fn(async (id: string) => store.delete(id)),
   };
+  const listOf = <Item>(items: Item[] = []) =>
+    vi.fn(async (): Promise<Item[]> => items);
   const service = createAdminProjectService({
     users,
     projectRequests,
+    payments: { listByProjectRequestId: listOf(billing.payments) },
+    paymentRequests: {
+      listByProjectRequestId: listOf(billing.paymentRequests),
+    },
+    subscriptionRequests: {
+      listByProjectRequestId: listOf(billing.subscriptionRequests),
+    },
+    subscriptions: { listByProjectRequestId: listOf(billing.plans) },
     now: () => now,
   });
-  return { service, users, projectRequests };
+  return { service, users, projectRequests, store };
 };
 
 describe("addProjectForClient", () => {
@@ -110,5 +165,72 @@ describe("addProjectForClient", () => {
     await service.addProjectForClient("ada-uid", project);
 
     expect(projectRequests.create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("updateProject", () => {
+  it("saves the admin's fields and keeps the client's name, email and dates", async () => {
+    const { service, store } = setup();
+    const withoutWebsite = { ...project, website: undefined };
+
+    await service.updateProject("req_1", withoutWebsite);
+
+    expect(store.get("req_1")).toEqual({
+      ...aProjectRequest(),
+      ...withoutWebsite,
+    });
+  });
+
+  it("refuses a project that no longer exists", async () => {
+    const { service } = setup(ada, { stored: [] });
+
+    await expect(service.updateProject("req_1", project)).rejects.toThrow(
+      ProjectRequestNotFoundError,
+    );
+  });
+});
+
+describe("deleteProject", () => {
+  it("deletes a project nothing is billed on", async () => {
+    const { service, store } = setup(ada, {
+      billing: {
+        paymentRequests: [aPaymentRequest({ status: "canceled" })],
+        subscriptionRequests: [aSubscriptionRequest({ status: "canceled" })],
+      },
+    });
+
+    await service.deleteProject("req_1");
+
+    expect(store.has("req_1")).toBe(false);
+  });
+
+  it.each<[string, ProjectBilling]>([
+    ["an open payment request", { paymentRequests: [aPaymentRequest()] }],
+    [
+      "a paid payment request",
+      { paymentRequests: [aPaymentRequest({ status: "paid" })] },
+    ],
+    [
+      "an open plan request",
+      { subscriptionRequests: [aSubscriptionRequest()] },
+    ],
+    ["a payment", { payments: [aPayment()] }],
+    ["a monthly plan", { plans: [aSubscription()] }],
+  ])("keeps a project with %s", async (_, billing) => {
+    const { service, store, projectRequests } = setup(ada, { billing });
+
+    await expect(service.deleteProject("req_1")).rejects.toThrow(
+      ProjectHasBillingError,
+    );
+    expect(projectRequests.delete).not.toHaveBeenCalled();
+    expect(store.has("req_1")).toBe(true);
+  });
+
+  it("refuses a project that no longer exists", async () => {
+    const { service } = setup(ada, { stored: [] });
+
+    await expect(service.deleteProject("req_1")).rejects.toThrow(
+      ProjectRequestNotFoundError,
+    );
   });
 });

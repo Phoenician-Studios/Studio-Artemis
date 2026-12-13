@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { WorkItemBillingBadge } from "@/components/work-items/work-item-billing-badge";
 import type { WorkItemFormValues } from "@/components/work-items/work-item-form";
 import { WorkItemList } from "@/components/work-items/work-item-list";
+import { workItemDeletionBlockedReasons } from "@/lib/content/deletion-blocked";
 import { workItemStatusOptions } from "@/lib/content/work-item-labels";
 import type { ActionResult } from "@/lib/types/action-result";
 import type { WorkItem, WorkItemStatus } from "@/lib/types/models";
@@ -106,26 +107,32 @@ export const AdminWorkItemsTable = ({
           <SelectToBill item={item} selection={selection} />
         ))
     }
-    renderActions={(item) => (
-      <div className="flex flex-wrap gap-2">
-        <EditWorkItemDialog
-          item={item}
-          onSave={actions.updateWorkItem.bind(null, item.id)}
-        />
-        <AdminActionButton
-          label="Delete"
-          icon={<TrashIcon aria-hidden />}
-          pendingLabel="Deleting…"
-          aria-label={`Delete ${item.where}`}
-          size="icon-sm"
-          confirm={{
-            title: "Delete this work item?",
-            description: `"${item.where}" comes off the client's list, and they no longer see it in their portal. This can't be undone.`,
-            confirmLabel: "Delete item",
-          }}
-          onAction={actions.deleteWorkItem.bind(null, item.id)}
-        />
-      </div>
-    )}
+    renderActions={(item) => {
+      const billing = billingStates.get(item.id);
+      return (
+        <div className="flex flex-wrap gap-2">
+          <EditWorkItemDialog
+            item={item}
+            onSave={actions.updateWorkItem.bind(null, item.id)}
+          />
+          <AdminActionButton
+            label="Delete"
+            icon={<TrashIcon aria-hidden />}
+            pendingLabel="Deleting…"
+            aria-label={`Delete ${item.where}`}
+            size="icon-sm"
+            confirm={{
+              title: "Delete this work item?",
+              description: `"${item.where}" comes off the client's list, and they no longer see it in their portal. This can't be undone.`,
+              confirmLabel: "Delete item",
+            }}
+            disabledReason={
+              billing && workItemDeletionBlockedReasons[billing.status]
+            }
+            onAction={actions.deleteWorkItem.bind(null, item.id)}
+          />
+        </div>
+      );
+    }}
   />
 );
