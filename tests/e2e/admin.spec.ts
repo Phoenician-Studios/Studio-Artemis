@@ -305,7 +305,11 @@ test("an admin back-fills a past project and its payment, and the client sees it
   await expect(dialog).toBeHidden();
 
   await projects.getByRole("row", { name: /Won/ }).getByRole("link").click();
-  await expect(page.getByText("Mar 5, 2024")).toBeVisible();
+  // The client page's table also shows the date until navigation finishes,
+  // so match only the project page's details list.
+  await expect(
+    page.getByRole("definition").filter({ hasText: "Mar 5, 2024" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Record payment" }).click();
   const payment = page.getByRole("dialog", { name: "Record a payment" });
   await payment.getByLabel("Amount").fill("1,500");
