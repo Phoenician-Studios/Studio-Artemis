@@ -1,7 +1,7 @@
 ---
 name: address-pr-feedback
 argument-hint: [PR number or URL]
-description: Personal wrapper around back-office-toolkit:address-pr-feedback that runs it end to end — implement the fixes, commit and push, post the replies, resolve the threads, then request a re-review (Greptile, else Codex, else /code-review) in a new PR comment.
+description: Wrapper around back-office-toolkit:address-pr-feedback that runs it end to end — implement the fixes, commit and push, post the replies, resolve the threads, then request a re-review (Greptile, else Codex, else /code-review) in a new PR comment.
 disable-model-invocation: true
 ---
 
@@ -19,7 +19,7 @@ Follow the order in CLAUDE.md under "Code review on every PR":
 
 ## How to run
 
-1. Load the upstream skill with the Skill tool: `back-office-toolkit:address-pr-feedback`, passing along any PR number or URL given here. Follow its workflow (resolve the PR, collect, verify, triage, implement, draft, lessons) with the overrides below. Where the two conflict, this file wins.
+1. Load the upstream skill with the Skill tool: `back-office-toolkit:address-pr-feedback`, passing along any PR number or URL given here. Follow its workflow (resolve the PR, collect, verify, triage, implement, draft, lessons) with the overrides below. Where the two conflict, this file wins. If that skill isn't installed, do its steps directly: collect the PR's unresolved review threads and review comments, verify each finding against the code, triage each one as Fix, Decline or Ask, then continue with **After triage** below.
 2. Overrides to the upstream skill:
    - **`no-github-or-git-writes` is lifted** for this run: commit, push, post thread replies, resolve threads, and post the re-review comment as described here. Nothing else on GitHub (no reviews, no PR edits, no merges).
    - **`stop-after-triage` is lifted for Fix items.** Show the triage table, then go straight to implementing every Fix item. Still stop and ask on real Ask items (product calls, design tradeoffs, ambiguous intent). Asks don't block the rest of the run.
@@ -28,7 +28,7 @@ Follow the order in CLAUDE.md under "Code review on every PR":
 ## After triage
 
 1. Confirm `git branch --show-current` matches the PR's `headRefName`. If not, stop and ask; don't switch branches.
-2. Implement every Fix item with the smallest diff. Run `bundle exec standardrb --fix`, `bin/format-erb`, `npx standard` as relevant, and the touched specs. If a spec fails and the fix isn't obvious, stop before committing and report.
+2. Implement every Fix item with the smallest diff. Run `npm run format`, `npm run lint`, `npm run typecheck` and the tests for the touched code (`npm test`, plus `npm run test:rules` when Firestore rules, repositories, actions or webhooks change). If a test fails and the fix isn't obvious, stop before committing and report.
 3. Commit with a one-line subject, no ticket prefix, no body. Stage only the files the fixes touched. Push to the PR branch.
 4. Post one reply per thread that needs one (Fixed with the short SHA, Declined with the reason, Deferred per the user's call), each ending with a final line `<viewer.login> via Claude`. Skip threads that already have an answer in their chain.
 5. Resolve every thread that was fixed, declined, deferred by the user, or already addressed. Leave open any thread classed Ask, and post its question as the reply instead of resolving.

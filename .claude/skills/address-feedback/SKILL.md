@@ -26,7 +26,7 @@ Each brief must be self-contained and include:
 - The items verbatim, with what done looks like for each.
 - File ownership from step 1, plus: if `main` moves, merge `origin/main` into the branch (never rebase or force-push) and resolve conflicts.
 - Repo rules: follow the repo's AGENTS.md / CLAUDE.md (branch prefix, PR style, UI evidence). Reviewers in this order: Greptile, then Codex (`@codex review`) if Greptile doesn't review, then the `/code-review` skill if Codex isn't available. Never tag other review bots.
-- Isolation for parallel local runs: a distinct simulator/emulator device per session, a distinct Metro/dev-server port, and distinct backend emulator ports where the stack has them (for Firebase, a copy of the emulator config outside the repo with shifted ports, passed to the app through its port env vars). Name the specific values.
+- Isolation for parallel local runs: a distinct dev-server port per session (`npm run dev -- --port <n>`, and `E2E_PORT=<n>` for Playwright) and distinct Firebase emulator ports (a copy of the emulator config outside the repo with shifted ports, passed to the app through its port env vars). Name the specific values.
 - How to run the app locally and any test data or logins this conversation already established; never real production data or credentials.
 - Validation: focused tests for each item, the repo's typecheck and unit suites, and UI evidence when screens change.
 - The review loop and merge gate below, verbatim.

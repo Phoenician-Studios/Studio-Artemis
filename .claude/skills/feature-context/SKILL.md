@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Load feature context from `docs/features/` and continue implementation from the latest handoff.
 
-Works in Cursor, Claude Code, and other Agent Skills–compatible tools via `/feature-context`. Personal skill at `~/.claude/skills/feature-context/`; works in any repo.
+Works in Cursor, Claude Code, and other Agent Skills–compatible tools via `/feature-context`.
 
 ## When to run
 

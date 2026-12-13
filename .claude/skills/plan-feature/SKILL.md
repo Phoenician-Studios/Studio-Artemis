@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Plan a feature by gathering context, inspecting the repo, and writing a markdown plan to `docs/features/`.
 
-Works in Cursor, Claude Code, and other Agent Skills–compatible tools via `/plan-feature`. Personal skill at `~/.claude/skills/plan-feature/`; works in any repo.
+Works in Cursor, Claude Code, and other Agent Skills–compatible tools via `/plan-feature`.
 
 ## When to run
 
@@ -61,7 +61,7 @@ Rules:
 
 - One primary doc per feature; do not scatter the plan across chat-only notes.
 - Prefer actionable todos over essay prose.
-- Link real paths with repo-relative markdown links (e.g. ``[`app/api/rsvp/route.ts`](../../app/api/rsvp/route.ts)`` from `docs/features/`).
+- Link real paths with repo-relative markdown links (e.g. ``[`lib/routes.ts`](../../lib/routes.ts)`` from `docs/features/`).
 - Include data model / API / UX tables when the feature changes them.
 - Add mermaid only when a flow or state machine clarifies the design.
 - Keep v1 tight; park later phases under **Later** or **Out of scope**.
@@ -71,7 +71,7 @@ Rules:
 1. Choose a kebab-case slug from the feature name.
 2. Path: `docs/features/<slug>-feature-plan.md`
    - Use `-feature-plan` for product features.
-   - Shorter names (e.g. `qstash-rsvp-schedule.md`) are OK for ops/runbook-style docs; still include Status + Handoff sections.
+   - Shorter names are OK for ops/runbook-style docs; still include Status + Handoff sections.
 3. Create `docs/features/` if missing.
 4. Do not overwrite an existing plan unless the user asks to revise it; if the file exists, propose an update or a new slug.
 5. Set Status to `planned` and fill **Handoff** with “not started” next steps.
@@ -88,8 +88,8 @@ Do **not** start implementation unless the user explicitly asks.
 
 ## Naming examples
 
-| Feature          | File                                         |
-| ---------------- | -------------------------------------------- |
-| Match check-in   | `docs/features/check-in-feature-plan.md`     |
-| Pitch lineup     | `docs/features/pitch-lineup-feature-plan.md` |
-| RSVP concurrency | `docs/features/rsvp-concurrency-plan.md`     |
+| Feature              | File                                               |
+| -------------------- | -------------------------------------------------- |
+| Studio Artemis app   | `docs/features/studio-artemis-app-feature-plan.md` |
+| Client work items    | `docs/features/client-work-items-plan.md`          |
+| AI receptionist demo | `docs/features/ai-receptionist-demo-plan.md`       |
