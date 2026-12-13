@@ -66,4 +66,35 @@ describe("AddWorkItemDialog", () => {
       "Feature",
     );
   });
+
+  it("offers the bulk upload only when it can switch to it", async () => {
+    const onBulkUpload = vi.fn();
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <AddWorkItemDialog
+        kind="feature"
+        onAdd={vi.fn<SubmitWorkItem>()}
+        trigger={<button type="button">Open</button>}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    expect(
+      screen.queryByRole("button", { name: "Bulk upload from a sheet" }),
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <AddWorkItemDialog
+        kind="feature"
+        onAdd={vi.fn<SubmitWorkItem>()}
+        onBulkUpload={onBulkUpload}
+        trigger={<button type="button">Open</button>}
+      />,
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Bulk upload from a sheet" }),
+    );
+
+    expect(screen.getByText("Have a list of features?")).toBeVisible();
+    expect(onBulkUpload).toHaveBeenCalledOnce();
+  });
 });

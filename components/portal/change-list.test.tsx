@@ -35,6 +35,37 @@ describe("ChangeList", () => {
     expect(screen.getByRole("dialog", { name: "Report a bug" })).toBeVisible();
   });
 
+  it("switches from the feature form to the sheet import", async () => {
+    const user = userEvent.setup();
+    renderChangeList();
+
+    await user.click(screen.getByRole("button", { name: "Request a feature" }));
+    await user.click(
+      screen.getByRole("button", { name: "Bulk upload from a sheet" }),
+    );
+
+    expect(
+      screen.queryByRole("dialog", { name: "Request a feature" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("dialog", { name: "Import a sheet" }),
+    ).toBeVisible();
+  });
+
+  it("switches from the bug form to the sheet import", async () => {
+    const user = userEvent.setup();
+    renderChangeList();
+
+    await user.click(screen.getByRole("button", { name: "Report a bug" }));
+    await user.click(
+      screen.getByRole("button", { name: "Bulk upload from a sheet" }),
+    );
+
+    expect(
+      screen.getByRole("dialog", { name: "Import a sheet" }),
+    ).toBeVisible();
+  });
+
   it("offers the sheet import, and no download while the list is empty", () => {
     renderChangeList();
 

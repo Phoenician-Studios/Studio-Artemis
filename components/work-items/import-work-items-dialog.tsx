@@ -61,6 +61,9 @@ type ImportWorkItemsDialogProps = {
   // Server actions; an admin's are bound to the client.
   onPreview: PreviewWorkItemImport;
   onImport: ImportWorkItemRows;
+  // Set both to open the dialog from elsewhere, such as the add form.
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 } & ({ variant?: "client" } | { variant: "admin"; clientName: string });
 
 /** Imports work items from a .csv or .xlsx sheet: choose, preview, confirm. */
@@ -68,8 +71,10 @@ export const ImportWorkItemsDialog = (props: ImportWorkItemsDialogProps) => {
   const { onPreview, onImport } = props;
   const variant =
     props.variant === "admin" ? adminVariant(props.clientName) : clientVariant;
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
   const [step, setStep] = useState<ImportStep>({ name: "choose" });
+  const open = props.open ?? ownOpen;
+  const setOpen = props.onOpenChange ?? setOwnOpen;
 
   // Every opening starts from a fresh file choice.
   const changeOpen = (nextOpen: boolean) => {

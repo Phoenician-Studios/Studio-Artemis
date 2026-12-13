@@ -69,7 +69,14 @@ test("a client imports their sheet and every item starts as To do", async ({
 
 test("a sheet with bad rows shows each row's problem", async ({ page }) => {
   await signInAsClient(page);
-  const dialog = await openImportDialog(page);
+  // The feature form hands off to the import for a whole list.
+  await page.getByRole("button", { name: "Request a feature" }).click();
+  const featureDialog = page.getByRole("dialog", { name: "Request a feature" });
+  await featureDialog
+    .getByRole("button", { name: "Bulk upload from a sheet" })
+    .click();
+  await expect(featureDialog).toBeHidden();
+  const dialog = page.getByRole("dialog", { name: "Import a sheet" });
 
   await dialog
     .getByLabel("Spreadsheet")
