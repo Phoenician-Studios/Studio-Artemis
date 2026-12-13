@@ -50,7 +50,7 @@ Before opening a PR: all of the above pass, then run the `hzblj-skills:clean-rev
 
 Short title and description, no em dashes, no hard-wrapped paragraphs. `Closes #<issue>`. Include before/after or design-vs-build screenshots for UI work.
 
-CI runs e2e on a PR only when it has the `run-e2e` label, and then desktop only. The orchestrator adds the label once, when the PR is final. Main gets the full suite (desktop and mobile) in a nightly run.
+CI runs e2e on a PR only when it has the `run-e2e` label, and then desktop only. Add the label only once a PR is final, and only if it touches something e2e protects and unit tests can't: auth and session (`lib/auth/`, `proxy.ts`, `app/api/auth/`, sign-in, sign-up and verification flows), payments, Stripe or webhooks, the app shell or navigation, `next.config.ts`, Playwright config, specs or support files, or framework and dependency upgrades. Everything else relies on unit tests plus the nightly full run on main, which skips when main hasn't changed. Don't dispatch extra full e2e runs on PR branches. Main gets the full suite (desktop and mobile) in a nightly run.
 
 ### Code review on every PR
 
