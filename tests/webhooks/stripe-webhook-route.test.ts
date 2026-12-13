@@ -69,6 +69,7 @@ describe("POST /api/stripe/webhook", () => {
       description: "Project deposit (50%)",
       status: "paid",
       createdAt: new Date(created * 1000),
+      source: "stripe",
     });
   });
 

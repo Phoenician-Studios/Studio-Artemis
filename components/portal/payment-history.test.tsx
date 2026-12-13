@@ -4,6 +4,25 @@ import { PaymentHistory } from "@/components/portal/payment-history";
 import { aPayment } from "@/tests/support/portal-fixtures";
 
 describe("PaymentHistory", () => {
+  it("labels a payment the studio recorded", () => {
+    render(
+      <PaymentHistory
+        payments={[
+          aPayment({
+            id: "pay_manual",
+            description: "Bank transfer",
+            checkoutSessionId: null,
+            paymentIntentId: null,
+            source: "manual",
+          }),
+        ]}
+      />,
+    );
+
+    const [, row] = screen.getAllByRole("row");
+    expect(within(row!).getByText("Recorded by the studio")).toBeVisible();
+  });
+
   it("lists each payment with its date, amount and status", () => {
     render(
       <PaymentHistory

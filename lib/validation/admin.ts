@@ -28,3 +28,6 @@ export const subscriptionRequestIdSchema = documentIdSchema;
 
 // So are work items.
 export const workItemIdSchema = documentIdSchema;
+
+// Payments are keyed by their Stripe id, or Firestore's for manual ones.
+export const paymentIdSchema = documentIdSchema;

@@ -36,6 +36,10 @@ import type {
   ServiceId,
 } from "@/lib/types/models";
 import {
+  calendarDateOf,
+  localCalendarDateOf,
+} from "@/lib/validation/calendar-date";
+import {
   adminProjectInputSchema,
   offeredBudgetIds,
 } from "@/lib/validation/project-request";
@@ -115,7 +119,8 @@ const ServicesField = ({ control }: { control: ProjectFormControl }) => (
 );
 
 // Neutral picks the admin changes when they know better. Recorded projects
-// are usually agreed already, so they start as won rather than as a new lead.
+// are usually agreed already, so they start as won rather than as a new lead,
+// dated today unless the admin back-fills an earlier one.
 const newProjectValues = (defaultCompany = ""): AdminProjectFormInput => ({
   services: [],
   budget: "not-sure",
@@ -124,6 +129,7 @@ const newProjectValues = (defaultCompany = ""): AdminProjectFormInput => ({
   website: "",
   problem: "",
   status: "won",
+  date: localCalendarDateOf(new Date()),
 });
 
 const isOfferedBudget = (
@@ -143,6 +149,7 @@ const storedProjectValues = (
   website: project.website ?? "",
   problem: project.problem,
   status: project.status,
+  date: calendarDateOf(project.createdAt),
 });
 
 const copyFor = {
@@ -188,7 +195,7 @@ export const AdminProjectForm = ({
     <form noValidate onSubmit={submit}>
       <FieldGroup>
         <ServicesField control={form.control} />
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <FormSelectField
             control={form.control}
             name="budget"
@@ -206,6 +213,12 @@ export const AdminProjectForm = ({
             name="status"
             label="Status"
             options={requestStatusOptions}
+          />
+          <FormTextField
+            control={form.control}
+            name="date"
+            label="Project date"
+            type="date"
           />
         </div>
         <FormTextField

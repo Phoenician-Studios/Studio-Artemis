@@ -28,6 +28,28 @@ describe("PaymentEntryList", () => {
     expect(within(payment).getByText("Paid")).toBeInTheDocument();
   });
 
+  it("labels a payment the studio recorded", () => {
+    render(
+      <PaymentEntryList
+        entries={[
+          {
+            kind: "payment",
+            payment: aPayment({
+              id: "pay_manual",
+              description: "Bank transfer",
+              checkoutSessionId: null,
+              paymentIntentId: null,
+              source: "manual",
+            }),
+          },
+        ]}
+      />,
+    );
+
+    const [payment] = screen.getAllByRole("listitem");
+    expect(within(payment).getByText(/Recorded by the studio/)).toBeVisible();
+  });
+
   it("says so when there is nothing yet", () => {
     render(<PaymentEntryList entries={[]} />);
 

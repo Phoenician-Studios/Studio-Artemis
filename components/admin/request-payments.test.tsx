@@ -1,7 +1,23 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RequestPayments } from "@/components/admin/request-payments";
 import { buildRequestPayment } from "@/tests/support/billing-fixtures";
+
+const recorded = buildRequestPayment({
+  id: "pay_manual",
+  checkoutSessionId: null,
+  description: "Bank transfer",
+  note: "Bank transfer",
+  amount: 50000,
+  currency: "eur",
+  status: "paid",
+  source: "manual",
+});
+
+const manualPaymentActions = {
+  editFor: vi.fn(() => vi.fn(async () => ({ status: "success" as const }))),
+  deleteFor: vi.fn(() => vi.fn(async () => ({ status: "success" as const }))),
+};
 
 describe("RequestPayments", () => {
   it("lists each payment with its amount and status", () => {
@@ -26,6 +42,40 @@ describe("RequestPayments", () => {
     expect(within(first!).getByText("Oct 2, 2026")).toBeVisible();
     expect(second).toHaveTextContent("$2,375.50");
     expect(within(second!).getByText("Paid")).toBeVisible();
+  });
+
+  it("marks a payment the studio recorded and shows its currency", () => {
+    render(<RequestPayments payments={[recorded]} />);
+
+    const [, row] = screen.getAllByRole("row");
+    expect(within(row!).getByText("Recorded by the studio")).toBeVisible();
+    expect(row).toHaveTextContent("€500.00");
+  });
+
+  it("offers edit and delete on recorded payments only", () => {
+    render(
+      <RequestPayments
+        payments={[recorded, buildRequestPayment()]}
+        manualPaymentActions={manualPaymentActions}
+      />,
+    );
+
+    const [, manualRow, stripeRow] = screen.getAllByRole("row");
+    expect(
+      within(manualRow!).getByRole("button", { name: /Edit payment/ }),
+    ).toBeVisible();
+    expect(
+      within(manualRow!).getByRole("button", { name: /Delete payment/ }),
+    ).toBeVisible();
+    expect(within(stripeRow!).queryByRole("button")).not.toBeInTheDocument();
+    expect(manualPaymentActions.editFor).toHaveBeenCalledWith("pay_manual");
+    expect(manualPaymentActions.deleteFor).toHaveBeenCalledWith("pay_manual");
+  });
+
+  it("offers no actions where payments are only listed", () => {
+    render(<RequestPayments payments={[recorded]} />);
+
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("says when nothing has been requested yet", () => {

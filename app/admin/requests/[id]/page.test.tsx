@@ -35,6 +35,11 @@ vi.mock("@/app/admin/project-actions", () => ({
   updateProject: vi.fn(),
   deleteProject: vi.fn(),
 }));
+vi.mock("@/app/admin/manual-payment-actions", () => ({
+  recordManualPayment: vi.fn(),
+  updateManualPayment: vi.fn(),
+  deleteManualPayment: vi.fn(),
+}));
 vi.mock("@/lib/services/admin-request-service", () => ({
   getAdminRequestService: () => adminRequests,
 }));
@@ -107,6 +112,36 @@ describe("AdminRequestPage", () => {
     ).toBeVisible();
   });
 
+  it("records payments made outside Stripe and totals what was paid", async () => {
+    adminRequests.getRequestDetail.mockResolvedValue({
+      request: buildProjectRequest(),
+      payments: [
+        buildRequestPayment({ status: "paid", amount: 100000 }),
+        buildRequestPayment({
+          id: "pay_manual",
+          checkoutSessionId: null,
+          description: "Bank transfer",
+          status: "paid",
+          amount: 50000,
+          source: "manual",
+        }),
+      ],
+      paymentRequests: [],
+      subscriptionRequests: [],
+      plans: [],
+    });
+
+    await renderPage();
+
+    expect(
+      screen.getByRole("button", { name: "Record payment" }),
+    ).toBeVisible();
+    expect(screen.getByText("$1,500")).toBeVisible();
+    expect(
+      screen.getAllByRole("button", { name: /Edit payment/ }),
+    ).toHaveLength(1);
+  });
+
   it("offers to edit and, once nothing is billed on it, delete the project", async () => {
     adminRequests.getRequestDetail.mockResolvedValue({
       request: buildProjectRequest(),
@@ -130,7 +165,7 @@ describe("AdminRequestPage", () => {
     const deleteButton = screen.getByRole("button", { name: "Delete project" });
     expect(deleteButton).toBeDisabled();
     expect(deleteButton).toHaveAccessibleDescription(
-      "Payments, a plan or open requests are tied to this project, so it can't be deleted.",
+      "Payments, a plan or open requests are tied to this project, so it can't be deleted. Payments you recorded yourself can be deleted first.",
     );
   });
 

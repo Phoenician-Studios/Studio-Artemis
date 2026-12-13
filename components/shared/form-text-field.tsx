@@ -19,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 type FormTextFieldProps<
   Values extends FieldValues,
   Parsed extends FieldValues,
-> = Pick<ComponentProps<"input">, "inputMode" | "placeholder"> & {
+> = Pick<ComponentProps<"input">, "inputMode" | "placeholder" | "type"> & {
   control: Control<Values, unknown, Parsed>;
   name: FieldPath<Values>;
   label: string;

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { AddProjectDialog } from "@/components/admin/add-project-dialog";
 import type { SaveProject } from "@/components/admin/admin-project-form";
+import { localCalendarDateOf } from "@/lib/validation/calendar-date";
 
 // Radix Select relies on browser APIs jsdom leaves out.
 beforeAll(() => {
@@ -76,22 +77,71 @@ describe("AddProjectDialog", () => {
       website: "engines.example.com",
       problem: "A booking portal for the workshop.",
       status: "won",
+      date: localCalendarDateOf(new Date()),
     });
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
   });
 
-  it("starts as an agreed project, with the client's company filled in", async () => {
+  it("starts as an agreed project from today, with the client's company filled in", async () => {
     const user = renderDialog(vi.fn<SaveProject>(), "Analytical Engines");
     const dialog = await openDialog(user);
 
+    expect(within(dialog).getByLabelText("Project date")).toHaveValue(
+      localCalendarDateOf(new Date()),
+    );
     expect(
       within(dialog).getByRole("combobox", { name: "Status" }),
     ).toHaveTextContent("Won");
     expect(within(dialog).getByLabelText("Company")).toHaveValue(
       "Analytical Engines",
     );
+  });
+
+  it("lets the admin back-date a project that started earlier", async () => {
+    const onAdd = vi.fn<SaveProject>(async () => ({ status: "success" }));
+    const user = renderDialog(onAdd, "Analytical Engines");
+    const dialog = await openDialog(user);
+
+    await user.click(within(dialog).getByRole("checkbox", { name: "Website" }));
+    await user.type(
+      within(dialog).getByLabelText("What the project covers"),
+      "A refresh.",
+    );
+    const date = within(dialog).getByLabelText("Project date");
+    await user.clear(date);
+    await user.type(date, "2024-03-05");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Add project" }),
+    );
+
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ date: "2024-03-05" }),
+    );
+  });
+
+  it("refuses a project date in the future", async () => {
+    const onAdd = vi.fn<SaveProject>();
+    const user = renderDialog(onAdd, "Analytical Engines");
+    const dialog = await openDialog(user);
+
+    await user.click(within(dialog).getByRole("checkbox", { name: "Website" }));
+    await user.type(
+      within(dialog).getByLabelText("What the project covers"),
+      "A refresh.",
+    );
+    const date = within(dialog).getByLabelText("Project date");
+    await user.clear(date);
+    await user.type(date, "2999-01-01");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Add project" }),
+    );
+
+    expect(
+      await within(dialog).findByText("Pick today or an earlier date."),
+    ).toBeVisible();
+    expect(onAdd).not.toHaveBeenCalled();
   });
 
   it("lets the admin pick another status", async () => {

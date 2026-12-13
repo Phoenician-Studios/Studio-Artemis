@@ -20,7 +20,8 @@ const isLive = ({ status }: { status: PaymentRequestStatus }) =>
 
 /**
  * Whether an admin may delete a project. Payments, plans and live requests
- * point at it, so deleting it would orphan the billing record.
+ * point at it, so deleting it would orphan the billing record. That includes
+ * payments the studio recorded, which the admin can delete first.
  */
 export const isProjectDeletable = ({
   payments,

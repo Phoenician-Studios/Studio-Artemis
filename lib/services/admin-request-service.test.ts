@@ -35,6 +35,7 @@ const deposit: Payment = {
   description: "Project deposit (50%)",
   status: "pending",
   createdAt: new Date("2026-10-02T00:00:00.000Z"),
+  source: "stripe",
 };
 
 const customPlan: Subscription = {

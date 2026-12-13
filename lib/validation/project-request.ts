@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pastCalendarDateSchema } from "@/lib/validation/calendar-date";
 
 export const projectRequestStatuses = [
   "new",
@@ -102,7 +103,8 @@ export const projectRequestInputSchema = z.object({
 });
 
 // What an admin records for a client with an account. Name and email come
-// from the account, and the admin sets where it stands in the pipeline.
+// from the account, and the admin sets where it stands in the pipeline. The
+// date is when the project started, so past work can be back-filled.
 export const adminProjectInputSchema = z.object({
   ...servicesStepSchema.shape,
   ...budgetTimelineStepSchema.shape,
@@ -110,6 +112,7 @@ export const adminProjectInputSchema = z.object({
   website: websiteSchema,
   problem: requiredText(5000, "Describe what the project covers."),
   status: z.enum(projectRequestStatuses, { error: "Pick a status." }),
+  date: pastCalendarDateSchema("Enter the project date."),
 });
 
 // What the wizard posts: the input plus a hidden field only bots fill in.

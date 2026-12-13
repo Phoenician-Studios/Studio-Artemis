@@ -131,6 +131,7 @@ export const billingEventFromCheckoutSession = (
       description: session.metadata?.description ?? "Payment",
       status,
       createdAt: fromUnixSeconds(session.created),
+      source: "stripe",
     },
   };
 };
@@ -178,6 +179,7 @@ export const billingEventFromInvoice = (
       description: invoiceDescription(invoice),
       status,
       createdAt: fromUnixSeconds(invoice.created),
+      source: "stripe",
     },
   };
 };

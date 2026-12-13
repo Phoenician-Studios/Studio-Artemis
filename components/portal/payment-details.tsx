@@ -9,12 +9,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { recordedByStudioLabel } from "@/lib/content/manual-payments";
 import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
 import type { Payment } from "@/lib/types/models";
-import { hasReceipt } from "@/lib/validation/payment";
+import { hasReceipt, isRecordedByStudio } from "@/lib/validation/payment";
 
-// A payment made outside a request: a deposit link or a plan charge.
+// A payment made outside a request: a deposit link, a plan charge, or one
+// the studio recorded after the client paid it another way.
 export const PaymentDetails = ({ payment }: { payment: Payment }) => (
   <Card className="gap-6 rounded-2xl py-6 [--card-spacing:--spacing(6)]">
     <CardHeader>
@@ -31,9 +33,12 @@ export const PaymentDetails = ({ payment }: { payment: Payment }) => (
             {formatMoney(payment.amount, payment.currency)}
           </span>
         </Detail>
+        {isRecordedByStudio(payment) && (
+          <Detail term="Source">{recordedByStudioLabel}</Detail>
+        )}
       </dl>
     </CardContent>
-    {hasReceipt(payment.status) && (
+    {hasReceipt(payment) && (
       <CardFooter className="justify-end">
         <ReceiptLink paymentId={payment.id} />
       </CardFooter>

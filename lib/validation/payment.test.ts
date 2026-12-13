@@ -1,5 +1,16 @@
-import { describe, expect, it } from "vitest";
-import { canTransitionPayment, hasReceipt } from "@/lib/validation/payment";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  canTransitionPayment,
+  hasReceipt,
+  isRecordedByStudio,
+  manualPaymentInputSchema,
+  paidTotalsOf,
+  paymentSchema,
+} from "@/lib/validation/payment";
+import { aPayment } from "@/tests/support/portal-fixtures";
+
+const firstError = (result: { error?: { issues: { message: string }[] } }) =>
+  result.error?.issues[0]?.message;
 
 describe("canTransitionPayment", () => {
   it.each([
@@ -26,14 +37,155 @@ describe("hasReceipt", () => {
   it.each(["paid", "refunded"] as const)(
     "offers a receipt once %s",
     (status) => {
-      expect(hasReceipt(status)).toBe(true);
+      expect(hasReceipt(aPayment({ status }))).toBe(true);
     },
   );
 
   it.each(["pending", "failed"] as const)(
     "has no receipt while %s",
     (status) => {
-      expect(hasReceipt(status)).toBe(false);
+      expect(hasReceipt(aPayment({ status }))).toBe(false);
     },
   );
+
+  // Stripe never saw a payment made outside it, so it has no receipt.
+  it("has no receipt for a payment the studio recorded", () => {
+    expect(hasReceipt(aPayment({ source: "manual", status: "paid" }))).toBe(
+      false,
+    );
+  });
+});
+
+describe("paymentSchema", () => {
+  const stored = {
+    uid: "ada",
+    checkoutSessionId: "cs_1",
+    invoiceId: null,
+    paymentIntentId: "pi_1",
+    amount: 250000,
+    currency: "usd",
+    description: "Project deposit",
+    status: "paid",
+    createdAt: new Date("2026-10-22T15:00:00.000Z"),
+  };
+
+  // Payments stored before manual ones existed carry no source.
+  it("reads a payment without a source as one from Stripe", () => {
+    expect(paymentSchema.parse(stored).source).toBe("stripe");
+  });
+
+  it("keeps a manual payment's source and note", () => {
+    expect(
+      paymentSchema.parse({ ...stored, source: "manual", note: "Wire" }),
+    ).toMatchObject({ source: "manual", note: "Wire" });
+  });
+});
+
+describe("isRecordedByStudio", () => {
+  it("tells a manual payment from a Stripe one", () => {
+    expect(isRecordedByStudio(aPayment({ source: "manual" }))).toBe(true);
+    expect(isRecordedByStudio(aPayment())).toBe(false);
+  });
+});
+
+describe("paidTotalsOf", () => {
+  it("adds up paid payments from both sources, per currency", () => {
+    expect(
+      paidTotalsOf([
+        aPayment({ amount: 100000 }),
+        aPayment({ amount: 25050, source: "manual" }),
+        aPayment({ amount: 5000, currency: "eur", source: "manual" }),
+      ]),
+    ).toEqual([
+      { currency: "usd", amount: 125050 },
+      { currency: "eur", amount: 5000 },
+    ]);
+  });
+
+  it.each(["pending", "failed", "refunded"] as const)(
+    "leaves out a %s payment",
+    (status) => {
+      expect(paidTotalsOf([aPayment({ status })])).toEqual([]);
+    },
+  );
+});
+
+describe("manualPaymentInputSchema", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-13T10:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const input = {
+    amount: "$2,375.50",
+    currency: "usd",
+    paidOn: "2024-03-05",
+    note: " Bank transfer ",
+  };
+
+  it("reads dollars as cents and the day as midnight UTC", () => {
+    expect(manualPaymentInputSchema.parse(input)).toEqual({
+      amount: 237550,
+      currency: "usd",
+      paidOn: new Date("2024-03-05T00:00:00.000Z"),
+      note: "Bank transfer",
+    });
+  });
+
+  it("defaults to US dollars and leaves a blank note out", () => {
+    const parsed = manualPaymentInputSchema.parse({
+      amount: "100",
+      paidOn: "2024-03-05",
+      note: " ",
+    });
+
+    expect(parsed.currency).toBe("usd");
+    expect(parsed.note).toBeUndefined();
+  });
+
+  it.each(["", "abc", "100,50", "0", "-5"])(
+    "rejects the amount %j",
+    (amount) => {
+      expect(
+        manualPaymentInputSchema.safeParse({ ...input, amount }).success,
+      ).toBe(false);
+    },
+  );
+
+  it("rejects a currency the form doesn't offer", () => {
+    expect(
+      manualPaymentInputSchema.safeParse({ ...input, currency: "jpy" }).success,
+    ).toBe(false);
+  });
+
+  it("refuses a payment dated in the future", () => {
+    expect(
+      firstError(
+        manualPaymentInputSchema.safeParse({ ...input, paidOn: "2027-01-01" }),
+      ),
+    ).toBe("Pick today or an earlier date.");
+  });
+
+  it("asks for each field in words an admin reads", () => {
+    const result = manualPaymentInputSchema.safeParse({
+      amount: "",
+      paidOn: "",
+    });
+
+    expect(result.error?.issues.map(({ message }) => message)).toEqual([
+      "Enter an amount, like 2375 or 2,375.50.",
+      "Enter the date it was paid.",
+    ]);
+  });
+
+  it("caps the note", () => {
+    expect(
+      manualPaymentInputSchema.safeParse({ ...input, note: "a".repeat(201) })
+        .success,
+    ).toBe(false);
+  });
 });
