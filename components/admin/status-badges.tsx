@@ -6,6 +6,7 @@ import {
 } from "@/lib/content/demo-access";
 import { subscriptionStatusDisplay } from "@/lib/content/portal-statuses";
 import { deliveryStatusLabel } from "@/lib/content/project-delivery";
+import { deliveryStatusOf } from "@/lib/project-requests/delivery";
 import { callStatusLabel } from "@/lib/content/receptionist-demo";
 import { recordedPlanStatusLabel } from "@/lib/content/request-history";
 import {
@@ -19,6 +20,7 @@ import type {
   PaymentRequestStatus,
   PaymentStatus,
   ProjectDeliveryStatus,
+  ProjectRequest,
   ProjectRequestStatus,
   ReceptionistCallStatus,
   SubscriptionRequest,
@@ -54,6 +56,21 @@ export const DeliveryStatusBadge = ({
     {deliveryStatusLabel(status)}
   </Badge>
 );
+
+// A won project also shows where its work stands.
+export const ProjectStatusBadges = ({
+  project,
+}: {
+  project: Pick<ProjectRequest, "status" | "deliveryStatus">;
+}) => {
+  const deliveryStatus = deliveryStatusOf(project);
+  return (
+    <div className="flex flex-wrap gap-1">
+      <RequestStatusBadge status={project.status} />
+      {deliveryStatus && <DeliveryStatusBadge status={deliveryStatus} />}
+    </div>
+  );
+};
 
 const paymentStatusVariants: Record<PaymentStatus, BadgeVariant> = {
   pending: "secondary",

@@ -1,5 +1,6 @@
 import "server-only";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { deliveryStatusOf } from "@/lib/project-requests/delivery";
 import { isProjectDeletable } from "@/lib/project-requests/deletion";
 import {
   createPaymentRequestsRepository,
@@ -97,6 +98,8 @@ export const createAdminProjectService = ({
 
     return projectRequests.create({
       ...project,
+      // Only a won project tracks delivery; the form sends one regardless.
+      deliveryStatus: deliveryStatusOf(project),
       uid,
       name: projectNameFor(client),
       email: client.email,
@@ -116,6 +119,7 @@ export const createAdminProjectService = ({
       // Set even when undefined, so a cleared field overwrites the stored one.
       website: project.website,
       title: project.title,
+      deliveryStatus: deliveryStatusOf(project),
       createdAt: movedTimestamp(stored.createdAt, date, now()),
     }));
     if (!updated) throw new ProjectRequestNotFoundError(id);

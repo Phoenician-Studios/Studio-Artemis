@@ -91,12 +91,9 @@ export const PaymentEntryList = ({ entries }: PaymentEntryListProps) => {
                 {formatMoney(row.amount, row.currency)}
               </span>
               {row.status}
-              {/* Raised above the row's link, which covers the whole row. */}
-              {row.hasReceipt && (
-                <ReceiptLink paymentId={row.id} className="relative z-10" />
-              )}
             </div>
           }
+          action={row.hasReceipt && <ReceiptLink paymentId={row.id} />}
         />
       ))}
     </RecordList>

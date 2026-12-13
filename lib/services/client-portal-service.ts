@@ -36,11 +36,14 @@ import { isSubscriptionRequestDue } from "@/lib/validation/subscription-request"
 
 type ClientPortalServiceDependencies = {
   projectRequests: Pick<ProjectRequestsRepository, "listByUid" | "findById">;
-  payments: Pick<PaymentsRepository, "listByUid" | "findById">;
+  payments: Pick<
+    PaymentsRepository,
+    "listByUid" | "findById" | "listByProjectRequestId"
+  >;
   subscriptions: Pick<SubscriptionsRepository, "listByUid">;
   paymentRequests: Pick<
     PaymentRequestsRepository,
-    "listByUid" | "findById" | "countDueByUid"
+    "listByUid" | "findById" | "countDueByUid" | "listByProjectRequestId"
   >;
   subscriptionRequests: Pick<
     SubscriptionRequestsRepository,
@@ -62,7 +65,8 @@ export type PortalProject = {
   request: ProjectRequest;
   // Every payment toward the project, for what's been paid to date.
   payments: Payment[];
-  // The same, listed as on the payments page.
+  // Its payment requests and the payments made outside them, listed as on
+  // the payments page.
   paymentEntries: PaymentEntry[];
 };
 
@@ -84,10 +88,10 @@ const toPaymentEntries = (
       .map((payment) => ({ kind: "payment" as const, payment })),
   ].sort(newestFirst);
 
-const filedUnder = <Billed extends { projectRequestId?: string }>(
-  records: readonly Billed[],
-  projectRequestId: string,
-) => records.filter((record) => record.projectRequestId === projectRequestId);
+const ownedBy = <Owned extends { uid: string | null }>(
+  records: readonly Owned[],
+  uid: string,
+) => records.filter((record) => record.uid === uid);
 
 const overviewRequestCount = 3;
 const overviewPaymentCount = 5;
@@ -150,28 +154,34 @@ export const createClientPortalService = ({
   const countDueSubscriptionRequests = (uid: string) =>
     subscriptionRequests.countDueByUid(uid);
 
-  const listClientBilling = (uid: string) =>
-    Promise.all([paymentRequests.listByUid(uid), listPayments(uid)]);
-
   const listPaymentEntries = async (uid: string): Promise<PaymentEntry[]> =>
-    toPaymentEntries(...(await listClientBilling(uid)));
+    toPaymentEntries(
+      ...(await Promise.all([
+        paymentRequests.listByUid(uid),
+        listPayments(uid),
+      ])),
+    );
 
-  // Listed from the client's own records, so a payment filed under the
+  // Kept to the client's own records too, so a payment filed under the
   // project for anyone else never shows.
   const findProject = async (
     uid: string,
     id: string,
   ): Promise<PortalProject | undefined> => {
-    const request = await findRequest(uid, id);
+    if (!isDocumentId(id)) return undefined;
+    const [request, projectRequests, projectPayments] = await Promise.all([
+      findRequest(uid, id),
+      paymentRequests.listByProjectRequestId(id),
+      payments.listByProjectRequestId(id),
+    ]);
     if (!request) return undefined;
-    const [requests, clientPayments] = await listClientBilling(uid);
-    const projectPayments = filedUnder(clientPayments, id);
+    const ownPayments = ownedBy(projectPayments, uid);
     return {
       request,
-      payments: projectPayments,
+      payments: ownPayments,
       paymentEntries: toPaymentEntries(
-        filedUnder(requests, id),
-        projectPayments,
+        ownedBy(projectRequests, uid),
+        ownPayments,
       ),
     };
   };

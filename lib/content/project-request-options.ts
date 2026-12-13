@@ -76,7 +76,7 @@ export const describeServices = (services: readonly ServiceId[]) =>
 export const projectTitle = ({
   title,
   services,
-}: Pick<ProjectRequest, "services"> & Partial<Pick<ProjectRequest, "title">>) =>
+}: Pick<ProjectRequest, "services" | "title">) =>
   title ?? describeServices(services);
 
 export const budgetLabel = (budget: BudgetId) => budgetLabels[budget];

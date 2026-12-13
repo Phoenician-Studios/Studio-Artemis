@@ -1,13 +1,10 @@
 import { z } from "zod";
 import { isDocumentId } from "@/lib/validation/document-id";
-import {
-  projectDeliveryStatuses,
-  projectRequestStatuses,
-} from "@/lib/validation/project-request";
+import { projectRequestStatuses } from "@/lib/validation/project-request";
+
+export { deliveryStatusSchema } from "@/lib/validation/project-request";
 
 export const requestStatusSchema = z.enum(projectRequestStatuses);
-
-export const deliveryStatusSchema = z.enum(projectDeliveryStatuses);
 
 // An unknown or missing filter in the URL shows every request.
 export const requestStatusFilterSchema = requestStatusSchema

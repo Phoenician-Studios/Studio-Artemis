@@ -111,7 +111,7 @@ const projectTitleSchema = z.preprocess(
     .optional(),
 );
 
-const deliveryStatusSchema = z.enum(projectDeliveryStatuses, {
+export const deliveryStatusSchema = z.enum(projectDeliveryStatuses, {
   error: "Pick a delivery status.",
 });
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isDocumentId } from "@/lib/validation/document-id";
-import { paymentSources } from "@/lib/validation/payment";
+import { hasReceipt, paymentSources } from "@/lib/validation/payment";
 import type {
   PaymentRequest,
   PaymentRequestStatus,
@@ -161,13 +161,13 @@ export const canCancelPaymentRequest = (
 ): status is typeof duePaymentRequestStatus =>
   status === duePaymentRequestStatus;
 
-// Money the studio recorded moved outside Stripe, so only a request paid
-// through Checkout has a receipt.
+// Stripe's receipt rule for payments, once the request is paid; a request
+// has no refunded status of its own.
 export const paymentRequestHasReceipt = ({
   source,
   status,
 }: Pick<PaymentRequest, "source" | "status">): boolean =>
-  source === "stripe" && status === "paid";
+  status === "paid" && hasReceipt({ source, status });
 
 // What the client paid, or will be asked for before any tax: the request's
 // subtotal until Stripe reports the charged total.

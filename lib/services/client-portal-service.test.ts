@@ -52,6 +52,9 @@ const setup = ({
       findById: vi.fn(async (id: string) =>
         payments.find((payment) => payment.id === id),
       ),
+      listByProjectRequestId: vi.fn(async (id: string) =>
+        payments.filter((payment) => payment.projectRequestId === id),
+      ),
     },
     paymentRequests: {
       listByUid: vi.fn(async (uid: string) =>
@@ -59,6 +62,9 @@ const setup = ({
       ),
       findById: vi.fn(async (id: string) =>
         paymentRequests.find((request) => request.id === id),
+      ),
+      listByProjectRequestId: vi.fn(async (id: string) =>
+        paymentRequests.filter((request) => request.projectRequestId === id),
       ),
       countDueByUid: vi.fn(
         async (uid: string) =>

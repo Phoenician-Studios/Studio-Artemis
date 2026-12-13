@@ -19,14 +19,13 @@ export type StatusTone =
 export type StatusDisplay = { label: string; tone: StatusTone };
 
 // Client-facing wording: the stored statuses are the studio's pipeline terms.
-export const requestStatusDisplay: Record<ProjectRequestStatus, StatusDisplay> =
-  {
-    new: { label: "Received", tone: "neutral" },
-    contacted: { label: "In discussion", tone: "attention" },
-    quoted: { label: "Quote sent", tone: "attention" },
-    won: { label: "Accepted", tone: "positive" },
-    lost: { label: "Closed", tone: "neutral" },
-  };
+const requestStatusDisplay: Record<ProjectRequestStatus, StatusDisplay> = {
+  new: { label: "Received", tone: "neutral" },
+  contacted: { label: "In discussion", tone: "attention" },
+  quoted: { label: "Quote sent", tone: "attention" },
+  won: { label: "Accepted", tone: "positive" },
+  lost: { label: "Closed", tone: "neutral" },
+};
 
 const deliveryStatusTones: Record<ProjectDeliveryStatus, StatusTone> = {
   not_started: "neutral",
@@ -36,20 +35,16 @@ const deliveryStatusTones: Record<ProjectDeliveryStatus, StatusTone> = {
   completed: "positive",
 };
 
-export const deliveryStatusDisplay = (
-  status: ProjectDeliveryStatus,
-): StatusDisplay => ({
-  label: deliveryStatusLabel(status),
-  tone: deliveryStatusTones[status],
-});
-
 // Once won, the client follows the work itself rather than the deal.
 export const projectStatusDisplay = (
   project: Pick<ProjectRequest, "status" | "deliveryStatus">,
 ): StatusDisplay => {
   const deliveryStatus = deliveryStatusOf(project);
   return deliveryStatus
-    ? deliveryStatusDisplay(deliveryStatus)
+    ? {
+        label: deliveryStatusLabel(deliveryStatus),
+        tone: deliveryStatusTones[deliveryStatus],
+      }
     : requestStatusDisplay[project.status];
 };
 

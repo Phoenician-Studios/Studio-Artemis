@@ -275,6 +275,25 @@ describe("updateProject", () => {
   });
 });
 
+describe("delivery status on save", () => {
+  it("keeps it only on a won project", async () => {
+    const { service, store, projectRequests } = setup(ada, {
+      stored: [aProjectRequest({ status: "won", deliveryStatus: "on_hold" })],
+    });
+
+    await service.addProjectForClient("ada-uid", {
+      ...project,
+      status: "quoted",
+    });
+    expect(projectRequests.create).toHaveBeenCalledWith(
+      expect.objectContaining({ deliveryStatus: undefined }),
+    );
+
+    await service.updateProject("req_1", { ...project, status: "lost" });
+    expect(store.get("req_1")).toHaveProperty("deliveryStatus", undefined);
+  });
+});
+
 describe("changeDeliveryStatus", () => {
   it("sets where a won project's work stands", async () => {
     const { service, store } = setup(ada, {
