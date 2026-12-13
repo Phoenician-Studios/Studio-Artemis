@@ -1,9 +1,9 @@
 import { TrashIcon } from "@heroicons/react/24/outline";
 import { AdminActionButton } from "@/components/admin/admin-action-button";
 import { EditWorkItemDialog } from "@/components/admin/edit-work-item-dialog";
-import { WorkItemBillingBadge } from "@/components/admin/status-badges";
 import { StatusSelect } from "@/components/admin/status-select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { WorkItemBillingBadge } from "@/components/work-items/work-item-billing-badge";
 import type { WorkItemFormValues } from "@/components/work-items/work-item-form";
 import { WorkItemList } from "@/components/work-items/work-item-list";
 import { workItemStatusOptions } from "@/lib/content/work-item-labels";
