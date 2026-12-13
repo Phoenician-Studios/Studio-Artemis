@@ -27,17 +27,27 @@ import {
 } from "@/lib/repositories/users-repository";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
 import {
+  findProjectRequestOrThrow,
+  OpenCheckoutsNotExpiredError,
   ProjectHasBillingError,
   ProjectRequestNotFoundError,
 } from "@/lib/services/project-request-errors";
-import type { AdminProjectInput, User } from "@/lib/types/models";
+import {
+  getStripeGateway,
+  type StripeGateway,
+} from "@/lib/stripe/stripe-gateway";
+import type {
+  AdminProjectInput,
+  ProjectRequest,
+  User,
+} from "@/lib/types/models";
 import { maxProjectRequestNameLength } from "@/lib/validation/project-request";
 
 type AdminProjectServiceDependencies = {
   users: Pick<UsersRepository, "findById">;
   projectRequests: Pick<
     ProjectRequestsRepository,
-    "create" | "update" | "delete"
+    "create" | "update" | "findById" | "delete"
   >;
   payments: Pick<PaymentsRepository, "listByProjectRequestId">;
   paymentRequests: Pick<PaymentRequestsRepository, "listByProjectRequestId">;
@@ -46,6 +56,7 @@ type AdminProjectServiceDependencies = {
     "listByProjectRequestId"
   >;
   subscriptions: Pick<SubscriptionsRepository, "listByProjectRequestId">;
+  stripe: Pick<StripeGateway, "expireOpenRequestCheckouts">;
   now: () => Date;
 };
 
@@ -67,6 +78,7 @@ export const createAdminProjectService = ({
   paymentRequests,
   subscriptionRequests,
   subscriptions,
+  stripe,
   now,
 }: AdminProjectServiceDependencies) => {
   // Stored as a project request on the client's account, so it shows on their
@@ -121,10 +133,37 @@ export const createAdminProjectService = ({
     if (!deletable) throw new ProjectHasBillingError(id);
   };
 
+  // Every customer a link for the request could have been made on: a guest
+  // request's own, and the account's when a client sent it.
+  const customerIdsFor = async (request: ProjectRequest) => {
+    const client = request.uid ? await users.findById(request.uid) : undefined;
+    const customerIds = [
+      request.stripeCustomerId,
+      client?.stripeCustomerId ?? undefined,
+    ].filter((customerId) => customerId !== undefined);
+    return [...new Set(customerIds)];
+  };
+
+  // A hosted plan link stores nothing until its webhook, so one paid after
+  // the delete would start a plan on a missing project. Any link still open
+  // is closed first; if Stripe can't confirm that, the project stays.
+  const expireOpenCheckouts = async (request: ProjectRequest) => {
+    const customerIds = await customerIdsFor(request);
+    try {
+      for (const customerId of customerIds) {
+        await stripe.expireOpenRequestCheckouts(customerId, request.id);
+      }
+    } catch (error) {
+      throw new OpenCheckoutsNotExpiredError(request.id, { cause: error });
+    }
+  };
+
   // Like billing, the check isn't transactional: a request made in the
   // moment between the check and the delete would point at a missing project.
   const deleteProject = async (id: string) => {
+    const request = await findProjectRequestOrThrow(projectRequests, id);
     await ensureNothingBilled(id);
+    await expireOpenCheckouts(request);
     if (!(await projectRequests.delete(id))) {
       throw new ProjectRequestNotFoundError(id);
     }
@@ -144,6 +183,15 @@ export const getAdminProjectService = (): AdminProjectService => {
     paymentRequests: createPaymentRequestsRepository(db),
     subscriptionRequests: createSubscriptionRequestsRepository(db),
     subscriptions: createSubscriptionsRepository(db),
+    // Built on first use, so a project with no customer deletes without
+    // Stripe configured.
+    stripe: {
+      expireOpenRequestCheckouts: (customerId, projectRequestId) =>
+        getStripeGateway().expireOpenRequestCheckouts(
+          customerId,
+          projectRequestId,
+        ),
+    },
     now: () => new Date(),
   });
 };

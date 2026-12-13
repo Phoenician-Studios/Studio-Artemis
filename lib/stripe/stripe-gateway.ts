@@ -450,12 +450,14 @@ export const createStripeGateway = ({
   // idempotency key and could hide a completed payment.
   const listCustomerCheckouts = async (
     customerId: string,
+    status?: Stripe.Checkout.SessionListParams.Status,
   ): Promise<Stripe.Checkout.Session[]> => {
     const sessions: Stripe.Checkout.Session[] = [];
     let startingAfter: string | undefined;
     for (;;) {
       const page = await stripe.checkout.sessions.list({
         customer: customerId,
+        ...(status && { status }),
         limit: checkoutPageSize,
         ...(startingAfter && { starting_after: startingAfter }),
       });
@@ -611,6 +613,22 @@ export const createStripeGateway = ({
       cancel_url: cancelUrl,
     });
     return toCheckoutLink(session);
+  };
+
+  // Closes every link still payable for a project request, so it can be
+  // deleted: hosted plan links store nothing until their webhook, and one
+  // paid after the delete would bill a project that no longer exists.
+  const expireOpenRequestCheckouts = async (
+    customerId: string,
+    projectRequestId: string,
+  ): Promise<void> => {
+    const open = await listCustomerCheckouts(customerId, "open");
+    const forRequest = open.filter(
+      (session) => session.metadata?.projectRequestId === projectRequestId,
+    );
+    for (const session of forRequest) {
+      await stripe.checkout.sessions.expire(session.id);
+    }
   };
 
   // Stripe refuses to expire a completed Checkout, so one the client just
@@ -970,6 +988,7 @@ export const createStripeGateway = ({
     createPaymentCheckout,
     createMonthlyPlanCheckout,
     createSubscriptionRequestCheckout,
+    expireOpenRequestCheckouts,
     changeMonthlyPlanAmount,
     setAutoPay,
     syncAutoPayChoice,

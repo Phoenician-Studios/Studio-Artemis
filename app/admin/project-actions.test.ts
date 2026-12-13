@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
 import {
+  OpenCheckoutsNotExpiredError,
   ProjectHasBillingError,
   ProjectRequestNotFoundError,
 } from "@/lib/services/project-request-errors";
@@ -205,6 +206,20 @@ describe("deleteProject", () => {
       status: "error",
       message: expect.stringContaining("so it can't be deleted"),
     });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("explains that open Checkout links kept the project", async () => {
+    adminProjects.deleteProject.mockRejectedValue(
+      new OpenCheckoutsNotExpiredError("req_1", { cause: new Error("down") }),
+    );
+
+    expect(await deleteProject("req_1")).toEqual({
+      status: "error",
+      message:
+        "We couldn't close this project's open Stripe Checkout links, so it wasn't deleted. Please try again.",
+    });
+    expect(console.error).toHaveBeenCalled();
     expect(redirect).not.toHaveBeenCalled();
   });
 
