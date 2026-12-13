@@ -5,7 +5,7 @@ import {
   ManualPaymentDialog,
   type SaveManualPayment,
 } from "@/components/admin/manual-payment-dialog";
-import { localCalendarDateOf } from "@/lib/validation/calendar-date";
+import { localIsoDayOf } from "@/lib/validation/past-day";
 import { aPayment } from "@/tests/support/portal-fixtures";
 
 // Radix Select relies on browser APIs jsdom leaves out.
@@ -43,7 +43,11 @@ describe("ManualPaymentDialog", () => {
     const dialog = await openAdd(user);
 
     expect(within(dialog).getByLabelText("Paid on")).toHaveValue(
-      localCalendarDateOf(new Date()),
+      localIsoDayOf(new Date()),
+    );
+    expect(within(dialog).getByLabelText("Paid on")).toHaveAttribute(
+      "max",
+      localIsoDayOf(new Date()),
     );
     await user.type(within(dialog).getByLabelText("Amount"), "1,500");
     await user.type(
@@ -57,7 +61,7 @@ describe("ManualPaymentDialog", () => {
     expect(onSave).toHaveBeenCalledWith({
       amount: "1,500",
       currency: "usd",
-      paidOn: localCalendarDateOf(new Date()),
+      paidOn: localIsoDayOf(new Date()),
       note: "Bank transfer",
     });
     await waitFor(() =>

@@ -167,7 +167,7 @@ describe("manualPaymentInputSchema", () => {
       firstError(
         manualPaymentInputSchema.safeParse({ ...input, paidOn: "2027-01-01" }),
       ),
-    ).toBe("Pick today or an earlier date.");
+    ).toBe("Pick today or an earlier day.");
   });
 
   it("asks for each field in words an admin reads", () => {
@@ -178,7 +178,7 @@ describe("manualPaymentInputSchema", () => {
 
     expect(result.error?.issues.map(({ message }) => message)).toEqual([
       "Enter an amount, like 2375 or 2,375.50.",
-      "Enter the date it was paid.",
+      "Enter a date, like 2026-03-14.",
     ]);
   });
 

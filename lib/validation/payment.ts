@@ -1,10 +1,10 @@
 import { z } from "zod";
 import type { Payment, PaymentStatus } from "@/lib/types/models";
-import { pastCalendarDateSchema } from "@/lib/validation/calendar-date";
 import {
   dollarAmountPattern,
   dollarsToCents,
 } from "@/lib/validation/dollar-amount";
+import { pastOrTodaySchema } from "@/lib/validation/past-day";
 
 export const paymentStatuses = [
   "pending",
@@ -121,7 +121,7 @@ export const manualPaymentInputSchema = z.object({
         }),
     ),
   currency: z.enum(manualPaymentCurrencies).default("usd"),
-  paidOn: pastCalendarDateSchema("Enter the date it was paid."),
+  paidOn: pastOrTodaySchema,
   note: z.preprocess(
     blankToUndefined,
     z.string().trim().max(maxPaymentNoteLength).optional(),

@@ -1,5 +1,6 @@
 import "server-only";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { formatIsoDay } from "@/lib/format/date";
 import { isProjectDeletable } from "@/lib/project-requests/deletion";
 import {
   createPaymentRequestsRepository,
@@ -43,7 +44,7 @@ import type {
   ProjectRequest,
   User,
 } from "@/lib/types/models";
-import { calendarDateOf, startOfUtcDay } from "@/lib/validation/calendar-date";
+import { startOfUtcDay } from "@/lib/validation/past-day";
 import { maxProjectRequestNameLength } from "@/lib/validation/project-request";
 
 type AdminProjectServiceDependencies = {
@@ -110,7 +111,7 @@ export const createAdminProjectService = ({
   // An unchanged day keeps the stored time, so saving other fields doesn't
   // reorder the project among others from that day.
   const movedCreatedAt = (stored: ProjectRequest, date: Date) =>
-    calendarDateOf(stored.createdAt) === calendarDateOf(date)
+    formatIsoDay(stored.createdAt) === formatIsoDay(date)
       ? stored.createdAt
       : createdAtFor(date, now());
 

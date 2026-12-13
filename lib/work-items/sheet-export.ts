@@ -3,6 +3,7 @@ import {
   workItemPriorityLabel,
   workItemStatusLabel,
 } from "@/lib/content/work-item-labels";
+import { formatIsoDay } from "@/lib/format/date";
 import type { WorkItem } from "@/lib/types/models";
 import {
   workItemSheetColumns,
@@ -38,11 +39,9 @@ const fileNameSlug = (text: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-const isoDay = (date: Date) => date.toISOString().slice(0, 10);
-
 /** work-items-YYYY-MM-DD.csv, with the client's name for admin downloads. */
 export const workItemSheetFilename = (date: Date, clientName?: string) => {
   const slug = clientName ? fileNameSlug(clientName) : "";
-  const parts = ["work-items", slug, isoDay(date)].filter(Boolean);
+  const parts = ["work-items", slug, formatIsoDay(date)].filter(Boolean);
   return `${parts.join("-")}.csv`;
 };

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { AddProjectDialog } from "@/components/admin/add-project-dialog";
 import type { SaveProject } from "@/components/admin/admin-project-form";
-import { localCalendarDateOf } from "@/lib/validation/calendar-date";
+import { localIsoDayOf } from "@/lib/validation/past-day";
 
 // Radix Select relies on browser APIs jsdom leaves out.
 beforeAll(() => {
@@ -77,7 +77,7 @@ describe("AddProjectDialog", () => {
       website: "engines.example.com",
       problem: "A booking portal for the workshop.",
       status: "won",
-      date: localCalendarDateOf(new Date()),
+      date: localIsoDayOf(new Date()),
     });
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
@@ -89,7 +89,11 @@ describe("AddProjectDialog", () => {
     const dialog = await openDialog(user);
 
     expect(within(dialog).getByLabelText("Project date")).toHaveValue(
-      localCalendarDateOf(new Date()),
+      localIsoDayOf(new Date()),
+    );
+    expect(within(dialog).getByLabelText("Project date")).toHaveAttribute(
+      "max",
+      localIsoDayOf(new Date()),
     );
     expect(
       within(dialog).getByRole("combobox", { name: "Status" }),
@@ -139,7 +143,7 @@ describe("AddProjectDialog", () => {
     );
 
     expect(
-      await within(dialog).findByText("Pick today or an earlier date."),
+      await within(dialog).findByText("Pick today or an earlier day."),
     ).toBeVisible();
     expect(onAdd).not.toHaveBeenCalled();
   });

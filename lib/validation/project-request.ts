@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { pastCalendarDateSchema } from "@/lib/validation/calendar-date";
+import { pastOrTodaySchema } from "@/lib/validation/past-day";
 
 export const projectRequestStatuses = [
   "new",
@@ -112,7 +112,7 @@ export const adminProjectInputSchema = z.object({
   website: websiteSchema,
   problem: requiredText(5000, "Describe what the project covers."),
   status: z.enum(projectRequestStatuses, { error: "Pick a status." }),
-  date: pastCalendarDateSchema("Enter the project date."),
+  date: pastOrTodaySchema,
 });
 
 // What the wizard posts: the input plus a hidden field only bots fill in.

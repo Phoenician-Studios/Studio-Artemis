@@ -43,7 +43,10 @@ const form = {
   where: " Header + footer ",
   change: "Fix the phone link.",
   doneWhen: "",
+  createdAt: "2025-03-14",
 };
+
+const backFilledDay = new Date("2025-03-14T00:00:00.000Z");
 
 const notAnAdmin = () =>
   requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
@@ -118,6 +121,7 @@ describe("updateWorkItem", () => {
       change: "Fix the phone link.",
       doneWhen: null,
       order: 3,
+      createdAt: backFilledDay,
     });
     expect(refresh).toHaveBeenCalled();
   });
@@ -134,6 +138,9 @@ describe("updateWorkItem", () => {
       status: "error",
       message: "Enter a whole number from 1, like 3.",
     });
+    expect(
+      await updateWorkItem("wi_1", { ...form, order: "1", createdAt: "" }),
+    ).toEqual({ status: "error", message: "Enter a date, like 2026-03-14." });
     expect(await updateWorkItem("a/b", { ...form, order: "1" })).toEqual({
       status: "error",
       message: "That work item isn't valid.",
@@ -222,6 +229,7 @@ describe("addWorkItemForClient", () => {
         status: "in_progress",
         where: "Header + footer",
         change: "Fix the phone link.",
+        createdAt: backFilledDay,
       },
     );
     expect(refresh).toHaveBeenCalled();
@@ -241,6 +249,12 @@ describe("addWorkItemForClient", () => {
       status: "error",
       message: "Say where on your site this goes.",
     });
+    expect(
+      await addWorkItemForClient("ada-uid", {
+        ...form,
+        createdAt: "2999-01-01",
+      }),
+    ).toEqual({ status: "error", message: "Pick today or an earlier day." });
     expect((await addWorkItemForClient("a/b", form)).status).toBe("error");
     expect(workItems.addAdminWorkItem).not.toHaveBeenCalled();
   });

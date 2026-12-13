@@ -19,17 +19,14 @@ import {
 } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
 import { currencyOptions } from "@/lib/content/manual-payments";
-import { formatDate } from "@/lib/format/date";
+import { formatDate, formatIsoDay } from "@/lib/format/date";
 import type { ActionResult } from "@/lib/types/action-result";
 import type {
   ManualPaymentFormInput,
   ManualPaymentInput,
   Payment,
 } from "@/lib/types/models";
-import {
-  calendarDateOf,
-  localCalendarDateOf,
-} from "@/lib/validation/calendar-date";
+import { localIsoDayOf } from "@/lib/validation/past-day";
 import { centsToDollars } from "@/lib/validation/dollar-amount";
 import {
   manualPaymentInputSchema,
@@ -53,10 +50,10 @@ const isOfferedCurrency = (
 ): currency is ManualPaymentCurrency =>
   currencyOptions.some(({ id }) => id === currency);
 
-const newPaymentValues = (): ManualPaymentFormInput => ({
+const newPaymentValues = (today: string): ManualPaymentFormInput => ({
   amount: "",
   currency: "usd",
-  paidOn: localCalendarDateOf(new Date()),
+  paidOn: today,
   note: "",
 });
 
@@ -65,7 +62,7 @@ const newPaymentValues = (): ManualPaymentFormInput => ({
 const storedPaymentValues = (payment: Payment): ManualPaymentFormInput => ({
   amount: centsToDollars(payment.amount),
   currency: isOfferedCurrency(payment.currency) ? payment.currency : "usd",
-  paidOn: calendarDateOf(payment.createdAt),
+  paidOn: formatIsoDay(payment.createdAt),
   note: payment.note ?? "",
 });
 
@@ -87,7 +84,8 @@ const copyFor = {
 } as const;
 
 type ManualPaymentFormProps = {
-  defaultValues: ManualPaymentFormInput;
+  // The payment being edited; left out to record a new one.
+  payment?: Payment;
   submitLabel: string;
   pendingLabel: string;
   onSave: SaveManualPayment;
@@ -95,7 +93,7 @@ type ManualPaymentFormProps = {
 };
 
 const ManualPaymentForm = ({
-  defaultValues,
+  payment,
   submitLabel,
   pendingLabel,
   onSave,
@@ -103,11 +101,15 @@ const ManualPaymentForm = ({
 }: ManualPaymentFormProps) => {
   const [isPending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string>();
+  // Read once on mount, so the default and the limit stay put while open.
+  const [today] = useState(() => localIsoDayOf(new Date()));
   // The dialog may close before the save finishes.
   const isMounted = useMountedRef();
   const form = useForm<ManualPaymentFormInput, unknown, ManualPaymentInput>({
     resolver: zodResolver(manualPaymentInputSchema),
-    defaultValues,
+    defaultValues: payment
+      ? storedPaymentValues(payment)
+      : newPaymentValues(today),
   });
 
   const sendPayment = () => {
@@ -149,6 +151,7 @@ const ManualPaymentForm = ({
           name="paidOn"
           label="Paid on"
           type="date"
+          max={today}
         />
         <FormTextField
           control={form.control}
@@ -206,11 +209,7 @@ export const ManualPaymentDialog = ({
           <DialogDescription>{copy.description}</DialogDescription>
         </DialogHeader>
         <ManualPaymentForm
-          defaultValues={
-            props.variant === "edit"
-              ? storedPaymentValues(props.payment)
-              : newPaymentValues()
-          }
+          payment={props.variant === "edit" ? props.payment : undefined}
           submitLabel={copy.submit}
           pendingLabel={copy.pending}
           onSave={onSave}

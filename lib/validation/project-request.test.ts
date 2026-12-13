@@ -233,7 +233,7 @@ describe("adminProjectInputSchema", () => {
       date: "2999-01-01",
     });
 
-    expect(firstError(result)).toBe("Pick today or an earlier date.");
+    expect(firstError(result)).toBe("Pick today or an earlier day.");
   });
 
   it("leaves the website out when it's blank", () => {
@@ -271,7 +271,7 @@ describe("adminProjectInputSchema", () => {
       "Enter the client's company name.",
       "Describe what the project covers.",
       "Pick a status.",
-      "Enter the project date.",
+      "Enter a date, like 2026-03-14.",
     ]);
   });
 
