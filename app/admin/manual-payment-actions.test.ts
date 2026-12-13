@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ManualPaymentNotFoundError,
+  RequestPaymentReadOnlyError,
   StripePaymentReadOnlyError,
 } from "@/lib/services/manual-payment-errors";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
@@ -140,6 +141,18 @@ describe("updateManualPayment", () => {
       status: "error",
       message:
         "Stripe payments update from Stripe only, so this one can't be changed here.",
+    });
+  });
+
+  it("sends the admin to the payment's request", async () => {
+    manualPayments.updatePayment.mockRejectedValue(
+      new RequestPaymentReadOnlyError("pay_1"),
+    );
+
+    expect(await updateManualPayment("req_1", "pay_1", form)).toEqual({
+      status: "error",
+      message:
+        "This payment follows its payment request. Edit the request to change it.",
     });
   });
 

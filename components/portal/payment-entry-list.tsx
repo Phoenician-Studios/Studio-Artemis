@@ -33,6 +33,9 @@ const toRow = (entry: PaymentEntry): EntryRow => {
       id: request.id,
       title: describePaymentRequest(request.items),
       date: request.createdAt,
+      sourceLabel: isRecordedByStudio(request)
+        ? recordedByStudioLabel
+        : undefined,
       amount: chargedAmountOf(request),
       currency: request.currency,
       status: <PaymentRequestStatusBadge status={request.status} />,

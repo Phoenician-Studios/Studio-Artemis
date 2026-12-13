@@ -1,8 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   monthlyPlanLinkSchema,
+  noProjectLink,
   paymentLinkSchema,
+  paymentRequestEditSchema,
   paymentRequestFormSchema,
+  paymentRequestHistorySchema,
+  planRequestEditSchema,
+  planRequestFormSchema,
+  planRequestHistorySchema,
   previewTotalCents,
 } from "@/lib/validation/billing";
 
@@ -240,5 +246,166 @@ describe("paymentRequestFormSchema", () => {
 describe("previewTotalCents", () => {
   it("adds the amounts typed so far, skipping ones that don't parse yet", () => {
     expect(previewTotalCents(["1,200", "800.50", "", "12.3.4"])).toBe(200050);
+  });
+});
+
+describe("request histories", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-13T09:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+
+  describe("paymentRequestHistorySchema", () => {
+    it("reads a past day and an open request in USD", () => {
+      expect(
+        paymentRequestHistorySchema.parse({
+          date: "2026-03-14",
+          status: "open",
+          currency: "usd",
+        }),
+      ).toEqual({ date: day("2026-03-14"), status: "open", currency: "usd" });
+    });
+
+    it("refuses a future day", () => {
+      expect(
+        paymentRequestHistorySchema.safeParse({
+          date: "2027-01-01",
+          status: "open",
+          currency: "usd",
+        }).success,
+      ).toBe(false);
+    });
+
+    it("lets a request paid outside Stripe be in another currency", () => {
+      expect(
+        paymentRequestHistorySchema.parse({
+          date: "2026-03-14",
+          status: "paid",
+          currency: "eur",
+        }).currency,
+      ).toBe("eur");
+    });
+
+    it("keeps a request the client pays in the portal in USD", () => {
+      expect(
+        paymentRequestHistorySchema.parse({
+          date: "2026-03-14",
+          status: "open",
+          currency: "eur",
+        }).currency,
+      ).toBe("usd");
+    });
+  });
+
+  describe("planRequestHistorySchema", () => {
+    const history = {
+      date: "2025-06-01",
+      status: "paid",
+      currency: "usd",
+      endedOn: "",
+    } as const;
+
+    it("ignores the end day of a plan that still runs", () => {
+      expect(
+        planRequestHistorySchema.parse({ ...history, endedOn: "nonsense" }),
+      ).toEqual({
+        date: day("2025-06-01"),
+        status: "paid",
+        currency: "usd",
+        endedOn: undefined,
+      });
+    });
+
+    it("reads the end day of an ended plan", () => {
+      expect(
+        planRequestHistorySchema.parse({
+          ...history,
+          status: "canceled",
+          endedOn: "2026-02-01",
+        }).endedOn,
+      ).toEqual(day("2026-02-01"));
+    });
+
+    it.each([
+      ["", /day the plan ended/],
+      ["2025-05-01", /can't end before it started/],
+      ["2027-01-01", /today or an earlier day/],
+    ])("refuses the end day %j of an ended plan", (endedOn, message) => {
+      const issue = planRequestHistorySchema.safeParse({
+        ...history,
+        status: "canceled",
+        endedOn,
+      }).error?.issues[0];
+      expect(issue?.path).toEqual(["endedOn"]);
+      expect(issue?.message).toMatch(message);
+    });
+  });
+
+  it("carries a history on a new payment request", () => {
+    expect(
+      paymentRequestFormSchema.parse({
+        items: [{ description: "Homepage design", amount: "100" }],
+        note: "",
+        history: { date: "2026-03-14", status: "paid", currency: "usd" },
+      }).history,
+    ).toEqual({ date: day("2026-03-14"), status: "paid", currency: "usd" });
+  });
+
+  it("carries a history on a new plan request", () => {
+    expect(
+      planRequestFormSchema.parse({
+        description: "Website care",
+        amount: "49",
+        history: {
+          date: "2025-06-01",
+          status: "paid",
+          currency: "usd",
+          endedOn: "",
+        },
+      }),
+    ).toMatchObject({ description: "Website care", amount: 4900 });
+  });
+
+  describe("paymentRequestEditSchema", () => {
+    it("reads no project as no link", () => {
+      expect(
+        paymentRequestEditSchema.parse({
+          note: "",
+          projectRequestId: noProjectLink,
+        }),
+      ).toEqual({ note: undefined, projectRequestId: null });
+    });
+
+    it("refuses a project id that can't be a document", () => {
+      expect(
+        paymentRequestEditSchema.safeParse({
+          note: "",
+          projectRequestId: "a/b",
+        }).success,
+      ).toBe(false);
+    });
+  });
+
+  describe("planRequestEditSchema", () => {
+    it("keeps a software product off a renamed plan", () => {
+      expect(
+        planRequestEditSchema.safeParse({
+          projectRequestId: noProjectLink,
+          description: "Software licence",
+        }).success,
+      ).toBe(false);
+    });
+
+    it("leaves out what the admin can't change", () => {
+      expect(
+        planRequestEditSchema.parse({ projectRequestId: "req_1" }),
+      ).toEqual({ projectRequestId: "req_1" });
+    });
   });
 });

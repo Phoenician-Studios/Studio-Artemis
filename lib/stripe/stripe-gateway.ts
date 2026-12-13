@@ -163,6 +163,9 @@ export type ProjectRequestCheckout = {
   status: Stripe.Checkout.Session.Status | null;
 };
 
+// The metadata key a portal request's Checkouts carry its id under.
+export type PortalRequestKind = "paymentRequestId" | "subscriptionRequestId";
+
 // The portal request a completed Checkout was for, read from its metadata.
 export type CompletedCheckout = {
   paymentRequestId?: string;
@@ -476,7 +479,7 @@ export const createStripeGateway = ({
   // its metadata carries under `metadataKey`.
   const findRequestCheckouts = async (
     customerId: string,
-    metadataKey: "paymentRequestId" | "subscriptionRequestId",
+    metadataKey: PortalRequestKind,
     requestId: string,
   ) =>
     (await listCustomerCheckouts(customerId)).filter(
@@ -631,6 +634,17 @@ export const createStripeGateway = ({
         (session) => session.metadata?.projectRequestId === projectRequestId,
       )
       .map(({ id, status }) => ({ id, status }));
+
+  // Every Checkout the client started for a portal request, whatever its
+  // status, so an admin edit can tell whether one is open or completed.
+  const listPortalRequestCheckouts = async (
+    customerId: string,
+    metadataKey: PortalRequestKind,
+    requestId: string,
+  ): Promise<ProjectRequestCheckout[]> =>
+    (await findRequestCheckouts(customerId, metadataKey, requestId)).map(
+      ({ id, status }) => ({ id, status }),
+    );
 
   const expireCheckout = async (sessionId: string): Promise<void> => {
     await stripe.checkout.sessions.expire(sessionId);
@@ -994,6 +1008,7 @@ export const createStripeGateway = ({
     createMonthlyPlanCheckout,
     createSubscriptionRequestCheckout,
     listProjectRequestCheckouts,
+    listPortalRequestCheckouts,
     expireCheckout,
     changeMonthlyPlanAmount,
     setAutoPay,

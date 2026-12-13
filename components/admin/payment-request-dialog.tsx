@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { CreatedLink } from "@/components/admin/created-link";
 import {
   PaymentRequestForm,
+  type CreatedPaymentRequest,
   type CreatePaymentRequest,
   type PaymentRequestPrefill,
 } from "@/components/admin/payment-request-form";
@@ -51,7 +52,8 @@ const Instructions = ({
       ? `Bills ${changeCount(workItemCount)}, one line each. Set each amount, or merge the lines into one package.`
       : "List the services you provided."}{" "}
     {clientName} sees the request in their portal with a Pay button, and it
-    stays open until they pay.
+    stays open until they pay. If they already paid outside Stripe, record it as
+    paid instead.
   </DialogDescription>
 );
 
@@ -62,15 +64,15 @@ export const PaymentRequestDialog = ({
   prefill,
   onCreated,
 }: PaymentRequestDialogProps) => {
-  const [pageUrl, setPageUrl] = useState<string>();
+  const [created, setCreated] = useState<CreatedPaymentRequest>();
 
   // Closing starts over, so the next request never shows an old link.
   const handleOpenChange = (open: boolean) => {
-    if (!open) setPageUrl(undefined);
+    if (!open) setCreated(undefined);
   };
 
-  const handleCreated = (url: string) => {
-    setPageUrl(url);
+  const handleCreated = (request: CreatedPaymentRequest) => {
+    setCreated(request);
     onCreated?.();
   };
 
@@ -87,12 +89,12 @@ export const PaymentRequestDialog = ({
             workItemCount={prefill?.workItemIds.length ?? 0}
           />
         </DialogHeader>
-        {pageUrl ? (
-          <CreatedLink label="Payment page" url={pageUrl}>
+        {created ? (
+          <CreatedLink label="Payment page" url={created.url}>
             <p role="status">
-              Sent. {clientName} can pay it from their portal now. Share the
-              link if you&apos;d like to tell them yourself; they sign in to
-              pay.
+              {created.isRecordedPaid
+                ? `Recorded as paid. ${clientName} sees it as paid in their billing, with no Checkout to pay.`
+                : `Sent. ${clientName} can pay it from their portal now. Share the link if you'd like to tell them yourself; they sign in to pay.`}
             </p>
           </CreatedLink>
         ) : (

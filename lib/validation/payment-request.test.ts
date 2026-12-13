@@ -3,6 +3,7 @@ import type { PaymentRequest, PaymentRequestData } from "@/lib/types/models";
 import {
   canCancelPaymentRequest,
   chargedAmountOf,
+  isStripeBackedPaymentRequest,
   maxPaymentRequestWorkItems,
   paymentRequestAfterPayment,
   paymentRequestSchema,
@@ -20,6 +21,7 @@ const requestData: PaymentRequestData = {
   currency: "usd",
   status: "open",
   createdAt: new Date("2026-11-01T00:00:00.000Z"),
+  source: "stripe",
 };
 
 const openRequest: PaymentRequest = { ...requestData, id: "pr_1" };
@@ -241,5 +243,71 @@ describe("canCancelPaymentRequest", () => {
     ["canceled", false],
   ] as const)("%s -> %s", (status, expected) => {
     expect(canCancelPaymentRequest(status)).toBe(expected);
+  });
+});
+
+describe("paymentRequestSchema source", () => {
+  it("reads a request stored before manual ones existed as Stripe's", () => {
+    const older = { ...requestData, source: undefined };
+    expect(paymentRequestSchema.parse(older).source).toBe("stripe");
+  });
+});
+
+describe("paymentRequestAfterPayment on a manual request", () => {
+  it("never lets a Stripe event change a request the studio recorded", () => {
+    const manual: PaymentRequest = {
+      ...openRequest,
+      source: "manual",
+      status: "paid",
+      paidAt,
+    };
+    expect(
+      paymentRequestAfterPayment(manual, {
+        status: "failed",
+        checkoutSessionId: "cs_1",
+        amount: 200000,
+        at: paidAt,
+      }),
+    ).toBeUndefined();
+  });
+});
+
+describe("isStripeBackedPaymentRequest", () => {
+  it("is false for an open request no Checkout has touched", () => {
+    expect(isStripeBackedPaymentRequest(openRequest)).toBe(false);
+  });
+
+  it("is false for a request the studio recorded", () => {
+    expect(
+      isStripeBackedPaymentRequest({
+        ...openRequest,
+        source: "manual",
+        status: "paid",
+      }),
+    ).toBe(false);
+  });
+
+  it("is true once a Checkout is stored on it", () => {
+    expect(
+      isStripeBackedPaymentRequest({
+        ...openRequest,
+        checkoutSessionId: "cs_1",
+      }),
+    ).toBe(true);
+  });
+
+  it("is true once a Checkout's bank debit failed", () => {
+    expect(
+      isStripeBackedPaymentRequest({
+        ...openRequest,
+        failedCheckoutSessionIds: ["cs_1"],
+      }),
+    ).toBe(true);
+  });
+
+  it("is true for a Stripe request that is no longer open", () => {
+    expect(
+      isStripeBackedPaymentRequest({ ...openRequest, status: "canceled" }),
+    ).toBe(true);
   });
 });

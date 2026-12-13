@@ -78,6 +78,20 @@ describe("PaymentRequestDetails", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it("says when the studio recorded a request as paid", () => {
+    render(
+      <PaymentRequestDetails
+        request={aPaymentRequest({
+          status: "paid",
+          source: "manual",
+          paidAt: new Date("2025-03-14T00:00:00.000Z"),
+        })}
+      />,
+    );
+
+    expect(screen.getByText("Recorded by the studio")).toBeInTheDocument();
+  });
+
   it("lists the changes the request covers, each with its type", () => {
     render(
       <PaymentRequestDetails

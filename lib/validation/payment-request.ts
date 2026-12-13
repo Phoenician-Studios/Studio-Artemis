@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isDocumentId } from "@/lib/validation/document-id";
+import { paymentSources } from "@/lib/validation/payment";
 import type {
   PaymentRequest,
   PaymentRequestStatus,
@@ -75,6 +76,10 @@ export const paymentRequestSchema = z
     // (the services' subtotal) when Stripe Tax added sales tax.
     paidAmount: z.number().int().nonnegative().optional(),
     canceledAt: z.date().optional(),
+    // Requests stored before manual ones existed have no source; all were
+    // paid through Checkout. A manual one was settled outside Stripe and
+    // recorded by an admin, with its money as a manual payment.
+    source: z.enum(paymentSources).default("stripe"),
   })
   .refine(({ items, amount }) => totalOf(items) === amount, {
     error: "A payment request's amount must be the sum of its items.",
@@ -97,6 +102,8 @@ export const paymentRequestAfterPayment = (
   stored: PaymentRequest,
   { status, checkoutSessionId, amount, at }: CheckoutPayment,
 ): PaymentRequest | undefined => {
+  // Recorded by the studio, so no Checkout ever settles it.
+  if (stored.source === "manual") return undefined;
   const failedSessionIds = stored.failedCheckoutSessionIds ?? [];
   const hasFailed = failedSessionIds.includes(checkoutSessionId);
   switch (status) {
@@ -167,3 +174,18 @@ export const chargedAmountOf = ({
 export const taxPaidOn = (
   request: Pick<PaymentRequest, "amount" | "paidAmount">,
 ): number => chargedAmountOf(request) - request.amount;
+
+// Stripe holds the truth about a request once a Checkout touched it or it
+// left open: its amount, status and dates are then the webhook's alone.
+export const isStripeBackedPaymentRequest = ({
+  source,
+  status,
+  checkoutSessionId,
+  failedCheckoutSessionIds = [],
+}: Pick<
+  PaymentRequest,
+  "source" | "status" | "checkoutSessionId" | "failedCheckoutSessionIds"
+>): boolean =>
+  checkoutSessionId !== undefined ||
+  failedCheckoutSessionIds.length > 0 ||
+  (source === "stripe" && status !== duePaymentRequestStatus);

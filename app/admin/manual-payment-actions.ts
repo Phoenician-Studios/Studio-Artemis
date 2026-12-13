@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth/current-user";
 import { adminRequestHref, routes } from "@/lib/routes";
 import {
   ManualPaymentNotFoundError,
+  RequestPaymentReadOnlyError,
   StripePaymentReadOnlyError,
 } from "@/lib/services/manual-payment-errors";
 import { getManualPaymentService } from "@/lib/services/manual-payment-service";
@@ -22,6 +23,8 @@ const missingPaymentMessage =
   "This payment no longer exists. Refresh to see the list.";
 const stripePaymentMessage =
   "Stripe payments update from Stripe only, so this one can't be changed here.";
+const requestPaymentMessage =
+  "This payment follows its payment request. Edit the request to change it.";
 const recordFailedMessage = "We couldn't record the payment. Please try again.";
 const saveFailedMessage = "We couldn't save the payment. Please try again.";
 const deleteFailedMessage = "We couldn't delete the payment. Please try again.";
@@ -37,6 +40,9 @@ const failureFor = (error: unknown, fallbackMessage: string) => {
   }
   if (error instanceof StripePaymentReadOnlyError) {
     return failure(stripePaymentMessage);
+  }
+  if (error instanceof RequestPaymentReadOnlyError) {
+    return failure(requestPaymentMessage);
   }
   console.error("Manual payment action failed", error);
   return failure(fallbackMessage);

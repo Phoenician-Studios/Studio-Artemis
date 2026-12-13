@@ -4,6 +4,7 @@ import {
   type AutoPayAction,
 } from "@/components/portal/plan-auto-pay";
 import { PlanStatusBadge } from "@/components/portal/status-badge";
+import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -15,12 +16,18 @@ import {
   chargedMonthlyPriceOf,
   subscriptionNameOf,
 } from "@/lib/content/plan-offers";
+import { recordedByStudioLabel } from "@/lib/content/manual-payments";
+import { recordedPlanStatusLabel } from "@/lib/content/request-history";
+import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
-import type { Subscription } from "@/lib/types/models";
+import type { Subscription, SubscriptionRequest } from "@/lib/types/models";
 import { paysAutomatically } from "@/lib/validation/subscription";
 
 type ActivePlansCardProps = {
   plans: readonly Subscription[];
+  // Running plans the studio recorded outside Stripe: nothing to manage or
+  // pay here, so they show without a renewal date or auto pay.
+  recordedPlans?: readonly SubscriptionRequest[];
   // Manage billing on the billing page, a link to the plans elsewhere.
   action?: ReactNode;
   // Given on the billing page, where each plan's auto pay can be changed.
@@ -64,6 +71,21 @@ const PlanSummary = ({ plan, setAutoPay }: PlanSummaryProps) => {
   );
 };
 
+const RecordedPlanSummary = ({ plan }: { plan: SubscriptionRequest }) => (
+  <li className="flex flex-col gap-1 py-4 first:pt-0 last:pb-0">
+    <div className="flex items-start justify-between gap-4">
+      <CardTitle className="text-xl font-bold">{plan.planName}</CardTitle>
+      <Badge>{recordedPlanStatusLabel(plan)}</Badge>
+    </div>
+    <p className="font-heading text-primary">
+      {formatMoney(plan.monthlyAmount, plan.currency)}/mo
+    </p>
+    <p className="text-sm text-muted-foreground">
+      {recordedByStudioLabel}, since {formatDate(plan.paidAt ?? plan.createdAt)}
+    </p>
+  </li>
+);
+
 const NoPlan = () => (
   <div className="flex flex-col gap-1">
     <CardTitle className="text-xl font-bold">No monthly plan</CardTitle>
@@ -75,30 +97,37 @@ const NoPlan = () => (
 
 export const ActivePlansCard = ({
   plans,
+  recordedPlans = [],
   action,
   autoPayFor,
-}: ActivePlansCardProps) => (
-  <Card className="gap-5 rounded-2xl py-6 [--card-spacing:--spacing(6)]">
-    <CardHeader>
-      <CardDescription>
-        {plans.length > 1 ? "Monthly plans" : "Monthly plan"}
-      </CardDescription>
-    </CardHeader>
-    <CardContent>
-      {plans.length === 0 ? (
-        <NoPlan />
-      ) : (
-        <ul className="flex flex-col divide-y divide-border">
-          {plans.map((plan) => (
-            <PlanSummary
-              key={plan.id}
-              plan={plan}
-              setAutoPay={autoPayFor?.(plan.id)}
-            />
-          ))}
-        </ul>
-      )}
-    </CardContent>
-    {action && <CardContent>{action}</CardContent>}
-  </Card>
-);
+}: ActivePlansCardProps) => {
+  const planCount = plans.length + recordedPlans.length;
+  return (
+    <Card className="gap-5 rounded-2xl py-6 [--card-spacing:--spacing(6)]">
+      <CardHeader>
+        <CardDescription>
+          {planCount > 1 ? "Monthly plans" : "Monthly plan"}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {planCount === 0 ? (
+          <NoPlan />
+        ) : (
+          <ul className="flex flex-col divide-y divide-border">
+            {plans.map((plan) => (
+              <PlanSummary
+                key={plan.id}
+                plan={plan}
+                setAutoPay={autoPayFor?.(plan.id)}
+              />
+            ))}
+            {recordedPlans.map((plan) => (
+              <RecordedPlanSummary key={plan.id} plan={plan} />
+            ))}
+          </ul>
+        )}
+      </CardContent>
+      {action && <CardContent>{action}</CardContent>}
+    </Card>
+  );
+};

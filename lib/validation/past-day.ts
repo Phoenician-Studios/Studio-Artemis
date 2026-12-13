@@ -22,6 +22,18 @@ const dayStart = (day: string) => new Date(`${day}T00:00:00.000Z`);
 
 export const startOfUtcDay = (date: Date): Date => dayStart(formatIsoDay(date));
 
+// A picked day carries no time, so a record dated today is stamped now and
+// sorts above the day's earlier ones. A past day stays at its midnight.
+export const timestampForDay = (day: Date, now: Date): Date =>
+  day >= startOfUtcDay(now) ? now : day;
+
+// An unchanged day keeps the stored time, so saving other fields doesn't
+// reorder the record among others from that day.
+export const movedTimestamp = (stored: Date, day: Date, now: Date): Date =>
+  formatIsoDay(stored) === formatIsoDay(day)
+    ? stored
+    : timestampForDay(day, now);
+
 // Rejects days the calendar doesn't have, like February 30.
 const isCalendarDay = (day: string) => {
   const date = dayStart(day);

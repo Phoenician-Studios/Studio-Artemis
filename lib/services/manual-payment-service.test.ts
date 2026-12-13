@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { z } from "zod";
 import {
   ManualPaymentNotFoundError,
+  RequestPaymentReadOnlyError,
   StripePaymentReadOnlyError,
 } from "@/lib/services/manual-payment-errors";
 import { createManualPaymentService } from "@/lib/services/manual-payment-service";
@@ -13,7 +14,11 @@ import type {
   ProjectRequest,
 } from "@/lib/types/models";
 import { paymentSchema } from "@/lib/validation/payment";
-import { aPayment, aProjectRequest } from "@/tests/support/portal-fixtures";
+import {
+  aPayment,
+  aPaymentRequest,
+  aProjectRequest,
+} from "@/tests/support/portal-fixtures";
 
 const input: ManualPaymentInput = {
   amount: 150000,
@@ -62,6 +67,11 @@ const setup = ({
       },
     ),
     remove: vi.fn(async (id: string) => store.delete(id)),
+    listByPaymentRequestId: vi.fn(async (paymentRequestId: string) =>
+      [...store.values()].filter(
+        (payment) => payment.paymentRequestId === paymentRequestId,
+      ),
+    ),
   };
   const service = createManualPaymentService({ projectRequests, payments });
   return { service, store, payments };
@@ -207,5 +217,122 @@ describe("deletePayment", () => {
     await expect(service.deletePayment(target)).rejects.toThrow(
       ManualPaymentNotFoundError,
     );
+  });
+});
+
+describe("payments that follow a payment request", () => {
+  const requestPayment = aManualPayment({
+    id: "pay_request",
+    paymentRequestId: "pr_1",
+  });
+
+  it("refuses to edit one directly", async () => {
+    const { service } = setup({ stored: [requestPayment] });
+
+    await expect(
+      service.updatePayment(
+        { projectRequestId: "req_1", paymentId: "pay_request" },
+        input,
+      ),
+    ).rejects.toThrow(RequestPaymentReadOnlyError);
+  });
+
+  it("refuses to delete one directly", async () => {
+    const { service, store } = setup({ stored: [requestPayment] });
+
+    await expect(
+      service.deletePayment({
+        projectRequestId: "req_1",
+        paymentId: "pay_request",
+      }),
+    ).rejects.toThrow(RequestPaymentReadOnlyError);
+    expect(store.has("pay_request")).toBe(true);
+  });
+});
+
+describe("syncRequestPayment", () => {
+  const paidOn = new Date("2024-03-05T00:00:00.000Z");
+  const paidRequest = aPaymentRequest({
+    projectRequestId: "req_1",
+    status: "paid",
+    source: "manual",
+    currency: "eur",
+    createdAt: paidOn,
+    paidAt: paidOn,
+    paidAmount: 200000,
+  });
+
+  it("records the money of a request the studio marked paid", async () => {
+    const { service, payments } = setup({ stored: [] });
+
+    await service.syncRequestPayment(paidRequest);
+
+    expect(payments.create).toHaveBeenCalledWith({
+      uid: "ada",
+      projectRequestId: "req_1",
+      paymentRequestId: "pr_1",
+      checkoutSessionId: null,
+      invoiceId: null,
+      paymentIntentId: null,
+      amount: 200000,
+      currency: "eur",
+      description: "Homepage design and 1 more service",
+      status: "paid",
+      createdAt: paidOn,
+      source: "manual",
+    });
+  });
+
+  it("updates the recorded payment when the request changes", async () => {
+    const recorded = aManualPayment({ id: "pay_pr", paymentRequestId: "pr_1" });
+    const { service, store, payments } = setup({ stored: [recorded] });
+
+    await service.syncRequestPayment({
+      ...paidRequest,
+      amount: 90000,
+      paidAmount: 90000,
+      items: [{ description: "Logo", amount: 90000 }],
+      projectRequestId: undefined,
+    });
+
+    expect(payments.create).not.toHaveBeenCalled();
+    expect(store.get("pay_pr")).toMatchObject({
+      amount: 90000,
+      description: "Logo",
+      projectRequestId: undefined,
+    });
+  });
+
+  it("keeps one recorded payment when the request has several", async () => {
+    const recorded = aManualPayment({ id: "pay_pr", paymentRequestId: "pr_1" });
+    const duplicate = aManualPayment({
+      id: "pay_pr_2",
+      paymentRequestId: "pr_1",
+    });
+    const { service, store } = setup({ stored: [recorded, duplicate] });
+
+    await service.syncRequestPayment(paidRequest);
+
+    expect(store.get("pay_pr")).toMatchObject({ amount: paidRequest.amount });
+    expect(store.has("pay_pr_2")).toBe(false);
+  });
+
+  it("removes the recorded payment once the request is no longer paid", async () => {
+    const recorded = aManualPayment({ id: "pay_pr", paymentRequestId: "pr_1" });
+    const { service, store } = setup({ stored: [recorded] });
+
+    await service.syncRequestPayment(aPaymentRequest());
+
+    expect(store.has("pay_pr")).toBe(false);
+  });
+
+  it("never touches the Stripe payment of a request", async () => {
+    const stripe = aPayment({ id: "cs_pr", paymentRequestId: "pr_1" });
+    const { service, store, payments } = setup({ stored: [stripe] });
+
+    await service.syncRequestPayment(aPaymentRequest({ status: "paid" }));
+
+    expect(store.get("cs_pr")).toEqual(stripe);
+    expect(payments.create).not.toHaveBeenCalled();
   });
 });

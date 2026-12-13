@@ -18,7 +18,10 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
-import { currencyOptions } from "@/lib/content/manual-payments";
+import {
+  currencyOptions,
+  offeredCurrencyOf,
+} from "@/lib/content/manual-payments";
 import { formatDate, formatIsoDay } from "@/lib/format/date";
 import type { ActionResult } from "@/lib/types/action-result";
 import type {
@@ -28,10 +31,7 @@ import type {
 } from "@/lib/types/models";
 import { localIsoDayOf } from "@/lib/validation/past-day";
 import { centsToDollars } from "@/lib/validation/dollar-amount";
-import {
-  manualPaymentInputSchema,
-  type manualPaymentCurrencies,
-} from "@/lib/validation/payment";
+import { manualPaymentInputSchema } from "@/lib/validation/payment";
 
 // A server action bound to the project, or to the payment being edited. It
 // parses the raw values with the same schema.
@@ -43,13 +43,6 @@ type ManualPaymentDialogProps = { onSave: SaveManualPayment } & (
   { variant: "add" } | { variant: "edit"; payment: Payment }
 );
 
-type ManualPaymentCurrency = (typeof manualPaymentCurrencies)[number];
-
-const isOfferedCurrency = (
-  currency: string,
-): currency is ManualPaymentCurrency =>
-  currencyOptions.some(({ id }) => id === currency);
-
 const newPaymentValues = (today: string): ManualPaymentFormInput => ({
   amount: "",
   currency: "usd",
@@ -57,11 +50,9 @@ const newPaymentValues = (today: string): ManualPaymentFormInput => ({
   note: "",
 });
 
-// Manual payments only ever hold offered currencies; the fallback just keeps
-// the select valid.
 const storedPaymentValues = (payment: Payment): ManualPaymentFormInput => ({
   amount: centsToDollars(payment.amount),
-  currency: isOfferedCurrency(payment.currency) ? payment.currency : "usd",
+  currency: offeredCurrencyOf(payment.currency),
   paidOn: formatIsoDay(payment.createdAt),
   note: payment.note ?? "",
 });

@@ -33,7 +33,7 @@ import type {
 type AdminRequestServiceDependencies = {
   projectRequests: Pick<
     ProjectRequestsRepository,
-    "listAll" | "listByStatus" | "findById" | "updateStatus"
+    "listAll" | "listByStatus" | "findById" | "updateStatus" | "listByUid"
   >;
   payments: Pick<PaymentsRepository, "listByProjectRequestId">;
   subscriptions: Pick<SubscriptionsRepository, "listByProjectRequestId">;
@@ -53,6 +53,9 @@ export type RequestDetail = {
   subscriptionRequests: SubscriptionRequest[];
   // Custom monthly plans set up from this request.
   plans: Subscription[];
+  // The client's projects, this one included, that its requests may move
+  // between. A guest's request is its only project.
+  clientProjects: ProjectRequest[];
 };
 
 // Callers must have checked the admin claim; nothing here is scoped to a user.
@@ -89,6 +92,9 @@ export const createAdminRequestService = ({
       paymentRequests: requestPaymentRequests,
       subscriptionRequests: requestSubscriptionRequests,
       plans,
+      clientProjects: request.uid
+        ? await projectRequests.listByUid(request.uid)
+        : [request],
     };
   };
 

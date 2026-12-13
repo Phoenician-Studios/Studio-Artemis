@@ -151,6 +151,7 @@ describe("payment requests", () => {
     currency: "usd",
     status: "open",
     createdAt: new Date("2026-10-30T00:00:00.000Z"),
+    source: "stripe",
   };
 
   const requestPayment = (status: Payment["status"]): BillingEvent => ({
@@ -188,6 +189,21 @@ describe("payment requests", () => {
       paymentRequestId: "pr_1",
       status: "paid",
     });
+  });
+
+  it("never changes a request the studio recorded", async () => {
+    const recorded: PaymentRequest = {
+      ...openRequest,
+      status: "paid",
+      source: "manual",
+      paidAt: new Date("2025-03-14T00:00:00.000Z"),
+      paidAmount: 120000,
+    };
+    context = setup({ paymentRequests: [recorded] });
+
+    await context.deliver(requestPayment("failed"));
+
+    expect(storedRequest()).toEqual(recorded);
   });
 
   it("keeps the first payment date when the same payment is replayed", async () => {

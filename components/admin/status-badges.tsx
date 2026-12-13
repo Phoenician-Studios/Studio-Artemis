@@ -6,6 +6,7 @@ import {
 } from "@/lib/content/demo-access";
 import { subscriptionStatusDisplay } from "@/lib/content/portal-statuses";
 import { callStatusLabel } from "@/lib/content/receptionist-demo";
+import { recordedPlanStatusLabel } from "@/lib/content/request-history";
 import {
   paymentRequestStatusLabel,
   paymentStatusLabel,
@@ -18,7 +19,7 @@ import type {
   PaymentStatus,
   ProjectRequestStatus,
   ReceptionistCallStatus,
-  SubscriptionRequestStatus,
+  SubscriptionRequest,
   SubscriptionStatus,
 } from "@/lib/types/models";
 
@@ -74,14 +75,16 @@ export const PaymentRequestStatusBadge = ({
   </Badge>
 );
 
-// Same lifecycle as a payment request, so the same colors.
+// Same lifecycle as a payment request, so the same colors. A plan the studio
+// recorded reads as active or ended, since no payment request was paid.
 export const SubscriptionRequestStatusBadge = ({
   status,
-}: {
-  status: SubscriptionRequestStatus;
-}) => (
+  source,
+}: Pick<SubscriptionRequest, "status" | "source">) => (
   <Badge variant={paymentRequestStatusVariants[status]}>
-    {subscriptionRequestStatusLabel(status)}
+    {source === "manual"
+      ? recordedPlanStatusLabel({ status })
+      : subscriptionRequestStatusLabel(status)}
   </Badge>
 );
 

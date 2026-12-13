@@ -14,3 +14,12 @@ export class StripePaymentReadOnlyError extends Error {
     this.name = "StripePaymentReadOnlyError";
   }
 }
+
+// A payment recorded with a payment request follows that request, so it
+// changes only by editing the request.
+export class RequestPaymentReadOnlyError extends Error {
+  constructor(id: string) {
+    super(`Payment ${id} belongs to a payment request; edit the request.`);
+    this.name = "RequestPaymentReadOnlyError";
+  }
+}

@@ -24,6 +24,8 @@ vi.mock("@/lib/auth/current-user", () => ({ requireAdmin }));
 vi.mock("@/app/admin/actions", () => ({
   cancelPaymentRequest: vi.fn(),
   cancelSubscriptionRequest: vi.fn(),
+  updatePaymentRequest: vi.fn(),
+  updateSubscriptionRequest: vi.fn(),
   createProjectPaymentRequest: vi.fn(),
   createProjectSubscriptionRequest: vi.fn(),
   changeRequestStatus: vi.fn(),
@@ -61,6 +63,7 @@ beforeEach(() => {
     paymentRequests: [],
     subscriptionRequests: [],
     plans: [],
+    clientProjects: [],
   });
 });
 
@@ -72,6 +75,7 @@ describe("AdminRequestPage", () => {
       paymentRequests: [],
       subscriptionRequests: [aSubscriptionRequest()],
       plans: [],
+      clientProjects: [],
     });
 
     await renderPage();
@@ -129,6 +133,7 @@ describe("AdminRequestPage", () => {
       paymentRequests: [],
       subscriptionRequests: [],
       plans: [],
+      clientProjects: [],
     });
 
     await renderPage();
@@ -149,6 +154,7 @@ describe("AdminRequestPage", () => {
       paymentRequests: [aPaymentRequest({ status: "canceled" })],
       subscriptionRequests: [],
       plans: [],
+      clientProjects: [],
     });
 
     await renderPage();

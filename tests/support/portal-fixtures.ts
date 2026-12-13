@@ -68,6 +68,7 @@ export const aPaymentRequest = (
   currency: "usd",
   status: "open",
   createdAt: new Date("2026-10-25T15:00:00.000Z"),
+  source: "stripe",
   ...overrides,
 });
 
@@ -81,6 +82,7 @@ export const aSubscriptionRequest = (
   currency: "usd",
   status: "open",
   createdAt: new Date("2026-10-26T15:00:00.000Z"),
+  source: "stripe",
   ...overrides,
 });
 

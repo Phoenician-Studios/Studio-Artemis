@@ -8,6 +8,8 @@ import {
   createPaymentLink,
   createProjectPaymentRequest,
   createProjectSubscriptionRequest,
+  updatePaymentRequest,
+  updateSubscriptionRequest,
 } from "@/app/admin/actions";
 import {
   deleteManualPayment,
@@ -23,6 +25,7 @@ import { PaidTotal } from "@/components/admin/paid-total";
 import { PaymentLinkDialog } from "@/components/admin/payment-link-dialog";
 import { PaymentRequestDialog } from "@/components/admin/payment-request-dialog";
 import { PaymentRequestsTable } from "@/components/admin/payment-requests-table";
+import { PlanRequestDialog } from "@/components/admin/plan-request-dialog";
 import { RequestPayments } from "@/components/admin/request-payments";
 import { PlansTable } from "@/components/admin/plans-table";
 import { ProjectControls } from "@/components/admin/project-controls";
@@ -60,8 +63,14 @@ const AdminRequestPage = async ({
   const { id } = await params;
   await requireAdmin(adminRequestHref(id));
   const detail = await findRequestDetail(id);
-  const { request, payments, paymentRequests, subscriptionRequests, plans } =
-    detail;
+  const {
+    request,
+    payments,
+    paymentRequests,
+    subscriptionRequests,
+    plans,
+    clientProjects,
+  } = detail;
   // Payment and plan requests are paid from the portal, so only a client
   // with an account can get one; a guest gets Checkout links instead.
   const hasAccount = request.uid !== null;
@@ -106,6 +115,11 @@ const AdminRequestPage = async ({
             cancelFor={(paymentRequestId) =>
               cancelPaymentRequest.bind(null, paymentRequestId)
             }
+            editing={{
+              projects: clientProjects,
+              saveFor: (paymentRequestId) =>
+                updatePaymentRequest.bind(null, paymentRequestId),
+            }}
             emptyMessage="No payment requests yet. List the services you provided and the client pays from their portal."
           />
         </AdminSection>
@@ -141,9 +155,8 @@ const AdminRequestPage = async ({
         <AdminSection
           title="Plan requests"
           actions={
-            <MonthlyPlanDialog
+            <PlanRequestDialog
               clientName={request.name}
-              delivery="portal"
               onCreate={createProjectSubscriptionRequest.bind(null, request.id)}
             />
           }
@@ -153,6 +166,11 @@ const AdminRequestPage = async ({
             cancelFor={(subscriptionRequestId) =>
               cancelSubscriptionRequest.bind(null, subscriptionRequestId)
             }
+            editing={{
+              projects: clientProjects,
+              saveFor: (subscriptionRequestId) =>
+                updateSubscriptionRequest.bind(null, subscriptionRequestId),
+            }}
             emptyMessage="No plan requests yet. Set up a monthly plan and the client starts it from their portal."
           />
         </AdminSection>
@@ -163,7 +181,6 @@ const AdminRequestPage = async ({
           !hasAccount && (
             <MonthlyPlanDialog
               clientName={request.name}
-              delivery="checkoutLink"
               onCreate={createMonthlyPlanLink.bind(null, request.id)}
             />
           )

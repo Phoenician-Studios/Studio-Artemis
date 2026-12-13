@@ -30,6 +30,7 @@ import type {
 } from "@/lib/types/models";
 import { isDocumentId } from "@/lib/validation/document-id";
 import { isPaymentRequestDue } from "@/lib/validation/payment-request";
+import { isRecordedByStudio } from "@/lib/validation/payment";
 import { isSubscriptionEnded } from "@/lib/validation/subscription";
 import { isSubscriptionRequestDue } from "@/lib/validation/subscription-request";
 
@@ -51,6 +52,7 @@ export type PortalOverview = {
   recentRequests: ProjectRequest[];
   recentPayments: Payment[];
   activePlans: Subscription[];
+  recordedPlans: SubscriptionRequest[];
   duePaymentRequests: PaymentRequest[];
   dueSubscriptionRequests: SubscriptionRequest[];
 };
@@ -90,6 +92,15 @@ export const createClientPortalService = ({
   const listActivePlans = async (uid: string): Promise<Subscription[]> =>
     (await subscriptions.listByUid(uid)).filter(
       ({ status }) => !isSubscriptionEnded(status),
+    );
+
+  // Plans the studio recorded as running outside Stripe. They have no
+  // subscription, so they come from the plan requests themselves.
+  const listRecordedPlans = async (
+    uid: string,
+  ): Promise<SubscriptionRequest[]> =>
+    (await subscriptionRequests.listByUid(uid)).filter(
+      (request) => isRecordedByStudio(request) && request.status === "paid",
     );
 
   const listDuePaymentRequests = async (
@@ -148,12 +159,14 @@ export const createClientPortalService = ({
       requests,
       clientPayments,
       activePlans,
+      recordedPlans,
       duePaymentRequests,
       dueSubscriptionRequests,
     ] = await Promise.all([
       listRequests(uid),
       listPayments(uid),
       listActivePlans(uid),
+      listRecordedPlans(uid),
       listDuePaymentRequests(uid),
       listDueSubscriptionRequests(uid),
     ]);
@@ -161,6 +174,7 @@ export const createClientPortalService = ({
       recentRequests: requests.slice(0, overviewRequestCount),
       recentPayments: clientPayments.slice(0, overviewPaymentCount),
       activePlans,
+      recordedPlans,
       duePaymentRequests,
       dueSubscriptionRequests,
     };
@@ -171,6 +185,7 @@ export const createClientPortalService = ({
     findRequest,
     listPayments,
     listActivePlans,
+    listRecordedPlans,
     listDuePaymentRequests,
     countDuePaymentRequests,
     listDueSubscriptionRequests,

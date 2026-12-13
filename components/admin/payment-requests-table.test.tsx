@@ -73,4 +73,29 @@ describe("PaymentRequestsTable", () => {
 
     expect(screen.getByText("None yet.")).toBeVisible();
   });
+
+  it("marks a request the studio recorded and offers every row an edit", () => {
+    render(
+      <PaymentRequestsTable
+        requests={[
+          aPaymentRequest({
+            id: "pr_manual",
+            status: "paid",
+            source: "manual",
+          }),
+        ]}
+        cancelFor={vi.fn()}
+        editing={{ projects: [], saveFor: vi.fn() }}
+        emptyMessage="None yet."
+      />,
+    );
+
+    const [, manual] = screen.getAllByRole("row");
+    expect(within(manual!).getByText("Recorded by the studio")).toBeVisible();
+    expect(
+      within(manual!).getByRole("button", {
+        name: "Edit the request for Homepage design and 1 more service",
+      }),
+    ).toBeVisible();
+  });
 });

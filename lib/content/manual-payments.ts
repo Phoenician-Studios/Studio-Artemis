@@ -10,3 +10,8 @@ export const currencyOptions = manualPaymentCurrencies.map((id) => ({
   id,
   label: id.toUpperCase(),
 }));
+
+// Manual payments and recorded requests only ever hold offered currencies;
+// the fallback just keeps a form's select valid.
+export const offeredCurrencyOf = (currency: string) =>
+  currencyOptions.find(({ id }) => id === currency)?.id ?? "usd";

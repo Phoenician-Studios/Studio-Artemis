@@ -93,6 +93,25 @@ describe("PortalPaymentPage", () => {
     expect(screen.queryByText(/processing/)).not.toBeInTheDocument();
   });
 
+  it("offers no receipt for a request the studio recorded as paid", async () => {
+    portal.findPaymentEntry.mockResolvedValue({
+      kind: "request",
+      request: aPaymentRequest({
+        status: "paid",
+        source: "manual",
+        paidAt: new Date("2025-03-14T00:00:00.000Z"),
+      }),
+    });
+
+    await renderPage("pr_1");
+
+    expect(screen.getByText("Recorded by the studio")).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "Download receipt" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("says the payment is processing after Checkout, until the webhook lands", async () => {
     portal.findPaymentEntry.mockResolvedValue({
       kind: "request",

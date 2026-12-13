@@ -8,12 +8,20 @@ import {
   SubscriptionRequestNotFoundError,
 } from "@/lib/services/subscription-request-errors";
 import { createSubscriptionRequestService } from "@/lib/services/subscription-request-service";
+import {
+  ProjectOfAnotherClientError,
+  RequestCheckoutStartedError,
+  StripeRequestReadOnlyError,
+} from "@/lib/services/request-edit-errors";
+import { createRequestEditGuards } from "@/lib/services/request-edit-guards";
+import type { ProjectRequestCheckout } from "@/lib/stripe/stripe-gateway";
 import type {
+  NewSubscriptionRequest,
   ProjectRequest,
   SubscriptionRequest,
-  SubscriptionRequestData,
   User,
 } from "@/lib/types/models";
+import { subscriptionRequestSchema } from "@/lib/validation/subscription-request";
 import { buildProjectRequest } from "@/tests/support/billing-fixtures";
 import { aSubscriptionRequest } from "@/tests/support/portal-fixtures";
 
@@ -34,17 +42,33 @@ const setup = ({
   users = [client],
   projectRequests = [] as ProjectRequest[],
   subscriptionRequests = [] as SubscriptionRequest[],
+  checkouts = [] as ProjectRequestCheckout[],
 } = {}) => {
   const store = new Map(
     subscriptionRequests.map((request) => [request.id, request]),
   );
+  const findUser = vi.fn(async (uid: string) =>
+    users.find(({ id }) => id === uid),
+  );
+  const findProject = vi.fn(async (id: string) =>
+    projectRequests.find((request) => request.id === id),
+  );
+  const stripe = {
+    listPortalRequestCheckouts: vi.fn(
+      async (): Promise<ProjectRequestCheckout[]> => checkouts,
+    ),
+  };
   const deps = {
     subscriptionRequests: {
-      create: vi.fn(async (data: SubscriptionRequestData) => {
-        const created = { ...data, id: "sr_new" };
+      create: vi.fn(async (data: NewSubscriptionRequest) => {
+        const created = {
+          ...subscriptionRequestSchema.parse(data),
+          id: "sr_new",
+        };
         store.set(created.id, created);
         return created;
       }),
+      findById: vi.fn(async (id: string) => store.get(id)),
       update: vi.fn(
         async (
           id: string,
@@ -59,19 +83,21 @@ const setup = ({
         },
       ),
     },
-    users: {
-      findById: vi.fn(async (uid: string) =>
-        users.find(({ id }) => id === uid),
-      ),
-    },
-    projectRequests: {
-      findById: vi.fn(async (id: string) =>
-        projectRequests.find((request) => request.id === id),
-      ),
-    },
+    users: { findById: findUser },
+    projectRequests: { findById: findProject },
+    guards: createRequestEditGuards({
+      users: { findById: findUser },
+      projectRequests: { findById: findProject },
+      stripe,
+    }),
     now: () => now,
   };
-  return { service: createSubscriptionRequestService(deps), deps, store };
+  return {
+    service: createSubscriptionRequestService(deps),
+    deps,
+    store,
+    stripe,
+  };
 };
 
 describe("createForClient", () => {
@@ -88,6 +114,7 @@ describe("createForClient", () => {
       currency: "usd",
       status: "open",
       createdAt: now,
+      source: "stripe",
     });
   });
 
@@ -169,5 +196,197 @@ describe("cancel", () => {
     await expect(service.cancel("missing")).rejects.toThrow(
       SubscriptionRequestNotFoundError,
     );
+  });
+});
+
+describe("createForClient with a history", () => {
+  const started = new Date("2025-06-01T00:00:00.000Z");
+  const ended = new Date("2026-02-01T00:00:00.000Z");
+
+  it("records a plan running outside Stripe since a past day", async () => {
+    const { service, store } = setup();
+
+    await service.createForClient({
+      uid: "ada",
+      ...plan,
+      history: {
+        date: started,
+        status: "paid",
+        currency: "gbp",
+        endedOn: undefined,
+      },
+    });
+
+    expect(store.get("sr_new")).toMatchObject({
+      status: "paid",
+      source: "manual",
+      currency: "gbp",
+      createdAt: started,
+      paidAt: started,
+    });
+    expect(store.get("sr_new")?.canceledAt).toBeUndefined();
+  });
+
+  it("records a plan that ran outside Stripe and ended", async () => {
+    const { service, store } = setup();
+
+    await service.createForClient({
+      uid: "ada",
+      ...plan,
+      history: {
+        date: started,
+        status: "canceled",
+        currency: "usd",
+        endedOn: ended,
+      },
+    });
+
+    expect(store.get("sr_new")).toMatchObject({
+      status: "canceled",
+      source: "manual",
+      paidAt: started,
+      canceledAt: ended,
+    });
+  });
+
+  it("dates an open plan request on a past day", async () => {
+    const { service, store } = setup();
+
+    await service.createForClient({
+      uid: "ada",
+      ...plan,
+      history: {
+        date: started,
+        status: "open",
+        currency: "usd",
+        endedOn: undefined,
+      },
+    });
+
+    expect(store.get("sr_new")).toMatchObject({
+      status: "open",
+      source: "stripe",
+      createdAt: started,
+    });
+  });
+});
+
+describe("update", () => {
+  const started = new Date("2025-06-01T00:00:00.000Z");
+  const ended = new Date("2026-02-01T00:00:00.000Z");
+  const customer: User = { ...client, stripeCustomerId: "cus_ada" };
+  const openRequest = aSubscriptionRequest({ uid: "ada" });
+  const manualPlan = aSubscriptionRequest({
+    uid: "ada",
+    status: "paid",
+    source: "manual",
+    paidAt: started,
+    createdAt: started,
+  });
+
+  it("links a started Stripe plan to one of the client's projects", async () => {
+    const stripePlan = aSubscriptionRequest({
+      status: "paid",
+      subscriptionId: "sub_1",
+    });
+    const { service, store } = setup({
+      subscriptionRequests: [stripePlan],
+      projectRequests: [buildProjectRequest({ id: "req_1", uid: "ada" })],
+    });
+
+    await service.update("sr_1", { projectRequestId: "req_1" });
+
+    expect(store.get("sr_1")).toEqual({
+      ...stripePlan,
+      projectRequestId: "req_1",
+    });
+  });
+
+  it("refuses a project of another client", async () => {
+    const { service } = setup({
+      subscriptionRequests: [openRequest],
+      projectRequests: [buildProjectRequest({ id: "req_2", uid: "grace" })],
+    });
+
+    await expect(
+      service.update("sr_1", { projectRequestId: "req_2" }),
+    ).rejects.toThrow(ProjectOfAnotherClientError);
+  });
+
+  it("keeps the amount of a Stripe-backed plan", async () => {
+    const { service } = setup({
+      subscriptionRequests: [
+        aSubscriptionRequest({ status: "processing", subscriptionId: "sub_1" }),
+      ],
+    });
+
+    await expect(
+      service.update("sr_1", { projectRequestId: null, amount: 9900 }),
+    ).rejects.toThrow(StripeRequestReadOnlyError);
+  });
+
+  it("changes every field of a manual plan, ending it", async () => {
+    const { service, store, stripe } = setup({
+      subscriptionRequests: [manualPlan],
+    });
+
+    await service.update("sr_1", {
+      projectRequestId: null,
+      description: "Hosting",
+      amount: 9900,
+      history: {
+        date: started,
+        status: "canceled",
+        currency: "eur",
+        endedOn: ended,
+      },
+    });
+
+    expect(store.get("sr_1")).toMatchObject({
+      planName: "Hosting",
+      monthlyAmount: 9900,
+      currency: "eur",
+      status: "canceled",
+      createdAt: started,
+      paidAt: started,
+      canceledAt: ended,
+    });
+    expect(stripe.listPortalRequestCheckouts).not.toHaveBeenCalled();
+  });
+
+  it("refuses a new amount while the client has a Checkout open", async () => {
+    const { service } = setup({
+      users: [customer],
+      subscriptionRequests: [openRequest],
+      checkouts: [{ id: "cs_1", status: "open" }],
+    });
+
+    await expect(
+      service.update("sr_1", { projectRequestId: null, amount: 9900 }),
+    ).rejects.toThrow(RequestCheckoutStartedError);
+  });
+
+  it("changes an open plan's amount once Stripe confirms no Checkout", async () => {
+    const { service, store, stripe } = setup({
+      users: [customer],
+      subscriptionRequests: [openRequest],
+    });
+
+    await service.update("sr_1", { projectRequestId: null, amount: 9900 });
+
+    expect(store.get("sr_1")?.monthlyAmount).toBe(9900);
+    expect(stripe.listPortalRequestCheckouts).toHaveBeenCalledWith(
+      "cus_ada",
+      "subscriptionRequestId",
+      "sr_1",
+    );
+  });
+
+  it("reports a plan request that no longer exists", async () => {
+    const { service } = setup();
+
+    await expect(
+      service.update("sr_gone", { projectRequestId: null }),
+    ).rejects.toThrow(SubscriptionRequestNotFoundError);
   });
 });

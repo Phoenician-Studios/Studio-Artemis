@@ -1,4 +1,8 @@
 import { AdminActionButton } from "@/components/admin/admin-action-button";
+import {
+  EditPlanRequestDialog,
+  type SavePlanRequest,
+} from "@/components/admin/edit-plan-request-dialog";
 import { SubscriptionRequestStatusBadge } from "@/components/admin/status-badges";
 import {
   Table,
@@ -8,24 +12,36 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { recordedByStudioLabel } from "@/lib/content/manual-payments";
 import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
 import type { ActionResult } from "@/lib/types/action-result";
-import type { SubscriptionRequest } from "@/lib/types/models";
+import type { ProjectRequest, SubscriptionRequest } from "@/lib/types/models";
+import { isRecordedByStudio } from "@/lib/validation/payment";
 import { canCancelSubscriptionRequest } from "@/lib/validation/subscription-request";
+
+// Binds the edit action to one plan request, and lists the client's
+// projects it may link to. Left out where plans are only listed.
+export type PlanRequestEditing = {
+  projects: readonly ProjectRequest[];
+  saveFor: (subscriptionRequestId: string) => SavePlanRequest;
+};
 
 type SubscriptionRequestsTableProps = {
   requests: readonly SubscriptionRequest[];
   // Binds the withdraw action to one request.
   cancelFor: (subscriptionRequestId: string) => () => Promise<ActionResult>;
+  editing?: PlanRequestEditing;
   emptyMessage: string;
 };
 
-// Statuses come from the Stripe webhook, or the admin withdrawing. A started
-// plan also shows under Monthly plans, where it is managed.
+// Statuses come from the Stripe webhook, the admin withdrawing, or the admin
+// recording a plan run outside Stripe. A plan started in Stripe also shows
+// under Monthly plans, where it is managed; a recorded one lives only here.
 export const SubscriptionRequestsTable = ({
   requests,
   cancelFor,
+  editing,
   emptyMessage,
 }: SubscriptionRequestsTableProps) => {
   if (requests.length === 0) {
@@ -60,27 +76,44 @@ export const SubscriptionRequestsTable = ({
               <TableCell className="hidden tabular-nums sm:table-cell">
                 {monthly}
               </TableCell>
-              <TableCell>
-                <SubscriptionRequestStatusBadge status={request.status} />
+              <TableCell className="whitespace-normal">
+                <SubscriptionRequestStatusBadge
+                  status={request.status}
+                  source={request.source}
+                />
+                {isRecordedByStudio(request) && (
+                  <p className="text-sm text-muted-foreground">
+                    {recordedByStudioLabel}
+                  </p>
+                )}
               </TableCell>
               <TableCell className="hidden text-muted-foreground sm:table-cell">
                 {formatDate(request.createdAt)}
               </TableCell>
-              <TableCell className="text-right">
-                {canCancelSubscriptionRequest(request.status) && (
-                  <AdminActionButton
-                    label="Withdraw"
-                    pendingLabel="Withdrawing…"
-                    aria-label={`Withdraw ${request.planName}`}
-                    size="sm"
-                    confirm={{
-                      title: `Withdraw ${request.planName}?`,
-                      description: `The client can no longer start this ${monthly} plan. This can't be undone.`,
-                      confirmLabel: "Withdraw plan",
-                    }}
-                    onAction={cancelFor(request.id)}
-                  />
-                )}
+              <TableCell>
+                <div className="flex items-start justify-end gap-2">
+                  {editing && (
+                    <EditPlanRequestDialog
+                      request={request}
+                      projects={editing.projects}
+                      onSave={editing.saveFor(request.id)}
+                    />
+                  )}
+                  {canCancelSubscriptionRequest(request.status) && (
+                    <AdminActionButton
+                      label="Withdraw"
+                      pendingLabel="Withdrawing…"
+                      aria-label={`Withdraw ${request.planName}`}
+                      size="sm"
+                      confirm={{
+                        title: `Withdraw ${request.planName}?`,
+                        description: `The client can no longer start this ${monthly} plan. This can't be undone.`,
+                        confirmLabel: "Withdraw plan",
+                      }}
+                      onAction={cancelFor(request.id)}
+                    />
+                  )}
+                </div>
               </TableCell>
             </TableRow>
           );

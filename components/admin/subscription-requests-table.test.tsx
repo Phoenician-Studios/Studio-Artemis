@@ -67,4 +67,22 @@ describe("SubscriptionRequestsTable", () => {
 
     expect(screen.getByText("None yet.")).toBeVisible();
   });
+
+  it("reads a recorded plan as active and offers an edit", () => {
+    render(
+      <SubscriptionRequestsTable
+        requests={[aSubscriptionRequest({ status: "paid", source: "manual" })]}
+        cancelFor={vi.fn()}
+        editing={{ projects: [], saveFor: vi.fn() }}
+        emptyMessage="None yet."
+      />,
+    );
+
+    const [, recorded] = screen.getAllByRole("row");
+    expect(within(recorded!).getByText("Active")).toBeVisible();
+    expect(within(recorded!).getByText("Recorded by the studio")).toBeVisible();
+    expect(
+      within(recorded!).getByRole("button", { name: "Edit Website care" }),
+    ).toBeVisible();
+  });
 });

@@ -24,6 +24,8 @@ vi.mock("@/lib/auth/current-user", () => ({ requireAdmin }));
 vi.mock("@/app/admin/actions", () => ({
   cancelPaymentRequest: vi.fn(),
   cancelSubscriptionRequest: vi.fn(),
+  updatePaymentRequest: vi.fn(),
+  updateSubscriptionRequest: vi.fn(),
   changeMonthlyPlanAmount: vi.fn(),
   createClientPaymentRequest: vi.fn(),
   createClientSubscriptionRequest: vi.fn(),

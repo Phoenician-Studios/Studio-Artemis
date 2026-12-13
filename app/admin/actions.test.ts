@@ -8,6 +8,12 @@ import {
   WorkItemOfAnotherClientError,
 } from "@/lib/services/payment-request-errors";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
+import {
+  ProjectOfAnotherClientError,
+  RequestCheckoutStartedError,
+  RequestCheckoutUnknownError,
+  StripeRequestReadOnlyError,
+} from "@/lib/services/request-edit-errors";
 import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
 import {
   SubscriptionRequestClosedError,
@@ -24,6 +30,8 @@ import {
   createPaymentLink,
   createProjectPaymentRequest,
   createProjectSubscriptionRequest,
+  updatePaymentRequest,
+  updateSubscriptionRequest,
 } from "./actions";
 
 const adminRequests = vi.hoisted(() => ({ changeStatus: vi.fn() }));
@@ -35,11 +43,13 @@ const billing = vi.hoisted(() => ({
 const paymentRequests = vi.hoisted(() => ({
   createForClient: vi.fn(),
   createForProjectRequest: vi.fn(),
+  update: vi.fn(),
   cancel: vi.fn(),
 }));
 const subscriptionRequests = vi.hoisted(() => ({
   createForClient: vi.fn(),
   createForProjectRequest: vi.fn(),
+  update: vi.fn(),
   cancel: vi.fn(),
 }));
 const refresh = vi.hoisted(() => vi.fn());
@@ -617,5 +627,146 @@ describe("cancelPaymentRequest", () => {
   it("rejects an id that isn't a document id", async () => {
     expect((await cancelPaymentRequest("a/b")).status).toBe("error");
     expect(paymentRequests.cancel).not.toHaveBeenCalled();
+  });
+});
+
+describe("request histories", () => {
+  // A fixed past day, so the test never depends on today's date.
+  const day = "2026-03-14";
+  const midnight = new Date(`${day}T00:00:00.000Z`);
+
+  it("passes a back-dated, already paid payment request to the service", async () => {
+    paymentRequests.createForProjectRequest.mockResolvedValue({ id: "pr_1" });
+
+    await createProjectPaymentRequest("request-1", {
+      items: [{ description: "Homepage design", amount: "1,200" }],
+      note: "",
+      history: { date: day, status: "paid", currency: "eur" },
+    });
+
+    expect(paymentRequests.createForProjectRequest).toHaveBeenCalledWith({
+      projectRequestId: "request-1",
+      items: [{ description: "Homepage design", amount: 120000 }],
+      note: undefined,
+      history: { date: midnight, status: "paid", currency: "eur" },
+    });
+  });
+
+  it("passes an ended plan's dates to the service", async () => {
+    subscriptionRequests.createForClient.mockResolvedValue({ id: "sr_1" });
+
+    await createClientSubscriptionRequest("ada-uid", {
+      amount: "49",
+      description: "Website care",
+      history: {
+        date: "2025-06-01",
+        status: "canceled",
+        currency: "usd",
+        endedOn: day,
+      },
+    });
+
+    expect(subscriptionRequests.createForClient).toHaveBeenCalledWith({
+      uid: "ada-uid",
+      monthlyAmount: 4900,
+      planName: "Website care",
+      history: {
+        date: new Date("2025-06-01T00:00:00.000Z"),
+        status: "canceled",
+        currency: "usd",
+        endedOn: midnight,
+      },
+    });
+  });
+});
+
+describe("updatePaymentRequest", () => {
+  const form = {
+    note: " Paid by bank transfer ",
+    projectRequestId: "request-1",
+    items: [{ description: "Logo", amount: "500" }],
+  };
+
+  it("saves the parsed edit and refreshes the page", async () => {
+    expect(await updatePaymentRequest("pr_1", form)).toEqual({
+      status: "success",
+    });
+    expect(paymentRequests.update).toHaveBeenCalledWith("pr_1", {
+      note: "Paid by bank transfer",
+      projectRequestId: "request-1",
+      items: [{ description: "Logo", amount: 50000 }],
+    });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("stops at the admin check for everyone else", async () => {
+    requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
+
+    await expect(updatePaymentRequest("pr_1", form)).rejects.toThrow("404");
+    expect(paymentRequests.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses an id that can't be a request", async () => {
+    expect(await updatePaymentRequest("a/b", form)).toEqual({
+      status: "error",
+      message: "That payment request isn't valid.",
+    });
+    expect(paymentRequests.update).not.toHaveBeenCalled();
+  });
+
+  it("shows the first problem with the form", async () => {
+    const result = await updatePaymentRequest("pr_1", {
+      ...form,
+      items: [],
+    });
+
+    expect(result).toEqual({
+      status: "error",
+      message: "Add at least one service.",
+    });
+  });
+
+  it.each([
+    [new StripeRequestReadOnlyError("pr_1"), /only its note and project/],
+    [new RequestCheckoutStartedError("pr_1"), /opened or finished paying/],
+    [new RequestCheckoutUnknownError("pr_1"), /couldn't check Stripe/],
+    [new ProjectOfAnotherClientError("request-1", "ada"), /another client/],
+    [new PaymentRequestNotFoundError("pr_1"), /no longer exists/],
+  ])("explains %s", async (error, message) => {
+    paymentRequests.update.mockRejectedValue(error);
+
+    expect(await updatePaymentRequest("pr_1", form)).toEqual({
+      status: "error",
+      message: expect.stringMatching(message),
+    });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateSubscriptionRequest", () => {
+  it("saves the parsed edit and refreshes the page", async () => {
+    expect(
+      await updateSubscriptionRequest("sr_1", {
+        projectRequestId: "__none__",
+        amount: "99",
+      }),
+    ).toEqual({ status: "success" });
+    expect(subscriptionRequests.update).toHaveBeenCalledWith("sr_1", {
+      projectRequestId: null,
+      amount: 9900,
+    });
+  });
+
+  it("explains a plan request withdrawn in the meantime", async () => {
+    subscriptionRequests.update.mockRejectedValue(
+      new SubscriptionRequestNotFoundError("sr_1"),
+    );
+
+    expect(
+      await updateSubscriptionRequest("sr_1", { projectRequestId: "__none__" }),
+    ).toEqual({
+      status: "error",
+      message: "This plan request no longer exists.",
+    });
   });
 });

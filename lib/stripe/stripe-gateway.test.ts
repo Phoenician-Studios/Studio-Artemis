@@ -927,6 +927,43 @@ describe("createMonthlyPlanCheckout", () => {
   });
 });
 
+describe("listPortalRequestCheckouts", () => {
+  it("returns the customer's Checkouts for one portal request with their status", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [
+        {
+          id: "cs_open",
+          status: "open",
+          metadata: { paymentRequestId: "pr_1" },
+        },
+        {
+          id: "cs_other",
+          status: "open",
+          metadata: { paymentRequestId: "pr_2" },
+        },
+        {
+          id: "cs_plan",
+          status: "complete",
+          metadata: { subscriptionRequestId: "pr_1" },
+        },
+        {
+          id: "cs_lapsed",
+          status: "expired",
+          metadata: { paymentRequestId: "pr_1" },
+        },
+      ],
+      has_more: false,
+    });
+
+    await expect(
+      gateway.listPortalRequestCheckouts("cus_1", "paymentRequestId", "pr_1"),
+    ).resolves.toEqual([
+      { id: "cs_open", status: "open" },
+      { id: "cs_lapsed", status: "expired" },
+    ]);
+  });
+});
+
 describe("listProjectRequestCheckouts", () => {
   const aSession = (
     id: string,
