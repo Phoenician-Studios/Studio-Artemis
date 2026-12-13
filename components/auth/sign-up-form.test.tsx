@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 
 describe("SignUpForm", () => {
-  it("creates an account and goes to the portal", async () => {
+  it("creates an account and waits for its email to be verified", async () => {
     const user = userEvent.setup();
     render(<SignUpForm />);
 
@@ -35,6 +35,32 @@ describe("SignUpForm", () => {
       email: "ada@example.com",
       password: "correct horse",
     });
+    expect(router.replace).toHaveBeenCalledWith("/verify-email?next=%2Fportal");
+  });
+
+  it("keeps the page to return to while the email is verified", async () => {
+    window.history.replaceState(null, "", "/sign-up?next=%2Fportal%2Fbilling");
+    const user = userEvent.setup();
+    render(<SignUpForm />);
+
+    await user.type(screen.getByLabelText("Name"), "Ada Lovelace");
+    await user.type(screen.getByLabelText("Email"), "ada@example.com");
+    await user.type(screen.getByLabelText("Password"), "correct horse");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(router.replace).toHaveBeenCalledWith(
+      "/verify-email?next=%2Fportal%2Fbilling",
+    );
+  });
+
+  // Google has already verified the address, so there is nothing to wait for.
+  it("goes straight to the portal after signing up with Google", async () => {
+    const user = userEvent.setup();
+    render(<SignUpForm />);
+
+    await user.click(screen.getByRole("button", { name: /Google/ }));
+
+    expect(browserSession.signInWithGoogle).toHaveBeenCalled();
     expect(router.replace).toHaveBeenCalledWith("/portal");
   });
 
