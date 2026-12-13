@@ -83,6 +83,7 @@ An admin bills a client's work items from `/admin/clients/[uid]`: tick items in 
 - Billed and paid items show a badge under their status and can't be ticked. The admin Requests page's Changes & bugs tab shows the same badges, from one query for every request with `workItemIds` (`listBillingWorkItems`, a `!=` filter, so no composite index). The payment requests table says how many changes a request covers.
 - Read paths for the client portal (issue #99): `getWorkItemService().listPaymentRequestWorkItems(request)` returns the request's items in its order, skipping deleted items and any that aren't the client's; `listWorkItemBillingStates(uid)` gives the billing state of each of a client's items.
 - Two admins billing the same item at the same moment could both pass the check; it isn't transactional.
+- Issue #107: billed and paid items can't be deleted. On both admin lists (a client's page and the Changes & bugs tab) their Delete button is off with the reason beneath it, and `deleteWorkItem` throws `WorkItemBilledError` when a request that isn't canceled bills the item (`listByWorkItemId`, a lone `array-contains` filter, so no composite index). Editing a billed item is still allowed. Items on canceled requests delete as before.
 
 ### Billed work items in the portal (issue #99)
 

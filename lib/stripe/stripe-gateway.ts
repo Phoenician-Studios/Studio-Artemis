@@ -157,6 +157,12 @@ export type ReceiptSource = {
 
 type CheckoutLookup = { sessionId: string; customerId: string };
 
+// A Checkout started for a project request, and where it got to.
+export type ProjectRequestCheckout = {
+  id: string;
+  status: Stripe.Checkout.Session.Status | null;
+};
+
 // The portal request a completed Checkout was for, read from its metadata.
 export type CompletedCheckout = {
   paymentRequestId?: string;
@@ -613,6 +619,23 @@ export const createStripeGateway = ({
     return toCheckoutLink(session);
   };
 
+  // Every Checkout a customer started for a project request, whatever its
+  // status, so one pass finds both the links still payable and any already
+  // paid whose webhook hasn't landed.
+  const listProjectRequestCheckouts = async (
+    customerId: string,
+    projectRequestId: string,
+  ): Promise<ProjectRequestCheckout[]> =>
+    (await listCustomerCheckouts(customerId))
+      .filter(
+        (session) => session.metadata?.projectRequestId === projectRequestId,
+      )
+      .map(({ id, status }) => ({ id, status }));
+
+  const expireCheckout = async (sessionId: string): Promise<void> => {
+    await stripe.checkout.sessions.expire(sessionId);
+  };
+
   // Stripe refuses to expire a completed Checkout, so one the client just
   // finished in another tab is reported as a plan on its way instead.
   const expireUnlessCompleted = async (sessionId: string) => {
@@ -970,6 +993,8 @@ export const createStripeGateway = ({
     createPaymentCheckout,
     createMonthlyPlanCheckout,
     createSubscriptionRequestCheckout,
+    listProjectRequestCheckouts,
+    expireCheckout,
     changeMonthlyPlanAmount,
     setAutoPay,
     syncAutoPayChoice,

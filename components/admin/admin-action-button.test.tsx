@@ -48,6 +48,31 @@ describe("AdminActionButton", () => {
     expect(button).not.toHaveTextContent("Delete");
   });
 
+  it("turns off with the reason shown, so it never asks to confirm", async () => {
+    const onAction = vi.fn(succeed);
+    const user = userEvent.setup();
+    render(
+      <AdminActionButton
+        label="Delete"
+        icon={<TrashIcon aria-hidden />}
+        aria-label="Delete Pricing"
+        pendingLabel="Deleting…"
+        confirm={confirmation}
+        disabledReason="Paid, so it stays on record."
+        onAction={onAction}
+      />,
+    );
+
+    const button = screen.getByRole("button", { name: "Delete Pricing" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription("Paid, so it stays on record.");
+    expect(screen.getByText("Paid, so it stays on record.")).toBeVisible();
+
+    await user.click(button);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
   it("shows why the action failed", async () => {
     const onAction = vi.fn(async (): Promise<ActionResult> => ({
       status: "error",

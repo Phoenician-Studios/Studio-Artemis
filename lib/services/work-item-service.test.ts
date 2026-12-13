@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
-import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
+import {
+  WorkItemBilledError,
+  WorkItemNotFoundError,
+} from "@/lib/services/work-item-errors";
 import { createWorkItemService } from "@/lib/services/work-item-service";
 import type {
   PaymentRequest,
@@ -93,6 +96,11 @@ const setup = ({
       ),
       listBillingWorkItems: vi.fn(async () =>
         paymentRequests.filter(({ workItemIds }) => workItemIds),
+      ),
+      listByWorkItemId: vi.fn(async (workItemId: string) =>
+        paymentRequests.filter(({ workItemIds = [] }) =>
+          workItemIds.includes(workItemId),
+        ),
       ),
     },
     users: {
@@ -538,5 +546,38 @@ describe("deleteWorkItem", () => {
     await expect(service.deleteWorkItem("missing")).rejects.toThrow(
       WorkItemNotFoundError,
     );
+  });
+
+  it.each([
+    ["open", "billed"],
+    ["processing", "billed"],
+    ["paid", "paid"],
+  ] as const)(
+    "keeps an item on a %s payment request",
+    async (status, billingStatus) => {
+      const { service, store } = setup({
+        items: [buildItem()],
+        paymentRequests: [aPaymentRequest({ status, workItemIds: ["item-1"] })],
+      });
+
+      const deleting = service.deleteWorkItem("item-1");
+
+      await expect(deleting).rejects.toThrow(WorkItemBilledError);
+      await expect(deleting).rejects.toMatchObject({ billingStatus });
+      expect(store.has("item-1")).toBe(true);
+    },
+  );
+
+  it("deletes an item whose payment request was canceled", async () => {
+    const { service, store } = setup({
+      items: [buildItem()],
+      paymentRequests: [
+        aPaymentRequest({ status: "canceled", workItemIds: ["item-1"] }),
+      ],
+    });
+
+    await service.deleteWorkItem("item-1");
+
+    expect(store.has("item-1")).toBe(false);
   });
 });

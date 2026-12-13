@@ -9,6 +9,7 @@ import {
   createProjectPaymentRequest,
   createProjectSubscriptionRequest,
 } from "@/app/admin/actions";
+import { deleteProject, updateProject } from "@/app/admin/project-actions";
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminSection } from "@/components/admin/admin-section";
 import { MonthlyPlanDialog } from "@/components/admin/monthly-plan-dialog";
@@ -17,11 +18,13 @@ import { PaymentRequestDialog } from "@/components/admin/payment-request-dialog"
 import { PaymentRequestsTable } from "@/components/admin/payment-requests-table";
 import { RequestPayments } from "@/components/admin/request-payments";
 import { PlansTable } from "@/components/admin/plans-table";
+import { ProjectControls } from "@/components/admin/project-controls";
 import { RequestStatusSelect } from "@/components/admin/request-status-select";
 import { RequestSummary } from "@/components/admin/request-summary";
 import { SubscriptionRequestsTable } from "@/components/admin/subscription-requests-table";
 import { requireAdmin } from "@/lib/auth/current-user";
 import { adminRequestHref, routes } from "@/lib/routes";
+import { isProjectDeletable } from "@/lib/project-requests/deletion";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import {
   getAdminRequestService,
@@ -49,8 +52,9 @@ const AdminRequestPage = async ({
 }: PageProps<"/admin/requests/[id]">) => {
   const { id } = await params;
   await requireAdmin(adminRequestHref(id));
+  const detail = await findRequestDetail(id);
   const { request, payments, paymentRequests, subscriptionRequests, plans } =
-    await findRequestDetail(id);
+    detail;
   // Payment and plan requests are paid from the portal, so only a client
   // with an account can get one; a guest gets Checkout links instead.
   const hasAccount = request.uid !== null;
@@ -67,7 +71,17 @@ const AdminRequestPage = async ({
         />
       }
     >
-      <AdminSection title="Request">
+      <AdminSection
+        title="Request"
+        actions={
+          <ProjectControls
+            project={request}
+            isDeletable={isProjectDeletable(detail)}
+            onSave={updateProject.bind(null, request.id)}
+            onDelete={deleteProject.bind(null, request.id)}
+          />
+        }
+      >
         <RequestSummary request={request} />
       </AdminSection>
       {hasAccount && (

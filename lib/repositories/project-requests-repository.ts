@@ -48,6 +48,8 @@ export const createProjectRequestsRepository = (db: Firestore) => {
   return {
     create: projectRequests.create,
     findById: projectRequests.findById,
+    update: projectRequests.update,
+    delete: projectRequests.remove,
     listAll,
     listByUid,
     listByStatus,

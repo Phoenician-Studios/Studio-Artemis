@@ -14,7 +14,10 @@ import {
   type WorkItemsRepository,
 } from "@/lib/repositories/work-items-repository";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
-import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
+import {
+  WorkItemBilledError,
+  WorkItemNotFoundError,
+} from "@/lib/services/work-item-errors";
 import type {
   AdminWorkItemInput,
   PaymentRequest,
@@ -48,7 +51,7 @@ type WorkItemServiceDependencies = {
   >;
   paymentRequests: Pick<
     PaymentRequestsRepository,
-    "listByUid" | "listBillingWorkItems"
+    "listByUid" | "listBillingWorkItems" | "listByWorkItemId"
   >;
   users: Pick<UsersRepository, "findById" | "listAll">;
   now: () => Date;
@@ -273,7 +276,13 @@ export const createWorkItemService = ({
     return updated;
   };
 
+  // Like billing, the check isn't transactional: a request made in the
+  // moment between the check and the delete would bill a missing item.
   const deleteWorkItem = async (id: string): Promise<void> => {
+    const billing = workItemBillingStates(
+      await paymentRequests.listByWorkItemId(id),
+    ).get(id);
+    if (billing) throw new WorkItemBilledError(id, billing.status);
     if (!(await workItems.delete(id))) throw new WorkItemNotFoundError(id);
   };
 

@@ -284,3 +284,34 @@ test("an admin adds a project to a client, and the client sees it", async ({
     page.getByRole("listitem").filter({ hasText: "Mobile app" }),
   ).toContainText("Accepted");
 });
+
+test("an admin edits and deletes a project", async ({ page }) => {
+  const admin = newAccount("Studio Owner");
+  await createAdminAccount(admin);
+  const suffix = uniqueSuffix();
+  const request = {
+    id: `e2e-edit-${suffix}`,
+    name: `Edith ${suffix}`,
+    email: `edith-${suffix}@example.com`,
+  };
+  await seedGuestProjectRequest(request);
+
+  await signIn(page, admin, adminRequestHref(request.id));
+  await page.getByRole("button", { name: "Edit project" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit project" });
+  await expect(dialog.getByLabel("Company")).toHaveValue("Hopper Logistics");
+  await dialog.getByLabel("Company").fill("Hopper Freight");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Hopper Freight", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Delete project" }).click();
+  const confirm = page.getByRole("alertdialog", {
+    name: "Delete this project?",
+  });
+  await confirm.getByRole("button", { name: "Delete project" }).click();
+  await expect(page).toHaveURL(routes.admin);
+  await expect(
+    page.getByRole("row", { name: new RegExp(request.email) }),
+  ).toHaveCount(0);
+});

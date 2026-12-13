@@ -1,13 +1,33 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
-import { addProjectForClient } from "./project-actions";
+import {
+  OpenCheckoutsNotExpiredError,
+  ProjectCheckoutCompletedError,
+  ProjectHasBillingError,
+  ProjectRequestNotFoundError,
+} from "@/lib/services/project-request-errors";
+import {
+  addProjectForClient,
+  deleteProject,
+  updateProject,
+} from "./project-actions";
 
-const adminProjects = vi.hoisted(() => ({ addProjectForClient: vi.fn() }));
+const adminProjects = vi.hoisted(() => ({
+  addProjectForClient: vi.fn(),
+  updateProject: vi.fn(),
+  deleteProject: vi.fn(),
+}));
 const refresh = vi.hoisted(() => vi.fn());
+const redirect = vi.hoisted(() =>
+  vi.fn(() => {
+    throw new Error("NEXT_REDIRECT");
+  }),
+);
 const requireAdmin = vi.hoisted(() => vi.fn());
 
 vi.mock("next/cache", () => ({ refresh }));
+vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("@/lib/auth/current-user", () => ({ requireAdmin }));
 vi.mock("@/lib/services/admin-project-service", () => ({
   getAdminProjectService: () => adminProjects,
@@ -92,5 +112,150 @@ describe("addProjectForClient", () => {
       message: "We couldn't add the project. Please try again.",
     });
     expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe("updateProject", () => {
+  it("saves the parsed project and refreshes the page", async () => {
+    expect(await updateProject("req_1", form)).toEqual({ status: "success" });
+
+    expect(requireAdmin).toHaveBeenCalledWith("/admin/requests/req_1");
+    expect(adminProjects.updateProject).toHaveBeenCalledWith(
+      "req_1",
+      expect.objectContaining({ company: "Analytical Engines" }),
+    );
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("stops at the admin check for everyone else", async () => {
+    requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
+
+    await expect(updateProject("req_1", form)).rejects.toThrow("404");
+    expect(adminProjects.updateProject).not.toHaveBeenCalled();
+  });
+
+  it("checks the admin claim before rejecting an id that can't be a document", async () => {
+    expect(await updateProject("a/b", form)).toEqual({
+      status: "error",
+      message: "That project isn't valid.",
+    });
+    expect(requireAdmin).toHaveBeenCalledWith("/admin");
+    expect(adminProjects.updateProject).not.toHaveBeenCalled();
+  });
+
+  it("returns the first problem with the form", async () => {
+    expect(await updateProject("req_1", { ...form, problem: " " })).toEqual({
+      status: "error",
+      message: "Describe what the project covers.",
+    });
+    expect(adminProjects.updateProject).not.toHaveBeenCalled();
+  });
+
+  it("explains a project that was deleted meanwhile", async () => {
+    adminProjects.updateProject.mockRejectedValue(
+      new ProjectRequestNotFoundError("req_1"),
+    );
+
+    expect(await updateProject("req_1", form)).toEqual({
+      status: "error",
+      message: "This project no longer exists. Refresh to see the list.",
+    });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("asks to try again when saving fails", async () => {
+    adminProjects.updateProject.mockRejectedValue(new Error("offline"));
+
+    expect(await updateProject("req_1", form)).toEqual({
+      status: "error",
+      message: "We couldn't save the project. Please try again.",
+    });
+    expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe("deleteProject", () => {
+  it("deletes the project and returns to the requests list", async () => {
+    await expect(deleteProject("req_1")).rejects.toThrow("NEXT_REDIRECT");
+
+    expect(requireAdmin).toHaveBeenCalledWith("/admin/requests/req_1");
+    expect(adminProjects.deleteProject).toHaveBeenCalledWith("req_1");
+    expect(redirect).toHaveBeenCalledWith("/admin");
+  });
+
+  it("stops at the admin check for everyone else", async () => {
+    requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
+
+    await expect(deleteProject("req_1")).rejects.toThrow("404");
+    expect(adminProjects.deleteProject).not.toHaveBeenCalled();
+  });
+
+  it("rejects an id that can't be a document", async () => {
+    expect(await deleteProject("a/b")).toEqual({
+      status: "error",
+      message: "That project isn't valid.",
+    });
+    expect(adminProjects.deleteProject).not.toHaveBeenCalled();
+  });
+
+  it("says why a project with billing stays", async () => {
+    adminProjects.deleteProject.mockRejectedValue(
+      new ProjectHasBillingError("req_1"),
+    );
+
+    expect(await deleteProject("req_1")).toEqual({
+      status: "error",
+      message: expect.stringContaining("so it can't be deleted"),
+    });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("explains that a just-paid Checkout kept the project", async () => {
+    adminProjects.deleteProject.mockRejectedValue(
+      new ProjectCheckoutCompletedError("req_1"),
+    );
+
+    expect(await deleteProject("req_1")).toEqual({
+      status: "error",
+      message:
+        "A Stripe Checkout for this project was paid and is still being recorded, so it can't be deleted.",
+    });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("explains that open Checkout links kept the project", async () => {
+    adminProjects.deleteProject.mockRejectedValue(
+      new OpenCheckoutsNotExpiredError("req_1", { cause: new Error("down") }),
+    );
+
+    expect(await deleteProject("req_1")).toEqual({
+      status: "error",
+      message:
+        "We couldn't close this project's open Stripe Checkout links, so it wasn't deleted. Please try again.",
+    });
+    expect(console.error).toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("explains a project that was already deleted", async () => {
+    adminProjects.deleteProject.mockRejectedValue(
+      new ProjectRequestNotFoundError("req_1"),
+    );
+
+    expect(await deleteProject("req_1")).toEqual({
+      status: "error",
+      message: "This project no longer exists. Refresh to see the list.",
+    });
+  });
+
+  it("asks to try again when deleting fails", async () => {
+    adminProjects.deleteProject.mockRejectedValue(new Error("offline"));
+
+    expect(await deleteProject("req_1")).toEqual({
+      status: "error",
+      message: "We couldn't delete the project. Please try again.",
+    });
+    expect(console.error).toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
   });
 });

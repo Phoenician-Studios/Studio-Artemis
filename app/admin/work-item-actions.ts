@@ -3,9 +3,13 @@
 import { refresh } from "next/cache";
 import type { z } from "zod";
 import { requireAdmin } from "@/lib/auth/current-user";
+import { workItemDeletionBlockedReasons } from "@/lib/content/deletion-blocked";
 import { adminWorkItemsHref } from "@/lib/routes";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
-import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
+import {
+  WorkItemBilledError,
+  WorkItemNotFoundError,
+} from "@/lib/services/work-item-errors";
 import { getWorkItemService } from "@/lib/services/work-item-service";
 import type { ActionResult } from "@/lib/types/action-result";
 import type { WorkItemUpdate } from "@/lib/types/models";
@@ -49,6 +53,9 @@ const failureFor = (error: unknown, fallbackMessage: string) => {
   }
   if (error instanceof ClientNotFoundError) {
     return failure(missingClientMessage);
+  }
+  if (error instanceof WorkItemBilledError) {
+    return failure(workItemDeletionBlockedReasons[error.billingStatus]);
   }
   console.error("Work item action failed", error);
   return failure(fallbackMessage);

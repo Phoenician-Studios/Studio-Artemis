@@ -2,7 +2,12 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState, useTransition, type FormEvent } from "react";
-import { Controller, useForm, type Control } from "react-hook-form";
+import {
+  Controller,
+  useForm,
+  type Control,
+  type DefaultValues,
+} from "react-hook-form";
 import { FormSelectField } from "@/components/shared/form-select-field";
 import { FormTextField } from "@/components/shared/form-text-field";
 import { PendingLabel } from "@/components/shared/pending-label";
@@ -27,23 +32,32 @@ import type { ActionResult } from "@/lib/types/action-result";
 import type {
   AdminProjectFormInput,
   AdminProjectInput,
+  ProjectRequest,
   ServiceId,
 } from "@/lib/types/models";
-import { adminProjectInputSchema } from "@/lib/validation/project-request";
+import {
+  adminProjectInputSchema,
+  offeredBudgetIds,
+} from "@/lib/validation/project-request";
 
-// A server action bound to the client. It parses the raw values with the
-// same schema.
-export type AddProject = (
+// A server action bound to the client or the project. It parses the raw
+// values with the same schema.
+export type SaveProject = (
   values: AdminProjectFormInput,
 ) => Promise<ActionResult>;
 
 type AdminProjectFormProps = {
-  // The company from the client's last request, as a starting point.
-  defaultCompany?: string;
-  onAdd: AddProject;
+  onSubmit: SaveProject;
   // Runs once the project is stored, such as closing the dialog.
-  onAdded: () => void;
-};
+  onSaved: () => void;
+} & (
+  | {
+      variant: "add";
+      // The company from the client's last request, as a starting point.
+      defaultCompany?: string;
+    }
+  | { variant: "edit"; project: ProjectRequest }
+);
 
 type ProjectFormControl = Control<
   AdminProjectFormInput,
@@ -102,7 +116,7 @@ const ServicesField = ({ control }: { control: ProjectFormControl }) => (
 
 // Neutral picks the admin changes when they know better. Recorded projects
 // are usually agreed already, so they start as won rather than as a new lead.
-const initialValuesFor = (defaultCompany = ""): AdminProjectFormInput => ({
+const newProjectValues = (defaultCompany = ""): AdminProjectFormInput => ({
   services: [],
   budget: "not-sure",
   timeline: "flexible",
@@ -112,10 +126,34 @@ const initialValuesFor = (defaultCompany = ""): AdminProjectFormInput => ({
   status: "won",
 });
 
+const isOfferedBudget = (
+  budget: ProjectRequest["budget"],
+): budget is AdminProjectFormInput["budget"] =>
+  offeredBudgetIds.some((offered) => offered === budget);
+
+// Older requests may carry a budget the wizard no longer offers; it starts
+// blank, so the admin picks a current one before saving.
+const storedProjectValues = (
+  project: ProjectRequest,
+): DefaultValues<AdminProjectFormInput> => ({
+  services: project.services,
+  budget: isOfferedBudget(project.budget) ? project.budget : undefined,
+  timeline: project.timeline,
+  company: project.company,
+  website: project.website ?? "",
+  problem: project.problem,
+  status: project.status,
+});
+
+const copyFor = {
+  add: { submit: "Add project", pending: "Adding…" },
+  edit: { submit: "Save changes", pending: "Saving…" },
+} as const;
+
 export const AdminProjectForm = ({
-  defaultCompany,
-  onAdd,
-  onAdded,
+  onSubmit,
+  onSaved,
+  ...props
 }: AdminProjectFormProps) => {
   const [isPending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string>();
@@ -123,19 +161,23 @@ export const AdminProjectForm = ({
   const isMounted = useMountedRef();
   const form = useForm<AdminProjectFormInput, unknown, AdminProjectInput>({
     resolver: zodResolver(adminProjectInputSchema),
-    defaultValues: initialValuesFor(defaultCompany),
+    defaultValues:
+      props.variant === "edit"
+        ? storedProjectValues(props.project)
+        : newProjectValues(props.defaultCompany),
   });
+  const copy = copyFor[props.variant];
 
   const sendProject = () => {
     setFormError(undefined);
     startTransition(async () => {
-      const result = await onAdd(form.getValues());
+      const result = await onSubmit(form.getValues());
       if (!isMounted.current) return;
       if (result.status === "error") {
         setFormError(result.message);
         return;
       }
-      onAdded();
+      onSaved();
     });
   };
 
@@ -192,8 +234,8 @@ export const AdminProjectForm = ({
           </p>
         )}
         <Button type="submit" disabled={isPending} className="self-start">
-          <PendingLabel isPending={isPending} pendingText="Adding…">
-            Add project
+          <PendingLabel isPending={isPending} pendingText={copy.pending}>
+            {copy.submit}
           </PendingLabel>
         </Button>
       </FieldGroup>

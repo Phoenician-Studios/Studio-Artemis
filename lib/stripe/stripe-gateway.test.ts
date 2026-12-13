@@ -927,6 +927,93 @@ describe("createMonthlyPlanCheckout", () => {
   });
 });
 
+describe("listProjectRequestCheckouts", () => {
+  const aSession = (
+    id: string,
+    status: "open" | "complete" | "expired",
+    projectRequestId?: string,
+  ) => ({
+    id,
+    status,
+    metadata: projectRequestId ? { projectRequestId } : {},
+  });
+
+  it("returns the customer's Checkouts for the project request with their status", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [
+        aSession("cs_plan", "open", "request-1"),
+        aSession("cs_other_request", "complete", "request-2"),
+        aSession("cs_account_plan", "open"),
+        aSession("cs_paid", "complete", "request-1"),
+        aSession("cs_lapsed", "expired", "request-1"),
+      ],
+      has_more: false,
+    });
+
+    await expect(
+      gateway.listProjectRequestCheckouts("cus_1", "request-1"),
+    ).resolves.toEqual([
+      { id: "cs_plan", status: "open" },
+      { id: "cs_paid", status: "complete" },
+      { id: "cs_lapsed", status: "expired" },
+    ]);
+    // Unfiltered by status, so one pass finds both open and completed ones.
+    expect(stripe.checkout.sessions.list).toHaveBeenCalledWith({
+      customer: "cus_1",
+      limit: 100,
+    });
+  });
+
+  it("reads every page of the customer's Checkouts", async () => {
+    stripe.checkout.sessions.list
+      .mockResolvedValueOnce({
+        data: [aSession("cs_first", "open", "request-1")],
+        has_more: true,
+      })
+      .mockResolvedValueOnce({
+        data: [aSession("cs_second", "complete", "request-1")],
+        has_more: false,
+      });
+
+    await expect(
+      gateway.listProjectRequestCheckouts("cus_1", "request-1"),
+    ).resolves.toEqual([
+      { id: "cs_first", status: "open" },
+      { id: "cs_second", status: "complete" },
+    ]);
+    expect(stripe.checkout.sessions.list).toHaveBeenLastCalledWith({
+      customer: "cus_1",
+      limit: 100,
+      starting_after: "cs_first",
+    });
+  });
+
+  it("returns nothing when no Checkout is for the request", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [aSession("cs_other_request", "open", "request-2")],
+      has_more: false,
+    });
+
+    await expect(
+      gateway.listProjectRequestCheckouts("cus_1", "request-1"),
+    ).resolves.toEqual([]);
+  });
+});
+
+describe("expireCheckout", () => {
+  it("expires the Checkout", async () => {
+    await gateway.expireCheckout("cs_plan");
+
+    expect(stripe.checkout.sessions.expire).toHaveBeenCalledWith("cs_plan");
+  });
+
+  it("passes on a failed expiry", async () => {
+    stripe.checkout.sessions.expire.mockRejectedValue(new Error("offline"));
+
+    await expect(gateway.expireCheckout("cs_plan")).rejects.toThrow("offline");
+  });
+});
+
 describe("setAutoPay", () => {
   it("charges the saved payment method each month when auto pay is on", async () => {
     await gateway.setAutoPay({ subscriptionId: "sub_1", autoPay: true });

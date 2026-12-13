@@ -43,7 +43,8 @@ const routes = {
       })),
     ),
   // No earlier Checkout to reuse (plans) or that already paid (payment
-  // requests), so Checkout always creates a session.
+  // requests), so Checkout always creates a session, and a deleted project
+  // has no open one to expire or completed one to keep it.
   "GET /v1/checkout/sessions": () => list([]),
   "POST /v1/customers": () => ({
     id: `cus_e2e_${nextId++}`,
@@ -116,7 +117,21 @@ const fakePaymentIntent = (id) => ({
   },
 });
 
+const expireCheckoutPath = /^\/v1\/checkout\/sessions\/([^/]+)\/expire$/;
+
+const fakeExpiredCheckout = (id) => ({
+  id,
+  object: "checkout.session",
+  status: "expired",
+});
+
 const routeWithId = (method, path) => {
+  // Deleting a project expires its open Checkouts. The list above is always
+  // empty, but answer anyway so a spec that lists one doesn't hit a 404.
+  const expiredCheckoutId = expireCheckoutPath.exec(path)?.[1];
+  if (method === "POST" && expiredCheckoutId) {
+    return () => fakeExpiredCheckout(expiredCheckoutId);
+  }
   // Every e2e customer has a saved card, so the billing page offers Update.
   if (method === "GET" && customerPaymentMethodsPath.test(path)) {
     return () => list([{ id: "pm_e2e_card", object: "payment_method" }]);

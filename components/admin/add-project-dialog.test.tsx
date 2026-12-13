@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { AddProjectDialog } from "@/components/admin/add-project-dialog";
-import type { AddProject } from "@/components/admin/admin-project-form";
+import type { SaveProject } from "@/components/admin/admin-project-form";
 
 // Radix Select relies on browser APIs jsdom leaves out.
 beforeAll(() => {
@@ -14,7 +14,7 @@ beforeAll(() => {
 type User = ReturnType<typeof userEvent.setup>;
 
 const renderDialog = (
-  onAdd: AddProject,
+  onAdd: SaveProject,
   defaultCompany: string | undefined = undefined,
 ) => {
   const user = userEvent.setup();
@@ -40,7 +40,7 @@ const pick = async (user: User, field: string, option: string) => {
 
 describe("AddProjectDialog", () => {
   it("adds a project for the client and closes", async () => {
-    const onAdd = vi.fn<AddProject>(async () => ({ status: "success" }));
+    const onAdd = vi.fn<SaveProject>(async () => ({ status: "success" }));
     const user = renderDialog(onAdd);
     const dialog = await openDialog(user);
     expect(dialog).toHaveTextContent("Ada's Projects tab");
@@ -83,7 +83,7 @@ describe("AddProjectDialog", () => {
   });
 
   it("starts as an agreed project, with the client's company filled in", async () => {
-    const user = renderDialog(vi.fn<AddProject>(), "Analytical Engines");
+    const user = renderDialog(vi.fn<SaveProject>(), "Analytical Engines");
     const dialog = await openDialog(user);
 
     expect(
@@ -95,7 +95,7 @@ describe("AddProjectDialog", () => {
   });
 
   it("lets the admin pick another status", async () => {
-    const onAdd = vi.fn<AddProject>(async () => ({ status: "success" }));
+    const onAdd = vi.fn<SaveProject>(async () => ({ status: "success" }));
     const user = renderDialog(onAdd, "Analytical Engines");
     const dialog = await openDialog(user);
 
@@ -115,7 +115,7 @@ describe("AddProjectDialog", () => {
   });
 
   it("asks for a service, a description and a company before sending", async () => {
-    const onAdd = vi.fn<AddProject>();
+    const onAdd = vi.fn<SaveProject>();
     const user = renderDialog(onAdd);
     const dialog = await openDialog(user);
 
@@ -136,7 +136,7 @@ describe("AddProjectDialog", () => {
   });
 
   it("stays open with the server's message when adding fails", async () => {
-    const onAdd = vi.fn<AddProject>(async () => ({
+    const onAdd = vi.fn<SaveProject>(async () => ({
       status: "error",
       message: "This client's account no longer exists.",
     }));
