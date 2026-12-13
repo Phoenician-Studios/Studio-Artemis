@@ -8,7 +8,7 @@ import {
 } from "./support/emulators";
 import { postTwilioWebhook } from "./support/twilio";
 
-// The dev server runs with a stand-in Twilio token and number, and the
+// The app server runs with a stand-in Twilio token and number, and the
 // stand-in model from playwright.config.ts answers "What do you build?" with a
 // stock reply. Twilio itself is played by signed webhook posts.
 const voicePath = "/api/receptionist/twilio/voice";
