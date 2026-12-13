@@ -6,6 +6,7 @@ import {
   type WorkItemActions,
 } from "@/components/admin/admin-work-items-table";
 import type { ActionResult } from "@/lib/types/action-result";
+import type { WorkItemBillingStates } from "@/lib/work-items/billing-state";
 import { aWorkItem } from "@/tests/support/portal-fixtures";
 
 // Radix Select relies on browser APIs jsdom leaves out.
@@ -133,5 +134,76 @@ describe("AdminWorkItemsTable", () => {
 
     expect(screen.getByText("No work items yet.")).toBeVisible();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  describe("billing", () => {
+    const billingStates: WorkItemBillingStates = new Map([
+      ["wi_2", { status: "billed", paymentRequestId: "pr_1" }],
+      ["wi_3", { status: "paid", paymentRequestId: "pr_2" }],
+    ]);
+    const billingItems = [
+      ...items,
+      aWorkItem({ id: "wi_3", order: 3, where: "Footer" }),
+    ];
+
+    const renderBilling = (canSelectMore = true) => {
+      const selection = {
+        isSelected: (id: string) => id === "selected",
+        canSelectMore,
+        onSelectedChange: vi.fn(),
+      };
+      render(
+        <AdminWorkItemsTable
+          items={billingItems}
+          label="Work items for Ada"
+          emptyMessage="No work items yet."
+          actions={anActions()}
+          billingStates={billingStates}
+          selection={selection}
+        />,
+      );
+      const table = screen.getByRole("table", { name: "Work items for Ada" });
+      return { selection, table };
+    };
+
+    it("badges billed and paid items, which can't be selected", () => {
+      const { table } = renderBilling();
+
+      expect(within(table).getByText("Awaiting payment")).toBeVisible();
+      expect(within(table).getByText("Paid")).toBeVisible();
+      expect(
+        within(table)
+          .getAllByRole("checkbox")
+          .map((box) => box.getAttribute("aria-label")),
+      ).toEqual(["Select Home + Services to bill"]);
+    });
+
+    it("selects an unbilled item", async () => {
+      const { selection, table } = renderBilling();
+
+      await userEvent.click(
+        within(table).getByRole("checkbox", {
+          name: "Select Home + Services to bill",
+        }),
+      );
+
+      expect(selection.onSelectedChange).toHaveBeenCalledWith("wi_1", true);
+    });
+
+    it("stops more items being selected at the request's limit", () => {
+      const { table } = renderBilling(false);
+
+      expect(
+        within(table).getByRole("checkbox", {
+          name: "Select Home + Services to bill",
+        }),
+      ).toBeDisabled();
+    });
+
+    it("leaves the select column off without a selection", () => {
+      const { table } = renderTable();
+
+      expect(within(table).queryByRole("checkbox")).not.toBeInTheDocument();
+    });
   });
 });

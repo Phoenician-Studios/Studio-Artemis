@@ -4,8 +4,11 @@ import {
   PaymentRequestClosedError,
   PaymentRequestNotFoundError,
   ProjectRequestWithoutAccountError,
+  WorkItemAlreadyBilledError,
+  WorkItemOfAnotherClientError,
 } from "@/lib/services/payment-request-errors";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
+import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
 import {
   SubscriptionRequestClosedError,
   SubscriptionRequestNotFoundError,
@@ -515,6 +518,38 @@ describe("createClientPaymentRequest", () => {
     expect(await createClientPaymentRequest("ada-uid", form)).toEqual({
       status: "error",
       message: expect.stringMatching(/account no longer exists/),
+    });
+  });
+});
+
+describe("createClientPaymentRequest with work items", () => {
+  const form = {
+    items: [{ description: "Feature: dark mode", amount: "300" }],
+    note: "",
+    workItemIds: ["wi_1", "wi_2"],
+  };
+
+  it("passes the billed work items to the service", async () => {
+    paymentRequests.createForClient.mockResolvedValue({ id: "pr_1" });
+
+    await createClientPaymentRequest("ada-uid", form);
+
+    expect(paymentRequests.createForClient).toHaveBeenCalledWith(
+      expect.objectContaining({ workItemIds: ["wi_1", "wi_2"] }),
+    );
+  });
+
+  it.each([
+    [new WorkItemNotFoundError("wi_1"), /no longer exists/],
+    [new WorkItemOfAnotherClientError("wi_1", "ada-uid"), /another client/],
+    [new WorkItemAlreadyBilledError("wi_1", "billed", "pr_9"), /awaiting/],
+    [new WorkItemAlreadyBilledError("wi_1", "paid", "pr_9"), /already paid/],
+  ])("explains why %s can't be billed", async (error, message) => {
+    paymentRequests.createForClient.mockRejectedValue(error);
+
+    expect(await createClientPaymentRequest("ada-uid", form)).toEqual({
+      status: "error",
+      message: expect.stringMatching(message),
     });
   });
 });

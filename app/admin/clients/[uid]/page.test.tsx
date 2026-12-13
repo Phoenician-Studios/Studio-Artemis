@@ -177,6 +177,40 @@ describe("AdminClientPage", () => {
     ).toBeVisible();
   });
 
+  it("lets the admin bill work items, badging those already billed", async () => {
+    adminClients.getClientDetail.mockResolvedValue({
+      client: ada,
+      plans: [],
+      payments: [],
+      paymentRequests: [
+        aPaymentRequest({ uid: "ada-uid", workItemIds: ["wi_billed"] }),
+      ],
+      subscriptionRequests: [],
+      requests: [],
+      workItems: [
+        aWorkItem({ id: "wi_open", uid: "ada-uid", where: "Header" }),
+        aWorkItem({ id: "wi_billed", uid: "ada-uid", where: "Footer" }),
+      ],
+    });
+
+    await renderPage();
+
+    const table = screen.getByRole("table", {
+      name: "Work items for Ada Lovelace",
+    });
+    expect(
+      within(table).getByRole("checkbox", { name: "Select Header to bill" }),
+    ).toBeVisible();
+    expect(
+      within(table).queryByRole("checkbox", { name: "Select Footer to bill" }),
+    ).not.toBeInTheDocument();
+    expect(within(table).getByText("Awaiting payment")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Bill selected (0)" }),
+    ).toBeDisabled();
+    expect(screen.getByText("Covers 1 change")).toBeVisible();
+  });
+
   it("explains an empty work item list", async () => {
     await renderPage();
 

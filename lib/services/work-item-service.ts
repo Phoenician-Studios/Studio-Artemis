@@ -2,6 +2,10 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
+  createPaymentRequestsRepository,
+  type PaymentRequestsRepository,
+} from "@/lib/repositories/payment-requests-repository";
+import {
   createUsersRepository,
   type UsersRepository,
 } from "@/lib/repositories/users-repository";
@@ -13,6 +17,7 @@ import { ClientNotFoundError } from "@/lib/services/admin-client-service";
 import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
 import type {
   AdminWorkItemInput,
+  PaymentRequest,
   User,
   WorkItem,
   WorkItemData,
@@ -24,6 +29,10 @@ import type {
   WorkItemUpdate,
 } from "@/lib/types/models";
 import { openWorkItemStatuses } from "@/lib/validation/work-item";
+import {
+  workItemBillingStates,
+  type WorkItemBillingStates,
+} from "@/lib/work-items/billing-state";
 
 type WorkItemServiceDependencies = {
   workItems: Pick<
@@ -35,6 +44,11 @@ type WorkItemServiceDependencies = {
     | "listByUid"
     | "listAll"
     | "maxOrderByUid"
+    | "findByIds"
+  >;
+  paymentRequests: Pick<
+    PaymentRequestsRepository,
+    "listByUid" | "listBillingWorkItems"
   >;
   users: Pick<UsersRepository, "findById" | "listAll">;
   now: () => Date;
@@ -58,6 +72,8 @@ export type WorkItemsByClient = {
   // Everyone with items, whatever the filters, so the admin can switch.
   clients: WorkItemClient[];
   groups: ClientWorkItems[];
+  // What each listed item is billed on, across clients.
+  billingStates: WorkItemBillingStates;
 };
 
 const matchesStatusFilter = (
@@ -119,6 +135,7 @@ const withUpdate = (
 // for any client. Callers check who is signed in and the admin claim.
 export const createWorkItemService = ({
   workItems,
+  paymentRequests,
   users,
   now,
   newImportId,
@@ -205,9 +222,10 @@ export const createWorkItemService = ({
     client,
     status,
   }: WorkItemFilters): Promise<WorkItemsByClient> => {
-    const [items, accounts] = await Promise.all([
+    const [items, accounts, billingRequests] = await Promise.all([
       workItems.listAll(),
       users.listAll(),
+      paymentRequests.listBillingWorkItems(),
     ]);
     const clients = clientsOf(items, accounts);
     const shown = items
@@ -220,7 +238,28 @@ export const createWorkItemService = ({
         items: shown.filter(({ uid }) => uid === owner.uid),
       }))
       .filter(({ items: ownItems }) => ownItems.length > 0);
-    return { clients, groups };
+    return {
+      clients,
+      groups,
+      billingStates: workItemBillingStates(billingRequests),
+    };
+  };
+
+  // Whether each of a client's items is awaiting payment or paid.
+  const listWorkItemBillingStates = async (
+    uid: string,
+  ): Promise<WorkItemBillingStates> =>
+    workItemBillingStates(await paymentRequests.listByUid(uid));
+
+  // The items a payment request bills, in its order. An item deleted since,
+  // or one that isn't the request's client's, is left out.
+  const listPaymentRequestWorkItems = async ({
+    uid,
+    workItemIds = [],
+  }: Pick<PaymentRequest, "uid" | "workItemIds">): Promise<WorkItem[]> => {
+    if (workItemIds.length === 0) return [];
+    const items = await workItems.findByIds(workItemIds);
+    return items.filter((item): item is WorkItem => item?.uid === uid);
   };
 
   const updateWorkItem = async (
@@ -245,6 +284,8 @@ export const createWorkItemService = ({
     listClientWorkItems,
     listAllWorkItems,
     listWorkItemsByClient,
+    listWorkItemBillingStates,
+    listPaymentRequestWorkItems,
     updateWorkItem,
     deleteWorkItem,
   };
@@ -256,6 +297,7 @@ export const getWorkItemService = (): WorkItemService => {
   const db = getAdminFirestore();
   return createWorkItemService({
     workItems: createWorkItemsRepository(db),
+    paymentRequests: createPaymentRequestsRepository(db),
     users: createUsersRepository(db),
     now: () => new Date(),
     newImportId: randomUUID,

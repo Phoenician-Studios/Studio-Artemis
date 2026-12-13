@@ -29,6 +29,8 @@ type WorkItemSlots<Item extends WorkItemListItem> = {
   renderStatus?: (item: Item) => ReactNode;
   // Controls for one item, such as edit and delete.
   renderActions?: (item: Item) => ReactNode;
+  // A checkbox to pick the item, such as for billing. Leads each row.
+  renderSelect?: (item: Item) => ReactNode;
 };
 
 type WorkItemListProps<Item extends WorkItemListItem> = WorkItemSlots<Item> & {
@@ -42,6 +44,7 @@ type WorkItemLayoutProps<Item extends WorkItemListItem> = Required<
 > & {
   items: readonly Item[];
   hasActions: boolean;
+  hasSelect: boolean;
 };
 
 // Admins get a status picker and a column of controls, so the text columns
@@ -69,7 +72,7 @@ const statusBadge = (item: WorkItemListItem) => (
   <WorkItemStatusBadge status={item.status} />
 );
 
-const noActions = () => null;
+const nothing = () => null;
 
 // Clients paste long notes, so text keeps its line breaks and wraps anywhere
 // rather than widening the layout.
@@ -85,7 +88,9 @@ const WorkItemTable = <Item extends WorkItemListItem>({
   label,
   renderStatus,
   renderActions,
+  renderSelect,
   hasActions,
+  hasSelect,
 }: WorkItemLayoutProps<Item>) => {
   const widths = columnWidths[hasActions ? "admin" : "client"];
   return (
@@ -93,6 +98,11 @@ const WorkItemTable = <Item extends WorkItemListItem>({
       <Table aria-label={label} className="table-fixed">
         <TableHeader>
           <TableRow>
+            {hasSelect && (
+              <TableHead className="w-10 pr-0 pl-4">
+                <span className="sr-only">Select</span>
+              </TableHead>
+            )}
             <TableHead className={cn(widths.order, "px-4")}>Order</TableHead>
             <TableHead className={widths.priority}>Priority</TableHead>
             <TableHead className={widths.status}>Status</TableHead>
@@ -116,6 +126,11 @@ const WorkItemTable = <Item extends WorkItemListItem>({
         <TableBody>
           {items.map((item) => (
             <TableRow key={item.id}>
+              {hasSelect && (
+                <TableCell className="pr-0 pl-4">
+                  {renderSelect(item)}
+                </TableCell>
+              )}
               <TableCell className="px-4 tabular-nums">
                 {orderOf(item)}
               </TableCell>
@@ -157,17 +172,21 @@ const CardDetail = ({ term, className, children }: CardDetailProps) => (
 
 type WorkItemCardProps<Item extends WorkItemListItem> = Pick<
   WorkItemLayoutProps<Item>,
-  "renderStatus" | "renderActions"
+  "renderStatus" | "renderActions" | "renderSelect"
 > & { item: Item };
 
 const WorkItemCard = <Item extends WorkItemListItem>({
   item,
   renderStatus,
   renderActions,
+  renderSelect,
 }: WorkItemCardProps<Item>) => (
   <li className="flex flex-col gap-3 px-5 py-4">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <p className={cn("font-medium", longTextClassName)}>{item.where}</p>
+      <div className="flex items-start gap-3">
+        {renderSelect(item)}
+        <p className={cn("font-medium", longTextClassName)}>{item.where}</p>
+      </div>
       {renderStatus(item)}
     </div>
     <p className={longTextClassName}>{item.change}</p>
@@ -198,6 +217,7 @@ const WorkItemCards = <Item extends WorkItemListItem>({
   label,
   renderStatus,
   renderActions,
+  renderSelect,
 }: WorkItemLayoutProps<Item>) => (
   <ul
     aria-label={label}
@@ -209,6 +229,7 @@ const WorkItemCards = <Item extends WorkItemListItem>({
         item={item}
         renderStatus={renderStatus}
         renderActions={renderActions}
+        renderSelect={renderSelect}
       />
     ))}
   </ul>
@@ -220,6 +241,7 @@ export const WorkItemList = <Item extends WorkItemListItem>({
   label = "Your work items",
   renderStatus = statusBadge,
   renderActions,
+  renderSelect,
 }: WorkItemListProps<Item>) => {
   if (items.length === 0) return emptyState;
 
@@ -227,8 +249,10 @@ export const WorkItemList = <Item extends WorkItemListItem>({
     items,
     label,
     renderStatus,
-    renderActions: renderActions ?? noActions,
+    renderActions: renderActions ?? nothing,
+    renderSelect: renderSelect ?? nothing,
     hasActions: renderActions !== undefined,
+    hasSelect: renderSelect !== undefined,
   };
   return (
     <>
