@@ -80,6 +80,23 @@ describe("WorkItemForm", () => {
     );
   });
 
+  it("starts as the given type and keeps it for the next item", async () => {
+    const onAdd = vi.fn<SubmitWorkItem>(async () => ({ status: "success" }));
+    const user = userEvent.setup();
+    render(<WorkItemForm onSubmit={onAdd} initialKind="bug" />);
+
+    await fillRequiredFields(user);
+    await user.click(screen.getByRole("button", { name: "Send request" }));
+
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "bug" }),
+    );
+    await screen.findByRole("status");
+    expect(screen.getByRole("combobox", { name: "Type" })).toHaveTextContent(
+      "Bug",
+    );
+  });
+
   it("points at each missing field before calling the server", async () => {
     const onAdd = vi.fn<SubmitWorkItem>();
     const user = renderForm(onAdd);

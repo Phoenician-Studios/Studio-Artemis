@@ -1,30 +1,25 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { RequestActions } from "@/components/portal/request-actions";
-import type { SubmitWorkItem } from "@/components/work-items/work-item-form";
 
 describe("RequestActions", () => {
-  it("links to the Start a project form", () => {
-    render(<RequestActions onAddWorkItem={vi.fn<SubmitWorkItem>()} />);
+  it("opens the Projects tab from Start a new project", () => {
+    render(<RequestActions current="changes" />);
 
     const link = screen.getByRole("link", { name: "Start a new project" });
-    expect(link).toHaveAttribute("href", "/start-project");
+    expect(link).toHaveAttribute("href", "/portal/requests");
     expect(link).toHaveAccessibleDescription(/website, web app/i);
+    expect(link).not.toHaveAttribute("aria-current");
   });
 
-  it("opens the change form", async () => {
-    const user = userEvent.setup();
-    render(<RequestActions onAddWorkItem={vi.fn<SubmitWorkItem>()} />);
+  it("opens the Changes & bugs tab from Request a change", () => {
+    render(<RequestActions current="changes" />);
 
-    const button = screen.getByRole("button", {
+    const link = screen.getByRole("link", {
       name: "Request a change or report a bug",
     });
-    expect(button).toHaveAccessibleDescription(/project you have/i);
-    await user.click(button);
-
-    expect(
-      screen.getByRole("dialog", { name: "Request a change" }),
-    ).toBeVisible();
+    expect(link).toHaveAttribute("href", "/portal/requests?tab=changes");
+    expect(link).toHaveAccessibleDescription(/bulk upload/i);
+    expect(link).toHaveAttribute("aria-current", "page");
   });
 });

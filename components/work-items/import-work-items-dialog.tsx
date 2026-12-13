@@ -2,6 +2,7 @@
 
 import { ArrowUpTrayIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
+import { InfoTooltip } from "@/components/shared/info-tooltip";
 import { Button } from "@/components/ui/button";
 import {
   countOf,
@@ -24,6 +25,8 @@ type ImportStep =
   | { name: "imported"; count: number };
 
 type ImportVariant = {
+  // Shown beside the button, before anyone opens the dialog.
+  about: string;
   description: string;
   statusNote: string;
   // Clients don't set status, so the preview shows what will be stored.
@@ -36,6 +39,8 @@ const toDo = workItemStatusLabel("to_do");
 const itemsImported = (count: number) => `Imported ${countOf(count, "item")}.`;
 
 const clientVariant: ImportVariant = {
+  about:
+    "Bulk upload: add many features and bug reports at once from a .csv or .xlsx sheet, instead of one at a time. Start from the template, and check the preview before anything is added.",
   description:
     "Add many changes at once from a spreadsheet. You'll see a preview before anything is added.",
   statusNote: `New items start as ${toDo}; the studio keeps their status up to date.`,
@@ -45,6 +50,7 @@ const clientVariant: ImportVariant = {
 };
 
 const adminVariant = (clientName: string): ImportVariant => ({
+  about: `Bulk upload: add many features and bug reports to ${clientName}'s list at once from a .csv or .xlsx sheet. Check the preview before anything is added.`,
   description: `Add items to ${clientName}'s list from a spreadsheet. You'll see a preview before anything is added.`,
   statusNote: `Items keep the sheet's status, or start as ${toDo} when it's blank.`,
   importedMessage: (count) =>
@@ -72,42 +78,45 @@ export const ImportWorkItemsDialog = (props: ImportWorkItemsDialogProps) => {
   };
 
   return (
-    <WorkItemDialog
-      trigger={
-        <Button variant="outline">
-          <ArrowUpTrayIcon aria-hidden />
-          Import a sheet
-        </Button>
-      }
-      title="Import a sheet"
-      description={variant.description}
-      open={open}
-      onOpenChange={changeOpen}
-      wide={step.name === "preview"}
-    >
-      {step.name === "choose" && (
-        <SheetFileForm
-          onPreview={onPreview}
-          onPreviewed={(preview) => setStep({ name: "preview", preview })}
-          statusNote={variant.statusNote}
-        />
-      )}
-      {step.name === "preview" && (
-        <ImportPreview
-          preview={step.preview}
-          forcedStatus={variant.forcedStatus}
-          statusNote={variant.statusNote}
-          onImport={onImport}
-          onImported={(count) => setStep({ name: "imported", count })}
-          onChooseAnother={() => setStep({ name: "choose" })}
-        />
-      )}
-      {step.name === "imported" && (
-        <ImportedMessage
-          message={variant.importedMessage(step.count)}
-          onDone={() => changeOpen(false)}
-        />
-      )}
-    </WorkItemDialog>
+    <div className="flex items-center gap-1">
+      <WorkItemDialog
+        trigger={
+          <Button variant="outline">
+            <ArrowUpTrayIcon aria-hidden />
+            Import a sheet
+          </Button>
+        }
+        title="Import a sheet"
+        description={variant.description}
+        open={open}
+        onOpenChange={changeOpen}
+        wide={step.name === "preview"}
+      >
+        {step.name === "choose" && (
+          <SheetFileForm
+            onPreview={onPreview}
+            onPreviewed={(preview) => setStep({ name: "preview", preview })}
+            statusNote={variant.statusNote}
+          />
+        )}
+        {step.name === "preview" && (
+          <ImportPreview
+            preview={step.preview}
+            forcedStatus={variant.forcedStatus}
+            statusNote={variant.statusNote}
+            onImport={onImport}
+            onImported={(count) => setStep({ name: "imported", count })}
+            onChooseAnother={() => setStep({ name: "choose" })}
+          />
+        )}
+        {step.name === "imported" && (
+          <ImportedMessage
+            message={variant.importedMessage(step.count)}
+            onDone={() => changeOpen(false)}
+          />
+        )}
+      </WorkItemDialog>
+      <InfoTooltip label="About importing a sheet">{variant.about}</InfoTooltip>
+    </div>
   );
 };

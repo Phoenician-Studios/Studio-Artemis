@@ -137,12 +137,10 @@ test("the client portal has no serious accessibility violations", async ({
     await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
   }
 
-  await page.goto("/portal/requests");
-  await page
-    .getByRole("button", { name: "Request a change or report a bug" })
-    .click();
+  await page.goto("/portal/requests?tab=changes");
+  await page.getByRole("button", { name: "Report a bug" }).click();
   await expect(
-    page.getByRole("dialog", { name: "Request a change" }),
+    page.getByRole("dialog", { name: "Report a bug" }),
   ).toBeVisible();
   await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });
@@ -154,6 +152,11 @@ test("the work item import dialog has no serious accessibility violations", asyn
   await signIn(page, { email: client.email, password: testPassword });
   await expect(page).toHaveURL("/portal");
   await page.goto("/portal/requests?tab=changes");
+
+  await page.getByRole("button", { name: "About importing a sheet" }).click();
+  await expect(page.getByRole("tooltip")).toContainText("Bulk upload");
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
+  await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Import a sheet" }).click();
   const dialog = page.getByRole("dialog", { name: "Import a sheet" });

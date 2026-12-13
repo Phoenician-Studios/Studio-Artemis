@@ -47,6 +47,21 @@ const previewTable = () =>
   screen.getByRole("table", { name: "Items to import" });
 
 describe("ImportWorkItemsDialog", () => {
+  it("explains beside the button that it bulk uploads features and bugs", async () => {
+    const user = userEvent.setup();
+    render(
+      <ImportWorkItemsDialog onPreview={previewOf([])} onImport={vi.fn()} />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "About importing a sheet" }),
+    );
+
+    expect(screen.getByRole("tooltip")).toHaveTextContent(
+      /bulk upload: add many features and bug reports at once/i,
+    );
+  });
+
   it("previews a client's sheet as To do, then imports the good rows", async () => {
     const onPreview = previewOf(
       [sheetRow(), sheetRow({ order: undefined, where: "Pricing" })],
