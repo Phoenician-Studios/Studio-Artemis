@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signIn, testPassword } from "./support/accounts";
+import { openSidebar } from "./support/app-shell";
 import { seedClient, seedSubscriptionRequest } from "./support/emulators";
 import { fakeClientSecret, stubStripeJs } from "./support/stripe-js";
 
@@ -8,12 +9,6 @@ import { fakeClientSecret, stubStripeJs } from "./support/stripe-js";
 // admin.spec.ts.
 const pendingMessage =
   "Studio Artemis set up Website care for you at $49 a month, before tax.";
-
-// On phones the nav lives in the sidebar drawer.
-const openNav = async (page: Page) => {
-  const menuButton = page.getByRole("button", { name: "Menu" });
-  if (await menuButton.isVisible()) await menuButton.click();
-};
 
 const signInAs = async (page: Page, email: string) => {
   await signIn(page, { email, password: testPassword });
@@ -31,7 +26,7 @@ test("a client is told about a monthly plan and starts it from billing", async (
   await expect(
     page.getByRole("region", { name: pendingMessage }),
   ).toBeVisible();
-  await openNav(page);
+  await openSidebar(page);
   await page.getByRole("link", { name: "Billing (1 due)" }).click();
   await expect(page).toHaveURL("/portal/billing");
 
@@ -51,7 +46,7 @@ test("a started plan leaves no reminder behind", async ({ page }) => {
   await expect(page.getByRole("region", { name: pendingMessage })).toHaveCount(
     0,
   );
-  await openNav(page);
+  await openSidebar(page);
   await expect(
     page.getByRole("link", { name: "Billing", exact: true }),
   ).toBeVisible();

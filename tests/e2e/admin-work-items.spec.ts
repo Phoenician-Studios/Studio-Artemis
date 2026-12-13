@@ -6,6 +6,7 @@ import {
   testPassword,
   uniqueSuffix,
 } from "./support/accounts";
+import { openSidebar } from "./support/app-shell";
 import {
   createAdminAccount,
   seedBilledClient,
@@ -98,6 +99,7 @@ test("an admin opens the changes tab, and old work items links land on it", asyn
     .getByRole("link", { name: "Changes & bugs" })
     .click();
   await expect(page).toHaveURL(adminWorkItemsHref());
+  await openSidebar(page);
   await expect(
     page
       .getByRole("navigation", { name: "Admin", exact: true })
