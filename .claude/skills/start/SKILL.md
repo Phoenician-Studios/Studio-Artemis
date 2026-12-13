@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Load the current repo's context so coding and review work follows its standards and safety rules.
 
-Works in Cursor, Claude Code, and other Agent Skills–compatible tools via `/start`. Personal skill at `~/.claude/skills/start/`; works in any repo.
+Works in Cursor, Claude Code, and other Agent Skills–compatible tools via `/start`.
 
 ## When to run
 
@@ -31,21 +31,20 @@ Start progress:
 
 ### 1. Read canonical context
 
-Read whichever of these exist at the repo root, in order:
+Read these at the repo root, in order:
 
-1. `AGENTS.md` and/or `CLAUDE.md` — non-negotiables (follow any `@file` includes)
-2. `docs/AGENT_CONTEXT.md` — full rules, standards, safety prompts
-3. `.cursor/rules/` — scan rule descriptions; open the ones relevant to the likely task
+1. `CLAUDE.md` — non-negotiables: stack, how we work, commands, PR and review rules
+2. `AGENTS.md` — this Next.js version has breaking changes; read the bundled guide in `node_modules/next/dist/docs/` before writing code
+3. `docs/features/studio-artemis-app-feature-plan.md` — the plan `CLAUDE.md` says to read first (designs live in `docs/design/`)
 
-If `docs/AGENT_CONTEXT.md` exists, treat it as source of truth over older docs and note any conflict. If none of these exist, say so and rely on `README.md` plus the code.
+If any of these is missing, say so and rely on `README.md` plus the code.
 
 ### 2. Skim hard operational rules
 
-Read enough to avoid unsafe defaults (deep-dive only if the task needs it), when present:
+Read enough to avoid unsafe defaults (deep-dive only if the task needs it):
 
-- `README.md` — quickstart, warnings about production data or credentials
-- `docs/ARCHITECTURE.md` (or similar) — server vs client boundaries, data flow
-- `docs/local-development.md` (or similar) — emulators, seed data, local env setup
+- `README.md` — local setup, emulators vs the `prod` Firebase project, environment variables, Stripe, go-live checklist
+- `.env.example` and `lib/env.ts` — which variables exist and which are server-only
 - `package.json` scripts — how to typecheck, lint, format, test
 
 Internalize, and list for step 4:
@@ -88,7 +87,7 @@ After acknowledgment:
 - Obey the repo's safety rules even if a later prompt is casual or incomplete
 - Do not weaken security rules, auth checks, or cron/seed/admin gates for convenience
 - Do not invent credentials or point tooling at production services by default
-- Prefer recording new standing conventions in the repo's rules file (`AGENTS.md`, `docs/AGENT_CONTEXT.md`) over chat-only agreements
+- Prefer recording new standing conventions in `CLAUDE.md` over chat-only agreements (`next dev` rewrites the block in `AGENTS.md`)
 
 ## Skill chain
 
@@ -97,9 +96,5 @@ After acknowledgment:
 /plan-feature        → write docs/features/<slug>-feature-plan.md
 /feature-context     → implement from Handoff
 /handoff             → refresh Status + Handoff
-/address-pr-feedback → fix PR review threads + docs/AGENT_LESSONS.md
+/address-pr-feedback → fix PR review threads + request a re-review
 ```
-
-## Repo-specific overrides
-
-If the repo has its own `.claude/skills/start/` (or `.cursor/skills/start/`), that project copy is more specific; follow it instead of this personal one.

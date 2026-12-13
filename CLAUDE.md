@@ -44,7 +44,7 @@ npm run test:e2e     # Playwright on the emulators (E2E_PORT=3100 to avoid a bus
 npm run build
 ```
 
-Before opening a PR: all of the above pass, then run the `hzblj-skills:clean-review` skill on your diff and fix what it finds.
+Before opening a PR: all of the above pass, then run the `hzblj-skills:clean-review` skill on your diff and fix what it finds. If that plugin isn't installed, run `/code-review` on the diff instead.
 
 ## PRs
 
