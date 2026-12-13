@@ -41,7 +41,7 @@ export type StripeApi = {
     >;
   };
   subscriptions: Pick<Stripe["subscriptions"], "update" | "retrieve" | "list">;
-  invoices: Pick<Stripe["invoices"], "list">;
+  invoices: Pick<Stripe["invoices"], "list" | "retrieve">;
   invoicePayments: Pick<Stripe["invoicePayments"], "list">;
   paymentIntents: Pick<Stripe["paymentIntents"], "retrieve">;
   charges: Pick<Stripe["charges"], "retrieve">;
@@ -215,6 +215,32 @@ const isMissingResource = (error: unknown) =>
 
 // Stripe's page maximum, so a backfill makes as few calls as it can.
 const subscriptionPageSize = 100;
+
+// A payment Stripe holds as paid, read to link it to one the studio
+// recorded.
+export type StripePaymentRecord = {
+  // The id this app's webhook stores the payment under (its Checkout
+  // Session or invoice), or the PaymentIntent's own when no webhook would.
+  paymentId: string;
+  paymentIntentId: string | null;
+  invoiceId: string | null;
+  customerId: string | null;
+  amount: number;
+  currency: string;
+  paidAt: Date;
+};
+
+export type StripePaymentLookup =
+  | { status: "paid"; payment: StripePaymentRecord }
+  // Stripe doesn't know it, it isn't paid, it was refunded in full, or it
+  // has no receipt this app can find.
+  | { status: "missing" | "unpaid" | "refunded" | "no-receipt" };
+
+const fromUnixSeconds = (seconds: number) => new Date(seconds * 1000);
+
+const lookupOf = (
+  status: Exclude<StripePaymentLookup["status"], "paid">,
+): StripePaymentLookup => ({ status });
 
 export type ParsedWebhookEvent = {
   id: string;
@@ -934,6 +960,125 @@ export const createStripeGateway = ({
     return null;
   };
 
+  const checkoutSessionOf = async (
+    paymentIntentId: string,
+  ): Promise<string | null> => {
+    const { data } = await stripe.checkout.sessions.list({
+      payment_intent: paymentIntentId,
+      limit: 1,
+    });
+    return data[0]?.id ?? null;
+  };
+
+  const invoicePaidBy = async (
+    paymentIntentId: string,
+  ): Promise<string | null> => {
+    const { data } = await stripe.invoicePayments.list({
+      payment: { type: "payment_intent", payment_intent: paymentIntentId },
+      limit: 1,
+    });
+    return idOf(data[0]?.invoice ?? null);
+  };
+
+  // `invoiceId` is the invoice the admin gave, when the PaymentIntent was
+  // reached through it.
+  const paymentIntentRecord = async (
+    paymentIntentId: string,
+    invoiceId: string | null,
+  ): Promise<StripePaymentLookup> => {
+    const intent = await stripe.paymentIntents.retrieve(paymentIntentId, {
+      expand: ["latest_charge"],
+    });
+    if (intent.status !== "succeeded") return lookupOf("unpaid");
+    const charge =
+      typeof intent.latest_charge === "object" ? intent.latest_charge : null;
+    if (charge?.refunded) return lookupOf("refunded");
+
+    const sessionId = await checkoutSessionOf(intent.id);
+    const paidInvoiceId =
+      invoiceId ?? (sessionId ? null : await invoicePaidBy(intent.id));
+    return {
+      status: "paid",
+      payment: {
+        paymentId: sessionId ?? paidInvoiceId ?? intent.id,
+        paymentIntentId: intent.id,
+        invoiceId: paidInvoiceId,
+        customerId: idOf(intent.customer),
+        amount: intent.amount_received,
+        currency: intent.currency,
+        paidAt: fromUnixSeconds(charge?.created ?? intent.created),
+      },
+    };
+  };
+
+  // Older invoices were paid by a bare charge; one marked paid outside
+  // Stripe has no payment, so no receipt.
+  const invoiceRecord = async (
+    invoiceId: string,
+  ): Promise<StripePaymentLookup> => {
+    const invoice = await stripe.invoices.retrieve(invoiceId);
+    if (invoice.status !== "paid") return lookupOf("unpaid");
+    const { data } = await stripe.invoicePayments.list({
+      invoice: invoice.id,
+      status: "paid",
+    });
+    const payment = data[0]?.payment;
+    const paymentIntentId = idOf(payment?.payment_intent ?? null);
+    if (paymentIntentId)
+      return paymentIntentRecord(paymentIntentId, invoice.id);
+    const chargeId = idOf(payment?.charge ?? null);
+    if (!chargeId) return lookupOf("no-receipt");
+    if ((await stripe.charges.retrieve(chargeId)).refunded) {
+      return lookupOf("refunded");
+    }
+    return {
+      status: "paid",
+      payment: {
+        paymentId: invoice.id,
+        paymentIntentId: null,
+        invoiceId: invoice.id,
+        customerId: idOf(invoice.customer),
+        amount: invoice.amount_paid,
+        currency: invoice.currency,
+        paidAt: fromUnixSeconds(
+          invoice.status_transitions.paid_at ?? invoice.created,
+        ),
+      },
+    };
+  };
+
+  // Receipts are found through a PaymentIntent or invoice, so a bare charge
+  // can't be linked by itself.
+  const chargeRecord = async (
+    chargeId: string,
+  ): Promise<StripePaymentLookup> => {
+    const paymentIntentId = idOf(
+      (await stripe.charges.retrieve(chargeId)).payment_intent,
+    );
+    return paymentIntentId
+      ? paymentIntentRecord(paymentIntentId, null)
+      : lookupOf("no-receipt");
+  };
+
+  const recordOf = (reference: string): Promise<StripePaymentLookup> => {
+    if (reference.startsWith("in_")) return invoiceRecord(reference);
+    if (reference.startsWith("ch_")) return chargeRecord(reference);
+    return paymentIntentRecord(reference, null);
+  };
+
+  // Read straight from Stripe rather than a webhook: the admin only names
+  // the payment, and its status and amount are Stripe's.
+  const findPaidPayment = async (
+    reference: string,
+  ): Promise<StripePaymentLookup> => {
+    try {
+      return await recordOf(reference);
+    } catch (error) {
+      if (isMissingResource(error)) return lookupOf("missing");
+      throw error;
+    }
+  };
+
   const flowData = (
     flow: PortalFlow,
     returnUrl: string,
@@ -1017,6 +1162,7 @@ export const createStripeGateway = ({
     hasPaymentMethod,
     listInvoices,
     findReceiptUrl,
+    findPaidPayment,
     findCompletedCheckout,
     createPortalSession,
     endSubscriptionAt,

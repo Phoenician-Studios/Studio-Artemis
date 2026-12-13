@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PencilSquareIcon, PlusIcon } from "@heroicons/react/24/outline";
 import { useState, useTransition, type FormEvent } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { FormSelectField } from "@/components/shared/form-select-field";
 import { FormTextField } from "@/components/shared/form-text-field";
 import { PendingLabel } from "@/components/shared/pending-label";
@@ -48,6 +48,7 @@ const newPaymentValues = (today: string): ManualPaymentFormInput => ({
   currency: "usd",
   paidOn: today,
   note: "",
+  stripeReference: "",
 });
 
 const storedPaymentValues = (payment: Payment): ManualPaymentFormInput => ({
@@ -55,13 +56,14 @@ const storedPaymentValues = (payment: Payment): ManualPaymentFormInput => ({
   currency: offeredCurrencyOf(payment.currency),
   paidOn: formatIsoDay(payment.createdAt),
   note: payment.note ?? "",
+  stripeReference: payment.stripeReference ?? "",
 });
 
 const copyFor = {
   add: {
     title: "Record a payment",
     description:
-      "For money the client paid outside Stripe, like a bank transfer, cash or an earlier invoice. It counts toward the project's total and shows in the client's billing.",
+      "For money the client paid outside the portal, like a bank transfer, cash or an earlier Stripe invoice. It counts toward the project's total and shows in the client's billing.",
     submit: "Record payment",
     pending: "Recording…",
   },
@@ -103,6 +105,11 @@ const ManualPaymentForm = ({
       : newPaymentValues(today),
   });
 
+  // Stripe's record fills these in on save, so they can't be typed.
+  const fromStripe = Boolean(
+    useWatch({ control: form.control, name: "stripeReference" })?.trim(),
+  );
+
   const sendPayment = () => {
     setFormError(undefined);
     startTransition(async () => {
@@ -129,12 +136,14 @@ const ManualPaymentForm = ({
             label="Amount"
             inputMode="decimal"
             placeholder="2,375.50"
+            disabled={fromStripe}
           />
           <FormSelectField
             control={form.control}
             name="currency"
             label="Currency"
             options={currencyOptions}
+            disabled={fromStripe}
           />
         </div>
         <FormTextField
@@ -143,6 +152,14 @@ const ManualPaymentForm = ({
           label="Paid on"
           type="date"
           max={today}
+          disabled={fromStripe}
+        />
+        <FormTextField
+          control={form.control}
+          name="stripeReference"
+          label="Stripe invoice or payment ID (optional)"
+          placeholder="in_… or pi_…"
+          hint="If it was paid in Stripe, the client gets Stripe's receipt. The amount, currency and date come from Stripe."
         />
         <FormTextField
           control={form.control}

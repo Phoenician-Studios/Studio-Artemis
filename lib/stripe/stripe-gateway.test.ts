@@ -57,6 +57,7 @@ const fakeStripe = () => ({
     }),
   },
   invoices: {
+    retrieve: vi.fn().mockResolvedValue({ id: "in_1", status: "paid" }),
     list: vi.fn().mockResolvedValue({
       data: [
         {
@@ -1358,6 +1359,198 @@ describe("findReceiptUrl", () => {
     await expect(
       gateway.findReceiptUrl({ paymentIntentId: null, invoiceId: null }),
     ).resolves.toBeNull();
+  });
+});
+
+describe("findPaidPayment", () => {
+  const paidIntent = (overrides: Record<string, unknown> = {}) => ({
+    id: "pi_1",
+    status: "succeeded",
+    amount_received: 150000,
+    currency: "eur",
+    customer: "cus_ada",
+    created: 1_700_000_000,
+    latest_charge: { id: "ch_1", created: 1_700_000_060, refunded: false },
+    ...overrides,
+  });
+
+  const paidInvoice = (overrides: Record<string, unknown> = {}) => ({
+    id: "in_1",
+    status: "paid",
+    amount_paid: 8560,
+    currency: "usd",
+    customer: { id: "cus_ada" },
+    created: 1_690_000_000,
+    status_transitions: { paid_at: 1_690_000_500 },
+    ...overrides,
+  });
+
+  const missing = () =>
+    new Stripe.errors.StripeInvalidRequestError({
+      type: "invalid_request_error",
+      code: "resource_missing",
+      message: "No such object",
+    });
+
+  beforeEach(() => {
+    stripe.paymentIntents.retrieve.mockResolvedValue(paidIntent());
+    stripe.invoices.retrieve.mockResolvedValue(paidInvoice());
+    stripe.invoicePayments.list.mockResolvedValue({ data: [] });
+  });
+
+  // The webhook would store it under its Checkout Session, so the linked
+  // payment takes that id and a late webhook finds it there.
+  it("files a Checkout payment under its session", async () => {
+    stripe.checkout.sessions.list.mockResolvedValue({
+      data: [{ id: "cs_1" }],
+    });
+
+    await expect(gateway.findPaidPayment("pi_1")).resolves.toEqual({
+      status: "paid",
+      payment: {
+        paymentId: "cs_1",
+        paymentIntentId: "pi_1",
+        invoiceId: null,
+        customerId: "cus_ada",
+        amount: 150000,
+        currency: "eur",
+        paidAt: new Date(1_700_000_060 * 1000),
+      },
+    });
+    expect(stripe.paymentIntents.retrieve).toHaveBeenCalledWith("pi_1", {
+      expand: ["latest_charge"],
+    });
+    expect(stripe.checkout.sessions.list).toHaveBeenCalledWith({
+      payment_intent: "pi_1",
+      limit: 1,
+    });
+  });
+
+  it("files a PaymentIntent that paid an invoice under the invoice", async () => {
+    stripe.invoicePayments.list.mockResolvedValue({
+      data: [{ invoice: "in_9" }],
+    });
+
+    const lookup = await gateway.findPaidPayment("pi_1");
+
+    expect(lookup).toMatchObject({
+      payment: {
+        paymentId: "in_9",
+        paymentIntentId: "pi_1",
+        invoiceId: "in_9",
+      },
+    });
+    expect(stripe.invoicePayments.list).toHaveBeenCalledWith({
+      payment: { type: "payment_intent", payment_intent: "pi_1" },
+      limit: 1,
+    });
+  });
+
+  it("files a payment taken outside Checkout and invoices under itself", async () => {
+    await expect(gateway.findPaidPayment("pi_1")).resolves.toMatchObject({
+      payment: { paymentId: "pi_1", invoiceId: null },
+    });
+  });
+
+  it("reads an invoice through the PaymentIntent that paid it", async () => {
+    stripe.invoicePayments.list.mockResolvedValue({
+      data: [{ payment: { type: "payment_intent", payment_intent: "pi_1" } }],
+    });
+
+    await expect(gateway.findPaidPayment("in_1")).resolves.toMatchObject({
+      status: "paid",
+      payment: {
+        paymentId: "in_1",
+        paymentIntentId: "pi_1",
+        invoiceId: "in_1",
+      },
+    });
+    expect(stripe.invoices.retrieve).toHaveBeenCalledWith("in_1");
+    expect(stripe.invoicePayments.list).toHaveBeenCalledWith({
+      invoice: "in_1",
+      status: "paid",
+    });
+  });
+
+  it("reads an invoice paid by a bare charge from the invoice", async () => {
+    stripe.invoicePayments.list.mockResolvedValue({
+      data: [{ payment: { type: "charge", charge: "ch_direct" } }],
+    });
+    stripe.charges.retrieve.mockResolvedValue({
+      id: "ch_direct",
+      refunded: false,
+    });
+
+    await expect(gateway.findPaidPayment("in_1")).resolves.toEqual({
+      status: "paid",
+      payment: {
+        paymentId: "in_1",
+        paymentIntentId: null,
+        invoiceId: "in_1",
+        customerId: "cus_ada",
+        amount: 8560,
+        currency: "usd",
+        paidAt: new Date(1_690_000_500 * 1000),
+      },
+    });
+  });
+
+  it("reads a charge through its PaymentIntent", async () => {
+    stripe.charges.retrieve.mockResolvedValue({
+      id: "ch_1",
+      payment_intent: "pi_1",
+    });
+
+    await expect(gateway.findPaidPayment("ch_1")).resolves.toMatchObject({
+      payment: { paymentId: "pi_1", paymentIntentId: "pi_1" },
+    });
+    expect(stripe.charges.retrieve).toHaveBeenCalledWith("ch_1");
+  });
+
+  it.each([
+    ["an unfinished PaymentIntent", "pi_1", "unpaid"],
+    ["an open invoice", "in_1", "unpaid"],
+    ["a refunded PaymentIntent", "pi_1", "refunded"],
+    ["an invoice paid outside Stripe", "in_1", "no-receipt"],
+    ["a charge without a PaymentIntent", "ch_1", "no-receipt"],
+  ])("refuses %s", async (_case, reference, status) => {
+    stripe.paymentIntents.retrieve.mockResolvedValue(
+      paidIntent(
+        status === "refunded"
+          ? { latest_charge: { id: "ch_1", created: 1, refunded: true } }
+          : { status: "requires_payment_method" },
+      ),
+    );
+    stripe.invoices.retrieve.mockResolvedValue(
+      paidInvoice(status === "unpaid" ? { status: "open" } : {}),
+    );
+    stripe.charges.retrieve.mockResolvedValue({
+      id: "ch_1",
+      payment_intent: null,
+    });
+
+    await expect(gateway.findPaidPayment(reference)).resolves.toEqual({
+      status,
+    });
+  });
+
+  it.each(["pi_1", "in_1", "ch_1"])(
+    "finds nothing for %s when Stripe doesn't know it",
+    async (reference) => {
+      stripe.paymentIntents.retrieve.mockRejectedValue(missing());
+      stripe.invoices.retrieve.mockRejectedValue(missing());
+      stripe.charges.retrieve.mockRejectedValue(missing());
+
+      await expect(gateway.findPaidPayment(reference)).resolves.toEqual({
+        status: "missing",
+      });
+    },
+  );
+
+  it("lets a real outage through", async () => {
+    stripe.paymentIntents.retrieve.mockRejectedValue(new Error("timeout"));
+
+    await expect(gateway.findPaidPayment("pi_1")).rejects.toThrow("timeout");
   });
 });
 
