@@ -12,10 +12,15 @@ import {
   OpenCheckoutsNotExpiredError,
   ProjectCheckoutCompletedError,
   ProjectHasBillingError,
+  ProjectNotWonError,
   ProjectRequestNotFoundError,
 } from "@/lib/services/project-request-errors";
 import type { ActionResult } from "@/lib/types/action-result";
-import { clientIdSchema, requestIdSchema } from "@/lib/validation/admin";
+import {
+  clientIdSchema,
+  deliveryStatusSchema,
+  requestIdSchema,
+} from "@/lib/validation/admin";
 import { adminProjectInputSchema } from "@/lib/validation/project-request";
 
 const invalidClientMessage = "That client isn't valid.";
@@ -25,6 +30,11 @@ const missingProjectMessage =
   "This project no longer exists. Refresh to see the list.";
 const addFailedMessage = "We couldn't add the project. Please try again.";
 const saveFailedMessage = "We couldn't save the project. Please try again.";
+const invalidDeliveryStatusMessage = "That status isn't valid.";
+const deliveryStatusFailedMessage =
+  "We couldn't save the delivery status. Please try again.";
+const notWonMessage =
+  "Mark the project as won before setting its delivery status.";
 const deleteFailedMessage = "We couldn't delete the project. Please try again.";
 const completedCheckoutMessage =
   "A Stripe Checkout for this project was paid and is still being recorded, so it can't be deleted.";
@@ -40,6 +50,7 @@ const failureFor = (error: unknown, fallbackMessage: string) => {
   if (error instanceof ProjectRequestNotFoundError) {
     return failure(missingProjectMessage);
   }
+  if (error instanceof ProjectNotWonError) return failure(notWonMessage);
   if (error instanceof ProjectHasBillingError) {
     return failure(projectDeletionBlockedReason);
   }
@@ -112,6 +123,28 @@ export const updateProject = async (
     );
   } catch (error) {
     return failureFor(error, saveFailedMessage);
+  }
+  refresh();
+  return { status: "success" };
+};
+
+// Where a won project's work stands, which the client sees in place of Won.
+export const changeDeliveryStatus = async (
+  projectId: unknown,
+  deliveryStatus: unknown,
+): Promise<ActionResult> => {
+  const parsedId = await requireAdminForProject(projectId);
+  if (!parsedId.success) return failure(invalidProjectMessage);
+  const parsedStatus = deliveryStatusSchema.safeParse(deliveryStatus);
+  if (!parsedStatus.success) return failure(invalidDeliveryStatusMessage);
+
+  try {
+    await getAdminProjectService().changeDeliveryStatus(
+      parsedId.data,
+      parsedStatus.data,
+    );
+  } catch (error) {
+    return failureFor(error, deliveryStatusFailedMessage);
   }
   refresh();
   return { status: "success" };

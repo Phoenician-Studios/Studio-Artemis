@@ -2,9 +2,9 @@ import { InboxIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { EmptyState } from "@/components/portal/empty-state";
 import { RecordList, RecordListItem } from "@/components/portal/record-list";
-import { RequestStatusBadge } from "@/components/portal/status-badge";
+import { ProjectStatusBadge } from "@/components/portal/status-badge";
 import { Button } from "@/components/ui/button";
-import { describeServices } from "@/lib/content/project-request-options";
+import { projectTitle } from "@/lib/content/project-request-options";
 import { formatDate } from "@/lib/format/date";
 import { portalRequestHref } from "@/lib/routes";
 import { startProjectLink } from "@/lib/site-config";
@@ -34,9 +34,9 @@ export const RequestList = ({ requests }: RequestListProps) => {
         <RecordListItem
           key={request.id}
           href={portalRequestHref(request.id)}
-          title={describeServices(request.services)}
+          title={projectTitle(request)}
           meta={formatDate(request.createdAt)}
-          trailing={<RequestStatusBadge status={request.status} />}
+          trailing={<ProjectStatusBadge project={request} />}
         />
       ))}
     </RecordList>

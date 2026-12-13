@@ -374,3 +374,55 @@ describe("findPaymentEntry", () => {
     ).resolves.toBeUndefined();
   });
 });
+
+describe("findProject", () => {
+  const service = setup({
+    requests: [
+      aProjectRequest({ id: "req_1" }),
+      aProjectRequest({ id: "req_other" }),
+      aProjectRequest({ id: "req_theirs", uid: "grace" }),
+    ],
+    paymentRequests: [
+      aPaymentRequest({ id: "pr_1", projectRequestId: "req_1" }),
+      aPaymentRequest({ id: "pr_other", projectRequestId: "req_other" }),
+    ],
+    payments: [
+      aPayment({ id: "cs_deposit", projectRequestId: "req_1" }),
+      // Shown by its request, but still counts toward what was paid.
+      aPayment({
+        id: "cs_request",
+        projectRequestId: "req_1",
+        paymentRequestId: "pr_1",
+      }),
+      aPayment({ id: "cs_unfiled" }),
+      aPayment({ id: "cs_other", projectRequestId: "req_other" }),
+      // Another client's payment filed under this project never shows.
+      aPayment({ id: "cs_theirs", uid: "grace", projectRequestId: "req_1" }),
+    ],
+  });
+
+  it("returns the client's project with only its own payments", async () => {
+    const project = await service.findProject("ada", "req_1");
+
+    expect(project?.request.id).toBe("req_1");
+    expect(project?.payments.map(({ id }) => id)).toEqual([
+      "cs_deposit",
+      "cs_request",
+    ]);
+    expect(
+      project?.paymentEntries.map((entry) =>
+        entry.kind === "request" ? entry.request.id : entry.payment.id,
+      ),
+    ).toEqual(["pr_1", "cs_deposit"]);
+  });
+
+  it("hides another client's project", async () => {
+    await expect(
+      service.findProject("ada", "req_theirs"),
+    ).resolves.toBeUndefined();
+  });
+
+  it("treats an id that isn't a document id as not found", async () => {
+    await expect(service.findProject("ada", "a/b")).resolves.toBeUndefined();
+  });
+});

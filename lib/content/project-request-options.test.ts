@@ -4,6 +4,7 @@ import {
   budgetOptions,
   describeProjectPicks,
   describeServices,
+  projectTitle,
   serviceOptions,
   timelineLabel,
   timelineOptions,
@@ -58,5 +59,19 @@ describe("single-pick labels", () => {
     expect(budgetLabel("25k-plus")).toBe("$25k+");
     expect(budgetLabel("under-1k")).toBe("Under $1k");
     expect(timelineLabel("flexible")).toBe("Flexible");
+  });
+});
+
+describe("projectTitle", () => {
+  it("is the name the studio gave the project", () => {
+    expect(
+      projectTitle({ title: "Google Analytics Setup", services: ["website"] }),
+    ).toBe("Google Analytics Setup");
+  });
+
+  it("falls back to the services without one", () => {
+    expect(projectTitle({ services: ["website", "ai-assistant"] })).toBe(
+      "Website, AI phone or chat assistant",
+    );
   });
 });

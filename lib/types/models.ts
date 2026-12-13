@@ -46,6 +46,9 @@ export type UserRole = UserData["role"];
 export type ProjectRequestData = z.infer<typeof projectRequestSchema>;
 export type ProjectRequest = WithId<ProjectRequestData>;
 export type ProjectRequestStatus = ProjectRequestData["status"];
+export type ProjectDeliveryStatus = NonNullable<
+  ProjectRequestData["deliveryStatus"]
+>;
 export type ProjectRequestInput = z.output<typeof projectRequestInputSchema>;
 export type AdminProjectInput = z.output<typeof adminProjectInputSchema>;
 export type AdminProjectFormInput = z.input<typeof adminProjectInputSchema>;

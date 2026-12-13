@@ -2,11 +2,15 @@ import type {
   InvoiceStatus,
   PaymentRequestStatus,
   PaymentStatus,
+  ProjectDeliveryStatus,
+  ProjectRequest,
   ProjectRequestStatus,
   SubscriptionStatus,
   WorkItemStatus,
 } from "@/lib/types/models";
+import { deliveryStatusLabel } from "@/lib/content/project-delivery";
 import { workItemStatusLabel } from "@/lib/content/work-item-labels";
+import { deliveryStatusOf } from "@/lib/project-requests/delivery";
 
 // Muted marks a record that is closed without anything left to happen.
 export type StatusTone =
@@ -23,6 +27,31 @@ export const requestStatusDisplay: Record<ProjectRequestStatus, StatusDisplay> =
     won: { label: "Accepted", tone: "positive" },
     lost: { label: "Closed", tone: "neutral" },
   };
+
+const deliveryStatusTones: Record<ProjectDeliveryStatus, StatusTone> = {
+  not_started: "neutral",
+  in_progress: "attention",
+  in_review: "attention",
+  on_hold: "muted",
+  completed: "positive",
+};
+
+export const deliveryStatusDisplay = (
+  status: ProjectDeliveryStatus,
+): StatusDisplay => ({
+  label: deliveryStatusLabel(status),
+  tone: deliveryStatusTones[status],
+});
+
+// Once won, the client follows the work itself rather than the deal.
+export const projectStatusDisplay = (
+  project: Pick<ProjectRequest, "status" | "deliveryStatus">,
+): StatusDisplay => {
+  const deliveryStatus = deliveryStatusOf(project);
+  return deliveryStatus
+    ? deliveryStatusDisplay(deliveryStatus)
+    : requestStatusDisplay[project.status];
+};
 
 export const paymentStatusDisplay: Record<PaymentStatus, StatusDisplay> = {
   pending: { label: "Pending", tone: "attention" },

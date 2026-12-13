@@ -57,11 +57,37 @@ export type PortalOverview = {
   dueSubscriptionRequests: SubscriptionRequest[];
 };
 
+// A client's project with the payments filed under it.
+export type PortalProject = {
+  request: ProjectRequest;
+  // Every payment toward the project, for what's been paid to date.
+  payments: Payment[];
+  // The same, listed as on the payments page.
+  paymentEntries: PaymentEntry[];
+};
+
 const entryDate = (entry: PaymentEntry) =>
   entry.kind === "request" ? entry.request.createdAt : entry.payment.createdAt;
 
 const newestFirst = (a: PaymentEntry, b: PaymentEntry) =>
   entryDate(b).getTime() - entryDate(a).getTime();
+
+// A payment made from a request is shown by its request, not twice.
+const toPaymentEntries = (
+  requests: readonly PaymentRequest[],
+  payments: readonly Payment[],
+): PaymentEntry[] =>
+  [
+    ...requests.map((request) => ({ kind: "request" as const, request })),
+    ...payments
+      .filter(({ paymentRequestId }) => !paymentRequestId)
+      .map((payment) => ({ kind: "payment" as const, payment })),
+  ].sort(newestFirst);
+
+const filedUnder = <Billed extends { projectRequestId?: string }>(
+  records: readonly Billed[],
+  projectRequestId: string,
+) => records.filter((record) => record.projectRequestId === projectRequestId);
 
 const overviewRequestCount = 3;
 const overviewPaymentCount = 5;
@@ -124,18 +150,30 @@ export const createClientPortalService = ({
   const countDueSubscriptionRequests = (uid: string) =>
     subscriptionRequests.countDueByUid(uid);
 
-  // A payment made from a request is shown by its request, not twice.
-  const listPaymentEntries = async (uid: string): Promise<PaymentEntry[]> => {
-    const [requests, clientPayments] = await Promise.all([
-      paymentRequests.listByUid(uid),
-      listPayments(uid),
-    ]);
-    return [
-      ...requests.map((request) => ({ kind: "request" as const, request })),
-      ...clientPayments
-        .filter(({ paymentRequestId }) => !paymentRequestId)
-        .map((payment) => ({ kind: "payment" as const, payment })),
-    ].sort(newestFirst);
+  const listClientBilling = (uid: string) =>
+    Promise.all([paymentRequests.listByUid(uid), listPayments(uid)]);
+
+  const listPaymentEntries = async (uid: string): Promise<PaymentEntry[]> =>
+    toPaymentEntries(...(await listClientBilling(uid)));
+
+  // Listed from the client's own records, so a payment filed under the
+  // project for anyone else never shows.
+  const findProject = async (
+    uid: string,
+    id: string,
+  ): Promise<PortalProject | undefined> => {
+    const request = await findRequest(uid, id);
+    if (!request) return undefined;
+    const [requests, clientPayments] = await listClientBilling(uid);
+    const projectPayments = filedUnder(clientPayments, id);
+    return {
+      request,
+      payments: projectPayments,
+      paymentEntries: toPaymentEntries(
+        filedUnder(requests, id),
+        projectPayments,
+      ),
+    };
   };
 
   // Requests and payments share the /portal/payments/[id] page; their ids
@@ -183,6 +221,7 @@ export const createClientPortalService = ({
   return {
     listRequests,
     findRequest,
+    findProject,
     listPayments,
     listActivePlans,
     listRecordedPlans,

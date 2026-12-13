@@ -1,4 +1,7 @@
-import type { ProjectOption } from "@/lib/content/project-request-options";
+import {
+  projectTitle,
+  type ProjectOption,
+} from "@/lib/content/project-request-options";
 import { formatDate } from "@/lib/format/date";
 import type { ProjectRequest, SubscriptionRequest } from "@/lib/types/models";
 import {
@@ -64,8 +67,8 @@ export const projectLinkOptions = (
   projects: readonly ProjectRequest[],
 ): ProjectOption<string>[] => [
   { id: noProjectLink, label: "No project" },
-  ...projects.map(({ id, company, createdAt }) => ({
-    id,
-    label: `${company}, ${formatDate(createdAt)}`,
+  ...projects.map((project) => ({
+    id: project.id,
+    label: `${projectTitle(project)}, ${formatDate(project.createdAt)}`,
   })),
 ];

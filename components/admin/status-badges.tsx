@@ -5,6 +5,7 @@ import {
   type DemoGrantState,
 } from "@/lib/content/demo-access";
 import { subscriptionStatusDisplay } from "@/lib/content/portal-statuses";
+import { deliveryStatusLabel } from "@/lib/content/project-delivery";
 import { callStatusLabel } from "@/lib/content/receptionist-demo";
 import { recordedPlanStatusLabel } from "@/lib/content/request-history";
 import {
@@ -17,6 +18,7 @@ import type {
   DemoAccessRequestStatus,
   PaymentRequestStatus,
   PaymentStatus,
+  ProjectDeliveryStatus,
   ProjectRequestStatus,
   ReceptionistCallStatus,
   SubscriptionRequest,
@@ -33,6 +35,25 @@ const requestStatusVariants: Record<ProjectRequestStatus, BadgeVariant> = {
   won: "outline",
   lost: "outline",
 };
+
+// Work still to do stands out; finished or paused work recedes.
+const deliveryStatusVariants: Record<ProjectDeliveryStatus, BadgeVariant> = {
+  not_started: "secondary",
+  in_progress: "secondary",
+  in_review: "default",
+  on_hold: "outline",
+  completed: "outline",
+};
+
+export const DeliveryStatusBadge = ({
+  status,
+}: {
+  status: ProjectDeliveryStatus;
+}) => (
+  <Badge variant={deliveryStatusVariants[status]}>
+    {deliveryStatusLabel(status)}
+  </Badge>
+);
 
 const paymentStatusVariants: Record<PaymentStatus, BadgeVariant> = {
   pending: "secondary",

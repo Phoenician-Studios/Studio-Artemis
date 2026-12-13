@@ -161,6 +161,14 @@ export const canCancelPaymentRequest = (
 ): status is typeof duePaymentRequestStatus =>
   status === duePaymentRequestStatus;
 
+// Money the studio recorded moved outside Stripe, so only a request paid
+// through Checkout has a receipt.
+export const paymentRequestHasReceipt = ({
+  source,
+  status,
+}: Pick<PaymentRequest, "source" | "status">): boolean =>
+  source === "stripe" && status === "paid";
+
 // What the client paid, or will be asked for before any tax: the request's
 // subtotal until Stripe reports the charged total.
 export const chargedAmountOf = ({

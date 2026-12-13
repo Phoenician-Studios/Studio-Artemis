@@ -6,6 +6,7 @@ import {
   OpenCheckoutsNotExpiredError,
   ProjectCheckoutCompletedError,
   ProjectHasBillingError,
+  ProjectNotWonError,
   ProjectRequestNotFoundError,
 } from "@/lib/services/project-request-errors";
 import type {
@@ -45,6 +46,7 @@ const projectFields = {
   website: "https://engines.example.com",
   problem: "A booking portal for the workshop.",
   status: "won",
+  deliveryStatus: "in_progress",
 } satisfies Omit<AdminProjectInput, "date">;
 
 const project: AdminProjectInput = {
@@ -229,6 +231,18 @@ describe("updateProject", () => {
     });
   });
 
+  it("saves the project's name and clears a removed one", async () => {
+    const { service, store } = setup(ada, {
+      stored: [aProjectRequest({ title: "Old name" })],
+    });
+
+    await service.updateProject("req_1", { ...project, title: "New name" });
+    expect(store.get("req_1")?.title).toBe("New name");
+
+    await service.updateProject("req_1", { ...project, title: undefined });
+    expect(store.get("req_1")).toHaveProperty("title", undefined);
+  });
+
   it("keeps the stored time when the project's day is unchanged", async () => {
     const createdAt = new Date("2024-03-05T15:42:00.000Z");
     const { service, store } = setup(ada, {
@@ -258,6 +272,37 @@ describe("updateProject", () => {
     await expect(service.updateProject("req_1", project)).rejects.toThrow(
       ProjectRequestNotFoundError,
     );
+  });
+});
+
+describe("changeDeliveryStatus", () => {
+  it("sets where a won project's work stands", async () => {
+    const { service, store } = setup(ada, {
+      stored: [aProjectRequest({ status: "won" })],
+    });
+
+    await service.changeDeliveryStatus("req_1", "completed");
+
+    expect(store.get("req_1")).toEqual(
+      aProjectRequest({ status: "won", deliveryStatus: "completed" }),
+    );
+  });
+
+  it("refuses a project that isn't won yet", async () => {
+    const { service, store } = setup();
+
+    await expect(
+      service.changeDeliveryStatus("req_1", "completed"),
+    ).rejects.toThrow(ProjectNotWonError);
+    expect(store.get("req_1")?.deliveryStatus).toBeUndefined();
+  });
+
+  it("refuses a project that no longer exists", async () => {
+    const { service } = setup(ada, { stored: [] });
+
+    await expect(
+      service.changeDeliveryStatus("req_1", "completed"),
+    ).rejects.toThrow(ProjectRequestNotFoundError);
   });
 });
 

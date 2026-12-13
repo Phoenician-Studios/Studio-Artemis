@@ -30,10 +30,19 @@ describe("recordedPlanStatusLabel", () => {
 });
 
 describe("projectLinkOptions", () => {
-  it("offers no project, then each project by company and date", () => {
-    expect(projectLinkOptions([aProjectRequest()])).toEqual([
+  it("offers no project, then each project by its name and date", () => {
+    expect(
+      projectLinkOptions([
+        aProjectRequest(),
+        aProjectRequest({ id: "req_2", title: "Google Analytics Setup" }),
+      ]),
+    ).toEqual([
       { id: noProjectLink, label: "No project" },
-      { id: "req_1", label: "Analytical Engines, Oct 20, 2026" },
+      {
+        id: "req_1",
+        label: "Website, AI phone or chat assistant, Oct 20, 2026",
+      },
+      { id: "req_2", label: "Google Analytics Setup, Oct 20, 2026" },
     ]);
   });
 });

@@ -1,6 +1,7 @@
 import { BanknotesIcon } from "@heroicons/react/24/outline";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/portal/empty-state";
+import { ReceiptLink } from "@/components/portal/receipt-link";
 import { RecordList, RecordListItem } from "@/components/portal/record-list";
 import {
   PaymentRequestStatusBadge,
@@ -12,8 +13,11 @@ import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
 import { portalPaymentHref } from "@/lib/routes";
 import type { PaymentEntry } from "@/lib/types/models";
-import { isRecordedByStudio } from "@/lib/validation/payment";
-import { chargedAmountOf } from "@/lib/validation/payment-request";
+import { hasReceipt, isRecordedByStudio } from "@/lib/validation/payment";
+import {
+  chargedAmountOf,
+  paymentRequestHasReceipt,
+} from "@/lib/validation/payment-request";
 
 type EntryRow = {
   id: string;
@@ -24,6 +28,7 @@ type EntryRow = {
   amount: number;
   currency: string;
   status: ReactNode;
+  hasReceipt: boolean;
 };
 
 const toRow = (entry: PaymentEntry): EntryRow => {
@@ -39,6 +44,7 @@ const toRow = (entry: PaymentEntry): EntryRow => {
       amount: chargedAmountOf(request),
       currency: request.currency,
       status: <PaymentRequestStatusBadge status={request.status} />,
+      hasReceipt: paymentRequestHasReceipt(request),
     };
   }
   const { payment } = entry;
@@ -52,6 +58,7 @@ const toRow = (entry: PaymentEntry): EntryRow => {
     amount: payment.amount,
     currency: payment.currency,
     status: <PaymentStatusBadge status={payment.status} />,
+    hasReceipt: hasReceipt(payment),
   };
 };
 
@@ -84,6 +91,10 @@ export const PaymentEntryList = ({ entries }: PaymentEntryListProps) => {
                 {formatMoney(row.amount, row.currency)}
               </span>
               {row.status}
+              {/* Raised above the row's link, which covers the whole row. */}
+              {row.hasReceipt && (
+                <ReceiptLink paymentId={row.id} className="relative z-10" />
+              )}
             </div>
           }
         />

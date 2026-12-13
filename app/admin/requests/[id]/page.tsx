@@ -16,12 +16,17 @@ import {
   recordManualPayment,
   updateManualPayment,
 } from "@/app/admin/manual-payment-actions";
-import { deleteProject, updateProject } from "@/app/admin/project-actions";
+import {
+  changeDeliveryStatus,
+  deleteProject,
+  updateProject,
+} from "@/app/admin/project-actions";
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminSection } from "@/components/admin/admin-section";
+import { DeliveryStatusSelect } from "@/components/admin/delivery-status-select";
 import { ManualPaymentDialog } from "@/components/admin/manual-payment-dialog";
 import { MonthlyPlanDialog } from "@/components/admin/monthly-plan-dialog";
-import { PaidTotal } from "@/components/admin/paid-total";
+import { PaidTotal } from "@/components/billing/paid-total";
 import { PaymentLinkDialog } from "@/components/admin/payment-link-dialog";
 import { PaymentRequestDialog } from "@/components/admin/payment-request-dialog";
 import { PaymentRequestsTable } from "@/components/admin/payment-requests-table";
@@ -33,6 +38,8 @@ import { RequestStatusSelect } from "@/components/admin/request-status-select";
 import { RequestSummary } from "@/components/admin/request-summary";
 import { SubscriptionRequestsTable } from "@/components/admin/subscription-requests-table";
 import { requireAdmin } from "@/lib/auth/current-user";
+import { projectTitle } from "@/lib/content/project-request-options";
+import { deliveryStatusOf } from "@/lib/project-requests/delivery";
 import { adminRequestHref, routes } from "@/lib/routes";
 import { isProjectDeletable } from "@/lib/project-requests/deletion";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
@@ -74,17 +81,26 @@ const AdminRequestPage = async ({
   // Payment and plan requests are paid from the portal, so only a client
   // with an account can get one; a guest gets Checkout links instead.
   const hasAccount = request.uid !== null;
+  const deliveryStatus = deliveryStatusOf(request);
 
   return (
     <AdminPage
-      title={request.name}
-      description={request.company}
+      title={projectTitle(request)}
+      description={`${request.name}, ${request.company}`}
       backLink={{ href: routes.admin, label: "All requests" }}
       actions={
-        <RequestStatusSelect
-          status={request.status}
-          onChange={changeRequestStatus.bind(null, request.id)}
-        />
+        <div className="flex flex-wrap gap-4">
+          <RequestStatusSelect
+            status={request.status}
+            onChange={changeRequestStatus.bind(null, request.id)}
+          />
+          {deliveryStatus && (
+            <DeliveryStatusSelect
+              status={deliveryStatus}
+              onChange={changeDeliveryStatus.bind(null, request.id)}
+            />
+          )}
+        </div>
       }
     >
       <AdminSection

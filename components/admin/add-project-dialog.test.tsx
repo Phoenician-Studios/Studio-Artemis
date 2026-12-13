@@ -46,6 +46,10 @@ describe("AddProjectDialog", () => {
     const dialog = await openDialog(user);
     expect(dialog).toHaveTextContent("Ada's Projects tab");
 
+    await user.type(
+      within(dialog).getByLabelText("Project name (optional)"),
+      "Booking portal",
+    );
     await user.click(
       within(dialog).getByRole("checkbox", { name: "Web application" }),
     );
@@ -56,6 +60,7 @@ describe("AddProjectDialog", () => {
     );
     await pick(user, "Budget", "$5k–10k");
     await pick(user, "Timeline", "1–3 months");
+    await pick(user, "Delivery status", "Completed");
     await user.type(
       within(dialog).getByLabelText("What the project covers"),
       "A booking portal for the workshop.",
@@ -70,6 +75,7 @@ describe("AddProjectDialog", () => {
     );
 
     expect(onAdd).toHaveBeenCalledWith({
+      title: "Booking portal",
       services: ["web-app", "ai-assistant"],
       budget: "5k-10k",
       timeline: "1-3-months",
@@ -77,6 +83,7 @@ describe("AddProjectDialog", () => {
       website: "engines.example.com",
       problem: "A booking portal for the workshop.",
       status: "won",
+      deliveryStatus: "completed",
       date: localIsoDayOf(new Date()),
     });
     await waitFor(() =>
@@ -98,6 +105,9 @@ describe("AddProjectDialog", () => {
     expect(
       within(dialog).getByRole("combobox", { name: "Status" }),
     ).toHaveTextContent("Won");
+    expect(
+      within(dialog).getByRole("combobox", { name: "Delivery status" }),
+    ).toHaveTextContent("In progress");
     expect(within(dialog).getByLabelText("Company")).toHaveValue(
       "Analytical Engines",
     );
@@ -159,6 +169,10 @@ describe("AddProjectDialog", () => {
       "A refresh.",
     );
     await pick(user, "Status", "Quoted");
+    // Delivery only applies once the project is won.
+    expect(
+      within(dialog).queryByRole("combobox", { name: "Delivery status" }),
+    ).not.toBeInTheDocument();
     await user.click(
       within(dialog).getByRole("button", { name: "Add project" }),
     );

@@ -194,7 +194,7 @@ test("the admin view has no serious accessibility violations", async ({
 
   await page.goto(`/admin/requests/${requestId}`);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Grace Hopper" }),
+    page.getByRole("heading", { level: 1, name: "Web application" }),
   ).toBeVisible();
   await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 
