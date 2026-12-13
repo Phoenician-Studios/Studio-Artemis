@@ -2,7 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { signIn, testPassword } from "./support/accounts";
 import { openSidebar } from "./support/app-shell";
 import { seedClient, seedSubscriptionRequest } from "./support/emulators";
-import { openSidebar } from "./support/sidebar";
 import { fakeClientSecret, stubStripeJs } from "./support/stripe-js";
 
 // Runs against the emulators; Checkout Sessions come from the fake Stripe

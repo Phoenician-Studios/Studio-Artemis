@@ -12,7 +12,6 @@ import {
   seedBilledClient,
   seedWorkItem,
 } from "./support/emulators";
-import { openSidebar } from "./support/sidebar";
 
 // Phones get cards and wider screens a table; only one shows at a time.
 const visibleItem = (page: Page, text: string) =>

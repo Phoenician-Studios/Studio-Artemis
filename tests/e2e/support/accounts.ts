@@ -2,7 +2,6 @@ import { expect, type Page } from "@playwright/test";
 import { routes, signInHref } from "@/lib/routes";
 import { openSidebar } from "./app-shell";
 import { verifyEmail } from "./emulators";
-import { openSidebar } from "./sidebar";
 
 export type Account = { name: string; email: string; password: string };
 
