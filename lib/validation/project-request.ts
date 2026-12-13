@@ -81,8 +81,10 @@ export const budgetTimelineStepSchema = z.object({
   timeline: z.enum(timelineIds, { error: "Pick a launch window." }),
 });
 
+export const maxProjectRequestNameLength = 120;
+
 export const contactStepSchema = z.object({
-  name: requiredText(120, "Enter your name."),
+  name: requiredText(maxProjectRequestNameLength, "Enter your name."),
   email: z
     .string()
     .trim()
@@ -97,6 +99,17 @@ export const projectRequestInputSchema = z.object({
   ...servicesStepSchema.shape,
   ...budgetTimelineStepSchema.shape,
   ...contactStepSchema.shape,
+});
+
+// What an admin records for a client with an account. Name and email come
+// from the account, and the admin sets where it stands in the pipeline.
+export const adminProjectInputSchema = z.object({
+  ...servicesStepSchema.shape,
+  ...budgetTimelineStepSchema.shape,
+  company: requiredText(120, "Enter the client's company name."),
+  website: websiteSchema,
+  problem: requiredText(5000, "Describe what the project covers."),
+  status: z.enum(projectRequestStatuses, { error: "Pick a status." }),
 });
 
 // What the wizard posts: the input plus a hidden field only bots fill in.
