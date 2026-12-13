@@ -111,9 +111,18 @@ test("an unverified client can get a new verification link", async ({
   await page.goto("/sign-up");
   await submitSignUpForm(page, account);
   await expect(page).toHaveURL("/verify-email?next=%2Fportal");
+  // The URL changes before the sign-up form unmounts, and both pages have a
+  // "Password" field, so wait for the verify page and scope to its form.
+  await expect(
+    page.getByRole("heading", { name: "Check your email" }),
+  ).toBeVisible();
+  const sendNewLink = page.getByRole("button", { name: "Send a new link" });
+  const resendForm = page.locator("form").filter({ has: sendNewLink });
 
-  await page.getByLabel("Password", { exact: true }).fill(account.password);
-  await page.getByRole("button", { name: "Send a new link" }).click();
+  await resendForm
+    .getByLabel("Password", { exact: true })
+    .fill(account.password);
+  await sendNewLink.click();
 
   await expect(page.getByRole("status")).toContainText(
     `We've sent a new link to ${account.email}.`,
@@ -173,6 +182,10 @@ test("a forgotten password gets a reset link by email", async ({ page }) => {
 
   await page.getByRole("link", { name: "Forgot password?" }).click();
   await expect(page).toHaveURL("/reset-password");
+  // The sign-in form also has an "Email" field and can still be mounted.
+  await expect(
+    page.getByRole("heading", { name: "Reset your password" }),
+  ).toBeVisible();
   await page.getByLabel("Email").fill(account.email);
   await page.getByRole("button", { name: "Send reset link" }).click();
 
