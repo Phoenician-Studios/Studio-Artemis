@@ -228,6 +228,11 @@ describe("endSession", () => {
   });
 });
 
+const alreadyClaimed = vi.fn(async () => ({
+  uid: "uid-1",
+  alreadyAdmin: true,
+}));
+
 describe("grantAdmin", () => {
   it("sets the claim, mirrors the role and ends existing sessions", async () => {
     const { service, sessionAuth, users } = setup({ storedUser: existingUser });
@@ -260,18 +265,43 @@ describe("grantAdmin", () => {
 
   // Revoking would sign an admin out for nothing.
   it("refuses an existing admin without ending their sessions", async () => {
-    const { service, sessionAuth } = setup({
-      sessionAuth: {
-        grantAdminClaim: vi.fn(async () => ({
-          uid: "uid-1",
-          alreadyAdmin: true,
-        })),
-      },
+    const { service, sessionAuth, users } = setup({
+      sessionAuth: { grantAdminClaim: alreadyClaimed },
+      storedUser: { ...existingUser, role: "admin" },
     });
 
     await expect(service.grantAdmin("ada@example.com")).rejects.toBeInstanceOf(
       AlreadyAdminError,
     );
     expect(sessionAuth.revokeSessions).not.toHaveBeenCalled();
+    expect(users.setRole).not.toHaveBeenCalled();
+  });
+
+  it("finishes a grant that saved the claim but failed after", async () => {
+    const { service, sessionAuth, users } = setup({
+      sessionAuth: { grantAdminClaim: alreadyClaimed },
+      storedUser: existingUser,
+    });
+
+    await expect(service.grantAdmin("ada@example.com")).resolves.toBe("uid-1");
+    expect(sessionAuth.revokeSessions).toHaveBeenCalledWith("uid-1");
+    expect(users.setRole).toHaveBeenCalledWith("uid-1", "admin");
+  });
+
+  // The profile role marks a finished grant, so it is set last.
+  it("leaves the profile as a client when ending sessions fails", async () => {
+    const { service, users } = setup({
+      sessionAuth: {
+        revokeSessions: vi.fn(async () => {
+          throw new Error("network down");
+        }),
+      },
+      storedUser: existingUser,
+    });
+
+    await expect(service.grantAdmin("ada@example.com")).rejects.toThrow(
+      "network down",
+    );
+    expect(users.setRole).not.toHaveBeenCalled();
   });
 });
