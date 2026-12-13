@@ -6,6 +6,7 @@ import {
   isStripeBackedPaymentRequest,
   maxPaymentRequestWorkItems,
   paymentRequestAfterPayment,
+  paymentRequestHasReceipt,
   paymentRequestSchema,
   taxPaidOn,
   totalOf,
@@ -269,6 +270,23 @@ describe("paymentRequestAfterPayment on a manual request", () => {
         at: paidAt,
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("paymentRequestHasReceipt", () => {
+  it("has Stripe's receipt once paid through Checkout", () => {
+    expect(paymentRequestHasReceipt({ source: "stripe", status: "paid" })).toBe(
+      true,
+    );
+  });
+
+  it("has none before it's paid, or when the studio recorded it", () => {
+    expect(paymentRequestHasReceipt({ source: "stripe", status: "open" })).toBe(
+      false,
+    );
+    expect(paymentRequestHasReceipt({ source: "manual", status: "paid" })).toBe(
+      false,
+    );
   });
 });
 

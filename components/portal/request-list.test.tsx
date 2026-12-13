@@ -14,11 +14,17 @@ describe("RequestList", () => {
             services: ["mobile-app"],
             status: "won",
           }),
+          aProjectRequest({
+            id: "req_3",
+            title: "Google Analytics Setup",
+            status: "won",
+            deliveryStatus: "completed",
+          }),
         ]}
       />,
     );
 
-    const [first, second] = screen.getAllByRole("listitem");
+    const [first, second, third] = screen.getAllByRole("listitem");
     const firstLink = within(first).getByRole("link", {
       name: /Website, AI phone or chat assistant/,
     });
@@ -26,7 +32,12 @@ describe("RequestList", () => {
     expect(within(first).getByText("In discussion")).toBeInTheDocument();
     expect(within(first).getByText("Oct 20, 2026")).toBeInTheDocument();
     expect(within(second).getByText("Mobile app")).toBeInTheDocument();
-    expect(within(second).getByText("Accepted")).toBeInTheDocument();
+    // A won project shows its delivery status, in progress until one is set.
+    expect(within(second).getByText("In progress")).toBeInTheDocument();
+    expect(
+      within(third).getByRole("link", { name: "Google Analytics Setup" }),
+    ).toHaveAttribute("href", "/portal/requests/req_3");
+    expect(within(third).getByText("Completed")).toBeInTheDocument();
   });
 
   it("invites the client to start a project when there are none", () => {

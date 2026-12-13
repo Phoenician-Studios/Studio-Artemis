@@ -9,6 +9,18 @@ export const projectRequestStatuses = [
   "lost",
 ] as const;
 
+// Where a won project's work stands; labels live in lib/content/project-delivery.ts.
+export const projectDeliveryStatuses = [
+  "not_started",
+  "in_progress",
+  "in_review",
+  "on_hold",
+  "completed",
+] as const;
+
+// Won projects saved before delivery statuses existed read as under way.
+export const defaultDeliveryStatus = "in_progress";
+
 // Stored as stable ids; display labels live in lib/content/project-request-options.ts.
 export const serviceIds = [
   "website",
@@ -84,6 +96,25 @@ export const budgetTimelineStepSchema = z.object({
 
 export const maxProjectRequestNameLength = 120;
 
+export const maxProjectTitleLength = 120;
+
+// The admin's name for the project, like "Google Analytics Setup". Blank
+// means none, so the project falls back to its services.
+const projectTitleSchema = z.preprocess(
+  blankToUndefined,
+  z
+    .string()
+    .trim()
+    .max(maxProjectTitleLength, {
+      error: `Keep the project name to ${maxProjectTitleLength} characters.`,
+    })
+    .optional(),
+);
+
+export const deliveryStatusSchema = z.enum(projectDeliveryStatuses, {
+  error: "Pick a delivery status.",
+});
+
 export const contactStepSchema = z.object({
   name: requiredText(maxProjectRequestNameLength, "Enter your name."),
   email: z
@@ -103,15 +134,18 @@ export const projectRequestInputSchema = z.object({
 });
 
 // What an admin records for a client with an account. Name and email come
-// from the account, and the admin sets where it stands in the pipeline. The
-// date is when the project started, so past work can be back-filled.
+// from the account, and the admin sets where it stands in the pipeline and,
+// once won, in delivery. The date is when the project started, so past work
+// can be back-filled.
 export const adminProjectInputSchema = z.object({
+  title: projectTitleSchema,
   ...servicesStepSchema.shape,
   ...budgetTimelineStepSchema.shape,
   company: requiredText(120, "Enter the client's company name."),
   website: websiteSchema,
   problem: requiredText(5000, "Describe what the project covers."),
   status: z.enum(projectRequestStatuses, { error: "Pick a status." }),
+  deliveryStatus: deliveryStatusSchema.default(defaultDeliveryStatus),
   date: pastOrTodaySchema,
 });
 
@@ -142,6 +176,9 @@ export const projectRequestSchema = projectRequestInputSchema.extend({
   // Null when a visitor submits the wizard without an account.
   uid: z.string().min(1).nullable(),
   status: z.enum(projectRequestStatuses),
+  // Both set by an admin; older requests have neither.
+  title: z.string().trim().min(1).max(maxProjectTitleLength).optional(),
+  deliveryStatus: z.enum(projectDeliveryStatuses).optional(),
   // Set once an admin bills a guest request, so later links reuse it.
   stripeCustomerId: z.string().min(1).optional(),
   createdAt: z.date(),

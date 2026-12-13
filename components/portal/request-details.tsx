@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { RequestStatusBadge } from "@/components/portal/status-badge";
+import { ProjectStatusBadge } from "@/components/portal/status-badge";
 import {
   Card,
   CardAction,
@@ -30,15 +30,14 @@ type RequestDetailsProps = { request: ProjectRequest };
 export const RequestDetails = ({ request }: RequestDetailsProps) => (
   <Card className="gap-6 rounded-2xl py-6 [--card-spacing:--spacing(6)]">
     <CardHeader>
-      <CardTitle className="text-lg font-bold">
-        {describeServices(request.services)}
-      </CardTitle>
+      <CardTitle className="text-lg font-bold">Project details</CardTitle>
       <CardAction>
-        <RequestStatusBadge status={request.status} />
+        <ProjectStatusBadge project={request} />
       </CardAction>
     </CardHeader>
     <CardContent>
       <dl className="grid gap-6 sm:grid-cols-2">
+        <Detail term="Services">{describeServices(request.services)}</Detail>
         <Detail term="Submitted">{formatDate(request.createdAt)}</Detail>
         <Detail term="Budget">{budgetLabel(request.budget)}</Detail>
         <Detail term="Timeline">{timelineLabel(request.timeline)}</Detail>

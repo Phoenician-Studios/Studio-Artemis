@@ -1,4 +1,4 @@
-import { RequestStatusBadge } from "@/components/admin/status-badges";
+import { ProjectStatusBadges } from "@/components/admin/status-badges";
 import { LinkedRow, RowLink } from "@/components/admin/row-link";
 import {
   Table,
@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import {
   budgetLabel,
-  describeServices,
+  projectTitle,
 } from "@/lib/content/project-request-options";
 import { formatDate } from "@/lib/format/date";
 import { adminRequestHref } from "@/lib/routes";
@@ -28,7 +28,7 @@ export const RequestsTable = ({ requests }: RequestsTableProps) => (
         <TableRow>
           <TableHead className="px-4">Client</TableHead>
           <TableHead className="hidden md:table-cell">Company</TableHead>
-          <TableHead className="hidden lg:table-cell">Services</TableHead>
+          <TableHead className="hidden lg:table-cell">Project</TableHead>
           <TableHead className="hidden md:table-cell">Budget</TableHead>
           <TableHead>Status</TableHead>
           <TableHead className="hidden px-4 sm:table-cell">Received</TableHead>
@@ -47,13 +47,13 @@ export const RequestsTable = ({ requests }: RequestsTableProps) => (
               {request.company}
             </TableCell>
             <TableCell className="hidden whitespace-normal lg:table-cell">
-              {describeServices(request.services)}
+              {projectTitle(request)}
             </TableCell>
             <TableCell className="hidden md:table-cell">
               {budgetLabel(request.budget)}
             </TableCell>
             <TableCell>
-              <RequestStatusBadge status={request.status} />
+              <ProjectStatusBadges project={request} />
             </TableCell>
             <TableCell className="hidden px-4 text-muted-foreground sm:table-cell">
               {formatDate(request.createdAt)}

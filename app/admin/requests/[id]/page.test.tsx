@@ -34,6 +34,7 @@ vi.mock("@/app/admin/actions", () => ({
   changeMonthlyPlanAmount: vi.fn(),
 }));
 vi.mock("@/app/admin/project-actions", () => ({
+  changeDeliveryStatus: vi.fn(),
   updateProject: vi.fn(),
   deleteProject: vi.fn(),
 }));
@@ -186,12 +187,18 @@ describe("AdminRequestPage", () => {
   it("shows the request, its status and its payments", async () => {
     await renderPage();
 
+    // Named by its services until the studio names it.
     expect(
-      screen.getByRole("heading", { level: 1, name: "Grace Hopper" }),
+      screen.getByRole("heading", { level: 1, name: "Web application" }),
     ).toBeVisible();
+    expect(screen.getByText("Grace Hopper, Navy")).toBeVisible();
     expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent(
       "Quoted",
     );
+    // Delivery starts once the project is won.
+    expect(
+      screen.queryByRole("combobox", { name: "Delivery status" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText("Project deposit (50%)")).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Request payment" }),
@@ -206,6 +213,29 @@ describe("AdminRequestPage", () => {
       "href",
       "/admin",
     );
+  });
+
+  it("titles a won project by its name and sets where its work stands", async () => {
+    adminRequests.getRequestDetail.mockResolvedValue({
+      request: buildProjectRequest({
+        title: "Google Analytics Setup",
+        status: "won",
+      }),
+      payments: [],
+      paymentRequests: [],
+      subscriptionRequests: [],
+      plans: [],
+      clientProjects: [],
+    });
+
+    await renderPage();
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Google Analytics Setup" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("combobox", { name: "Delivery status" }),
+    ).toHaveTextContent("In progress");
   });
 
   it("is a 404 for an unknown request", async () => {

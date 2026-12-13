@@ -12,7 +12,9 @@ describe("RequestsTable", () => {
           buildProjectRequest({
             id: "request-2",
             name: "Ada Lovelace",
+            title: "Google Analytics Setup",
             status: "won",
+            deliveryStatus: "in_review",
           }),
         ]}
       />,
@@ -27,6 +29,9 @@ describe("RequestsTable", () => {
     expect(within(rows[0]!).getByText("Web application")).toBeInTheDocument();
     expect(within(rows[0]!).getByText("$10k–25k")).toBeInTheDocument();
     expect(within(rows[0]!).getByText("Oct 1, 2026")).toBeInTheDocument();
+    expect(within(rows[0]!).queryByText("In progress")).not.toBeInTheDocument();
+    expect(within(rows[1]!).getByText("Google Analytics Setup")).toBeVisible();
     expect(within(rows[1]!).getByText("Won")).toBeInTheDocument();
+    expect(within(rows[1]!).getByText("In review")).toBeInTheDocument();
   });
 });

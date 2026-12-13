@@ -10,9 +10,9 @@ describe("RequestDetails", () => {
     render(<RequestDetails request={aProjectRequest({ status: "lost" })} />);
 
     expect(screen.getByText("Closed")).toBeInTheDocument();
-    expect(
-      screen.getByText("Website, AI phone or chat assistant"),
-    ).toBeInTheDocument();
+    expect(term("Services")).toHaveTextContent(
+      "Website, AI phone or chat assistant",
+    );
     expect(term("Budget")).toHaveTextContent("$10k–25k");
     expect(term("Timeline")).toHaveTextContent("1–3 months");
     expect(term("Company")).toHaveTextContent("Analytical Engines");
@@ -23,6 +23,16 @@ describe("RequestDetails", () => {
     expect(
       screen.getByRole("link", { name: "https://engines.example.com" }),
     ).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("shows where a won project's work stands", () => {
+    render(
+      <RequestDetails
+        request={aProjectRequest({ status: "won", deliveryStatus: "on_hold" })}
+      />,
+    );
+
+    expect(screen.getByText("On hold")).toBeInTheDocument();
   });
 
   it("leaves out the website when none was given", () => {

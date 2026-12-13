@@ -1,5 +1,6 @@
 import "server-only";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { deliveryStatusOf } from "@/lib/project-requests/delivery";
 import { isProjectDeletable } from "@/lib/project-requests/deletion";
 import {
   createPaymentRequestsRepository,
@@ -31,6 +32,7 @@ import {
   OpenCheckoutsNotExpiredError,
   ProjectCheckoutCompletedError,
   ProjectHasBillingError,
+  ProjectNotWonError,
   ProjectRequestNotFoundError,
 } from "@/lib/services/project-request-errors";
 import {
@@ -40,6 +42,7 @@ import {
 } from "@/lib/stripe/stripe-gateway";
 import type {
   AdminProjectInput,
+  ProjectDeliveryStatus,
   ProjectRequest,
   User,
 } from "@/lib/types/models";
@@ -95,6 +98,8 @@ export const createAdminProjectService = ({
 
     return projectRequests.create({
       ...project,
+      // Only a won project tracks delivery; the form sends one regardless.
+      deliveryStatus: deliveryStatusOf(project),
       uid,
       name: projectNameFor(client),
       email: client.email,
@@ -103,7 +108,7 @@ export const createAdminProjectService = ({
   };
 
   // Works on any request, a client's or a guest's. Who sent it stays as it
-  // was; a blank website clears the stored one.
+  // was; a blank website or name clears the stored one.
   const updateProject = async (
     id: string,
     { date, ...project }: AdminProjectInput,
@@ -111,12 +116,27 @@ export const createAdminProjectService = ({
     const updated = await projectRequests.update(id, (stored) => ({
       ...stored,
       ...project,
-      // Set even when undefined, so a cleared website overwrites the stored one.
+      // Set even when undefined, so a cleared field overwrites the stored one.
       website: project.website,
+      title: project.title,
+      deliveryStatus: deliveryStatusOf(project),
       createdAt: movedTimestamp(stored.createdAt, date, now()),
     }));
     if (!updated) throw new ProjectRequestNotFoundError(id);
     return updated;
+  };
+
+  // Checked inside the update's transaction, so a project moved off won
+  // meanwhile isn't given a delivery status. Throwing there aborts it.
+  const changeDeliveryStatus = async (
+    id: string,
+    deliveryStatus: ProjectDeliveryStatus,
+  ) => {
+    const updated = await projectRequests.update(id, (stored) => {
+      if (stored.status !== "won") throw new ProjectNotWonError(id);
+      return { ...stored, deliveryStatus };
+    });
+    if (!updated) throw new ProjectRequestNotFoundError(id);
   };
 
   const ensureNothingBilled = async (id: string) => {
@@ -201,7 +221,12 @@ export const createAdminProjectService = ({
     }
   };
 
-  return { addProjectForClient, updateProject, deleteProject };
+  return {
+    addProjectForClient,
+    updateProject,
+    changeDeliveryStatus,
+    deleteProject,
+  };
 };
 
 export type AdminProjectService = ReturnType<typeof createAdminProjectService>;

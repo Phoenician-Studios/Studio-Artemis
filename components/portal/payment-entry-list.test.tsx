@@ -67,6 +67,44 @@ describe("PaymentEntryList", () => {
     expect(within(request).getByText("Paid")).toBeVisible();
   });
 
+  it("offers Stripe's receipt for what was paid through Stripe", () => {
+    render(
+      <PaymentEntryList
+        entries={[
+          {
+            kind: "request",
+            request: aPaymentRequest({ id: "pr_paid", status: "paid" }),
+          },
+          { kind: "request", request: aPaymentRequest({ id: "pr_due" }) },
+          { kind: "payment", payment: aPayment({ id: "cs_1" }) },
+          {
+            kind: "payment",
+            payment: aPayment({
+              id: "pay_manual",
+              checkoutSessionId: null,
+              paymentIntentId: null,
+              source: "manual",
+            }),
+          },
+        ]}
+      />,
+    );
+
+    const [paid, due, payment, manual] = screen.getAllByRole("listitem");
+    expect(
+      within(paid).getByRole("link", { name: "Download receipt" }),
+    ).toHaveAttribute("href", "/portal/payments/pr_paid/receipt");
+    expect(
+      within(payment).getByRole("link", { name: "Download receipt" }),
+    ).toHaveAttribute("href", "/portal/payments/cs_1/receipt");
+    expect(
+      within(due).queryByRole("link", { name: "Download receipt" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(manual).queryByRole("link", { name: "Download receipt" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("says so when there is nothing yet", () => {
     render(<PaymentEntryList entries={[]} />);
 

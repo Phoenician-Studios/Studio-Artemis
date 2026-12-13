@@ -18,7 +18,10 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = () => undefined;
 });
 
-const project = aProjectRequest({ id: "req_1", company: "Analytical Engines" });
+const project = aProjectRequest({
+  id: "req_1",
+  title: "Booking site",
+});
 
 const succeed = () =>
   vi.fn<SavePaymentRequest>(async () => ({ status: "success" }));
@@ -61,7 +64,7 @@ describe("EditPaymentRequestDialog", () => {
     await user.click(within(dialog).getByRole("combobox", { name: "Project" }));
     await user.click(
       await screen.findByRole("option", {
-        name: "Analytical Engines, Oct 20, 2026",
+        name: "Booking site, Oct 20, 2026",
       }),
     );
     await user.click(within(dialog).getByRole("combobox", { name: "Status" }));

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
+  DeliveryStatusBadge,
   DemoGrantStateBadge,
   DemoRequestStatusBadge,
   PaymentRequestStatusBadge,
@@ -14,6 +15,12 @@ describe("status badges", () => {
     render(<RequestStatusBadge status="quoted" />);
 
     expect(screen.getByText("Quoted")).toBeInTheDocument();
+  });
+
+  it("labels a delivery status", () => {
+    render(<DeliveryStatusBadge status="on_hold" />);
+
+    expect(screen.getByText("On hold")).toBeInTheDocument();
   });
 
   it("labels a payment status", () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  deliveryStatusSchema,
   requestIdSchema,
   requestStatusFilterSchema,
   requestStatusSchema,
@@ -22,6 +23,13 @@ describe("requestStatusSchema", () => {
   it("accepts only the request statuses", () => {
     expect(requestStatusSchema.safeParse("won").success).toBe(true);
     expect(requestStatusSchema.safeParse("archived").success).toBe(false);
+  });
+});
+
+describe("deliveryStatusSchema", () => {
+  it("accepts only the delivery statuses", () => {
+    expect(deliveryStatusSchema.safeParse("on_hold").success).toBe(true);
+    expect(deliveryStatusSchema.safeParse("won").success).toBe(false);
   });
 });
 

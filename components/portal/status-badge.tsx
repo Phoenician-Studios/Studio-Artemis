@@ -4,7 +4,7 @@ import {
   invoiceStatusDisplay,
   paymentRequestStatusDisplay,
   paymentStatusDisplay,
-  requestStatusDisplay,
+  projectStatusDisplay,
   subscriptionStatusDisplay,
   type StatusDisplay,
   type StatusTone,
@@ -14,7 +14,7 @@ import type {
   InvoiceStatus,
   PaymentRequestStatus,
   PaymentStatus,
-  ProjectRequestStatus,
+  ProjectRequest,
   SubscriptionStatus,
   WorkItemStatus,
 } from "@/lib/types/models";
@@ -38,11 +38,12 @@ const StatusBadge = ({ label, tone }: StatusDisplay) => (
   </Badge>
 );
 
-export const RequestStatusBadge = ({
-  status,
+// The pipeline status until the project is won, then where its work stands.
+export const ProjectStatusBadge = ({
+  project,
 }: {
-  status: ProjectRequestStatus;
-}) => <StatusBadge {...requestStatusDisplay[status]} />;
+  project: Pick<ProjectRequest, "status" | "deliveryStatus">;
+}) => <StatusBadge {...projectStatusDisplay(project)} />;
 
 export const PaymentStatusBadge = ({ status }: { status: PaymentStatus }) => (
   <StatusBadge {...paymentStatusDisplay[status]} />

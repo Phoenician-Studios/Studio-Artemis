@@ -1,4 +1,9 @@
-import type { BudgetId, ServiceId, TimelineId } from "@/lib/types/models";
+import type {
+  BudgetId,
+  ProjectRequest,
+  ServiceId,
+  TimelineId,
+} from "@/lib/types/models";
 import { offeredBudgetIds } from "@/lib/validation/project-request";
 
 export type ProjectOption<Id extends string> = {
@@ -66,6 +71,13 @@ export const describeServices = (services: readonly ServiceId[]) =>
     .filter(({ id }) => services.includes(id))
     .map(({ label }) => label)
     .join(", ");
+
+// How admins and the client name a project everywhere it's listed.
+export const projectTitle = ({
+  title,
+  services,
+}: Pick<ProjectRequest, "services" | "title">) =>
+  title ?? describeServices(services);
 
 export const budgetLabel = (budget: BudgetId) => budgetLabels[budget];
 

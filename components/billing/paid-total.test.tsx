@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { PaidTotal } from "@/components/admin/paid-total";
+import { PaidTotal } from "@/components/billing/paid-total";
 import { aPayment } from "@/tests/support/portal-fixtures";
 
 describe("PaidTotal", () => {

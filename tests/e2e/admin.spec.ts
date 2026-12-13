@@ -121,8 +121,12 @@ test("an admin opens a request or a client by tapping anywhere on its row", asyn
 
   await signIn(page, admin, "/admin");
   await clickRowEnd(page.getByRole("row", { name: new RegExp(request.email) }));
+  // A project without a name is titled by its services.
   await expect(
-    page.getByRole("heading", { level: 1, name: request.name }),
+    page.getByRole("heading", { level: 1, name: "Web application" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(`${request.name}, Hopper Logistics`),
   ).toBeVisible();
 
   await page.goto("/admin/clients");
@@ -155,7 +159,10 @@ test.describe("an admin", () => {
     await page.getByRole("link", { name: client.name }).click();
 
     await expect(
-      page.getByRole("heading", { level: 1, name: client.name }),
+      page.getByRole("heading", { level: 1, name: "Web application" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(`${client.name}, Hopper Logistics`),
     ).toBeVisible();
     await page.getByRole("combobox", { name: "Status" }).click();
     await page.getByRole("option", { name: "Contacted" }).click();
@@ -270,6 +277,7 @@ test("an admin adds a project to a client, and the client sees it", async ({
   await projects.getByRole("button", { name: "Add project" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a project" });
   await expect(dialog.getByLabel("Company")).toHaveValue(client.company);
+  await dialog.getByLabel("Project name (optional)").fill("Booking app");
   await dialog.getByRole("checkbox", { name: "Mobile app" }).click();
   await dialog
     .getByLabel("What the project covers")
@@ -283,9 +291,10 @@ test("an admin adds a project to a client, and the client sees it", async ({
   await signIn(page, { email: client.email, password: testPassword });
   await expect(page).toHaveURL(routes.portal);
   await page.goto(routes.portalRequests);
+  // The client sees the project's name and, once won, where its work stands.
   await expect(
-    page.getByRole("listitem").filter({ hasText: "Mobile app" }),
-  ).toContainText("Accepted");
+    page.getByRole("listitem").filter({ hasText: "Booking app" }),
+  ).toContainText("In progress");
 });
 
 test("an admin back-fills a past project and its payment, and the client sees it in billing", async ({
@@ -349,7 +358,9 @@ test("an admin edits and deletes a project", async ({ page }) => {
   await dialog.getByLabel("Company").fill("Hopper Freight");
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("Hopper Freight", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(`${request.name}, Hopper Freight`, { exact: true }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Delete project" }).click();
   const confirm = page.getByRole("alertdialog", {

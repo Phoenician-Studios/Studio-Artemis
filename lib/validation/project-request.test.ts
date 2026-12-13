@@ -83,6 +83,18 @@ describe("projectRequestSchema", () => {
 
     expect(projectRequestSchema.parse(stored).budget).toBe("under-5k");
   });
+
+  it("reads requests saved before projects had a name or delivery status", () => {
+    const parsed = projectRequestSchema.parse({
+      ...validInput,
+      uid: "ada",
+      status: "won",
+      createdAt: new Date("2026-10-01T00:00:00.000Z"),
+    });
+
+    expect(parsed.title).toBeUndefined();
+    expect(parsed.deliveryStatus).toBeUndefined();
+  });
 });
 
 describe("contactStepSchema", () => {
@@ -223,8 +235,44 @@ describe("adminProjectInputSchema", () => {
       website: "https://engines.example.com",
       problem: "A booking portal for the workshop.",
       status: "won",
+      deliveryStatus: "in_progress",
       date: new Date("2024-03-05T00:00:00.000Z"),
     });
+  });
+
+  it("keeps a trimmed project name and the picked delivery status", () => {
+    const parsed = adminProjectInputSchema.parse({
+      ...adminInput,
+      title: " Google Analytics Setup ",
+      deliveryStatus: "completed",
+    });
+
+    expect(parsed.title).toBe("Google Analytics Setup");
+    expect(parsed.deliveryStatus).toBe("completed");
+  });
+
+  it("leaves the project name out when it's blank", () => {
+    expect(
+      adminProjectInputSchema.parse({ ...adminInput, title: "  " }).title,
+    ).toBeUndefined();
+  });
+
+  it("rejects a project name that's too long", () => {
+    const result = adminProjectInputSchema.safeParse({
+      ...adminInput,
+      title: "a".repeat(121),
+    });
+
+    expect(firstError(result)).toBe("Keep the project name to 120 characters.");
+  });
+
+  it("rejects a delivery status it doesn't know", () => {
+    expect(
+      adminProjectInputSchema.safeParse({
+        ...adminInput,
+        deliveryStatus: "shipped",
+      }).success,
+    ).toBe(false);
   });
 
   it("rejects a project date in the future", () => {

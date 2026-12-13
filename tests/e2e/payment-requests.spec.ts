@@ -169,7 +169,10 @@ test("a paid request stays in the client's payments without a reminder", async (
     page.getByRole("link", { name: client.paymentDescription }),
   ).toBeVisible();
 
-  await entry.getByRole("link").click();
+  // A paid row also carries its receipt link.
+  await entry
+    .getByRole("link", { name: "Homepage design and 1 more service" })
+    .click();
   await expect(page).toHaveURL(`/portal/payments/${requestId}`);
   await expect(page.getByText("Paid", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: /^Pay / })).toHaveCount(0);

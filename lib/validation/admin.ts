@@ -2,6 +2,8 @@ import { z } from "zod";
 import { isDocumentId } from "@/lib/validation/document-id";
 import { projectRequestStatuses } from "@/lib/validation/project-request";
 
+export { deliveryStatusSchema } from "@/lib/validation/project-request";
+
 export const requestStatusSchema = z.enum(projectRequestStatuses);
 
 // An unknown or missing filter in the URL shows every request.

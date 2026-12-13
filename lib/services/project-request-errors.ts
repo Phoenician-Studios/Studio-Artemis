@@ -8,6 +8,14 @@ export class ProjectRequestNotFoundError extends Error {
   }
 }
 
+// Delivery only tracks work the client agreed to.
+export class ProjectNotWonError extends Error {
+  constructor(id: string) {
+    super(`Project request ${id} is not won.`);
+    this.name = "ProjectNotWonError";
+  }
+}
+
 // Payments, plans or live requests point at the project.
 export class ProjectHasBillingError extends Error {
   constructor(id: string) {

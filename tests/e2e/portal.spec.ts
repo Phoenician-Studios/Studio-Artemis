@@ -18,7 +18,7 @@ test("a client sees their own request and payment, never another client's", asyn
   await expect(page).toHaveURL("/portal/requests");
   await page.getByRole("link", { name: "Web application" }).click();
   await expect(
-    page.getByRole("heading", { name: "Project request" }),
+    page.getByRole("heading", { level: 1, name: "Web application" }),
   ).toBeVisible();
   await expect(page.getByText(ada.company).first()).toBeVisible();
 

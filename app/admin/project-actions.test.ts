@@ -5,10 +5,12 @@ import {
   OpenCheckoutsNotExpiredError,
   ProjectCheckoutCompletedError,
   ProjectHasBillingError,
+  ProjectNotWonError,
   ProjectRequestNotFoundError,
 } from "@/lib/services/project-request-errors";
 import {
   addProjectForClient,
+  changeDeliveryStatus,
   deleteProject,
   updateProject,
 } from "./project-actions";
@@ -16,6 +18,7 @@ import {
 const adminProjects = vi.hoisted(() => ({
   addProjectForClient: vi.fn(),
   updateProject: vi.fn(),
+  changeDeliveryStatus: vi.fn(),
   deleteProject: vi.fn(),
 }));
 const refresh = vi.hoisted(() => vi.fn());
@@ -65,6 +68,7 @@ describe("addProjectForClient", () => {
       company: "Analytical Engines",
       problem: "A booking portal for the workshop.",
       status: "won",
+      deliveryStatus: "in_progress",
       date: new Date("2024-03-05T00:00:00.000Z"),
     });
     expect(refresh).toHaveBeenCalled();
@@ -173,6 +177,62 @@ describe("updateProject", () => {
       message: "We couldn't save the project. Please try again.",
     });
     expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe("changeDeliveryStatus", () => {
+  it("saves the delivery status and refreshes the page", async () => {
+    expect(await changeDeliveryStatus("req_1", "in_review")).toEqual({
+      status: "success",
+    });
+
+    expect(requireAdmin).toHaveBeenCalledWith("/admin/requests/req_1");
+    expect(adminProjects.changeDeliveryStatus).toHaveBeenCalledWith(
+      "req_1",
+      "in_review",
+    );
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("stops at the admin check for everyone else", async () => {
+    requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
+
+    await expect(changeDeliveryStatus("req_1", "completed")).rejects.toThrow(
+      "404",
+    );
+    expect(adminProjects.changeDeliveryStatus).not.toHaveBeenCalled();
+  });
+
+  it("rejects an id or a status it doesn't know", async () => {
+    const invalid = { status: "error", message: "That status isn't valid." };
+
+    expect(await changeDeliveryStatus("a/b", "completed")).toEqual({
+      status: "error",
+      message: "That project isn't valid.",
+    });
+    expect(await changeDeliveryStatus("req_1", "shipped")).toEqual(invalid);
+    expect(adminProjects.changeDeliveryStatus).not.toHaveBeenCalled();
+  });
+
+  it("explains a project that isn't won", async () => {
+    adminProjects.changeDeliveryStatus.mockRejectedValue(
+      new ProjectNotWonError("req_1"),
+    );
+
+    expect(await changeDeliveryStatus("req_1", "completed")).toEqual({
+      status: "error",
+      message: "Mark the project as won before setting its delivery status.",
+    });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("asks to try again when saving fails", async () => {
+    adminProjects.changeDeliveryStatus.mockRejectedValue(new Error("offline"));
+
+    expect(await changeDeliveryStatus("req_1", "completed")).toEqual({
+      status: "error",
+      message: "We couldn't save the delivery status. Please try again.",
+    });
   });
 });
 

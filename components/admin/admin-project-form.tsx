@@ -5,6 +5,7 @@ import { useState, useTransition, type FormEvent } from "react";
 import {
   Controller,
   useForm,
+  useWatch,
   type Control,
   type DefaultValues,
 } from "react-hook-form";
@@ -22,6 +23,7 @@ import {
   FieldLegend,
   FieldSet,
 } from "@/components/ui/field";
+import { deliveryStatusOptions } from "@/lib/content/project-delivery";
 import {
   budgetOptions,
   serviceOptions,
@@ -39,6 +41,7 @@ import type {
 import { localIsoDayOf } from "@/lib/validation/past-day";
 import {
   adminProjectInputSchema,
+  defaultDeliveryStatus,
   offeredBudgetIds,
 } from "@/lib/validation/project-request";
 
@@ -123,6 +126,7 @@ const newProjectValues = (
   today: string,
   defaultCompany = "",
 ): AdminProjectFormInput => ({
+  title: "",
   services: [],
   budget: "not-sure",
   timeline: "flexible",
@@ -130,6 +134,7 @@ const newProjectValues = (
   website: "",
   problem: "",
   status: "won",
+  deliveryStatus: defaultDeliveryStatus,
   date: today,
 });
 
@@ -143,6 +148,7 @@ const isOfferedBudget = (
 const storedProjectValues = (
   project: ProjectRequest,
 ): DefaultValues<AdminProjectFormInput> => ({
+  title: project.title ?? "",
   services: project.services,
   budget: isOfferedBudget(project.budget) ? project.budget : undefined,
   timeline: project.timeline,
@@ -150,6 +156,7 @@ const storedProjectValues = (
   website: project.website ?? "",
   problem: project.problem,
   status: project.status,
+  deliveryStatus: project.deliveryStatus ?? defaultDeliveryStatus,
   date: formatIsoDay(project.createdAt),
 });
 
@@ -177,6 +184,8 @@ export const AdminProjectForm = ({
         : newProjectValues(today, props.defaultCompany),
   });
   const copy = copyFor[props.variant];
+  // Delivery only means something once the deal is won.
+  const isWon = useWatch({ control: form.control, name: "status" }) === "won";
 
   const sendProject = () => {
     setFormError(undefined);
@@ -197,6 +206,13 @@ export const AdminProjectForm = ({
   return (
     <form noValidate onSubmit={submit}>
       <FieldGroup>
+        <FormTextField
+          control={form.control}
+          name="title"
+          label="Project name (optional)"
+          placeholder="Google Analytics Setup"
+          hint="Shown to you and the client as the project's title. Without one, the services name it."
+        />
         <ServicesField control={form.control} />
         <div className="grid gap-4 sm:grid-cols-2">
           <FormSelectField
@@ -217,6 +233,14 @@ export const AdminProjectForm = ({
             label="Status"
             options={requestStatusOptions}
           />
+          {isWon && (
+            <FormSelectField
+              control={form.control}
+              name="deliveryStatus"
+              label="Delivery status"
+              options={deliveryStatusOptions}
+            />
+          )}
           <FormTextField
             control={form.control}
             name="date"

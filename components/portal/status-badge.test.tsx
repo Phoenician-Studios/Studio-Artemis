@@ -4,17 +4,30 @@ import {
   PaymentRequestStatusBadge,
   PaymentStatusBadge,
   PlanStatusBadge,
-  RequestStatusBadge,
+  ProjectStatusBadge,
   WorkItemStatusBadge,
 } from "@/components/portal/status-badge";
 
 describe("status badges", () => {
   it("describe a request status in client terms", () => {
-    render(<RequestStatusBadge status="quoted" />);
+    render(<ProjectStatusBadge project={{ status: "quoted" }} />);
 
     expect(screen.getByText("Quote sent")).toHaveAttribute(
       "data-tone",
       "attention",
+    );
+  });
+
+  it("show where a won project's work stands", () => {
+    render(
+      <ProjectStatusBadge
+        project={{ status: "won", deliveryStatus: "completed" }}
+      />,
+    );
+
+    expect(screen.getByText("Completed")).toHaveAttribute(
+      "data-tone",
+      "positive",
     );
   });
 

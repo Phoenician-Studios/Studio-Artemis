@@ -12,7 +12,14 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = () => undefined;
 });
 
-const renderDialog = (onSave: SaveProject, project = aProjectRequest()) => {
+const renderDialog = (
+  onSave: SaveProject,
+  project = aProjectRequest({
+    title: "Booking site",
+    status: "won",
+    deliveryStatus: "in_review",
+  }),
+) => {
   const user = userEvent.setup();
   render(<EditProjectDialog project={project} onSave={onSave} />);
   return user;
@@ -44,7 +51,13 @@ describe("EditProjectDialog", () => {
     ).toHaveTextContent("1–3 months");
     expect(
       within(dialog).getByRole("combobox", { name: "Status" }),
-    ).toHaveTextContent("New");
+    ).toHaveTextContent("Won");
+    expect(
+      within(dialog).getByRole("combobox", { name: "Delivery status" }),
+    ).toHaveTextContent("In review");
+    expect(
+      within(dialog).getByLabelText("Project name (optional)"),
+    ).toHaveValue("Booking site");
     expect(
       within(dialog).getByLabelText("What the project covers"),
     ).toHaveValue("Our booking form loses leads after hours.");
@@ -68,18 +81,21 @@ describe("EditProjectDialog", () => {
     await user.clear(company);
     await user.type(company, "Engines Ltd");
     await user.clear(within(dialog).getByLabelText("Website (optional)"));
+    await user.clear(within(dialog).getByLabelText("Project name (optional)"));
     await user.click(
       within(dialog).getByRole("button", { name: "Save changes" }),
     );
 
     expect(onSave).toHaveBeenCalledWith({
+      title: "",
       services: ["website", "ai-assistant"],
       budget: "10k-25k",
       timeline: "1-3-months",
       company: "Engines Ltd",
       website: "",
       problem: "Our booking form loses leads after hours.",
-      status: "new",
+      status: "won",
+      deliveryStatus: "in_review",
       date: "2026-10-20",
     });
     await waitFor(() =>
@@ -102,6 +118,21 @@ describe("EditProjectDialog", () => {
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ date: "2025-01-31" }),
     );
+  });
+
+  it("starts a won project saved without a delivery status as in progress", async () => {
+    const user = renderDialog(
+      vi.fn<SaveProject>(),
+      aProjectRequest({ status: "won" }),
+    );
+    const dialog = await openDialog(user);
+
+    expect(
+      within(dialog).getByRole("combobox", { name: "Delivery status" }),
+    ).toHaveTextContent("In progress");
+    expect(
+      within(dialog).getByLabelText("Project name (optional)"),
+    ).toHaveValue("");
   });
 
   it("starts a request without a website with the field blank", async () => {

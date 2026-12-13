@@ -5,6 +5,8 @@ import {
   type DemoGrantState,
 } from "@/lib/content/demo-access";
 import { subscriptionStatusDisplay } from "@/lib/content/portal-statuses";
+import { deliveryStatusLabel } from "@/lib/content/project-delivery";
+import { deliveryStatusOf } from "@/lib/project-requests/delivery";
 import { callStatusLabel } from "@/lib/content/receptionist-demo";
 import { recordedPlanStatusLabel } from "@/lib/content/request-history";
 import {
@@ -17,6 +19,8 @@ import type {
   DemoAccessRequestStatus,
   PaymentRequestStatus,
   PaymentStatus,
+  ProjectDeliveryStatus,
+  ProjectRequest,
   ProjectRequestStatus,
   ReceptionistCallStatus,
   SubscriptionRequest,
@@ -32,6 +36,40 @@ const requestStatusVariants: Record<ProjectRequestStatus, BadgeVariant> = {
   quoted: "secondary",
   won: "outline",
   lost: "outline",
+};
+
+// Work still to do stands out; finished or paused work recedes.
+const deliveryStatusVariants: Record<ProjectDeliveryStatus, BadgeVariant> = {
+  not_started: "secondary",
+  in_progress: "secondary",
+  in_review: "default",
+  on_hold: "outline",
+  completed: "outline",
+};
+
+export const DeliveryStatusBadge = ({
+  status,
+}: {
+  status: ProjectDeliveryStatus;
+}) => (
+  <Badge variant={deliveryStatusVariants[status]}>
+    {deliveryStatusLabel(status)}
+  </Badge>
+);
+
+// A won project also shows where its work stands.
+export const ProjectStatusBadges = ({
+  project,
+}: {
+  project: Pick<ProjectRequest, "status" | "deliveryStatus">;
+}) => {
+  const deliveryStatus = deliveryStatusOf(project);
+  return (
+    <div className="flex flex-wrap gap-1">
+      <RequestStatusBadge status={project.status} />
+      {deliveryStatus && <DeliveryStatusBadge status={deliveryStatus} />}
+    </div>
+  );
 };
 
 const paymentStatusVariants: Record<PaymentStatus, BadgeVariant> = {

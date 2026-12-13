@@ -36,11 +36,14 @@ import { isSubscriptionRequestDue } from "@/lib/validation/subscription-request"
 
 type ClientPortalServiceDependencies = {
   projectRequests: Pick<ProjectRequestsRepository, "listByUid" | "findById">;
-  payments: Pick<PaymentsRepository, "listByUid" | "findById">;
+  payments: Pick<
+    PaymentsRepository,
+    "listByUid" | "findById" | "listByProjectRequestId"
+  >;
   subscriptions: Pick<SubscriptionsRepository, "listByUid">;
   paymentRequests: Pick<
     PaymentRequestsRepository,
-    "listByUid" | "findById" | "countDueByUid"
+    "listByUid" | "findById" | "countDueByUid" | "listByProjectRequestId"
   >;
   subscriptionRequests: Pick<
     SubscriptionRequestsRepository,
@@ -57,11 +60,38 @@ export type PortalOverview = {
   dueSubscriptionRequests: SubscriptionRequest[];
 };
 
+// A client's project with the payments filed under it.
+export type PortalProject = {
+  request: ProjectRequest;
+  // Every payment toward the project, for what's been paid to date.
+  payments: Payment[];
+  // Its payment requests and the payments made outside them, listed as on
+  // the payments page.
+  paymentEntries: PaymentEntry[];
+};
+
 const entryDate = (entry: PaymentEntry) =>
   entry.kind === "request" ? entry.request.createdAt : entry.payment.createdAt;
 
 const newestFirst = (a: PaymentEntry, b: PaymentEntry) =>
   entryDate(b).getTime() - entryDate(a).getTime();
+
+// A payment made from a request is shown by its request, not twice.
+const toPaymentEntries = (
+  requests: readonly PaymentRequest[],
+  payments: readonly Payment[],
+): PaymentEntry[] =>
+  [
+    ...requests.map((request) => ({ kind: "request" as const, request })),
+    ...payments
+      .filter(({ paymentRequestId }) => !paymentRequestId)
+      .map((payment) => ({ kind: "payment" as const, payment })),
+  ].sort(newestFirst);
+
+const ownedBy = <Owned extends { uid: string | null }>(
+  records: readonly Owned[],
+  uid: string,
+) => records.filter((record) => record.uid === uid);
 
 const overviewRequestCount = 3;
 const overviewPaymentCount = 5;
@@ -124,18 +154,36 @@ export const createClientPortalService = ({
   const countDueSubscriptionRequests = (uid: string) =>
     subscriptionRequests.countDueByUid(uid);
 
-  // A payment made from a request is shown by its request, not twice.
-  const listPaymentEntries = async (uid: string): Promise<PaymentEntry[]> => {
-    const [requests, clientPayments] = await Promise.all([
-      paymentRequests.listByUid(uid),
-      listPayments(uid),
+  const listPaymentEntries = async (uid: string): Promise<PaymentEntry[]> =>
+    toPaymentEntries(
+      ...(await Promise.all([
+        paymentRequests.listByUid(uid),
+        listPayments(uid),
+      ])),
+    );
+
+  // Kept to the client's own records too, so a payment filed under the
+  // project for anyone else never shows.
+  const findProject = async (
+    uid: string,
+    id: string,
+  ): Promise<PortalProject | undefined> => {
+    if (!isDocumentId(id)) return undefined;
+    const [request, projectRequests, projectPayments] = await Promise.all([
+      findRequest(uid, id),
+      paymentRequests.listByProjectRequestId(id),
+      payments.listByProjectRequestId(id),
     ]);
-    return [
-      ...requests.map((request) => ({ kind: "request" as const, request })),
-      ...clientPayments
-        .filter(({ paymentRequestId }) => !paymentRequestId)
-        .map((payment) => ({ kind: "payment" as const, payment })),
-    ].sort(newestFirst);
+    if (!request) return undefined;
+    const ownPayments = ownedBy(projectPayments, uid);
+    return {
+      request,
+      payments: ownPayments,
+      paymentEntries: toPaymentEntries(
+        ownedBy(projectRequests, uid),
+        ownPayments,
+      ),
+    };
   };
 
   // Requests and payments share the /portal/payments/[id] page; their ids
@@ -183,6 +231,7 @@ export const createClientPortalService = ({
   return {
     listRequests,
     findRequest,
+    findProject,
     listPayments,
     listActivePlans,
     listRecordedPlans,
