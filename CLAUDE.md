@@ -9,6 +9,7 @@ Next.js (App Router, TypeScript strict), Tailwind v4, shadcn/ui, Heroicons (`@he
 ## How we work
 
 - **Test first.** Write the failing test, then the code. Every behavior change ships with tests. Unit tests sit next to the code as `*.test.ts(x)`; Firestore rules tests and Playwright specs live in `tests/`.
+- **E2E stays lean.** One happy-path Playwright test per feature; edge cases and validation go in unit tests. Specs run in parallel, so each test makes its own accounts and data (`newAccount`, `seedClient`).
 - **Reuse components.** UI primitives come from shadcn/ui in `components/ui/` (add with `npx shadcn@latest add <name>`), themed via the CSS variables in `app/globals.css`. Composed components go in `components/<domain>/`. Never copy-paste markup between pages; extract a component.
 - **Icons:** Heroicons only (`@heroicons/react/24/outline` or `/24/solid`). The logo mark is `components/brand/logo-mark.tsx`.
 - **Separation of concerns.** Routes and server actions are thin: parse input with a zod schema from `lib/validation/`, call a service in `lib/services/`, return. Services hold business logic. Repositories in `lib/repositories/` are the only code that touches Firestore. SDK wrappers live in `lib/firebase/` and `lib/stripe/`. Components never import repositories or SDKs.
