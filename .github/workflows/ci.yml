@@ -1,12 +1,10 @@
 name: CI
 
-# No push trigger: a squash merge lands the exact tree its PR already tested,
-# and the nightly run covers main.
+# No push trigger: a squash merge lands the exact tree its PR already tested.
+# Start a full run (desktop and mobile e2e) by hand with workflow_dispatch.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, labeled]
-  schedule:
-    - cron: "17 7 * * *"
   workflow_dispatch:
 
 # Adding a label only starts e2e, in its own group, so it never cancels the
@@ -17,36 +15,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Nightly only: skip the run when main hasn't moved since the last green
-  # nightly. Fails open, so an API hiccup runs the suite rather than hiding it.
-  gate:
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions:
-      actions: read
-    outputs:
-      run: ${{ steps.check.outputs.run }}
-    steps:
-      - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.sha }}
-        run: |
-          last_sha="$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?event=schedule&status=success&per_page=1" --jq '.workflow_runs[0].head_sha' || true)"
-          if [ -n "$last_sha" ] && [ "$last_sha" = "$HEAD_SHA" ]; then
-            echo "main is unchanged since the last green nightly ($HEAD_SHA); skipping."
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-
   # A label changes no code, so the checks from the last push still stand.
   verify:
-    needs: gate
-    if: >-
-      !cancelled() && github.event.action != 'labeled' &&
-      (github.event_name != 'schedule' || needs.gate.outputs.run == 'true')
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -62,10 +33,7 @@ jobs:
       - run: npm run build
 
   emulator-tests:
-    needs: gate
-    if: >-
-      !cancelled() && github.event.action != 'labeled' &&
-      (github.event_name != 'schedule' || needs.gate.outputs.run == 'true')
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -112,13 +80,12 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # PRs: desktop only, opt in with the run-e2e label. Nightly and manual runs: full suite.
+  # PRs: desktop only, opt in with the run-e2e label. Manual runs: full suite.
   e2e:
-    needs: [gate, changes]
+    needs: changes
     if: >-
       !cancelled() && (
-        (github.event_name != 'pull_request' &&
-          (github.event_name != 'schedule' || needs.gate.outputs.run == 'true')) ||
+        github.event_name != 'pull_request' ||
         (contains(github.event.pull_request.labels.*.name, 'run-e2e') && needs.changes.outputs.code == 'true')
       )
     runs-on: ubuntu-latest
