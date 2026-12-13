@@ -1,7 +1,12 @@
 import "server-only";
-import type { Firestore } from "firebase-admin/firestore";
+import type {
+  Firestore,
+  QuerySnapshot,
+  Transaction,
+} from "firebase-admin/firestore";
+import type { RequestPaymentSync } from "@/lib/payment-requests/request-payment";
 import { createEntityCollection } from "@/lib/repositories/entity-collection";
-import type { PaymentRequest } from "@/lib/types/models";
+import type { Payment, PaymentRequest } from "@/lib/types/models";
 import { paymentSchema } from "@/lib/validation/payment";
 import {
   duePaymentRequestStatus,
@@ -17,25 +22,76 @@ export const createPaymentRequestsRepository = (db: Firestore) => {
   const { collection } = paymentRequests;
   const payments = createEntityCollection(db, "payments", paymentSchema);
 
-  // Like update, but every payment made for the request (Stripe's and the
-  // studio's) is moved to the request's project in the same transaction, so
-  // a project never shows a request without its money, or the reverse.
+  const linkedPayments = (transaction: Transaction, paymentRequestId: string) =>
+    transaction.get(
+      payments.collection.where("paymentRequestId", "==", paymentRequestId),
+    );
+
+  // Writes the request's own payment as `sync` derives it from the request
+  // read in this transaction, or deletes it, and deletes the payments it
+  // supersedes. Returns the ids it wrote or deleted.
+  const writeRequestPayment = (
+    transaction: Transaction,
+    paymentRequestId: string,
+    request: PaymentRequest | undefined,
+    linked: QuerySnapshot<Payment>,
+    sync: RequestPaymentSync,
+  ): Set<string> => {
+    const ownId = sync.paymentIdOf(paymentRequestId);
+    const own = payments.collection.doc(ownId);
+    const payment = request && sync.paymentOf(request);
+    if (payment) {
+      transaction.set(own, { ...payment, id: ownId });
+    } else {
+      transaction.delete(own);
+    }
+    const superseded = linked.docs.filter(
+      (document) => document.id !== ownId && sync.supersedes(document.data()),
+    );
+    for (const document of superseded) transaction.delete(document.ref);
+    return new Set([ownId, ...superseded.map(({ id }) => id)]);
+  };
+
+  // Brings the request's manual payment in step with the request as stored
+  // now, so a sync that runs late can only ever write what the latest save
+  // says.
+  const reconcilePayment = (
+    id: string,
+    sync: RequestPaymentSync,
+  ): Promise<void> =>
+    db.runTransaction(async (transaction) => {
+      const request = (await transaction.get(collection.doc(id))).data();
+      const linked = await linkedPayments(transaction, id);
+      writeRequestPayment(transaction, id, request, linked, sync);
+    });
+
+  // Like update, but in the same transaction the request's manual payment is
+  // brought in step with the change, and every other payment made for it
+  // (Stripe's included) is moved to the request's project, so a project
+  // never shows a request without its money, or the reverse.
   const updateWithPayments = (
     id: string,
     change: (stored: PaymentRequest) => PaymentRequest | undefined,
+    sync: RequestPaymentSync,
   ): Promise<PaymentRequest | undefined> =>
     db.runTransaction(async (transaction) => {
       const document = collection.doc(id);
       const stored = (await transaction.get(document)).data();
       const changed = stored && change(stored);
       if (!changed) return undefined;
-      const linked = await transaction.get(
-        payments.collection.where("paymentRequestId", "==", id),
-      );
+      const linked = await linkedPayments(transaction, id);
 
       transaction.set(document, changed);
+      const written = writeRequestPayment(
+        transaction,
+        id,
+        changed,
+        linked,
+        sync,
+      );
       const { projectRequestId } = changed;
       for (const payment of linked.docs) {
+        if (written.has(payment.id)) continue;
         if (payment.data().projectRequestId === projectRequestId) continue;
         transaction.set(payment.ref, { ...payment.data(), projectRequestId });
       }
@@ -80,6 +136,7 @@ export const createPaymentRequestsRepository = (db: Firestore) => {
     findById: paymentRequests.findById,
     update: paymentRequests.update,
     updateWithPayments,
+    reconcilePayment,
     listByUid,
     listByProjectRequestId,
     listBillingWorkItems,

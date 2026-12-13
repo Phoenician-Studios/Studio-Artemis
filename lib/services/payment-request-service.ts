@@ -1,5 +1,6 @@
 import "server-only";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { requestPaymentSync } from "@/lib/payment-requests/request-payment";
 import {
   createPaymentRequestsRepository,
   type PaymentRequestsRepository,
@@ -145,8 +146,9 @@ export const createPaymentRequestService = ({
   now,
 }: PaymentRequestServiceDependencies) => {
   // A request recorded as paid gets its money as a manual payment, so totals
-  // and the client's billing count it. Not one transaction: if that write
-  // fails, saving the request again from its edit form repairs it.
+  // and the client's billing count it. Not one transaction with the create,
+  // but the sync reads the request as stored, so an edit saved in between
+  // wins; if the sync fails, saving the request again repairs it.
   const store = async ({
     uid,
     items,
@@ -174,7 +176,7 @@ export const createPaymentRequestService = ({
       ),
     });
     if (created.source === "manual") {
-      await manualPayments.syncRequestPayment(created);
+      await manualPayments.syncRequestPayment(created.id);
     }
     return created;
   };
@@ -289,7 +291,8 @@ export const createPaymentRequestService = ({
   // can't join the transaction: a Checkout the client opens between it and
   // the write keeps the old price, and the webhook then records what Stripe
   // charged. A new project link takes the request's payments along, so the
-  // money stays with the request on the admin's project pages.
+  // money stays with the request on the admin's project pages, and the
+  // studio's payment of the request is rewritten in the same transaction.
   const update = async (
     id: string,
     edit: PaymentRequestEdit,
@@ -308,12 +311,15 @@ export const createPaymentRequestService = ({
         uid: stored.uid,
       });
     }
-    const updated = await paymentRequests.updateWithPayments(id, (current) => {
-      if (editsBilling) ensureBillingEditable(current);
-      return editedRequest(current, edit);
-    });
+    const updated = await paymentRequests.updateWithPayments(
+      id,
+      (current) => {
+        if (editsBilling) ensureBillingEditable(current);
+        return editedRequest(current, edit);
+      },
+      requestPaymentSync,
+    );
     if (!updated) throw new PaymentRequestNotFoundError(id);
-    await manualPayments.syncRequestPayment(updated);
     return updated;
   };
 

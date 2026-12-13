@@ -1,7 +1,11 @@
 import "server-only";
 import { recordedPaymentDescription } from "@/lib/content/manual-payments";
-import { describePaymentRequest } from "@/lib/content/payment-requests";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { requestPaymentSync } from "@/lib/payment-requests/request-payment";
+import {
+  createPaymentRequestsRepository,
+  type PaymentRequestsRepository,
+} from "@/lib/repositories/payment-requests-repository";
 import {
   createPaymentsRepository,
   type PaymentsRepository,
@@ -16,24 +20,15 @@ import {
   StripePaymentReadOnlyError,
 } from "@/lib/services/manual-payment-errors";
 import { findProjectRequestOrThrow } from "@/lib/services/project-request-errors";
-import type {
-  ManualPaymentInput,
-  Payment,
-  PaymentData,
-  PaymentRequest,
-} from "@/lib/types/models";
+import type { ManualPaymentInput, Payment } from "@/lib/types/models";
 import { isRecordedByStudio } from "@/lib/validation/payment";
 
 type ManualPaymentServiceDependencies = {
   projectRequests: Pick<ProjectRequestsRepository, "findById">;
+  paymentRequests: Pick<PaymentRequestsRepository, "reconcilePayment">;
   payments: Pick<
     PaymentsRepository,
-    | "create"
-    | "findById"
-    | "update"
-    | "upsert"
-    | "remove"
-    | "listByPaymentRequestId"
+    "create" | "findById" | "update" | "remove"
   >;
 };
 
@@ -73,38 +68,11 @@ const ensureEditable = (
   return payment;
 };
 
-const isSettledByStudio = ({
-  source,
-  status,
-}: Pick<PaymentRequest, "source" | "status">) =>
-  source === "manual" && status === "paid";
-
-// One id per request, so overlapping saves of it write the same document
-// instead of each creating one and counting its money twice.
-const requestPaymentIdOf = (paymentRequestId: string) =>
-  `request-${paymentRequestId}`;
-
-// The money of a request the studio recorded as paid, as the client's
-// billing and the totals count it.
-const requestPaymentOf = (request: PaymentRequest): PaymentData => ({
-  uid: request.uid,
-  projectRequestId: request.projectRequestId,
-  paymentRequestId: request.id,
-  checkoutSessionId: null,
-  invoiceId: null,
-  paymentIntentId: null,
-  amount: request.paidAmount ?? request.amount,
-  currency: request.currency,
-  description: describePaymentRequest(request.items),
-  status: "paid",
-  createdAt: request.paidAt ?? request.createdAt,
-  source: "manual",
-});
-
 // What a client paid the studio outside Stripe: a bank transfer, cash, an
 // earlier invoice. Callers must have checked the admin claim.
 export const createManualPaymentService = ({
   projectRequests,
+  paymentRequests,
   payments,
 }: ManualPaymentServiceDependencies) => {
   // Already settled, so it is stored as paid. A guest project's payment has
@@ -149,29 +117,13 @@ export const createManualPaymentService = ({
     }
   };
 
-  // Payments recorded under another id before requests had their own. Read
-  // after the request's payment is written, so a concurrent save can't slip
-  // one in behind the cleanup.
-  const removeLegacyRequestPayments = async (paymentRequestId: string) => {
-    const ownId = requestPaymentIdOf(paymentRequestId);
-    const legacy = (await payments.listByPaymentRequestId(paymentRequestId))
-      .filter(isRecordedByStudio)
-      .filter(({ id }) => id !== ownId);
-    await Promise.all(legacy.map(({ id }) => payments.remove(id)));
-  };
-
-  // Keeps a request's manual payment in step with it: written while the
-  // studio has it recorded as paid, removed once it isn't. Stripe's payments
-  // for the request are never touched.
-  const syncRequestPayment = async (request: PaymentRequest): Promise<void> => {
-    const id = requestPaymentIdOf(request.id);
-    if (isSettledByStudio(request)) {
-      await payments.upsert(id, () => ({ ...requestPaymentOf(request), id }));
-    } else {
-      await payments.remove(id);
-    }
-    await removeLegacyRequestPayments(request.id);
-  };
+  // Keeps a request's manual payment in step with the request as stored
+  // now: written while the studio has it recorded as paid, removed once it
+  // isn't, with any it recorded under older ids. Only the id is taken, so a
+  // sync that runs after a newer save can't bring back what that save
+  // changed. Stripe's payments for the request are never touched.
+  const syncRequestPayment = (paymentRequestId: string): Promise<void> =>
+    paymentRequests.reconcilePayment(paymentRequestId, requestPaymentSync);
 
   return { recordPayment, updatePayment, deletePayment, syncRequestPayment };
 };
@@ -184,6 +136,7 @@ export const getManualPaymentService = (): ManualPaymentService => {
   const db = getAdminFirestore();
   return createManualPaymentService({
     projectRequests: createProjectRequestsRepository(db),
+    paymentRequests: createPaymentRequestsRepository(db),
     payments: createPaymentsRepository(db),
   });
 };

@@ -1,5 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
+import {
+  requestPaymentSync,
+  type RequestPaymentSync,
+} from "@/lib/payment-requests/request-payment";
 import { BillingProfileNotFoundError } from "@/lib/services/billing-service";
 import {
   PaymentRequestClosedError,
@@ -94,11 +98,13 @@ const setup = ({
       }),
       findById: vi.fn(async (id: string) => store.get(id)),
       update: vi.fn(updateRequest),
-      // Like the repository, the request's payments follow its project.
+      // Like the repository, the request's payments follow its project and
+      // its own payment follows the request.
       updateWithPayments: vi.fn(
         async (
           id: string,
           change: (stored: PaymentRequest) => PaymentRequest | undefined,
+          sync: RequestPaymentSync,
         ) => {
           const changed = await updateRequest(id, change);
           if (!changed) return changed;
@@ -109,6 +115,10 @@ const setup = ({
               projectRequestId: changed.projectRequestId,
             });
           }
+          const ownId = sync.paymentIdOf(id);
+          const payment = sync.paymentOf(changed);
+          if (payment) paymentStore.set(ownId, { ...payment, id: ownId });
+          else paymentStore.delete(ownId);
           return changed;
         },
       ),
@@ -413,7 +423,7 @@ describe("createForClient with a history", () => {
       paidAmount: 200000,
     });
     expect(deps.manualPayments.syncRequestPayment).toHaveBeenCalledWith(
-      created,
+      "pr_new",
     );
     // Nothing in Stripe: no Checkout is ever made for it.
     expect(stripe.listPortalRequestCheckouts).not.toHaveBeenCalled();
@@ -468,7 +478,11 @@ describe("update", () => {
       note: "New note",
       projectRequestId: "req_1",
     });
-    expect(deps.manualPayments.syncRequestPayment).toHaveBeenCalled();
+    expect(deps.paymentRequests.updateWithPayments).toHaveBeenCalledWith(
+      "pr_1",
+      expect.any(Function),
+      requestPaymentSync,
+    );
   });
 
   it("moves the request's payments, Stripe's included, to its new project", async () => {
@@ -621,7 +635,9 @@ describe("update", () => {
   });
 
   it("marks an open request paid outside Stripe and records its money", async () => {
-    const { service, store, deps } = setup({ paymentRequests: [openRequest] });
+    const { service, store, paymentStore } = setup({
+      paymentRequests: [openRequest],
+    });
 
     await service.update("pr_1", {
       note: undefined,
@@ -636,9 +652,12 @@ describe("update", () => {
       paidAt: lastSpring,
       paidAmount: 200000,
     });
-    expect(deps.manualPayments.syncRequestPayment).toHaveBeenCalledWith(
-      updated,
-    );
+    expect(paymentStore.get("request-pr_1")).toMatchObject({
+      paymentRequestId: "pr_1",
+      amount: 200000,
+      createdAt: lastSpring,
+      source: "manual",
+    });
   });
 
   it("reopens a manual request for the client to pay", async () => {
@@ -649,13 +668,23 @@ describe("update", () => {
       paidAt: lastSpring,
       paidAmount: 200000,
     });
-    const { service, store } = setup({ paymentRequests: [manual] });
+    const recorded = aPayment({
+      id: "request-pr_1",
+      paymentRequestId: "pr_1",
+      source: "manual",
+    });
+    const { service, store, paymentStore } = setup({
+      paymentRequests: [manual],
+      payments: [recorded],
+    });
 
     await service.update("pr_1", {
       note: undefined,
       projectRequestId: null,
       history: { date: lastSpring, status: "open", currency: "usd" },
     });
+
+    expect(paymentStore.has("request-pr_1")).toBe(false);
 
     const updated = store.get("pr_1");
     expect(updated).toMatchObject({
@@ -674,7 +703,9 @@ describe("update", () => {
       paidAt: lastSpring,
       paidAmount: 200000,
     });
-    const { service, store, deps } = setup({ paymentRequests: [manual] });
+    const { service, store, paymentStore } = setup({
+      paymentRequests: [manual],
+    });
 
     await service.update("pr_1", {
       note: undefined,
@@ -690,9 +721,10 @@ describe("update", () => {
       paidAmount: 50000,
       paidAt: lastSpring,
     });
-    expect(deps.manualPayments.syncRequestPayment).toHaveBeenCalledWith(
-      updated,
-    );
+    expect(paymentStore.get("request-pr_1")).toMatchObject({
+      amount: 50000,
+      description: "Logo",
+    });
   });
 
   it("reports a request that no longer exists", async () => {

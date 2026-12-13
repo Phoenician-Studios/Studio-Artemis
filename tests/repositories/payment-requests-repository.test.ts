@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { requestPaymentSync } from "@/lib/payment-requests/request-payment";
 import { createPaymentRequestsRepository } from "@/lib/repositories/payment-requests-repository";
 import { createPaymentsRepository } from "@/lib/repositories/payments-repository";
 import type { Payment, PaymentRequestData } from "@/lib/types/models";
@@ -138,10 +139,14 @@ describe("payment requests repository", () => {
     await payments.save(stripePayment);
     await payments.save(otherPayment);
 
-    const updated = await paymentRequests.updateWithPayments(id, (stored) => ({
-      ...stored,
-      projectRequestId: "request-2",
-    }));
+    const updated = await paymentRequests.updateWithPayments(
+      id,
+      (stored) => ({
+        ...stored,
+        projectRequestId: "request-2",
+      }),
+      requestPaymentSync,
+    );
 
     expect(updated?.projectRequestId).toBe("request-2");
     expect(await payments.findById("cs_1")).toEqual({
@@ -159,10 +164,14 @@ describe("payment requests repository", () => {
       buildPayment({ paymentRequestId: id, projectRequestId: "request-1" }),
     );
 
-    await paymentRequests.updateWithPayments(id, (stored) => ({
-      ...stored,
-      projectRequestId: undefined,
-    }));
+    await paymentRequests.updateWithPayments(
+      id,
+      (stored) => ({
+        ...stored,
+        projectRequestId: undefined,
+      }),
+      requestPaymentSync,
+    );
 
     expect((await payments.findById("cs_1"))?.projectRequestId).toBeUndefined();
   });
@@ -175,9 +184,44 @@ describe("payment requests repository", () => {
     await payments.save(linked);
 
     expect(
-      await paymentRequests.updateWithPayments(id, () => undefined),
+      await paymentRequests.updateWithPayments(
+        id,
+        () => undefined,
+        requestPaymentSync,
+      ),
     ).toBeUndefined();
     expect(await payments.findById("cs_1")).toEqual(linked);
+  });
+
+  it("records the money of a request the studio marked paid with the edit", async () => {
+    const { id } = await paymentRequests.create(buildRequest());
+
+    await paymentRequests.updateWithPayments(
+      id,
+      (stored) => ({ ...stored, ...paidByStudio }),
+      requestPaymentSync,
+    );
+
+    expect(await linkedPayments(id)).toEqual([
+      { id: `request-${id}`, amount: 150000, source: "manual" },
+    ]);
+  });
+
+  it("removes the studio's payments with the edit that reopens the request", async () => {
+    const { id } = await paymentRequests.create(buildRequest(paidByStudio));
+    await paymentRequests.reconcilePayment(id, requestPaymentSync);
+    await payments.save(legacyPayment(id));
+    await payments.save(buildPayment({ paymentRequestId: id }));
+
+    await paymentRequests.updateWithPayments(
+      id,
+      (stored) => ({ ...stored, ...reopened }),
+      requestPaymentSync,
+    );
+
+    expect(await linkedPayments(id)).toEqual([
+      { id: "cs_1", amount: 200000, source: "stripe" },
+    ]);
   });
 
   it("writes nothing for an unknown id", async () => {
@@ -185,5 +229,126 @@ describe("payment requests repository", () => {
       await paymentRequests.update("missing", (stored) => stored),
     ).toBeUndefined();
     expect(await paymentRequests.findById("missing")).toBeUndefined();
+  });
+});
+
+// The studio recorded it as paid, for less than it asked.
+const paidByStudio = {
+  status: "paid",
+  source: "manual",
+  paidAt: new Date("2026-11-03T00:00:00.000Z"),
+  paidAmount: 150000,
+} satisfies Partial<PaymentRequestData>;
+
+const reopened = {
+  status: "open",
+  source: "stripe",
+  paidAt: undefined,
+  paidAmount: undefined,
+} satisfies Partial<PaymentRequestData>;
+
+// Recorded under a generated id, before requests had their own.
+const legacyPayment = (paymentRequestId: string) =>
+  buildPayment({
+    id: "pay_legacy",
+    paymentRequestId,
+    checkoutSessionId: null,
+    paymentIntentId: null,
+    source: "manual",
+  });
+
+const linkedPayments = async (paymentRequestId: string) =>
+  (await payments.listByPaymentRequestId(paymentRequestId))
+    .map(({ id, amount, source }) => ({ id, amount, source }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+describe("reconcilePayment", () => {
+  it("records the money of a request the studio marked paid", async () => {
+    const { id } = await paymentRequests.create(
+      buildRequest({ ...paidByStudio, projectRequestId: "request-1" }),
+    );
+
+    await paymentRequests.reconcilePayment(id, requestPaymentSync);
+
+    expect(await payments.findById(`request-${id}`)).toMatchObject({
+      uid: "client-uid",
+      projectRequestId: "request-1",
+      paymentRequestId: id,
+      amount: 150000,
+      createdAt: paidByStudio.paidAt,
+      source: "manual",
+    });
+  });
+
+  // Save A marks the request paid and pauses before its sync; save B
+  // reopens it; A's sync then runs. It must not bring the money back.
+  it("records no payment when a stale sync runs after the request reopened", async () => {
+    const { id } = await paymentRequests.create(buildRequest());
+    await paymentRequests.update(id, (stored) => ({
+      ...stored,
+      ...paidByStudio,
+    }));
+    await paymentRequests.update(id, (stored) => ({ ...stored, ...reopened }));
+
+    await paymentRequests.reconcilePayment(id, requestPaymentSync);
+
+    expect(await linkedPayments(id)).toEqual([]);
+  });
+
+  it("keeps the payment when a stale sync runs after the request was paid", async () => {
+    const { id } = await paymentRequests.create(buildRequest());
+    await paymentRequests.update(id, (stored) => ({ ...stored, ...reopened }));
+    await paymentRequests.update(id, (stored) => ({
+      ...stored,
+      ...paidByStudio,
+    }));
+
+    await paymentRequests.reconcilePayment(id, requestPaymentSync);
+
+    expect(await linkedPayments(id)).toEqual([
+      { id: `request-${id}`, amount: 150000, source: "manual" },
+    ]);
+  });
+
+  it("keeps one payment when two syncs of a paid request overlap", async () => {
+    const { id } = await paymentRequests.create(buildRequest(paidByStudio));
+
+    await Promise.all([
+      paymentRequests.reconcilePayment(id, requestPaymentSync),
+      paymentRequests.reconcilePayment(id, requestPaymentSync),
+    ]);
+
+    expect(await linkedPayments(id)).toEqual([
+      { id: `request-${id}`, amount: 150000, source: "manual" },
+    ]);
+  });
+
+  it("replaces the studio's earlier payments and leaves Stripe's", async () => {
+    const { id } = await paymentRequests.create(buildRequest(paidByStudio));
+    await payments.save(legacyPayment(id));
+    await payments.save(buildPayment({ paymentRequestId: id }));
+
+    await paymentRequests.reconcilePayment(id, requestPaymentSync);
+
+    expect(await linkedPayments(id)).toEqual([
+      { id: "cs_1", amount: 200000, source: "stripe" },
+      { id: `request-${id}`, amount: 150000, source: "manual" },
+    ]);
+  });
+
+  it("removes the payment of a request that no longer exists", async () => {
+    await payments.save(
+      buildPayment({
+        id: "request-gone",
+        paymentRequestId: "gone",
+        checkoutSessionId: null,
+        paymentIntentId: null,
+        source: "manual",
+      }),
+    );
+
+    await paymentRequests.reconcilePayment("gone", requestPaymentSync);
+
+    expect(await payments.findById("request-gone")).toBeUndefined();
   });
 });

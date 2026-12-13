@@ -1,11 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { createPaymentsRepository } from "@/lib/repositories/payments-repository";
-import { createProjectRequestsRepository } from "@/lib/repositories/project-requests-repository";
-import { createManualPaymentService } from "@/lib/services/manual-payment-service";
 import type { Payment } from "@/lib/types/models";
 import { clearFirestore } from "@/tests/support/emulator";
-import { aPaymentRequest } from "@/tests/support/portal-fixtures";
 
 const payments = createPaymentsRepository(getAdminFirestore());
 
@@ -176,28 +173,5 @@ describe("payments repository", () => {
 
     expect(written).toBe(true);
     expect(await payments.findById("cs_test_1")).toEqual(buildPayment());
-  });
-
-  it("keeps one payment for a paid request when two saves of it overlap", async () => {
-    const manualPayments = createManualPaymentService({
-      projectRequests: createProjectRequestsRepository(getAdminFirestore()),
-      payments,
-    });
-    const paidRequest = aPaymentRequest({
-      id: "pr_overlap",
-      status: "paid",
-      source: "manual",
-      paidAmount: 200000,
-    });
-
-    await Promise.all([
-      manualPayments.syncRequestPayment(paidRequest),
-      manualPayments.syncRequestPayment(paidRequest),
-    ]);
-
-    const linked = await payments.listByPaymentRequestId("pr_overlap");
-    expect(linked.map(({ id, amount }) => ({ id, amount }))).toEqual([
-      { id: "request-pr_overlap", amount: 200000 },
-    ]);
   });
 });
