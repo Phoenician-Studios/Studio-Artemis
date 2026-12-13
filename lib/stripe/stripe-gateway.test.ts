@@ -1426,24 +1426,35 @@ describe("findPaidPayment", () => {
     });
   });
 
-  it("files a PaymentIntent that paid an invoice under the invoice", async () => {
-    stripe.invoicePayments.list.mockResolvedValue({
-      data: [{ invoice: "in_9" }],
-    });
+  // Entering one installment's payment still claims the whole invoice, so
+  // it is credited with the invoice's own total, as if the invoice was given.
+  it("files a PaymentIntent that paid an invoice under the invoice, at its total", async () => {
+    stripe.invoices.retrieve.mockResolvedValue(paidInvoice({ id: "in_9" }));
+    stripe.invoicePayments.list.mockImplementation(
+      async (params: { invoice?: string }) => ({
+        data: params.invoice
+          ? [{ payment: { type: "payment_intent", payment_intent: "pi_1" } }]
+          : [{ invoice: "in_9" }],
+      }),
+    );
 
-    const lookup = await gateway.findPaidPayment("pi_1");
-
-    expect(lookup).toMatchObject({
+    await expect(gateway.findPaidPayment("pi_1")).resolves.toEqual({
+      status: "paid",
       payment: {
         paymentId: "in_9",
         paymentIntentId: "pi_1",
         invoiceId: "in_9",
+        customerId: "cus_ada",
+        amount: 8560,
+        currency: "usd",
+        paidAt: new Date(1_690_000_500 * 1000),
       },
     });
     expect(stripe.invoicePayments.list).toHaveBeenCalledWith({
       payment: { type: "payment_intent", payment_intent: "pi_1" },
       limit: 1,
     });
+    expect(stripe.invoices.retrieve).toHaveBeenCalledWith("in_9");
   });
 
   it("files a payment taken outside Checkout and invoices under itself", async () => {

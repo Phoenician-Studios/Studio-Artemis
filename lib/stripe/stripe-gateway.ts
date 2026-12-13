@@ -997,6 +997,9 @@ export const createStripeGateway = ({
     const sessionId = await checkoutSessionOf(intent.id);
     const paidInvoiceId =
       invoiceId ?? (sessionId ? null : await invoicePaidBy(intent.id));
+    // One installment still claims its whole invoice, so it is read as the
+    // invoice, the same as when the admin gives the invoice's own ID.
+    if (paidInvoiceId && !invoiceId) return invoiceRecord(paidInvoiceId);
     return {
       status: "paid",
       payment: {
