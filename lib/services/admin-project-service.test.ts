@@ -36,7 +36,8 @@ const ada: User = {
   createdAt: new Date("2026-11-01T00:00:00.000Z"),
 };
 
-const project: AdminProjectInput = {
+// What the project stores as is; the picked date becomes its createdAt.
+const projectFields = {
   services: ["web-app"],
   budget: "5k-10k",
   timeline: "3-6-months",
@@ -44,6 +45,11 @@ const project: AdminProjectInput = {
   website: "https://engines.example.com",
   problem: "A booking portal for the workshop.",
   status: "won",
+} satisfies Omit<AdminProjectInput, "date">;
+
+const project: AdminProjectInput = {
+  ...projectFields,
+  date: new Date("2026-12-13T00:00:00.000Z"),
 };
 
 const now = new Date("2026-12-13T10:00:00.000Z");
@@ -115,12 +121,40 @@ describe("addProjectForClient", () => {
 
     expect(users.findById).toHaveBeenCalledWith("ada-uid");
     expect(projectRequests.create).toHaveBeenCalledWith({
-      ...project,
+      ...projectFields,
       uid: "ada-uid",
       name: "Ada Lovelace",
       email: "ada@example.com",
       createdAt: now,
     });
+  });
+
+  it("dates a back-filled project on the day the admin picked", async () => {
+    const { service, projectRequests } = setup();
+    const startedOn = new Date("2024-03-05T00:00:00.000Z");
+
+    await service.addProjectForClient("ada-uid", {
+      ...project,
+      date: startedOn,
+    });
+
+    expect(projectRequests.create).toHaveBeenCalledWith(
+      expect.objectContaining({ createdAt: startedOn }),
+    );
+  });
+
+  // East of UTC the admin's today can be tomorrow in UTC; it still means now.
+  it("dates a project picked for today or later at the current time", async () => {
+    const { service, projectRequests } = setup();
+
+    await service.addProjectForClient("ada-uid", {
+      ...project,
+      date: new Date("2026-12-14T00:00:00.000Z"),
+    });
+
+    expect(projectRequests.create).toHaveBeenCalledWith(
+      expect.objectContaining({ createdAt: now }),
+    );
   });
 
   it("names the project after the email when the account has no name", async () => {
@@ -180,16 +214,42 @@ describe("addProjectForClient", () => {
 });
 
 describe("updateProject", () => {
-  it("saves the admin's fields and keeps the client's name, email and dates", async () => {
+  it("saves the admin's fields and keeps the client's name and email", async () => {
     const { service, store } = setup();
-    const withoutWebsite = { ...project, website: undefined };
+    const withoutWebsite = { ...projectFields, website: undefined };
 
-    await service.updateProject("req_1", withoutWebsite);
+    await service.updateProject("req_1", {
+      ...withoutWebsite,
+      date: new Date("2026-10-20T00:00:00.000Z"),
+    });
 
     expect(store.get("req_1")).toEqual({
       ...aProjectRequest(),
       ...withoutWebsite,
     });
+  });
+
+  it("keeps the stored time when the project's day is unchanged", async () => {
+    const createdAt = new Date("2024-03-05T15:42:00.000Z");
+    const { service, store } = setup(ada, {
+      stored: [aProjectRequest({ createdAt })],
+    });
+
+    await service.updateProject("req_1", {
+      ...project,
+      date: new Date("2024-03-05T00:00:00.000Z"),
+    });
+
+    expect(store.get("req_1")?.createdAt).toEqual(createdAt);
+  });
+
+  it("moves the project to the day the admin picked", async () => {
+    const { service, store } = setup();
+    const startedOn = new Date("2023-07-01T00:00:00.000Z");
+
+    await service.updateProject("req_1", { ...project, date: startedOn });
+
+    expect(store.get("req_1")?.createdAt).toEqual(startedOn);
   });
 
   it("refuses a project that no longer exists", async () => {

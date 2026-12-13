@@ -301,6 +301,27 @@ describe("payments requested for a guest's project request", () => {
   });
 });
 
+// An admin records these through the server; no client, admin included,
+// writes them from the browser.
+describe("payments the studio recorded", () => {
+  it("are readable by their client and admins, and writable by neither", async () => {
+    const path = "payments/manual_1";
+    await seed(path, { uid: ownerUid, source: "manual", status: "paid" });
+
+    await assertSucceeds(asOwner().doc(path).get());
+    await assertFails(asOtherUser().doc(path).get());
+    await assertSucceeds(asAdmin().doc(path).get());
+    await assertFails(asOwner().doc(path).update({ amount: 1 }));
+    await assertFails(asAdmin().doc(path).update({ amount: 1 }));
+    await assertFails(asAdmin().doc(path).delete());
+    await assertFails(
+      asAdmin()
+        .doc("payments/manual_2")
+        .set({ uid: ownerUid, source: "manual" }),
+    );
+  });
+});
+
 // Only the server reads and writes what each chat has charged to its grant.
 describe("demoChatUsage", () => {
   const usagePath = "demoChatUsage/call-1";

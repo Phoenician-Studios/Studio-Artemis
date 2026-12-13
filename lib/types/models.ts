@@ -4,7 +4,10 @@ import type {
   demoGrantSchema,
 } from "@/lib/validation/demo-access";
 import type { demoPhoneCallSchema } from "@/lib/validation/demo-phone";
-import type { paymentSchema } from "@/lib/validation/payment";
+import type {
+  manualPaymentInputSchema,
+  paymentSchema,
+} from "@/lib/validation/payment";
 import type { paymentRequestSchema } from "@/lib/validation/payment-request";
 import type {
   adminProjectInputSchema,
@@ -56,6 +59,10 @@ export type TimelineId = ProjectRequestData["timeline"];
 export type PaymentData = z.infer<typeof paymentSchema>;
 export type Payment = WithId<PaymentData>;
 export type PaymentStatus = PaymentData["status"];
+export type PaymentSource = PaymentData["source"];
+export type ManualPaymentInput = z.output<typeof manualPaymentInputSchema>;
+// What the admin's payment form holds before parsing: the amount is typed text.
+export type ManualPaymentFormInput = z.input<typeof manualPaymentInputSchema>;
 
 export type PaymentRequestData = z.infer<typeof paymentRequestSchema>;
 export type PaymentRequest = WithId<PaymentRequestData>;

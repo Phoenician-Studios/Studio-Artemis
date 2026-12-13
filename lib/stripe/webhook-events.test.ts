@@ -81,6 +81,7 @@ describe("billingEventFromCheckoutSession", () => {
         description: "Project deposit (50%)",
         status: "paid",
         createdAt,
+        source: "stripe",
       },
     });
   });
@@ -167,6 +168,7 @@ describe("billingEventFromInvoice", () => {
         description: "1 × Care Pro (at $449.00 / month)",
         status: "paid",
         createdAt,
+        source: "stripe",
       },
     });
   });

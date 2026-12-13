@@ -24,6 +24,7 @@ const payment: Omit<Payment, "uid"> = {
   description: "Project deposit (50%)",
   status: "paid",
   createdAt: new Date("2026-10-31T00:00:00.000Z"),
+  source: "stripe",
 };
 
 const eventAt = new Date("2026-10-31T00:00:00.000Z");
@@ -601,6 +602,28 @@ describe("handleEvent", () => {
     });
 
     expect(context.deps.payments.store.get("cs_1")?.status).toBe("paid");
+  });
+
+  // Manual payments have generated ids, so this is only a guard: whatever
+  // Stripe sends, an admin's record stays as they wrote it.
+  it("never overwrites a payment the studio recorded", async () => {
+    const recorded: Payment = {
+      ...payment,
+      uid: "client-uid",
+      checkoutSessionId: null,
+      paymentIntentId: null,
+      source: "manual",
+    };
+    context = setup({ payments: [recorded] });
+
+    const outcome = await context.deliver({
+      kind: "payment",
+      payment: { ...payment, status: "refunded" },
+      owner,
+    });
+
+    expect(outcome).toEqual({ status: "ignored", reason: expect.any(String) });
+    expect(context.deps.payments.store.get("cs_1")).toEqual(recorded);
   });
 
   it("does not mark an event whose write failed, so Stripe retries it", async () => {

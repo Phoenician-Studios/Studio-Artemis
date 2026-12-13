@@ -551,6 +551,7 @@ describe("createRequestPaymentLink", () => {
       description: summary,
       status: "pending",
       createdAt: now,
+      source: "stripe",
     });
   });
 
@@ -567,6 +568,7 @@ describe("createRequestPaymentLink", () => {
       description: "Project deposit (50%)",
       status: "paid",
       createdAt: now,
+      source: "stripe",
     };
     context = setup({ payments: [settled] });
 
@@ -803,6 +805,7 @@ describe("findReceiptUrl", () => {
     description: "Homepage design",
     status: "paid",
     createdAt: new Date("2026-11-01T00:00:00.000Z"),
+    source: "stripe",
   };
 
   it("returns the receipt of the client's paid payment", async () => {
@@ -867,6 +870,28 @@ describe("findReceiptUrl", () => {
 
     await expect(
       context.service.findReceiptUrl({ uid: "client-uid", paymentId: "cs_1" }),
+    ).rejects.toThrow(ReceiptUnavailableError);
+    expect(context.stripe.findReceiptUrl).not.toHaveBeenCalled();
+  });
+
+  it("has no receipt for a payment the studio recorded", async () => {
+    context = setup({
+      payments: [
+        {
+          ...paidPayment,
+          id: "pay_manual",
+          checkoutSessionId: null,
+          paymentIntentId: null,
+          source: "manual",
+        },
+      ],
+    });
+
+    await expect(
+      context.service.findReceiptUrl({
+        uid: "client-uid",
+        paymentId: "pay_manual",
+      }),
     ).rejects.toThrow(ReceiptUnavailableError);
     expect(context.stripe.findReceiptUrl).not.toHaveBeenCalled();
   });

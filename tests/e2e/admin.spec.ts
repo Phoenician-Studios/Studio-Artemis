@@ -285,6 +285,45 @@ test("an admin adds a project to a client, and the client sees it", async ({
   ).toContainText("Accepted");
 });
 
+test("an admin back-fills a past project and its payment, and the client sees it in billing", async ({
+  page,
+}) => {
+  const admin = newAccount("Studio Owner");
+  await createAdminAccount(admin);
+  const client = await seedBilledClient("Katherine");
+
+  await signIn(page, admin, adminClientHref(client.uid));
+  const projects = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Project requests" }) });
+  await projects.getByRole("button", { name: "Add project" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a project" });
+  await dialog.getByRole("checkbox", { name: "Website" }).click();
+  await dialog.getByLabel("What the project covers").fill("The 2024 site.");
+  await dialog.getByLabel("Project date").fill("2024-03-05");
+  await dialog.getByRole("button", { name: "Add project" }).click();
+  await expect(dialog).toBeHidden();
+
+  await projects.getByRole("row", { name: /Won/ }).getByRole("link").click();
+  await expect(page.getByText("Mar 5, 2024")).toBeVisible();
+  await page.getByRole("button", { name: "Record payment" }).click();
+  const payment = page.getByRole("dialog", { name: "Record a payment" });
+  await payment.getByLabel("Amount").fill("1,500");
+  await payment.getByLabel("Paid on").fill("2024-03-20");
+  await payment.getByLabel("Note (optional)").fill("Bank transfer");
+  await payment.getByRole("button", { name: "Record payment" }).click();
+  await expect(payment).toBeHidden();
+  await expect(page.getByText("$1,500", { exact: true }).first()).toBeVisible();
+
+  await page.context().clearCookies();
+  await signIn(page, { email: client.email, password: testPassword });
+  await expect(page).toHaveURL(routes.portal);
+  await page.goto(routes.portalBilling);
+  const row = page.getByRole("row", { name: /Bank transfer/ });
+  await expect(row).toContainText("Recorded by the studio");
+  await expect(row).toContainText("$1,500");
+});
+
 test("an admin edits and deletes a project", async ({ page }) => {
   const admin = newAccount("Studio Owner");
   await createAdminAccount(admin);

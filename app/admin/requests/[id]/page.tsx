@@ -9,10 +9,17 @@ import {
   createProjectPaymentRequest,
   createProjectSubscriptionRequest,
 } from "@/app/admin/actions";
+import {
+  deleteManualPayment,
+  recordManualPayment,
+  updateManualPayment,
+} from "@/app/admin/manual-payment-actions";
 import { deleteProject, updateProject } from "@/app/admin/project-actions";
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminSection } from "@/components/admin/admin-section";
+import { ManualPaymentDialog } from "@/components/admin/manual-payment-dialog";
 import { MonthlyPlanDialog } from "@/components/admin/monthly-plan-dialog";
+import { PaidTotal } from "@/components/admin/paid-total";
 import { PaymentLinkDialog } from "@/components/admin/payment-link-dialog";
 import { PaymentRequestDialog } from "@/components/admin/payment-request-dialog";
 import { PaymentRequestsTable } from "@/components/admin/payment-requests-table";
@@ -106,14 +113,29 @@ const AdminRequestPage = async ({
       <AdminSection
         title="Payments"
         actions={
-          <PaymentLinkDialog
-            clientName={request.name}
-            onCreate={createPaymentLink.bind(null, request.id)}
-            isSecondary={hasAccount}
-          />
+          <div className="flex flex-wrap gap-3">
+            <ManualPaymentDialog
+              variant="add"
+              onSave={recordManualPayment.bind(null, request.id)}
+            />
+            <PaymentLinkDialog
+              clientName={request.name}
+              onCreate={createPaymentLink.bind(null, request.id)}
+              isSecondary={hasAccount}
+            />
+          </div>
         }
       >
-        <RequestPayments payments={payments} />
+        <PaidTotal payments={payments} />
+        <RequestPayments
+          payments={payments}
+          manualPaymentActions={{
+            editFor: (paymentId) =>
+              updateManualPayment.bind(null, request.id, paymentId),
+            deleteFor: (paymentId) =>
+              deleteManualPayment.bind(null, request.id, paymentId),
+          }}
+        />
       </AdminSection>
       {hasAccount && (
         <AdminSection

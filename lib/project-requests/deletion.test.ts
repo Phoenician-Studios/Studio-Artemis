@@ -19,6 +19,17 @@ describe("isProjectDeletable", () => {
     expect(isProjectDeletable(noBilling)).toBe(true);
   });
 
+  // The admin deletes their own records first, so the project's history is
+  // never dropped by accident.
+  it("keeps a project with a payment the studio recorded", () => {
+    expect(
+      isProjectDeletable({
+        ...noBilling,
+        payments: [aPayment({ source: "manual" })],
+      }),
+    ).toBe(false);
+  });
+
   it("allows a project whose requests were all canceled", () => {
     expect(
       isProjectDeletable({

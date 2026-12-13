@@ -33,4 +33,23 @@ describe("PaymentDetails", () => {
       ).not.toBeInTheDocument();
     },
   );
+
+  it("says the studio recorded a payment made outside Stripe, with no receipt", () => {
+    render(
+      <PaymentDetails
+        payment={aPayment({
+          id: "pay_manual",
+          description: "Bank transfer",
+          checkoutSessionId: null,
+          paymentIntentId: null,
+          source: "manual",
+        })}
+      />,
+    );
+
+    expect(screen.getByText("Recorded by the studio")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Download receipt" }),
+    ).not.toBeInTheDocument();
+  });
 });

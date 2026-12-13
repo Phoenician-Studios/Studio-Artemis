@@ -41,6 +41,7 @@ const form = {
   website: "",
   problem: "A booking portal for the workshop.",
   status: "won",
+  date: "2024-03-05",
 };
 
 beforeEach(() => {
@@ -64,6 +65,7 @@ describe("addProjectForClient", () => {
       company: "Analytical Engines",
       problem: "A booking portal for the workshop.",
       status: "won",
+      date: new Date("2024-03-05T00:00:00.000Z"),
     });
     expect(refresh).toHaveBeenCalled();
   });

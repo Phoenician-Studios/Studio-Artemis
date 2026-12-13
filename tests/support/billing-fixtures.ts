@@ -33,5 +33,6 @@ export const buildRequestPayment = (
   description: "Project deposit (50%)",
   status: "pending",
   createdAt: new Date("2026-10-02T15:00:00.000Z"),
+  source: "stripe",
   ...overrides,
 });

@@ -6,17 +6,21 @@ import {
   PaymentRequestStatusBadge,
   PaymentStatusBadge,
 } from "@/components/portal/status-badge";
+import { recordedByStudioLabel } from "@/lib/content/manual-payments";
 import { describePaymentRequest } from "@/lib/content/payment-requests";
 import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
 import { portalPaymentHref } from "@/lib/routes";
 import type { PaymentEntry } from "@/lib/types/models";
+import { isRecordedByStudio } from "@/lib/validation/payment";
 import { chargedAmountOf } from "@/lib/validation/payment-request";
 
 type EntryRow = {
   id: string;
   title: string;
   date: Date;
+  // Who recorded it, for a payment made outside Stripe.
+  sourceLabel?: string;
   amount: number;
   currency: string;
   status: ReactNode;
@@ -39,6 +43,9 @@ const toRow = (entry: PaymentEntry): EntryRow => {
     id: payment.id,
     title: payment.description,
     date: payment.createdAt,
+    sourceLabel: isRecordedByStudio(payment)
+      ? recordedByStudioLabel
+      : undefined,
     amount: payment.amount,
     currency: payment.currency,
     status: <PaymentStatusBadge status={payment.status} />,
@@ -65,7 +72,9 @@ export const PaymentEntryList = ({ entries }: PaymentEntryListProps) => {
           key={row.id}
           href={portalPaymentHref(row.id)}
           title={row.title}
-          meta={formatDate(row.date)}
+          meta={[formatDate(row.date), row.sourceLabel]
+            .filter(Boolean)
+            .join(" · ")}
           trailing={
             <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4">
               <span className="tabular-nums">

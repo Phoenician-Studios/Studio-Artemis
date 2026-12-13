@@ -11,6 +11,7 @@ import { PendingLabel } from "@/components/shared/pending-label";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { formatIsoDay } from "@/lib/format/date";
+import { localIsoDayOf } from "@/lib/validation/past-day";
 import {
   workItemKindOptions,
   workItemPriorityOptions,
@@ -151,7 +152,7 @@ const initialValuesFor = (
 export const WorkItemForm = (props: WorkItemFormProps) => {
   const variant: WorkItemFormVariant = variants[props.variant ?? "client"];
   // Read once on mount, so the default and the limit stay put while open.
-  const [today] = useState(() => formatIsoDay(new Date()));
+  const [today] = useState(() => localIsoDayOf(new Date()));
   const initialValues = initialValuesFor(props, today);
   const [isPending, startTransition] = useTransition();
   const [result, setResult] = useState<ActionResult>();

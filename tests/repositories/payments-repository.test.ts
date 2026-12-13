@@ -17,6 +17,7 @@ const buildPayment = (overrides: Partial<Payment> = {}): Payment => ({
   description: "Project deposit",
   status: "paid",
   createdAt: new Date("2026-04-01T00:00:00.000Z"),
+  source: "stripe",
   ...overrides,
 });
 
@@ -39,6 +40,48 @@ describe("payments repository", () => {
 
     expect(listed).toHaveLength(1);
     expect(listed[0]?.status).toBe("paid");
+  });
+
+  // Payments stored before manual ones existed have no source field.
+  it("reads a payment stored without a source as one from Stripe", async () => {
+    const legacy: Record<string, unknown> = { ...buildPayment() };
+    delete legacy.id;
+    delete legacy.source;
+    await getAdminFirestore()
+      .collection("payments")
+      .doc("cs_legacy")
+      .set(legacy);
+
+    expect((await payments.findById("cs_legacy"))?.source).toBe("stripe");
+  });
+
+  it("creates, updates and removes a manual payment under a generated id", async () => {
+    const created = await payments.create({
+      uid: "client-uid",
+      projectRequestId: "request-1",
+      checkoutSessionId: null,
+      invoiceId: null,
+      paymentIntentId: null,
+      amount: 150000,
+      currency: "usd",
+      description: "Bank transfer",
+      note: "Bank transfer",
+      status: "paid",
+      createdAt: new Date("2024-03-05T00:00:00.000Z"),
+      source: "manual",
+    });
+    await payments.update(created.id, (stored) => ({
+      ...stored,
+      amount: 99900,
+    }));
+
+    expect(created.id).not.toBe("cs_test_1");
+    expect(await payments.findById(created.id)).toEqual({
+      ...created,
+      amount: 99900,
+    });
+    expect(await payments.remove(created.id)).toBe(true);
+    expect(await payments.findById(created.id)).toBeUndefined();
   });
 
   it("returns undefined for an unknown id", async () => {

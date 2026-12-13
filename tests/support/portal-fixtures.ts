@@ -38,6 +38,7 @@ export const aPayment = (overrides: Partial<Payment> = {}): Payment => ({
   description: "Project deposit",
   status: "paid",
   createdAt: new Date("2026-10-22T15:00:00.000Z"),
+  source: "stripe",
   ...overrides,
 });
 

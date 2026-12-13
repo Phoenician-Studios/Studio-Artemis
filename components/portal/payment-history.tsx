@@ -10,10 +10,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { recordedByStudioLabel } from "@/lib/content/manual-payments";
 import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
 import { portalPaymentHref } from "@/lib/routes";
 import type { Payment } from "@/lib/types/models";
+import { isRecordedByStudio } from "@/lib/validation/payment";
 
 type PaymentHistoryProps = { payments: readonly Payment[] };
 
@@ -63,6 +65,11 @@ export const PaymentHistory = ({ payments }: PaymentHistoryProps) => {
                 >
                   {payment.description}
                 </Link>
+                {isRecordedByStudio(payment) && (
+                  <span className="block text-sm text-muted-foreground">
+                    {recordedByStudioLabel}
+                  </span>
+                )}
                 <span className="block text-sm text-muted-foreground sm:hidden">
                   {formatDate(payment.createdAt)}
                 </span>

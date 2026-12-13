@@ -32,7 +32,10 @@ import {
 import { fixedTermEndFor } from "@/lib/stripe/catalog";
 import type { BillingEvent, BillingOwner } from "@/lib/stripe/webhook-events";
 import type { Subscription } from "@/lib/types/models";
-import { canTransitionPayment } from "@/lib/validation/payment";
+import {
+  canTransitionPayment,
+  isRecordedByStudio,
+} from "@/lib/validation/payment";
 import { paymentRequestAfterPayment } from "@/lib/validation/payment-request";
 import { subscriptionRequestAfterSubscription } from "@/lib/validation/subscription-request";
 import {
@@ -128,15 +131,22 @@ export const createStripeWebhookService = ({
       return ignored(`No user owns payment ${payment.id}.`);
     }
 
-    const written = await payments.replaceIf(
-      { ...payment, uid },
-      (stored) =>
-        !stored || canTransitionPayment(stored.status, payment.status),
-    );
+    // A payment the studio recorded is never Stripe's to change.
+    let isStudioRecord = false;
+    const written = await payments.replaceIf({ ...payment, uid }, (stored) => {
+      if (!stored) return true;
+      isStudioRecord = isRecordedByStudio(stored);
+      return (
+        !isStudioRecord && canTransitionPayment(stored.status, payment.status)
+      );
+    });
     await settlePaymentRequest(payment, eventAt);
-    return written
-      ? processed
-      : ignored(`Payment ${payment.id} already has a later status.`);
+    if (written) return processed;
+    return ignored(
+      isStudioRecord
+        ? `Payment ${payment.id} was recorded by the studio.`
+        : `Payment ${payment.id} already has a later status.`,
+    );
   };
 
   // Stripe doesn't guarantee delivery order. Each subscription event carries

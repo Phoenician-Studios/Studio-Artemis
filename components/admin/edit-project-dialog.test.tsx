@@ -54,6 +54,9 @@ describe("EditProjectDialog", () => {
     expect(within(dialog).getByLabelText("Website (optional)")).toHaveValue(
       "https://engines.example.com",
     );
+    expect(within(dialog).getByLabelText("Project date")).toHaveValue(
+      "2026-10-20",
+    );
   });
 
   it("saves every field and closes", async () => {
@@ -77,9 +80,27 @@ describe("EditProjectDialog", () => {
       website: "",
       problem: "Our booking form loses leads after hours.",
       status: "new",
+      date: "2026-10-20",
     });
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("moves the project to another date", async () => {
+    const onSave = vi.fn<SaveProject>(async () => ({ status: "success" }));
+    const user = renderDialog(onSave);
+    const dialog = await openDialog(user);
+
+    const date = within(dialog).getByLabelText("Project date");
+    await user.clear(date);
+    await user.type(date, "2025-01-31");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Save changes" }),
+    );
+
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ date: "2025-01-31" }),
     );
   });
 

@@ -415,6 +415,7 @@ export const createBillingService = ({
         description,
         status: "pending",
         createdAt: now(),
+        source: "stripe",
       },
       (stored) => stored === undefined,
     );
@@ -521,10 +522,7 @@ export const createBillingService = ({
     ).filter((requestPayment) => requestPayment.uid === uid);
     // One still settling is returned too, so the client is asked to try
     // again rather than told the payment doesn't exist.
-    return (
-      ownedRequestPayments.find(({ status }) => hasReceipt(status)) ??
-      ownedRequestPayments[0]
-    );
+    return ownedRequestPayments.find(hasReceipt) ?? ownedRequestPayments[0];
   };
 
   const findReceiptUrl = async (lookup: ReceiptLookup): Promise<string> => {
@@ -532,7 +530,7 @@ export const createBillingService = ({
     if (!payment) {
       throw new ReceiptNotFoundError(lookup.paymentId);
     }
-    if (!hasReceipt(payment.status)) {
+    if (!hasReceipt(payment)) {
       throw new ReceiptUnavailableError(lookup.paymentId);
     }
     const receiptUrl = await stripe.findReceiptUrl({

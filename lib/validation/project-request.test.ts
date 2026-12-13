@@ -211,6 +211,7 @@ describe("adminProjectInputSchema", () => {
     website: "engines.example.com",
     problem: " A booking portal for the workshop. ",
     status: "won",
+    date: "2024-03-05",
   };
 
   it("accepts a project without the client's name or email", () => {
@@ -222,7 +223,17 @@ describe("adminProjectInputSchema", () => {
       website: "https://engines.example.com",
       problem: "A booking portal for the workshop.",
       status: "won",
+      date: new Date("2024-03-05T00:00:00.000Z"),
     });
+  });
+
+  it("rejects a project date in the future", () => {
+    const result = adminProjectInputSchema.safeParse({
+      ...adminInput,
+      date: "2999-01-01",
+    });
+
+    expect(firstError(result)).toBe("Pick today or an earlier day.");
   });
 
   it("leaves the website out when it's blank", () => {
@@ -250,6 +261,7 @@ describe("adminProjectInputSchema", () => {
       company: "",
       website: "",
       problem: "",
+      date: "",
     });
 
     expect(result.error?.issues.map(({ message }) => message)).toEqual([
@@ -259,6 +271,7 @@ describe("adminProjectInputSchema", () => {
       "Enter the client's company name.",
       "Describe what the project covers.",
       "Pick a status.",
+      "Enter a date, like 2026-03-14.",
     ]);
   });
 
