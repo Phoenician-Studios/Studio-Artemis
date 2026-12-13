@@ -72,19 +72,33 @@ describe("EditPlanRequestDialog", () => {
     });
   });
 
-  it("offers only the project of a plan Stripe started", async () => {
+  it("shows a plan Stripe started with its project locked", async () => {
     const onSave = succeed();
-    const { user, dialog } = await openFor(
+    const { dialog } = await openFor(
       aSubscriptionRequest({ status: "paid", subscriptionId: "sub_1" }),
       onSave,
     );
 
     expect(within(dialog).queryByLabelText(/Monthly amount/)).toBeNull();
-    expect(dialog).toHaveTextContent(/only its project can change/);
-    await user.click(
-      within(dialog).getByRole("button", { name: "Save changes" }),
+    expect(
+      within(dialog).getByRole("combobox", { name: "Project" }),
+    ).toBeDisabled();
+    expect(dialog).toHaveTextContent(
+      "This plan is billed through Stripe, so its project can't change.",
+    );
+    expect(
+      within(dialog).queryByRole("button", { name: "Save changes" }),
+    ).toBeNull();
+  });
+
+  it("lets the admin move a plan the studio recorded", async () => {
+    const { dialog } = await openFor(
+      aSubscriptionRequest({ status: "paid", source: "manual" }),
+      succeed(),
     );
 
-    expect(onSave).toHaveBeenCalledWith({ projectRequestId: noProjectLink });
+    expect(
+      within(dialog).getByRole("combobox", { name: "Project" }),
+    ).toBeEnabled();
   });
 });

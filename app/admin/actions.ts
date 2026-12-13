@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { absoluteUrl } from "@/lib/absolute-url";
 import { requireAdmin } from "@/lib/auth/current-user";
+import { stripePlanProjectLockedMessage } from "@/lib/content/request-history";
 import { portalPaymentHref, routes } from "@/lib/routes";
 import { getAdminRequestService } from "@/lib/services/admin-request-service";
 import {
@@ -24,6 +25,7 @@ import {
   ProjectOfAnotherClientError,
   RequestCheckoutStartedError,
   RequestCheckoutUnknownError,
+  StripePlanProjectLockedError,
   StripeRequestReadOnlyError,
 } from "@/lib/services/request-edit-errors";
 import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
@@ -158,6 +160,9 @@ const failureFor = (error: unknown, fallbackMessage: string) => {
   }
   if (error instanceof StripeRequestReadOnlyError) {
     return failure(stripeRequestMessage);
+  }
+  if (error instanceof StripePlanProjectLockedError) {
+    return failure(stripePlanProjectLockedMessage);
   }
   if (error instanceof RequestCheckoutStartedError) {
     return failure(checkoutStartedMessage);

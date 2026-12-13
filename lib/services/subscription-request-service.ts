@@ -15,7 +15,10 @@ import {
 import { BillingProfileNotFoundError } from "@/lib/services/billing-service";
 import { ProjectRequestWithoutAccountError } from "@/lib/services/payment-request-errors";
 import { findProjectRequestOrThrow } from "@/lib/services/project-request-errors";
-import { StripeRequestReadOnlyError } from "@/lib/services/request-edit-errors";
+import {
+  StripePlanProjectLockedError,
+  StripeRequestReadOnlyError,
+} from "@/lib/services/request-edit-errors";
 import {
   createRequestEditGuards,
   type RequestEditGuards,
@@ -101,6 +104,22 @@ const changesCharge = (
 const ensureBillingEditable = (stored: SubscriptionRequest) => {
   if (isStripeBackedSubscriptionRequest(stored)) {
     throw new StripeRequestReadOnlyError(stored.id);
+  }
+};
+
+const movesProject = (
+  stored: SubscriptionRequest,
+  { projectRequestId }: PlanRequestEdit,
+) => (projectRequestId ?? undefined) !== stored.projectRequestId;
+
+// Stripe's subscription and invoices keep the project they started on, so
+// the request stays there with them.
+const ensureProjectMovable = (
+  stored: SubscriptionRequest,
+  edit: PlanRequestEdit,
+) => {
+  if (movesProject(stored, edit) && isStripeBackedSubscriptionRequest(stored)) {
+    throw new StripePlanProjectLockedError(stored.id);
   }
 };
 
@@ -196,11 +215,13 @@ export const createSubscriptionRequestService = ({
     };
   };
 
-  // Like a payment request: Stripe's plans keep their amount, status and
-  // dates, and only the project link changes. Rechecked in the transaction,
-  // so a subscription the webhook records at the same moment wins. The
-  // Checkout check can't join the transaction: a Checkout the client opens
-  // between it and the write keeps the old price.
+  // Stripe's plans keep their amount, status, dates and project; the rest is
+  // the admin's while no Checkout holds the plan. A Checkout takes the
+  // project into Stripe's metadata too, so a move waits until none is open.
+  // Rechecked in the transaction, so a subscription the webhook records at
+  // the same moment wins. The Checkout check can't join the transaction: a
+  // Checkout the client opens between it and the write keeps the old price
+  // and project.
   const update = async (
     id: string,
     edit: PlanRequestEdit,
@@ -215,7 +236,10 @@ export const createSubscriptionRequestService = ({
       edit.amount !== undefined ||
       edit.history !== undefined;
     if (editsBilling) ensureBillingEditable(stored);
-    if (stored.source === "stripe" && changesCharge(stored, edit)) {
+    ensureProjectMovable(stored, edit);
+    const reachesCheckout =
+      changesCharge(stored, edit) || movesProject(stored, edit);
+    if (stored.source === "stripe" && reachesCheckout) {
       await guards.ensureNoCheckoutStarted({
         kind: "subscriptionRequestId",
         id,
@@ -224,6 +248,7 @@ export const createSubscriptionRequestService = ({
     }
     const updated = await subscriptionRequests.update(id, (current) => {
       if (editsBilling) ensureBillingEditable(current);
+      ensureProjectMovable(current, edit);
       return editedRequest(current, edit);
     });
     if (!updated) throw new SubscriptionRequestNotFoundError(id);

@@ -9,6 +9,16 @@ export class StripeRequestReadOnlyError extends Error {
   }
 }
 
+// A plan's subscription and invoices take their project from Stripe's
+// metadata, so once Stripe holds the plan, moving the request would leave
+// its money on the old project.
+export class StripePlanProjectLockedError extends Error {
+  constructor(id: string) {
+    super(`Plan request ${id} is backed by Stripe; its project can't change.`);
+    this.name = "StripePlanProjectLockedError";
+  }
+}
+
 // The client opened or finished a Checkout for the request, so changing what
 // it charges could bill them an amount the request no longer shows.
 export class RequestCheckoutStartedError extends Error {

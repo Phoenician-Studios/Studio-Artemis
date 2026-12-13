@@ -12,6 +12,7 @@ import {
   ProjectOfAnotherClientError,
   RequestCheckoutStartedError,
   RequestCheckoutUnknownError,
+  StripePlanProjectLockedError,
   StripeRequestReadOnlyError,
 } from "@/lib/services/request-edit-errors";
 import { WorkItemNotFoundError } from "@/lib/services/work-item-errors";
@@ -767,6 +768,20 @@ describe("updateSubscriptionRequest", () => {
     ).toEqual({
       status: "error",
       message: "This plan request no longer exists.",
+    });
+  });
+
+  it("explains that a Stripe plan keeps its project", async () => {
+    subscriptionRequests.update.mockRejectedValue(
+      new StripePlanProjectLockedError("sr_1"),
+    );
+
+    expect(
+      await updateSubscriptionRequest("sr_1", { projectRequestId: "__none__" }),
+    ).toEqual({
+      status: "error",
+      message:
+        "This plan is billed through Stripe, so its project can't change.",
     });
   });
 });

@@ -11,6 +11,7 @@ import { createSubscriptionRequestService } from "@/lib/services/subscription-re
 import {
   ProjectOfAnotherClientError,
   RequestCheckoutStartedError,
+  StripePlanProjectLockedError,
   StripeRequestReadOnlyError,
 } from "@/lib/services/request-edit-errors";
 import { createRequestEditGuards } from "@/lib/services/request-edit-guards";
@@ -284,10 +285,46 @@ describe("update", () => {
     createdAt: started,
   });
 
-  it("links a started Stripe plan to one of the client's projects", async () => {
+  // The subscription and its invoices carry the project from Stripe's
+  // metadata, so moving the request would split it from its money.
+  it("refuses to move a plan Stripe started to another project", async () => {
     const stripePlan = aSubscriptionRequest({
       status: "paid",
       subscriptionId: "sub_1",
+      projectRequestId: "req_1",
+    });
+    const { service, store } = setup({
+      subscriptionRequests: [stripePlan],
+      projectRequests: [buildProjectRequest({ id: "req_2", uid: "ada" })],
+    });
+
+    await expect(
+      service.update("sr_1", { projectRequestId: "req_2" }),
+    ).rejects.toThrow(StripePlanProjectLockedError);
+    await expect(
+      service.update("sr_1", { projectRequestId: null }),
+    ).rejects.toThrow(StripePlanProjectLockedError);
+    expect(store.get("sr_1")).toEqual(stripePlan);
+  });
+
+  it("refuses a move when a failed Checkout already tied the plan to Stripe", async () => {
+    const { service } = setup({
+      subscriptionRequests: [
+        aSubscriptionRequest({ failedSubscriptionIds: ["sub_failed"] }),
+      ],
+      projectRequests: [buildProjectRequest({ id: "req_1", uid: "ada" })],
+    });
+
+    await expect(
+      service.update("sr_1", { projectRequestId: "req_1" }),
+    ).rejects.toThrow(StripePlanProjectLockedError);
+  });
+
+  it("saves a Stripe plan whose project stays the same", async () => {
+    const stripePlan = aSubscriptionRequest({
+      status: "paid",
+      subscriptionId: "sub_1",
+      projectRequestId: "req_1",
     });
     const { service, store } = setup({
       subscriptionRequests: [stripePlan],
@@ -296,10 +333,31 @@ describe("update", () => {
 
     await service.update("sr_1", { projectRequestId: "req_1" });
 
-    expect(store.get("sr_1")).toEqual({
-      ...stripePlan,
-      projectRequestId: "req_1",
+    expect(store.get("sr_1")).toEqual(stripePlan);
+  });
+
+  it("refuses to move an open plan while the client has a Checkout open", async () => {
+    const { service } = setup({
+      users: [customer],
+      subscriptionRequests: [openRequest],
+      projectRequests: [buildProjectRequest({ id: "req_1", uid: "ada" })],
+      checkouts: [{ id: "cs_1", status: "open" }],
     });
+
+    await expect(
+      service.update("sr_1", { projectRequestId: "req_1" }),
+    ).rejects.toThrow(RequestCheckoutStartedError);
+  });
+
+  it("moves a manual plan to another of the client's projects", async () => {
+    const { service, store } = setup({
+      subscriptionRequests: [manualPlan],
+      projectRequests: [buildProjectRequest({ id: "req_1", uid: "ada" })],
+    });
+
+    await service.update("sr_1", { projectRequestId: "req_1" });
+
+    expect(store.get("sr_1")?.projectRequestId).toBe("req_1");
   });
 
   it("refuses a project of another client", async () => {

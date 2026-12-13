@@ -7,6 +7,10 @@ import {
   planRequestSettlements,
 } from "@/lib/validation/billing";
 
+// Shown on the locked plan form and when the server refuses the move.
+export const stripePlanProjectLockedMessage =
+  "This plan is billed through Stripe, so its project can't change.";
+
 type PaymentRequestSettlement = (typeof paymentRequestSettlements)[number];
 type PlanRequestSettlement = (typeof planRequestSettlements)[number];
 

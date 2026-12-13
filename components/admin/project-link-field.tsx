@@ -11,8 +11,10 @@ import type { ProjectRequest } from "@/lib/types/models";
  */
 export const ProjectLinkField = ({
   projects,
+  disabled,
 }: {
   projects: readonly ProjectRequest[];
+  disabled?: boolean;
 }) => {
   const { control } = useFormContext<{ projectRequestId: string }>();
   return (
@@ -21,6 +23,7 @@ export const ProjectLinkField = ({
       name="projectRequestId"
       label="Project"
       options={projectLinkOptions(projects)}
+      disabled={disabled}
     />
   );
 };

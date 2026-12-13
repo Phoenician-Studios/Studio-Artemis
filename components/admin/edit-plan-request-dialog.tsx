@@ -18,6 +18,7 @@ import { offeredCurrencyOf } from "@/lib/content/manual-payments";
 import {
   planRequestDateLabels,
   planRequestSettlementOptions,
+  stripePlanProjectLockedMessage,
 } from "@/lib/content/request-history";
 import { formatIsoDay } from "@/lib/format/date";
 import type { ActionResult } from "@/lib/types/action-result";
@@ -45,25 +46,42 @@ type EditPlanRequestDialogProps = {
   onSave: SavePlanRequest;
 };
 
-// A plan Stripe holds keeps its amount and history, so the form leaves them
-// out and the server never sees them. Editable plans are open or recorded,
-// never processing.
-const storedValues = (request: SubscriptionRequest): PlanRequestEditInput => {
-  const values = {
-    projectRequestId: request.projectRequestId ?? noProjectLink,
-  };
-  if (isStripeBackedSubscriptionRequest(request)) return values;
-  return {
-    ...values,
-    description: request.planName,
-    amount: centsToDollars(request.monthlyAmount),
-    history: {
-      date: formatIsoDay(request.createdAt),
-      status: request.status === "processing" ? "open" : request.status,
-      currency: offeredCurrencyOf(request.currency),
-      endedOn: request.canceledAt ? formatIsoDay(request.canceledAt) : "",
+// Only a plan the studio holds is edited: a plan Stripe holds keeps every
+// field, its project included. Editable plans are open or recorded, never
+// processing.
+const storedValues = (request: SubscriptionRequest): PlanRequestEditInput => ({
+  projectRequestId: request.projectRequestId ?? noProjectLink,
+  description: request.planName,
+  amount: centsToDollars(request.monthlyAmount),
+  history: {
+    date: formatIsoDay(request.createdAt),
+    status: request.status === "processing" ? "open" : request.status,
+    currency: offeredCurrencyOf(request.currency),
+    endedOn: request.canceledAt ? formatIsoDay(request.canceledAt) : "",
+  },
+});
+
+// Stripe's subscription and invoices keep the project the plan started on,
+// so the request shows it without letting it change.
+const StripePlanDetails = ({
+  request,
+  projects,
+}: Pick<EditPlanRequestDialogProps, "request" | "projects">) => {
+  const form = useForm<{ projectRequestId: string }>({
+    defaultValues: {
+      projectRequestId: request.projectRequestId ?? noProjectLink,
     },
-  };
+  });
+  return (
+    <FormProvider {...form}>
+      <FieldGroup>
+        <ProjectLinkField projects={projects} disabled />
+        <p className="text-sm text-muted-foreground">
+          {stripePlanProjectLockedMessage}
+        </p>
+      </FieldGroup>
+    </FormProvider>
+  );
 };
 
 type EditPlanRequestFormProps = EditPlanRequestDialogProps & {
@@ -78,7 +96,6 @@ const EditPlanRequestForm = ({
 }: EditPlanRequestFormProps) => {
   // Read once on mount, so the limit stays put while open.
   const [today] = useState(() => localIsoDayOf(new Date()));
-  const isStripeBacked = isStripeBackedSubscriptionRequest(request);
   const form = useForm<PlanRequestEditInput, unknown, PlanRequestEdit>({
     resolver: zodResolver(planRequestEditSchema),
     defaultValues: storedValues(request),
@@ -93,25 +110,16 @@ const EditPlanRequestForm = ({
     <FormProvider {...form}>
       <form noValidate onSubmit={submit}>
         <FieldGroup>
-          {!isStripeBacked && (
-            <MonthlyPlanFields
-              {...monthlyPlanFieldsCopy}
-              {...amountCopyFor(history)}
-            />
-          )}
+          <MonthlyPlanFields
+            {...monthlyPlanFieldsCopy}
+            {...amountCopyFor(history)}
+          />
           <ProjectLinkField projects={projects} />
-          {isStripeBacked ? (
-            <p className="text-sm text-muted-foreground">
-              Stripe handles this plan&apos;s amount, status and dates, so only
-              its project can change.
-            </p>
-          ) : (
-            <RequestHistoryFields
-              statusOptions={planRequestSettlementOptions}
-              dateLabels={planRequestDateLabels}
-              today={today}
-            />
-          )}
+          <RequestHistoryFields
+            statusOptions={planRequestSettlementOptions}
+            dateLabels={planRequestDateLabels}
+            today={today}
+          />
           <FormFooter
             formError={formError}
             isPending={isPending}
@@ -124,13 +132,19 @@ const EditPlanRequestForm = ({
   );
 };
 
-/** Edits a plan request: every field, or for Stripe's only its project. */
+/** Edits a plan the studio holds; shows one Stripe holds as it is. */
 export const EditPlanRequestDialog = (props: EditPlanRequestDialogProps) => (
   <EditRequestDialog
     triggerLabel={`Edit ${props.request.planName}`}
     title="Edit plan request"
     description="The client sees the change in their portal as soon as you save."
   >
-    {(onSaved) => <EditPlanRequestForm {...props} onSaved={onSaved} />}
+    {(onSaved) =>
+      isStripeBackedSubscriptionRequest(props.request) ? (
+        <StripePlanDetails {...props} />
+      ) : (
+        <EditPlanRequestForm {...props} onSaved={onSaved} />
+      )
+    }
   </EditRequestDialog>
 );
