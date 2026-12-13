@@ -29,11 +29,13 @@ import { ClientNotFoundError } from "@/lib/services/admin-client-service";
 import {
   findProjectRequestOrThrow,
   OpenCheckoutsNotExpiredError,
+  ProjectCheckoutCompletedError,
   ProjectHasBillingError,
   ProjectRequestNotFoundError,
 } from "@/lib/services/project-request-errors";
 import {
   getStripeGateway,
+  type ProjectRequestCheckout,
   type StripeGateway,
 } from "@/lib/stripe/stripe-gateway";
 import type {
@@ -56,7 +58,7 @@ type AdminProjectServiceDependencies = {
     "listByProjectRequestId"
   >;
   subscriptions: Pick<SubscriptionsRepository, "listByProjectRequestId">;
-  stripe: Pick<StripeGateway, "expireOpenRequestCheckouts">;
+  stripe: Pick<StripeGateway, "listProjectRequestCheckouts" | "expireCheckout">;
   now: () => Date;
 };
 
@@ -144,18 +146,43 @@ export const createAdminProjectService = ({
     return [...new Set(customerIds)];
   };
 
-  // A hosted plan link stores nothing until its webhook, so one paid after
-  // the delete would start a plan on a missing project. Any link still open
-  // is closed first; if Stripe can't confirm that, the project stays.
-  const expireOpenCheckouts = async (request: ProjectRequest) => {
-    const customerIds = await customerIdsFor(request);
+  // If Stripe can't answer, the project stays: a link it couldn't see might
+  // still be paid.
+  const withCheckoutsConfirmed = async <Result>(
+    id: string,
+    talkToStripe: () => Promise<Result>,
+  ) => {
     try {
-      for (const customerId of customerIds) {
-        await stripe.expireOpenRequestCheckouts(customerId, request.id);
-      }
+      return await talkToStripe();
     } catch (error) {
-      throw new OpenCheckoutsNotExpiredError(request.id, { cause: error });
+      throw new OpenCheckoutsNotExpiredError(id, { cause: error });
     }
+  };
+
+  const checkoutsFor = (request: ProjectRequest) =>
+    withCheckoutsConfirmed(request.id, async () => {
+      const checkouts: ProjectRequestCheckout[] = [];
+      for (const customerId of await customerIdsFor(request)) {
+        checkouts.push(
+          ...(await stripe.listProjectRequestCheckouts(customerId, request.id)),
+        );
+      }
+      return checkouts;
+    });
+
+  // A hosted plan link stores nothing until its webhook, so one paid after
+  // the delete would start a plan on a missing project. A link already paid
+  // keeps the project, checked before any is closed so a refused delete
+  // leaves Stripe as it was; any link still open is then closed.
+  const closeCheckouts = async (request: ProjectRequest) => {
+    const checkouts = await checkoutsFor(request);
+    if (checkouts.some(({ status }) => status === "complete")) {
+      throw new ProjectCheckoutCompletedError(request.id);
+    }
+    const open = checkouts.filter(({ status }) => status === "open");
+    await withCheckoutsConfirmed(request.id, async () => {
+      for (const { id } of open) await stripe.expireCheckout(id);
+    });
   };
 
   // Like billing, the check isn't transactional: a request made in the
@@ -163,7 +190,7 @@ export const createAdminProjectService = ({
   const deleteProject = async (id: string) => {
     const request = await findProjectRequestOrThrow(projectRequests, id);
     await ensureNothingBilled(id);
-    await expireOpenCheckouts(request);
+    await closeCheckouts(request);
     if (!(await projectRequests.delete(id))) {
       throw new ProjectRequestNotFoundError(id);
     }
@@ -186,11 +213,13 @@ export const getAdminProjectService = (): AdminProjectService => {
     // Built on first use, so a project with no customer deletes without
     // Stripe configured.
     stripe: {
-      expireOpenRequestCheckouts: (customerId, projectRequestId) =>
-        getStripeGateway().expireOpenRequestCheckouts(
+      listProjectRequestCheckouts: (customerId, projectRequestId) =>
+        getStripeGateway().listProjectRequestCheckouts(
           customerId,
           projectRequestId,
         ),
+      expireCheckout: (sessionId) =>
+        getStripeGateway().expireCheckout(sessionId),
     },
     now: () => new Date(),
   });

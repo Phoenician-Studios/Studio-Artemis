@@ -44,7 +44,7 @@ const routes = {
     ),
   // No earlier Checkout to reuse (plans) or that already paid (payment
   // requests), so Checkout always creates a session, and a deleted project
-  // has no open one to expire.
+  // has no open one to expire or completed one to keep it.
   "GET /v1/checkout/sessions": () => list([]),
   "POST /v1/customers": () => ({
     id: `cus_e2e_${nextId++}`,

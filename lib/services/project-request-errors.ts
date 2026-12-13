@@ -16,6 +16,16 @@ export class ProjectHasBillingError extends Error {
   }
 }
 
+// A Checkout for the project was paid but its webhook hasn't stored the
+// payment or plan yet. Once it lands it will point at the project, so the
+// project stays like one with billing.
+export class ProjectCheckoutCompletedError extends Error {
+  constructor(id: string) {
+    super(`Project request ${id} has a completed Checkout not yet recorded.`);
+    this.name = "ProjectCheckoutCompletedError";
+  }
+}
+
 // A Checkout link for the project may still be payable, so deleting it could
 // leave a payment or plan pointing at nothing.
 export class OpenCheckoutsNotExpiredError extends Error {

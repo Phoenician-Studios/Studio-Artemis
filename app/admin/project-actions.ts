@@ -10,6 +10,7 @@ import { ClientNotFoundError } from "@/lib/services/admin-client-service";
 import { getAdminProjectService } from "@/lib/services/admin-project-service";
 import {
   OpenCheckoutsNotExpiredError,
+  ProjectCheckoutCompletedError,
   ProjectHasBillingError,
   ProjectRequestNotFoundError,
 } from "@/lib/services/project-request-errors";
@@ -25,6 +26,8 @@ const missingProjectMessage =
 const addFailedMessage = "We couldn't add the project. Please try again.";
 const saveFailedMessage = "We couldn't save the project. Please try again.";
 const deleteFailedMessage = "We couldn't delete the project. Please try again.";
+const completedCheckoutMessage =
+  "A Stripe Checkout for this project was paid and is still being recorded, so it can't be deleted.";
 const openCheckoutsMessage =
   "We couldn't close this project's open Stripe Checkout links, so it wasn't deleted. Please try again.";
 
@@ -39,6 +42,9 @@ const failureFor = (error: unknown, fallbackMessage: string) => {
   }
   if (error instanceof ProjectHasBillingError) {
     return failure(projectDeletionBlockedReason);
+  }
+  if (error instanceof ProjectCheckoutCompletedError) {
+    return failure(completedCheckoutMessage);
   }
   // Logged too: Stripe failing to answer is worth a look, not just a retry.
   if (error instanceof OpenCheckoutsNotExpiredError) {

@@ -4,6 +4,7 @@ import { ClientNotFoundError } from "@/lib/services/admin-client-service";
 import { createAdminProjectService } from "@/lib/services/admin-project-service";
 import {
   OpenCheckoutsNotExpiredError,
+  ProjectCheckoutCompletedError,
   ProjectHasBillingError,
   ProjectRequestNotFoundError,
 } from "@/lib/services/project-request-errors";
@@ -16,6 +17,7 @@ import type {
   SubscriptionRequest,
   User,
 } from "@/lib/types/models";
+import type { ProjectRequestCheckout } from "@/lib/stripe/stripe-gateway";
 import { projectRequestSchema } from "@/lib/validation/project-request";
 import {
   aPayment,
@@ -79,7 +81,10 @@ const setup = (
     delete: vi.fn(async (id: string) => store.delete(id)),
   };
   const stripe = {
-    expireOpenRequestCheckouts: vi.fn(async (): Promise<void> => undefined),
+    listProjectRequestCheckouts: vi.fn(
+      async (): Promise<ProjectRequestCheckout[]> => [],
+    ),
+    expireCheckout: vi.fn(async (): Promise<void> => undefined),
   };
   const listOf = <Item>(items: Item[] = []) =>
     vi.fn(async (): Promise<Item[]> => items);
@@ -220,20 +225,29 @@ describe("deleteProject", () => {
     const { service, stripe, projectRequests, store } = setup(ada, {
       stored: [guestRequest],
     });
+    stripe.listProjectRequestCheckouts.mockResolvedValue([
+      { id: "cs_plan", status: "open" },
+      { id: "cs_lapsed", status: "expired" },
+      { id: "cs_payment", status: "open" },
+    ]);
 
     await service.deleteProject("req_1");
 
-    expect(stripe.expireOpenRequestCheckouts).toHaveBeenCalledWith(
+    expect(stripe.listProjectRequestCheckouts).toHaveBeenCalledWith(
       "cus_guest",
       "req_1",
     );
-    expect(
-      stripe.expireOpenRequestCheckouts.mock.invocationCallOrder[0],
-    ).toBeLessThan(projectRequests.delete.mock.invocationCallOrder[0] ?? 0);
+    expect(stripe.expireCheckout.mock.calls).toEqual([
+      ["cs_plan"],
+      ["cs_payment"],
+    ]);
+    expect(stripe.expireCheckout.mock.invocationCallOrder[1]).toBeLessThan(
+      projectRequests.delete.mock.invocationCallOrder[0] ?? 0,
+    );
     expect(store.has("req_1")).toBe(false);
   });
 
-  it("looks for a client's open Checkouts on their account's customer", async () => {
+  it("looks for a client's Checkouts on their account's customer", async () => {
     const { service, stripe, users, store } = setup({
       ...ada,
       stripeCustomerId: "cus_ada",
@@ -242,7 +256,7 @@ describe("deleteProject", () => {
     await service.deleteProject("req_1");
 
     expect(users.findById).toHaveBeenCalledWith("ada");
-    expect(stripe.expireOpenRequestCheckouts).toHaveBeenCalledWith(
+    expect(stripe.listProjectRequestCheckouts).toHaveBeenCalledWith(
       "cus_ada",
       "req_1",
     );
@@ -256,8 +270,62 @@ describe("deleteProject", () => {
 
     await service.deleteProject("req_1");
 
-    expect(stripe.expireOpenRequestCheckouts).not.toHaveBeenCalled();
+    expect(stripe.listProjectRequestCheckouts).not.toHaveBeenCalled();
     expect(store.has("req_1")).toBe(false);
+  });
+
+  // Paid while its webhook is still on the way: nothing is stored yet, but
+  // the plan or payment will land on this project.
+  it("keeps a project with a completed Checkout, expiring nothing", async () => {
+    const { service, stripe, projectRequests, store } = setup(ada, {
+      stored: [aProjectRequest({ uid: null, stripeCustomerId: "cus_guest" })],
+    });
+    stripe.listProjectRequestCheckouts.mockResolvedValue([
+      { id: "cs_open", status: "open" },
+      { id: "cs_paid", status: "complete" },
+    ]);
+
+    await expect(service.deleteProject("req_1")).rejects.toThrow(
+      ProjectCheckoutCompletedError,
+    );
+    expect(stripe.expireCheckout).not.toHaveBeenCalled();
+    expect(projectRequests.delete).not.toHaveBeenCalled();
+    expect(store.has("req_1")).toBe(true);
+  });
+
+  it("checks every customer for a completed Checkout before expiring any", async () => {
+    const { service, stripe, projectRequests } = setup(
+      { ...ada, stripeCustomerId: "cus_ada" },
+      {
+        stored: [
+          aProjectRequest({ uid: "ada", stripeCustomerId: "cus_guest" }),
+        ],
+      },
+    );
+    stripe.listProjectRequestCheckouts
+      .mockResolvedValueOnce([{ id: "cs_open", status: "open" }])
+      .mockResolvedValueOnce([{ id: "cs_paid", status: "complete" }]);
+
+    await expect(service.deleteProject("req_1")).rejects.toThrow(
+      ProjectCheckoutCompletedError,
+    );
+    expect(stripe.listProjectRequestCheckouts).toHaveBeenCalledTimes(2);
+    expect(stripe.expireCheckout).not.toHaveBeenCalled();
+    expect(projectRequests.delete).not.toHaveBeenCalled();
+  });
+
+  it("keeps the project when its Checkouts can't be listed", async () => {
+    const { service, stripe, projectRequests, store } = setup({
+      ...ada,
+      stripeCustomerId: "cus_ada",
+    });
+    stripe.listProjectRequestCheckouts.mockRejectedValue(new Error("offline"));
+
+    await expect(service.deleteProject("req_1")).rejects.toThrow(
+      OpenCheckoutsNotExpiredError,
+    );
+    expect(projectRequests.delete).not.toHaveBeenCalled();
+    expect(store.has("req_1")).toBe(true);
   });
 
   it("keeps the project when its open Checkouts can't be expired", async () => {
@@ -265,7 +333,10 @@ describe("deleteProject", () => {
       ...ada,
       stripeCustomerId: "cus_ada",
     });
-    stripe.expireOpenRequestCheckouts.mockRejectedValue(new Error("offline"));
+    stripe.listProjectRequestCheckouts.mockResolvedValue([
+      { id: "cs_open", status: "open" },
+    ]);
+    stripe.expireCheckout.mockRejectedValue(new Error("offline"));
 
     await expect(service.deleteProject("req_1")).rejects.toThrow(
       OpenCheckoutsNotExpiredError,
@@ -305,7 +376,7 @@ describe("deleteProject", () => {
     await expect(service.deleteProject("req_1")).rejects.toThrow(
       ProjectHasBillingError,
     );
-    expect(stripe.expireOpenRequestCheckouts).not.toHaveBeenCalled();
+    expect(stripe.listProjectRequestCheckouts).not.toHaveBeenCalled();
   });
 
   it("refuses a project that no longer exists", async () => {
@@ -314,6 +385,6 @@ describe("deleteProject", () => {
     await expect(service.deleteProject("req_1")).rejects.toThrow(
       ProjectRequestNotFoundError,
     );
-    expect(stripe.expireOpenRequestCheckouts).not.toHaveBeenCalled();
+    expect(stripe.listProjectRequestCheckouts).not.toHaveBeenCalled();
   });
 });

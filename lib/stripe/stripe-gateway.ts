@@ -157,6 +157,12 @@ export type ReceiptSource = {
 
 type CheckoutLookup = { sessionId: string; customerId: string };
 
+// A Checkout started for a project request, and where it got to.
+export type ProjectRequestCheckout = {
+  id: string;
+  status: Stripe.Checkout.Session.Status | null;
+};
+
 // The portal request a completed Checkout was for, read from its metadata.
 export type CompletedCheckout = {
   paymentRequestId?: string;
@@ -450,14 +456,12 @@ export const createStripeGateway = ({
   // idempotency key and could hide a completed payment.
   const listCustomerCheckouts = async (
     customerId: string,
-    status?: Stripe.Checkout.SessionListParams.Status,
   ): Promise<Stripe.Checkout.Session[]> => {
     const sessions: Stripe.Checkout.Session[] = [];
     let startingAfter: string | undefined;
     for (;;) {
       const page = await stripe.checkout.sessions.list({
         customer: customerId,
-        ...(status && { status }),
         limit: checkoutPageSize,
         ...(startingAfter && { starting_after: startingAfter }),
       });
@@ -615,20 +619,21 @@ export const createStripeGateway = ({
     return toCheckoutLink(session);
   };
 
-  // Closes every link still payable for a project request, so it can be
-  // deleted: hosted plan links store nothing until their webhook, and one
-  // paid after the delete would bill a project that no longer exists.
-  const expireOpenRequestCheckouts = async (
+  // Every Checkout a customer started for a project request, whatever its
+  // status, so one pass finds both the links still payable and any already
+  // paid whose webhook hasn't landed.
+  const listProjectRequestCheckouts = async (
     customerId: string,
     projectRequestId: string,
-  ): Promise<void> => {
-    const open = await listCustomerCheckouts(customerId, "open");
-    const forRequest = open.filter(
-      (session) => session.metadata?.projectRequestId === projectRequestId,
-    );
-    for (const session of forRequest) {
-      await stripe.checkout.sessions.expire(session.id);
-    }
+  ): Promise<ProjectRequestCheckout[]> =>
+    (await listCustomerCheckouts(customerId))
+      .filter(
+        (session) => session.metadata?.projectRequestId === projectRequestId,
+      )
+      .map(({ id, status }) => ({ id, status }));
+
+  const expireCheckout = async (sessionId: string): Promise<void> => {
+    await stripe.checkout.sessions.expire(sessionId);
   };
 
   // Stripe refuses to expire a completed Checkout, so one the client just
@@ -988,7 +993,8 @@ export const createStripeGateway = ({
     createPaymentCheckout,
     createMonthlyPlanCheckout,
     createSubscriptionRequestCheckout,
-    expireOpenRequestCheckouts,
+    listProjectRequestCheckouts,
+    expireCheckout,
     changeMonthlyPlanAmount,
     setAutoPay,
     syncAutoPayChoice,

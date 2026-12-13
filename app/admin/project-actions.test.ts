@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientNotFoundError } from "@/lib/services/admin-client-service";
 import {
   OpenCheckoutsNotExpiredError,
+  ProjectCheckoutCompletedError,
   ProjectHasBillingError,
   ProjectRequestNotFoundError,
 } from "@/lib/services/project-request-errors";
@@ -205,6 +206,19 @@ describe("deleteProject", () => {
     expect(await deleteProject("req_1")).toEqual({
       status: "error",
       message: expect.stringContaining("so it can't be deleted"),
+    });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("explains that a just-paid Checkout kept the project", async () => {
+    adminProjects.deleteProject.mockRejectedValue(
+      new ProjectCheckoutCompletedError("req_1"),
+    );
+
+    expect(await deleteProject("req_1")).toEqual({
+      status: "error",
+      message:
+        "A Stripe Checkout for this project was paid and is still being recorded, so it can't be deleted.",
     });
     expect(redirect).not.toHaveBeenCalled();
   });
