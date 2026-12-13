@@ -60,9 +60,9 @@ type StripeWebhookServiceDependencies = {
     | "syncAutoPayChoice"
     | "listCustomPlanEvents"
   >;
-  payments: Pick<PaymentsRepository, "replaceIf">;
+  payments: Pick<PaymentsRepository, "upsert">;
   subscriptions: Pick<SubscriptionsRepository, "replaceIf">;
-  paymentRequests: Pick<PaymentRequestsRepository, "update">;
+  paymentRequests: Pick<PaymentRequestsRepository, "findById" | "update">;
   subscriptionRequests: Pick<SubscriptionRequestsRepository, "update">;
   users: Pick<UsersRepository, "findByStripeCustomerId">;
   stripeEvents: Pick<StripeEventsRepository, "hasProcessed" | "markProcessed">;
@@ -120,25 +120,44 @@ export const createStripeWebhookService = ({
     );
   };
 
+  // An admin may move a payment request to another project after Checkout
+  // started, so the request's current link wins over Checkout's metadata.
+  // A request deleted since leaves the metadata as the only record.
+  const currentProjectOf = async ({
+    paymentRequestId,
+    projectRequestId,
+  }: PaymentEvent["payment"]): Promise<string | undefined> => {
+    if (!paymentRequestId) return projectRequestId;
+    const request = await paymentRequests.findById(paymentRequestId);
+    return request ? request.projectRequestId : projectRequestId;
+  };
+
   const recordPayment = async (
     { payment, owner }: PaymentEvent,
     eventAt: Date,
   ): Promise<WebhookOutcome> => {
+    const projectRequestId = await currentProjectOf(payment);
     // A payment requested from a project request is kept even when its
     // client has no account, so the admin still sees it settle.
     const uid = (await resolveUid(owner)) ?? null;
-    if (!uid && !payment.projectRequestId) {
+    if (!uid && !projectRequestId) {
       return ignored(`No user owns payment ${payment.id}.`);
     }
 
-    // A payment the studio recorded is never Stripe's to change.
+    // A payment the studio recorded is never Stripe's to change. A stored
+    // one keeps its project: moving its request moved it there.
     let isStudioRecord = false;
-    const written = await payments.replaceIf({ ...payment, uid }, (stored) => {
-      if (!stored) return true;
+    const incoming = { ...payment, uid, projectRequestId };
+    const written = await payments.upsert(payment.id, (stored) => {
+      if (!stored) return incoming;
       isStudioRecord = isRecordedByStudio(stored);
-      return (
-        !isStudioRecord && canTransitionPayment(stored.status, payment.status)
-      );
+      if (
+        isStudioRecord ||
+        !canTransitionPayment(stored.status, payment.status)
+      ) {
+        return undefined;
+      }
+      return { ...incoming, projectRequestId: stored.projectRequestId };
     });
     await settlePaymentRequest(payment, eventAt);
     if (written) return processed;

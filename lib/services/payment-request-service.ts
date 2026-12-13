@@ -53,7 +53,7 @@ import { workItemBillingStates } from "@/lib/work-items/billing-state";
 type PaymentRequestServiceDependencies = {
   paymentRequests: Pick<
     PaymentRequestsRepository,
-    "create" | "findById" | "update" | "listByUid"
+    "create" | "findById" | "update" | "updateWithPayments" | "listByUid"
   >;
   workItems: Pick<WorkItemsRepository, "findByIds">;
   users: Pick<UsersRepository, "findById">;
@@ -288,7 +288,8 @@ export const createPaymentRequestService = ({
   // the webhook records at the same moment wins. The Checkout check itself
   // can't join the transaction: a Checkout the client opens between it and
   // the write keeps the old price, and the webhook then records what Stripe
-  // charged.
+  // charged. A new project link takes the request's payments along, so the
+  // money stays with the request on the admin's project pages.
   const update = async (
     id: string,
     edit: PaymentRequestEdit,
@@ -307,7 +308,7 @@ export const createPaymentRequestService = ({
         uid: stored.uid,
       });
     }
-    const updated = await paymentRequests.update(id, (current) => {
+    const updated = await paymentRequests.updateWithPayments(id, (current) => {
       if (editsBilling) ensureBillingEditable(current);
       return editedRequest(current, edit);
     });

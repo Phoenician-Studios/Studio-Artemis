@@ -61,6 +61,16 @@ const inMemory = <Entity extends { id: string }>(seed: Entity[] = []) => {
         return true;
       },
     ),
+    upsert: vi.fn(
+      async (
+        id: string,
+        change: (stored: Entity | undefined) => Entity | undefined,
+      ) => {
+        const changed = change(store.get(id));
+        if (changed) store.set(id, changed);
+        return changed;
+      },
+    ),
   };
 };
 
@@ -69,6 +79,7 @@ const inMemoryRequests = <Request extends { id: string }>(seed: Request[]) => {
   const store = new Map(seed.map((request) => [request.id, request]));
   return {
     store,
+    findById: vi.fn(async (id: string) => store.get(id)),
     update: vi.fn(
       async (id: string, change: (stored: Request) => Request | undefined) => {
         const stored = store.get(id);
@@ -239,6 +250,65 @@ describe("payment requests", () => {
     await context.deliver(requestPayment("pending"), { id: "evt_2" });
 
     expect(storedRequest()?.status).toBe("open");
+  });
+
+  // An admin can move the request to another project after Checkout
+  // started, so the metadata's project may be out of date.
+  describe("after the request moved to another project", () => {
+    const movedPayment = (status: Payment["status"]): BillingEvent => ({
+      kind: "payment",
+      payment: {
+        ...payment,
+        amount: 120000,
+        description: "Homepage design",
+        paymentRequestId: "pr_1",
+        projectRequestId: "req_old",
+        status,
+      },
+      owner,
+    });
+
+    it("files a new payment under the request's current project", async () => {
+      context = setup({
+        paymentRequests: [{ ...openRequest, projectRequestId: "req_new" }],
+      });
+
+      await context.deliver(movedPayment("paid"));
+
+      expect(context.deps.payments.store.get("cs_1")?.projectRequestId).toBe(
+        "req_new",
+      );
+    });
+
+    it("leaves a new payment off any project when the request has none", async () => {
+      await context.deliver(movedPayment("paid"));
+
+      expect(
+        context.deps.payments.store.get("cs_1")?.projectRequestId,
+      ).toBeUndefined();
+    });
+
+    it("keeps a stored payment on the project it was moved to", async () => {
+      // The request is gone, so only the stored payment knows the move.
+      context = setup({
+        payments: [
+          {
+            ...payment,
+            uid: "client-uid",
+            paymentRequestId: "pr_1",
+            projectRequestId: "req_new",
+            status: "pending",
+          },
+        ],
+      });
+
+      await context.deliver(movedPayment("paid"));
+
+      expect(context.deps.payments.store.get("cs_1")).toMatchObject({
+        status: "paid",
+        projectRequestId: "req_new",
+      });
+    });
   });
 
   it("still records a payment whose request no longer exists", async () => {
@@ -551,12 +621,12 @@ describe("handleEvent", () => {
 
   it("skips an event it has already processed", async () => {
     await context.deliver({ kind: "payment", payment, owner });
-    context.deps.payments.replaceIf.mockClear();
+    context.deps.payments.upsert.mockClear();
 
     const outcome = await context.deliver({ kind: "payment", payment, owner });
 
     expect(outcome).toEqual({ status: "duplicate" });
-    expect(context.deps.payments.replaceIf).not.toHaveBeenCalled();
+    expect(context.deps.payments.upsert).not.toHaveBeenCalled();
   });
 
   it("finds the owner from the Stripe customer when metadata has no uid", async () => {
@@ -579,7 +649,7 @@ describe("handleEvent", () => {
     });
 
     expect(outcome).toEqual({ status: "ignored", reason: expect.any(String) });
-    expect(context.deps.payments.replaceIf).not.toHaveBeenCalled();
+    expect(context.deps.payments.upsert).not.toHaveBeenCalled();
     expect(context.deps.stripeEvents.markProcessed).toHaveBeenCalled();
   });
 
@@ -643,7 +713,7 @@ describe("handleEvent", () => {
   });
 
   it("does not mark an event whose write failed, so Stripe retries it", async () => {
-    context.deps.payments.replaceIf.mockRejectedValueOnce(
+    context.deps.payments.upsert.mockRejectedValueOnce(
       new Error("Firestore down"),
     );
 

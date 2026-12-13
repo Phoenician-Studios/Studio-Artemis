@@ -149,6 +149,22 @@ describe("payments repository", () => {
     expect((await payments.findById("cs_test_1"))?.status).toBe("refunded");
   });
 
+  it("creates or rebuilds a payment from the stored one", async () => {
+    const created = await payments.upsert("cs_test_1", (stored) =>
+      stored ? undefined : buildPayment({ status: "pending" }),
+    );
+    const settled = await payments.upsert(
+      "cs_test_1",
+      (stored) => stored && { ...stored, status: "paid" },
+    );
+    const skipped = await payments.upsert("cs_test_1", () => undefined);
+
+    expect(created?.status).toBe("pending");
+    expect(settled?.status).toBe("paid");
+    expect(skipped).toBeUndefined();
+    expect(await payments.findById("cs_test_1")).toEqual(buildPayment());
+  });
+
   it("hands the check undefined when nothing is stored yet", async () => {
     const written = await payments.replaceIf(
       buildPayment(),

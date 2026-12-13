@@ -21,6 +21,7 @@ import { createRequestEditGuards } from "@/lib/services/request-edit-guards";
 import type { ProjectRequestCheckout } from "@/lib/stripe/stripe-gateway";
 import type {
   NewPaymentRequest,
+  Payment,
   PaymentRequest,
   ProjectRequest,
   User,
@@ -28,7 +29,11 @@ import type {
 } from "@/lib/types/models";
 import { paymentRequestSchema } from "@/lib/validation/payment-request";
 import { buildProjectRequest } from "@/tests/support/billing-fixtures";
-import { aPaymentRequest, aWorkItem } from "@/tests/support/portal-fixtures";
+import {
+  aPayment,
+  aPaymentRequest,
+  aWorkItem,
+} from "@/tests/support/portal-fixtures";
 
 const now = new Date("2026-11-01T12:00:00.000Z");
 
@@ -50,12 +55,25 @@ const setup = ({
   users = [client],
   projectRequests = [] as ProjectRequest[],
   paymentRequests = [] as PaymentRequest[],
+  payments = [] as Payment[],
   workItems = [] as WorkItem[],
   checkouts = [] as ProjectRequestCheckout[],
 } = {}) => {
   const store = new Map(
     paymentRequests.map((request) => [request.id, request]),
   );
+  const paymentStore = new Map(
+    payments.map((payment) => [payment.id, payment]),
+  );
+  const updateRequest = async (
+    id: string,
+    change: (stored: PaymentRequest) => PaymentRequest | undefined,
+  ) => {
+    const stored = store.get(id);
+    const changed = stored && change(stored);
+    if (changed) store.set(id, changed);
+    return changed;
+  };
   const findUser = vi.fn(async (uid: string) =>
     users.find(({ id }) => id === uid),
   );
@@ -75,14 +93,22 @@ const setup = ({
         return created;
       }),
       findById: vi.fn(async (id: string) => store.get(id)),
-      update: vi.fn(
+      update: vi.fn(updateRequest),
+      // Like the repository, the request's payments follow its project.
+      updateWithPayments: vi.fn(
         async (
           id: string,
           change: (stored: PaymentRequest) => PaymentRequest | undefined,
         ) => {
-          const stored = store.get(id);
-          const changed = stored && change(stored);
-          if (changed) store.set(id, changed);
+          const changed = await updateRequest(id, change);
+          if (!changed) return changed;
+          for (const linked of paymentStore.values()) {
+            if (linked.paymentRequestId !== id) continue;
+            paymentStore.set(linked.id, {
+              ...linked,
+              projectRequestId: changed.projectRequestId,
+            });
+          }
           return changed;
         },
       ),
@@ -105,7 +131,13 @@ const setup = ({
     }),
     now: () => now,
   };
-  return { service: createPaymentRequestService(deps), deps, store, stripe };
+  return {
+    service: createPaymentRequestService(deps),
+    deps,
+    store,
+    paymentStore,
+    stripe,
+  };
 };
 
 describe("createForClient", () => {
@@ -437,6 +469,34 @@ describe("update", () => {
       projectRequestId: "req_1",
     });
     expect(deps.manualPayments.syncRequestPayment).toHaveBeenCalled();
+  });
+
+  it("moves the request's payments, Stripe's included, to its new project", async () => {
+    const stripePaid = aPaymentRequest({
+      uid: "ada",
+      status: "paid",
+      checkoutSessionId: "cs_1",
+      projectRequestId: "req_old",
+    });
+    const stripePayment = aPayment({
+      id: "cs_1",
+      uid: "ada",
+      paymentRequestId: "pr_1",
+      projectRequestId: "req_old",
+    });
+    const { service, paymentStore, deps } = setup({
+      paymentRequests: [stripePaid],
+      payments: [stripePayment],
+      projectRequests: [project],
+    });
+
+    await service.update("pr_1", edit);
+
+    expect(deps.paymentRequests.update).not.toHaveBeenCalled();
+    expect(paymentStore.get("cs_1")).toEqual({
+      ...stripePayment,
+      projectRequestId: "req_1",
+    });
   });
 
   it("clears the note and project link", async () => {

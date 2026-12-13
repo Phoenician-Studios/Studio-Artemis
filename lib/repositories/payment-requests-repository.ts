@@ -1,6 +1,8 @@
 import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
 import { createEntityCollection } from "@/lib/repositories/entity-collection";
+import type { PaymentRequest } from "@/lib/types/models";
+import { paymentSchema } from "@/lib/validation/payment";
 import {
   duePaymentRequestStatus,
   paymentRequestSchema,
@@ -13,6 +15,32 @@ export const createPaymentRequestsRepository = (db: Firestore) => {
     paymentRequestSchema,
   );
   const { collection } = paymentRequests;
+  const payments = createEntityCollection(db, "payments", paymentSchema);
+
+  // Like update, but every payment made for the request (Stripe's and the
+  // studio's) is moved to the request's project in the same transaction, so
+  // a project never shows a request without its money, or the reverse.
+  const updateWithPayments = (
+    id: string,
+    change: (stored: PaymentRequest) => PaymentRequest | undefined,
+  ): Promise<PaymentRequest | undefined> =>
+    db.runTransaction(async (transaction) => {
+      const document = collection.doc(id);
+      const stored = (await transaction.get(document)).data();
+      const changed = stored && change(stored);
+      if (!changed) return undefined;
+      const linked = await transaction.get(
+        payments.collection.where("paymentRequestId", "==", id),
+      );
+
+      transaction.set(document, changed);
+      const { projectRequestId } = changed;
+      for (const payment of linked.docs) {
+        if (payment.data().projectRequestId === projectRequestId) continue;
+        transaction.set(payment.ref, { ...payment.data(), projectRequestId });
+      }
+      return changed;
+    });
 
   const listByUid = (uid: string) =>
     paymentRequests.list(
@@ -51,6 +79,7 @@ export const createPaymentRequestsRepository = (db: Firestore) => {
     create: paymentRequests.create,
     findById: paymentRequests.findById,
     update: paymentRequests.update,
+    updateWithPayments,
     listByUid,
     listByProjectRequestId,
     listBillingWorkItems,

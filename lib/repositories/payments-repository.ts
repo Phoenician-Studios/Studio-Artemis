@@ -31,6 +31,7 @@ export const createPaymentsRepository = (db: Firestore) => {
   return {
     findById: payments.findById,
     save: payments.save,
+    upsert: payments.upsert,
     replaceIf: payments.replaceIf,
     create: payments.create,
     update: payments.update,
