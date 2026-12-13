@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { requestPaymentSync } from "@/lib/payment-requests/request-payment";
+import { createPaymentRequestsRepository } from "@/lib/repositories/payment-requests-repository";
 import { createPaymentsRepository } from "@/lib/repositories/payments-repository";
-import type { Payment } from "@/lib/types/models";
+import type { Payment, PaymentRequest } from "@/lib/types/models";
 import { clearFirestore } from "@/tests/support/emulator";
 
 const payments = createPaymentsRepository(getAdminFirestore());
+const paymentRequests = createPaymentRequestsRepository(getAdminFirestore());
 
 const buildPayment = (overrides: Partial<Payment> = {}): Payment => ({
   id: "cs_test_1",
@@ -173,5 +176,128 @@ describe("payments repository", () => {
 
     expect(written).toBe(true);
     expect(await payments.findById("cs_test_1")).toEqual(buildPayment());
+  });
+
+  describe("upserting a payment with its request", () => {
+    const createRequest = () =>
+      paymentRequests.create({
+        uid: "client-uid",
+        projectRequestId: "project-a",
+        items: [{ description: "Project deposit", amount: 150000 }],
+        amount: 150000,
+        currency: "usd",
+        status: "open",
+        createdAt: new Date("2026-03-30T00:00:00.000Z"),
+        source: "stripe",
+      });
+
+    const filedUnderRequest = (
+      stored: Payment | undefined,
+      request: PaymentRequest | undefined,
+    ) =>
+      buildPayment({
+        paymentRequestId: request?.id,
+        projectRequestId: stored
+          ? stored.projectRequestId
+          : request?.projectRequestId,
+      });
+
+    it("hands the change the request and the payment as stored", async () => {
+      const request = await createRequest();
+
+      const written = await payments.upsertWithRequest(
+        "cs_test_1",
+        request.id,
+        filedUnderRequest,
+      );
+
+      expect(written?.projectRequestId).toBe("project-a");
+      expect(await payments.findById("cs_test_1")).toEqual(written);
+    });
+
+    it("hands the change no request when there is none", async () => {
+      const seen: (PaymentRequest | undefined)[] = [];
+
+      await payments.upsertWithRequest("cs_test_1", undefined, (_, request) => {
+        seen.push(request);
+        return buildPayment();
+      });
+      await payments.upsertWithRequest("cs_test_1", "deleted", (_, request) => {
+        seen.push(request);
+        return undefined;
+      });
+
+      expect(seen).toEqual([undefined, undefined]);
+    });
+
+    // The webhook reads the request, then an admin moves it to project B
+    // before the payment is written. Reading the request in the payment's
+    // transaction means the money still ends up with the request.
+    it("files the payment under the request's project when a move overlaps", async () => {
+      const request = await createRequest();
+      let move: Promise<unknown> | undefined;
+
+      await payments.upsertWithRequest(
+        "cs_test_1",
+        request.id,
+        (stored, current) => {
+          move ??= paymentRequests.updateWithPayments(
+            request.id,
+            (storedRequest) => ({
+              ...storedRequest,
+              projectRequestId: "project-b",
+            }),
+            requestPaymentSync,
+          );
+          return filedUnderRequest(stored, current);
+        },
+      );
+      await move;
+
+      expect(
+        (await paymentRequests.findById(request.id))?.projectRequestId,
+      ).toBe("project-b");
+      expect((await payments.findById("cs_test_1"))?.projectRequestId).toBe(
+        "project-b",
+      );
+    });
+
+    it("files the payment under the project the request was moved to", async () => {
+      const request = await createRequest();
+      await paymentRequests.update(request.id, (stored) => ({
+        ...stored,
+        projectRequestId: "project-b",
+      }));
+
+      await payments.upsertWithRequest(
+        "cs_test_1",
+        request.id,
+        filedUnderRequest,
+      );
+
+      expect((await payments.findById("cs_test_1"))?.projectRequestId).toBe(
+        "project-b",
+      );
+    });
+
+    it("lets a stored payment keep its project", async () => {
+      const request = await createRequest();
+      await payments.save(
+        buildPayment({
+          paymentRequestId: request.id,
+          projectRequestId: "kept",
+        }),
+      );
+
+      await payments.upsertWithRequest(
+        "cs_test_1",
+        request.id,
+        filedUnderRequest,
+      );
+
+      expect((await payments.findById("cs_test_1"))?.projectRequestId).toBe(
+        "kept",
+      );
+    });
   });
 });
