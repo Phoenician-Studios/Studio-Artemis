@@ -4,6 +4,8 @@ import {
   ManualPaymentNotFoundError,
   RequestPaymentReadOnlyError,
   StripePaymentReadOnlyError,
+  StripeReferenceRefusedError,
+  type StripeReferenceRefusal,
 } from "@/lib/services/manual-payment-errors";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import {
@@ -100,6 +102,51 @@ describe("recordManualPayment", () => {
       status: "error",
       message: "This project no longer exists. Refresh to see the list.",
     });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("passes only the note along with a Stripe ID", async () => {
+    await recordManualPayment("req_1", {
+      ...form,
+      stripeReference: "pi_123",
+    });
+
+    expect(manualPayments.recordPayment).toHaveBeenCalledWith("req_1", {
+      stripeReference: "pi_123",
+      note: "Bank transfer",
+    });
+  });
+
+  it.each<[StripeReferenceRefusal, string]>([
+    [
+      "missing",
+      "Stripe has no invoice or payment with that ID in this account. Check it and try again.",
+    ],
+    ["unpaid", "That Stripe invoice or payment isn't paid yet."],
+    [
+      "refunded",
+      "That Stripe payment was refunded, so it can't be recorded as paid.",
+    ],
+    [
+      "no-receipt",
+      "Stripe has no receipt for that ID. Use the invoice or payment ID the client paid with.",
+    ],
+    [
+      "other-customer",
+      "That Stripe payment belongs to another customer, not this client.",
+    ],
+    ["taken", "That Stripe payment is already recorded on another payment."],
+  ])("explains a Stripe ID refused as %s", async (reason, message) => {
+    manualPayments.recordPayment.mockRejectedValue(
+      new StripeReferenceRefusedError("pi_123", reason),
+    );
+
+    expect(
+      await recordManualPayment("req_1", {
+        ...form,
+        stripeReference: "pi_123",
+      }),
+    ).toEqual({ status: "error", message });
     expect(refresh).not.toHaveBeenCalled();
   });
 

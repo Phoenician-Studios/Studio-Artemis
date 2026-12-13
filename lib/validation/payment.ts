@@ -44,10 +44,20 @@ export const paymentSchema = z.object({
   source: z.enum(paymentSources).default("stripe"),
   // The admin's own words on a manual payment.
   note: z.string().max(maxPaymentNoteLength).optional(),
+  // The Stripe invoice or payment ID an admin linked to a manual payment, as
+  // they entered it. Set only once the server found it paid in Stripe, so
+  // the client can get Stripe's receipt.
+  stripeReference: z.string().min(1).optional(),
 });
 
 export const isRecordedByStudio = ({ source }: Pick<Payment, "source">) =>
   source === "manual";
+
+export const isLinkedToStripe = ({
+  source,
+  stripeReference,
+}: Pick<Payment, "source" | "stripeReference">) =>
+  source === "manual" && stripeReference !== undefined;
 
 // Stripe doesn't guarantee delivery order, so a late event must not move a
 // payment backwards: a pending charge can settle either way, a failed one can
@@ -66,12 +76,13 @@ export const canTransitionPayment = (from: PaymentStatus, to: PaymentStatus) =>
 // included; a pending or failed payment has none yet.
 const statusesWithReceipt: readonly PaymentStatus[] = ["paid", "refunded"];
 
-// A payment made outside Stripe has none at all.
-export const hasReceipt = ({
-  source,
-  status,
-}: Pick<Payment, "source" | "status">) =>
-  source === "stripe" && statusesWithReceipt.includes(status);
+// A payment made outside Stripe has none at all, unless the admin linked it
+// to the Stripe payment it was.
+export const hasReceipt = (
+  payment: Pick<Payment, "source" | "status" | "stripeReference">,
+) =>
+  (payment.source === "stripe" || isLinkedToStripe(payment)) &&
+  statusesWithReceipt.includes(payment.status);
 
 export type PaidTotal = { currency: string; amount: number };
 
@@ -102,28 +113,94 @@ const maximumManualPaymentCents = 99_999_999;
 const blankToUndefined = (value: unknown) =>
   typeof value === "string" && value.trim() === "" ? undefined : value;
 
-// What an admin types to record a payment made outside Stripe.
-export const manualPaymentInputSchema = z.object({
-  amount: z
-    .string()
-    .trim()
-    .regex(dollarAmountPattern, {
-      error: "Enter an amount, like 2375 or 2,375.50.",
-    })
-    .transform(dollarsToCents)
-    .pipe(
-      z
-        .number()
-        .int()
-        .min(1, { error: "Enter an amount above zero." })
-        .max(maximumManualPaymentCents, {
-          error: "A payment can't be more than 999,999.99.",
-        }),
-    ),
+const amountFormatMessage = "Enter an amount, like 2375 or 2,375.50.";
+
+const manualAmountSchema = z
+  .string({ error: amountFormatMessage })
+  .trim()
+  .regex(dollarAmountPattern, { error: amountFormatMessage })
+  .transform(dollarsToCents)
+  .pipe(
+    z
+      .number()
+      .int()
+      .min(1, { error: "Enter an amount above zero." })
+      .max(maximumManualPaymentCents, {
+        error: "A payment can't be more than 999,999.99.",
+      }),
+  );
+
+// Invoices and PaymentIntents are what Stripe keeps receipts for; a charge
+// is looked up through its PaymentIntent.
+const stripeReferenceSchema = z
+  .string()
+  .trim()
+  .regex(/^(in|pi|ch)_[A-Za-z0-9]+$/, {
+    error: "Enter a Stripe invoice (in_…) or payment (pi_… or ch_…) ID.",
+  });
+
+const manualPaymentFieldsSchema = z.object({
+  // Kept as typed until we know whether Stripe's values replace them.
+  amount: z.string().optional(),
   currency: z.enum(manualPaymentCurrencies).default("usd"),
-  paidOn: pastOrTodaySchema,
+  paidOn: z.string().optional(),
   note: z.preprocess(
     blankToUndefined,
     z.string().trim().max(maxPaymentNoteLength).optional(),
   ),
+  stripeReference: z.string().optional(),
 });
+
+export type TypedManualPayment = {
+  amount: number;
+  currency: (typeof manualPaymentCurrencies)[number];
+  paidOn: Date;
+  note?: string;
+  stripeReference?: undefined;
+};
+
+// Stripe's amount, currency and paid date win, so the form's are dropped.
+export type LinkedManualPayment = { stripeReference: string; note?: string };
+
+export const isLinkedInput = (
+  input: TypedManualPayment | LinkedManualPayment,
+): input is LinkedManualPayment => input.stripeReference !== undefined;
+
+const parseField = <Output>(
+  schema: z.ZodType<Output, unknown>,
+  value: unknown,
+  path: string,
+  context: z.RefinementCtx,
+): Output | undefined => {
+  const result = schema.safeParse(value);
+  if (result.success) return result.data;
+  for (const { message } of result.error.issues) {
+    context.addIssue({ code: "custom", message, path: [path] });
+  }
+  return undefined;
+};
+
+// What an admin types to record a payment made outside Stripe. With a
+// Stripe ID, Stripe's own record fills in the rest.
+export const manualPaymentInputSchema = manualPaymentFieldsSchema.transform(
+  (
+    { amount, currency, paidOn, note, stripeReference },
+    context,
+  ): TypedManualPayment | LinkedManualPayment => {
+    if (stripeReference?.trim()) {
+      const reference = parseField(
+        stripeReferenceSchema,
+        stripeReference,
+        "stripeReference",
+        context,
+      );
+      return reference === undefined
+        ? z.NEVER
+        : { stripeReference: reference, note };
+    }
+    const cents = parseField(manualAmountSchema, amount, "amount", context);
+    const day = parseField(pastOrTodaySchema, paidOn, "paidOn", context);
+    if (cents === undefined || day === undefined) return z.NEVER;
+    return { amount: cents, currency, paidOn: day, note };
+  },
+);

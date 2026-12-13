@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   canTransitionPayment,
   hasReceipt,
+  isLinkedToStripe,
   isRecordedByStudio,
   manualPaymentInputSchema,
   paidTotalsOf,
@@ -54,6 +55,24 @@ describe("hasReceipt", () => {
       false,
     );
   });
+
+  it("offers Stripe's receipt for a recorded payment linked to Stripe", () => {
+    expect(
+      hasReceipt(
+        aPayment({ source: "manual", status: "paid", stripeReference: "pi_1" }),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("isLinkedToStripe", () => {
+  it("is true only for a recorded payment with a Stripe reference", () => {
+    expect(
+      isLinkedToStripe(aPayment({ source: "manual", stripeReference: "in_1" })),
+    ).toBe(true);
+    expect(isLinkedToStripe(aPayment({ source: "manual" }))).toBe(false);
+    expect(isLinkedToStripe(aPayment())).toBe(false);
+  });
 });
 
 describe("paymentSchema", () => {
@@ -85,6 +104,16 @@ describe("isRecordedByStudio", () => {
   it("tells a manual payment from a Stripe one", () => {
     expect(isRecordedByStudio(aPayment({ source: "manual" }))).toBe(true);
     expect(isRecordedByStudio(aPayment())).toBe(false);
+  });
+
+  // Linking only proves the money reached Stripe; the studio still owns
+  // the record, so the webhook leaves it alone.
+  it("still counts a recorded payment linked to Stripe as the studio's", () => {
+    expect(
+      isRecordedByStudio(
+        aPayment({ source: "manual", stripeReference: "pi_1" }),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -143,7 +172,7 @@ describe("manualPaymentInputSchema", () => {
       note: " ",
     });
 
-    expect(parsed.currency).toBe("usd");
+    expect(parsed).toMatchObject({ currency: "usd" });
     expect(parsed.note).toBeUndefined();
   });
 
@@ -188,4 +217,38 @@ describe("manualPaymentInputSchema", () => {
         .success,
     ).toBe(false);
   });
+
+  it("leaves a blank Stripe ID out", () => {
+    expect(
+      manualPaymentInputSchema.parse({ ...input, stripeReference: " " }),
+    ).not.toHaveProperty("stripeReference");
+  });
+
+  // Stripe sets the amount, currency and day, so whatever the form held
+  // for them is dropped, even text that isn't an amount.
+  it.each(["in_1Abc", "pi_3Xyz", "ch_9Qrs"])(
+    "takes only the note with the Stripe ID %s",
+    (stripeReference) => {
+      expect(
+        manualPaymentInputSchema.parse({
+          amount: "abc",
+          currency: "usd",
+          paidOn: "",
+          note: " Old invoice ",
+          stripeReference: ` ${stripeReference} `,
+        }),
+      ).toEqual({ stripeReference, note: "Old invoice" });
+    },
+  );
+
+  it.each(["cs_1", "sub_1", "pi_", "pi_1 2", "https://dashboard.stripe.com"])(
+    "refuses the Stripe ID %j",
+    (stripeReference) => {
+      expect(
+        firstError(
+          manualPaymentInputSchema.safeParse({ ...input, stripeReference }),
+        ),
+      ).toBe("Enter a Stripe invoice (in_…) or payment (pi_… or ch_…) ID.");
+    },
+  );
 });

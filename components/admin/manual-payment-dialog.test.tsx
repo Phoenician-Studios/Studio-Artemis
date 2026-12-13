@@ -63,6 +63,7 @@ describe("ManualPaymentDialog", () => {
       currency: "usd",
       paidOn: localIsoDayOf(new Date()),
       note: "Bank transfer",
+      stripeReference: "",
     });
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
@@ -142,7 +143,75 @@ describe("ManualPaymentDialog", () => {
       currency: "eur",
       paidOn: "2024-03-05",
       note: "Bank transfer",
+      stripeReference: "",
     });
+  });
+
+  it("takes the amount, currency and date from a Stripe ID", async () => {
+    const onSave = succeed();
+    const user = userEvent.setup();
+    render(<ManualPaymentDialog variant="add" onSave={onSave} />);
+    const dialog = await openAdd(user);
+
+    await user.type(
+      within(dialog).getByLabelText("Stripe invoice or payment ID (optional)"),
+      "in_1AbC",
+    );
+
+    expect(within(dialog).getByLabelText("Amount")).toBeDisabled();
+    expect(within(dialog).getByLabelText("Paid on")).toBeDisabled();
+    expect(
+      within(dialog).getByRole("combobox", { name: "Currency" }),
+    ).toBeDisabled();
+    await user.click(
+      within(dialog).getByRole("button", { name: "Record payment" }),
+    );
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: "", stripeReference: "in_1AbC" }),
+    );
+  });
+
+  it("asks for a Stripe ID it can look up", async () => {
+    const onSave = vi.fn<SaveManualPayment>();
+    const user = userEvent.setup();
+    render(<ManualPaymentDialog variant="add" onSave={onSave} />);
+    const dialog = await openAdd(user);
+
+    await user.type(
+      within(dialog).getByLabelText("Stripe invoice or payment ID (optional)"),
+      "cs_123",
+    );
+    await user.click(
+      within(dialog).getByRole("button", { name: "Record payment" }),
+    );
+
+    expect(
+      await within(dialog).findByText(
+        "Enter a Stripe invoice (in_…) or payment (pi_… or ch_…) ID.",
+      ),
+    ).toBeVisible();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("opens a linked payment with its Stripe ID and Stripe's values locked", async () => {
+    const user = userEvent.setup();
+    render(
+      <ManualPaymentDialog
+        variant="edit"
+        payment={{ ...recorded, stripeReference: "pi_9Xyz" }}
+        onSave={succeed()}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Edit payment from Mar 5, 2024" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Edit payment" });
+    expect(
+      within(dialog).getByLabelText("Stripe invoice or payment ID (optional)"),
+    ).toHaveValue("pi_9Xyz");
+    expect(within(dialog).getByLabelText("Amount")).toBeDisabled();
+    expect(within(dialog).getByLabelText("Amount")).toHaveValue("1250.50");
   });
 
   it("stays open with the server's message when saving fails", async () => {
