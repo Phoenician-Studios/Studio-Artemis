@@ -161,7 +161,9 @@ test("an admin adds, edits and deletes items on a client's page", async ({
   await expect(page.getByText(/No work items yet/)).toBeVisible();
 });
 
-test("an admin bills two items in one payment request", async ({ page }) => {
+test("an admin bills two items at one price in one payment request", async ({
+  page,
+}) => {
   const ada = await seedBilledClient("Ada");
   const headerWhere = `Header ${uniqueSuffix()}`;
   const menuWhere = `Menu ${uniqueSuffix()}`;
@@ -188,23 +190,20 @@ test("an admin bills two items in one payment request", async ({ page }) => {
   await page.getByRole("button", { name: "Bill selected (2)" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Request a payment" });
+  await expect(
+    dialog.getByRole("radio", { name: "One price for all 2" }),
+  ).toBeChecked();
   await expect(dialog.getByLabel("Service 1", { exact: true })).toHaveValue(
-    "Feature: Add the phone number.",
+    "Package of 2 changes",
   );
-  await expect(dialog.getByLabel("Service 2", { exact: true })).toHaveValue(
-    "Bug: Fix the menu on phones.",
-  );
-  await dialog.getByLabel("Amount 1 (USD)").fill("300");
-  await dialog.getByLabel("Amount 2 (USD)").fill("150");
+  await dialog.getByLabel("Amount 1 (USD)").fill("450");
   await dialog.getByRole("button", { name: "Send request" }).click();
-  await expect(dialog.getByLabel("Payment page")).toHaveValue(
+  await expect(dialog.getByLabel("Payment page", { exact: true })).toHaveValue(
     /\/portal\/payments\/[A-Za-z0-9]{20}$/,
   );
   await dialog.getByRole("button", { name: "Done" }).click();
 
-  const request = page.getByRole("row", {
-    name: /Feature: Add the phone number\. and 1 more service/,
-  });
+  const request = page.getByRole("row", { name: /Package of 2 changes/ });
   await expect(request).toContainText("$450");
   await expect(request).toContainText("Covers 2 changes");
   for (const where of [headerWhere, menuWhere]) {

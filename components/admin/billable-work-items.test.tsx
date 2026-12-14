@@ -34,6 +34,7 @@ const items = [
 ];
 
 const renderItems = ({
+  listed = items,
   billingStates = new Map() as WorkItemBillingStates,
   onBill = vi.fn<CreatePaymentRequest>(async () => ({
     status: "success",
@@ -43,7 +44,7 @@ const renderItems = ({
   const user = userEvent.setup();
   render(
     <BillableWorkItems
-      items={items}
+      items={listed}
       label="Work items for Ada"
       emptyMessage="No work items yet."
       actions={actions}
@@ -69,7 +70,7 @@ describe("BillableWorkItems", () => {
     ).toBeDisabled();
   });
 
-  it("bills the selected items together, one prefilled line each", async () => {
+  it("bills the selected items together, priced one line each", async () => {
     const { user, onBill, select } = renderItems();
 
     await select("Menu");
@@ -77,6 +78,9 @@ describe("BillableWorkItems", () => {
     await user.click(screen.getByRole("button", { name: "Bill selected (2)" }));
 
     const dialog = screen.getByRole("dialog", { name: "Request a payment" });
+    await user.click(
+      within(dialog).getByRole("radio", { name: "A price per change" }),
+    );
     // In list order, whatever order they were ticked in.
     expect(within(dialog).getByLabelText("Service 1")).toHaveValue(
       "Feature: Add a phone number.",
@@ -115,5 +119,99 @@ describe("BillableWorkItems", () => {
     expect(
       screen.getByRole("button", { name: "Bill selected (1)" }),
     ).toBeEnabled();
+  });
+
+  it("selects every item not yet billed at once, and clears them again", async () => {
+    const { user } = renderItems({
+      billingStates: new Map([
+        ["wi_3", { status: "billed", paymentRequestId: "pr_1" }],
+      ]),
+    });
+    const selectAll = screen.getByRole("checkbox", { name: "Select all (2)" });
+
+    await user.click(selectAll);
+    expect(
+      screen.getByRole("button", { name: "Bill selected (2)" }),
+    ).toBeEnabled();
+
+    await user.click(selectAll);
+    expect(
+      screen.getByRole("button", { name: "Bill selected (0)" }),
+    ).toBeDisabled();
+  });
+
+  it("selects the items of an uploaded sheet, to bill them as one package", async () => {
+    const importedAt = new Date("2026-12-09T15:00:00.000Z");
+    const { user, onBill } = renderItems({
+      listed: [
+        ...items,
+        aWorkItem({
+          id: "wi_4",
+          order: 4,
+          importId: "imp_1",
+          createdAt: importedAt,
+        }),
+        aWorkItem({
+          id: "wi_5",
+          order: 5,
+          importId: "imp_1",
+          createdAt: importedAt,
+        }),
+      ],
+    });
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Select sheet uploaded Dec 9, 2026 (2)",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Bill selected (2)" }));
+    const dialog = screen.getByRole("dialog", { name: "Request a payment" });
+    await user.type(within(dialog).getByLabelText("Amount 1 (USD)"), "500");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Send request" }),
+    );
+
+    expect(onBill).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [{ description: "Package of 2 changes", amount: "500" }],
+        workItemIds: ["wi_4", "wi_5"],
+      }),
+    );
+  });
+
+  it("offers no sheet once its items are all billed", () => {
+    renderItems({
+      listed: [aWorkItem({ id: "wi_4", importId: "imp_1" })],
+      billingStates: new Map([
+        ["wi_4", { status: "paid", paymentRequestId: "pr_1" }],
+      ]),
+    });
+
+    expect(
+      screen.queryByRole("button", { name: /Select sheet/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("tells apart sheets uploaded the same day by their time", () => {
+    const morning = new Date("2026-12-09T09:00:00.000Z");
+    const evening = new Date("2026-12-09T18:30:00.000Z");
+    renderItems({
+      listed: [
+        aWorkItem({ id: "wi_4", importId: "imp_1", createdAt: morning }),
+        aWorkItem({ id: "wi_5", importId: "imp_2", createdAt: evening }),
+      ],
+    });
+
+    expect(
+      screen.getByRole("button", {
+        name: "Select sheet uploaded Dec 9, 2026, 9:00 AM UTC (1)",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", {
+        name: "Select sheet uploaded Dec 9, 2026, 6:30 PM UTC (1)",
+      }),
+    ).toBeVisible();
   });
 });

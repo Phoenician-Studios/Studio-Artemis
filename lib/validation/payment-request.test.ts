@@ -11,6 +11,7 @@ import {
   taxPaidOn,
   totalOf,
 } from "@/lib/validation/payment-request";
+import { maxWorkItemImportRows } from "@/lib/validation/work-item";
 
 const requestData: PaymentRequestData = {
   uid: "client-uid",
@@ -64,6 +65,12 @@ describe("paymentRequestSchema", () => {
     expect(parses([])).toBe(false);
     expect(parses(["wi_1", "wi_1"])).toBe(false);
     expect(parses(tooMany)).toBe(false);
+  });
+});
+
+describe("maxPaymentRequestWorkItems", () => {
+  it("bills a whole imported sheet in one request", () => {
+    expect(maxPaymentRequestWorkItems).toBe(maxWorkItemImportRows);
   });
 });
 

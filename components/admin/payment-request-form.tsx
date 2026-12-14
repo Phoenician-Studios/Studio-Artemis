@@ -4,6 +4,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState, useTransition, type FormEvent } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 import {
+  BillingPricingChoice,
+  canPriceEachItem,
+  type BillingPricing,
+} from "@/components/admin/billing-pricing-choice";
+import {
   emptyServiceItem,
   PaymentRequestServicesFields,
 } from "@/components/admin/payment-request-services-fields";
@@ -23,13 +28,15 @@ import {
   type PaymentRequestFormInput,
 } from "@/lib/validation/billing";
 import { localIsoDayOf } from "@/lib/validation/past-day";
+import { packageLineFor } from "@/lib/work-items/billing-lines";
 
 export type CreatePaymentRequest = (
   form: PaymentRequestFormInput,
 ) => Promise<ActionResult<{ url: string }>>;
 
-// Lines to start from, such as one per selected work item. The admin still
-// sets each amount, and can edit, merge or add lines.
+// The work items the admin picked to bill, with a line describing each. The
+// admin bills them at one price or line by line, then sets the amounts and
+// can still edit, merge or add lines.
 export type PaymentRequestPrefill = {
   descriptions: readonly string[];
   // The work items the request bills, sent along unseen.
@@ -45,10 +52,27 @@ type PaymentRequestFormProps = {
   prefill?: PaymentRequestPrefill;
 };
 
-const initialItemsFor = (prefill?: PaymentRequestPrefill) =>
-  prefill?.descriptions.length
-    ? prefill.descriptions.map((description) => ({ description, amount: "" }))
-    : [emptyServiceItem];
+const blankLine = (description: string) => ({ description, amount: "" });
+
+const itemCountOf = (prefill?: PaymentRequestPrefill) =>
+  prefill?.workItemIds.length ?? 0;
+
+// Several items are usually billed as one package; a lone item is its own
+// line either way.
+const offersPricingChoice = (prefill?: PaymentRequestPrefill) =>
+  itemCountOf(prefill) > 1;
+
+const initialPricingFor = (prefill?: PaymentRequestPrefill): BillingPricing =>
+  offersPricingChoice(prefill) ? "package" : "each";
+
+const linesFor = (pricing: BillingPricing, prefill?: PaymentRequestPrefill) => {
+  if (!prefill?.descriptions.length) return [emptyServiceItem];
+  const itemCount = itemCountOf(prefill);
+  if (pricing === "package" || !canPriceEachItem(itemCount)) {
+    return [blankLine(packageLineFor(itemCount))];
+  }
+  return prefill.descriptions.map(blankLine);
+};
 
 const submitLabels = {
   open: { idle: "Send request", pending: "Sending…" },
@@ -65,6 +89,7 @@ export const PaymentRequestForm = ({
   // Read once on mount, so the default and the limit stay put while open.
   const [today] = useState(() => localIsoDayOf(new Date()));
   const isMounted = useMountedRef();
+  const [pricing, setPricing] = useState(() => initialPricingFor(prefill));
   const form = useForm<
     PaymentRequestFormInput,
     unknown,
@@ -72,7 +97,7 @@ export const PaymentRequestForm = ({
   >({
     resolver: zodResolver(paymentRequestFormSchema),
     defaultValues: {
-      items: initialItemsFor(prefill),
+      items: linesFor(pricing, prefill),
       note: "",
       history: { date: today, status: "open", currency: "usd" },
     },
@@ -105,6 +130,13 @@ export const PaymentRequestForm = ({
     });
   };
 
+  // Switching pricing rebuilds the lines, so amounts typed so far are cleared.
+  const changePricing = (next: BillingPricing) => {
+    setPricing(next);
+    form.setValue("items", linesFor(next, prefill));
+    form.clearErrors("items");
+  };
+
   const submit = (event: FormEvent<HTMLFormElement>) =>
     form.handleSubmit(sendRequest)(event);
 
@@ -112,6 +144,13 @@ export const PaymentRequestForm = ({
     <FormProvider {...form}>
       <form noValidate onSubmit={submit}>
         <FieldGroup>
+          {prefill && offersPricingChoice(prefill) && (
+            <BillingPricingChoice
+              itemCount={prefill.workItemIds.length}
+              pricing={pricing}
+              onPricingChange={changePricing}
+            />
+          )}
           <PaymentRequestServicesFields />
           <FormTextField
             control={form.control}

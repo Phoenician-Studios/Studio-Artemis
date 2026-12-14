@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { maxPaymentRequestItemDescriptionLength } from "@/lib/validation/payment-request";
-import { billingLineFor } from "@/lib/work-items/billing-lines";
+import { billingLineFor, packageLineFor } from "@/lib/work-items/billing-lines";
 
 describe("billingLineFor", () => {
   it("names the change after its type", () => {
@@ -33,5 +33,15 @@ describe("billingLineFor", () => {
     expect(line).toHaveLength(maxPaymentRequestItemDescriptionLength);
     expect(line.startsWith("Feature: aaa")).toBe(true);
     expect(line.endsWith("…")).toBe(true);
+  });
+});
+
+describe("packageLineFor", () => {
+  it("names a package by how many changes it covers", () => {
+    expect(packageLineFor(15)).toBe("Package of 15 changes");
+  });
+
+  it("names a single change in the singular", () => {
+    expect(packageLineFor(1)).toBe("Package of 1 change");
   });
 });

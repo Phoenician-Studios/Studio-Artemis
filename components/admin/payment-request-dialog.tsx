@@ -40,6 +40,12 @@ const defaultTrigger = (
 const changeCount = (count: number) =>
   `${count} ${count === 1 ? "change" : "changes"}`;
 
+const servicesInstructionFor = (workItemCount: number) => {
+  if (workItemCount === 0) return "List the services you provided.";
+  if (workItemCount === 1) return "Bills 1 change. Set its price.";
+  return `Bills ${changeCount(workItemCount)}. Charge one price for all of them, or price each change.`;
+};
+
 const Instructions = ({
   clientName,
   workItemCount,
@@ -48,12 +54,9 @@ const Instructions = ({
   workItemCount: number;
 }) => (
   <DialogDescription>
-    {workItemCount > 0
-      ? `Bills ${changeCount(workItemCount)}, one line each. Set each amount, or merge the lines into one package.`
-      : "List the services you provided."}{" "}
-    {clientName} sees the request in their portal with a Pay button, and it
-    stays open until they pay. If they already paid outside Stripe, record it as
-    paid instead.
+    {servicesInstructionFor(workItemCount)} {clientName} sees the request in
+    their portal with a Pay button, and it stays open until they pay. If they
+    already paid outside Stripe, record it as paid instead.
   </DialogDescription>
 );
 
