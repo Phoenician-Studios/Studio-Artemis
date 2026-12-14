@@ -213,6 +213,12 @@ test("the admin client pages have no serious accessibility violations", async ({
   const client = await seedBilledClient("Linus");
   await seedSubscriptionRequest({ uid: client.uid });
   await seedWorkItem({ uid: client.uid, change: "Swap the hero photo." });
+  await seedWorkItem({
+    uid: client.uid,
+    order: 2,
+    where: "Footer",
+    change: "Fix the footer.",
+  });
   await signIn(page, admin, "/admin/clients");
 
   await expect(
@@ -229,6 +235,14 @@ test("the admin client pages have no serious accessibility violations", async ({
   await page.getByRole("button", { name: "Request payment" }).click();
   await expect(
     page.getByRole("dialog", { name: "Request a payment" }),
+  ).toBeVisible();
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("checkbox", { name: "Select all (2)" }).check();
+  await page.getByRole("button", { name: "Bill selected (2)" }).click();
+  await expect(
+    page.getByRole("radiogroup").filter({ visible: true }),
   ).toBeVisible();
   await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
   await page.keyboard.press("Escape");

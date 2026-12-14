@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isDocumentId } from "@/lib/validation/document-id";
 import { paymentSources } from "@/lib/validation/payment";
+import { maxWorkItemImportRows } from "@/lib/validation/work-item";
 import type {
   PaymentRequest,
   PaymentRequestStatus,
@@ -31,8 +32,10 @@ export const paymentRequestItemSchema = z.object({
 
 export const maxPaymentRequestNoteLength = 500;
 
-// Bundled items are usually priced one line each, so the same cap as lines.
-export const maxPaymentRequestWorkItems = maxPaymentRequestItems;
+// Studios usually bill a client's uploaded sheet whole, at one price, so a
+// request takes as many items as one import holds. Pricing each item on its
+// own line is still capped by maxPaymentRequestItems.
+export const maxPaymentRequestWorkItems = maxWorkItemImportRows;
 
 const hasNoRepeats = (ids: readonly string[]) =>
   new Set(ids).size === ids.length;

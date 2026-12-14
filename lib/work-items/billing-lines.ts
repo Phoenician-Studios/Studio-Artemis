@@ -25,3 +25,10 @@ export const billingLineFor = ({
     `${kindPrefix(kind)}${change.replace(/\s+/g, " ").trim()}`,
     maxPaymentRequestItemDescriptionLength,
   );
+
+/**
+ * The one line of a request that bills several work items at a single
+ * price. The client's payment page lists the items under it.
+ */
+export const packageLineFor = (itemCount: number): string =>
+  `Package of ${itemCount} ${itemCount === 1 ? "change" : "changes"}`;

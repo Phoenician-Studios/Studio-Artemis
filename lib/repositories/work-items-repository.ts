@@ -46,8 +46,8 @@ export const createWorkItemsRepository = (db: Firestore) => {
     return last?.order ?? 0;
   };
 
-  // Read in parallel, as a payment request bills only a few. Missing items come
-  // back undefined, in place.
+  // Read in parallel; a request bills at most one imported sheet's worth.
+  // Missing items come back undefined, in place.
   const findByIds = (
     ids: readonly string[],
   ): Promise<(WorkItem | undefined)[]> =>

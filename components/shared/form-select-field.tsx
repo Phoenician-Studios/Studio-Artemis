@@ -28,7 +28,8 @@ type FormSelectFieldProps<
 };
 
 // A labelled single-choice menu wired to react-hook-form, with its
-// validation message linked for screen readers.
+// validation message linked for screen readers. It sits beside text and date
+// inputs in forms, so it takes their padding and type to match their height.
 export const FormSelectField = <
   Values extends FieldValues,
   Parsed extends FieldValues,
@@ -56,7 +57,7 @@ export const FormSelectField = <
             <SelectTrigger
               ref={ref}
               id={name}
-              className="w-full"
+              className="w-full py-3.5 text-base leading-[1.6] data-[size=default]:h-auto"
               onBlur={onBlur}
               aria-invalid={fieldState.invalid}
               aria-describedby={fieldState.error ? errorId : undefined}
