@@ -307,6 +307,19 @@ test("the admin call pages have no serious accessibility violations", async ({
   await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });
 
+test("the admin settings page has no serious accessibility violations", async ({
+  page,
+}, testInfo) => {
+  const admin = newAccount("Studio Owner");
+  await createAdminAccount(admin);
+  await signIn(page, admin, "/admin/settings");
+
+  await expect(page.getByRole("list", { name: "Admins" })).toContainText(
+    admin.name,
+  );
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
+});
+
 test("the demo access admin page has no serious accessibility violations", async ({
   page,
 }, testInfo) => {

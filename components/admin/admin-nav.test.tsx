@@ -83,3 +83,15 @@ describe("AdminNavLinks", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("AdminNav on the settings page", () => {
+  it("marks Settings current", () => {
+    pathname.current = "/admin/settings";
+    render(<AdminNav />);
+
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+});

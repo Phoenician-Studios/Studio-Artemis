@@ -21,6 +21,22 @@ export class AuthenticationError extends Error {
   override name = "AuthenticationError";
 }
 
+export class AccountNotFoundError extends Error {
+  override name = "AccountNotFoundError";
+
+  constructor(readonly email: string) {
+    super(`No account uses ${email}.`);
+  }
+}
+
+export class AlreadyAdminError extends Error {
+  override name = "AlreadyAdminError";
+
+  constructor(readonly email: string) {
+    super(`${email} is already an admin.`);
+  }
+}
+
 // Firebase recommends only minting a session cookie right after sign-in, so a
 // leaked ID token can't be turned into a long-lived session later.
 const recentSignInWindowMs = 5 * 60 * 1000;
@@ -111,13 +127,21 @@ export const createAuthService = ({
   };
 
   // Revoking ends existing sessions so the next sign-in carries the claim.
+  // The profile role is written last, so a claim without it marks a grant
+  // that failed partway, and a retry finishes it instead of refusing.
   const grantAdmin = async (email: string): Promise<string> => {
-    const uid = await sessionAuth.grantAdminClaim(email);
+    const grant = await sessionAuth.grantAdminClaim(email);
+    if (!grant) throw new AccountNotFoundError(email);
+
+    const { uid } = grant;
     const profile = await users.findById(uid);
+    if (grant.alreadyAdmin && profile?.role === "admin") {
+      throw new AlreadyAdminError(email);
+    }
+    await sessionAuth.revokeSessions(uid);
     if (profile && profile.role !== "admin") {
       await users.setRole(uid, "admin");
     }
-    await sessionAuth.revokeSessions(uid);
     return uid;
   };
 
