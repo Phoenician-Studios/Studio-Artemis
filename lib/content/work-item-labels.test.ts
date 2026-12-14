@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  workItemKindTag,
   workItemKindFromText,
   workItemKindLabel,
   workItemKindOptions,
@@ -95,5 +96,16 @@ describe("work item values from text", () => {
     expect(workItemPriorityFromText("urgent")).toBeUndefined();
     expect(workItemStatusFromText("")).toBeUndefined();
     expect(workItemKindFromText("   ")).toBeUndefined();
+  });
+});
+
+describe("workItemKindTag", () => {
+  it("tags a change with its named type", () => {
+    expect(workItemKindTag("feature")).toBe("Feature");
+    expect(workItemKindTag("bug")).toBe("Bug");
+  });
+
+  it("leaves a change of no particular type untagged", () => {
+    expect(workItemKindTag("other")).toBeUndefined();
   });
 });

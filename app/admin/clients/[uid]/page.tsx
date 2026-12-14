@@ -22,6 +22,7 @@ import { AdminPage } from "@/components/admin/admin-page";
 import { AdminSection } from "@/components/admin/admin-section";
 import { BillableWorkItems } from "@/components/admin/billable-work-items";
 import { ClientSummary } from "@/components/admin/client-summary";
+import { CollapsibleAdminSection } from "@/components/admin/collapsible-admin-section";
 import { PaymentRequestDialog } from "@/components/admin/payment-request-dialog";
 import { PaymentRequestsTable } from "@/components/admin/payment-requests-table";
 import { PlanRequestDialog } from "@/components/admin/plan-request-dialog";
@@ -85,7 +86,7 @@ const AdminClientPage = async ({
       <AdminSection title="Account">
         <ClientSummary client={client} />
       </AdminSection>
-      <AdminSection
+      <CollapsibleAdminSection
         title="Work items"
         actions={
           <div className="flex flex-wrap gap-3">
@@ -116,7 +117,7 @@ const AdminClientPage = async ({
           clientName={clientName}
           onBill={createClientPaymentRequest.bind(null, client.id)}
         />
-      </AdminSection>
+      </CollapsibleAdminSection>
       <AdminSection
         title="Payment requests"
         actions={
