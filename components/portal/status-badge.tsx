@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import type { ComponentProps } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -32,11 +33,22 @@ const badgeStyleByTone = {
   },
 } as const satisfies Record<StatusTone, BadgeStyle>;
 
-const StatusBadge = ({ label, tone }: StatusDisplay) => (
-  <Badge {...badgeStyleByTone[tone]} data-tone={tone}>
-    {label}
-  </Badge>
-);
+// Read at a glance in lists and on detail pages, so a size up from the
+// default badge.
+export const statusBadgeSize = "h-7 px-3 text-sm";
+
+const StatusBadge = ({ label, tone }: StatusDisplay) => {
+  const style: BadgeStyle = badgeStyleByTone[tone];
+  return (
+    <Badge
+      variant={style.variant}
+      className={cn(statusBadgeSize, style.className)}
+      data-tone={tone}
+    >
+      {label}
+    </Badge>
+  );
+};
 
 // The pipeline status until the project is won, then where its work stands.
 export const ProjectStatusBadge = ({

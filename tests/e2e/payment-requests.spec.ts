@@ -138,7 +138,10 @@ test("a client is told about a payment request and pays it from its page", async
   );
   await expect(page.getByText("Due before we start the build.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Pay $2,000" }).click();
+  // Pay shows above the services and below them; the top one opens Checkout.
+  const payButtons = page.getByRole("button", { name: "Pay $2,000" });
+  await expect(payButtons).toHaveCount(2);
+  await payButtons.first().click();
   const checkout = page.getByRole("dialog", {
     name: "Pay $2,000 to Studio Artemis",
   });

@@ -69,6 +69,11 @@ export const workItemPriorityLabel = (priority: WorkItemPriority) =>
 export const workItemKindLabel = (kind: WorkItemKind) =>
   workItemKindLabels[kind];
 
+// The type tag a client sees on a billed change. "Other" tells them nothing,
+// so those changes go untagged.
+export const workItemKindTag = (kind: WorkItemKind): string | undefined =>
+  kind === "other" ? undefined : workItemKindLabel(kind);
+
 export const workItemStatusLabel = (status: WorkItemStatus) =>
   workItemStatusLabels[status];
 

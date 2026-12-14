@@ -76,7 +76,9 @@ describe("PortalPaymentPage", () => {
       screen.getByRole("heading", { level: 1, name: "Payment request" }),
     ).toBeVisible();
     expect(screen.getByText("Homepage design")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Pay $2,000" })).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Pay $2,000" })).toHaveLength(
+      2,
+    );
     expect(screen.getByText(/Test mode/)).toBeVisible();
   });
 
@@ -158,7 +160,9 @@ describe("PortalPaymentPage", () => {
 
     await renderPage("pr_1", { checkout: "success", session_id: "cs_done" });
 
-    expect(screen.getByRole("button", { name: "Pay $2,000" })).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Pay $2,000" })).toHaveLength(
+      2,
+    );
   });
 
   it("shows a payment made outside a request", async () => {
