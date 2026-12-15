@@ -111,6 +111,46 @@ describe("ActivePlansCard", () => {
     expect(screen.getByText("Period ends Dec 1, 2026")).toBeInTheDocument();
   });
 
+  it("lets the client cancel a plan where it can be canceled", () => {
+    const cancelFor = vi.fn(() => vi.fn());
+    render(
+      <ActivePlansCard
+        plans={[aSubscription({ id: "sub_1" })]}
+        cancelFor={cancelFor}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Cancel plan" }),
+    ).toBeInTheDocument();
+    expect(cancelFor).toHaveBeenCalledWith("sub_1");
+  });
+
+  it("leaves cancel off the card where plans can't be changed", () => {
+    render(<ActivePlansCard plans={[aSubscription()]} />);
+
+    expect(
+      screen.queryByRole("button", { name: "Cancel plan" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says when a canceled plan ends and offers no second cancel", () => {
+    const periodEnd = new Date("2026-12-01T00:00:00.000Z");
+    render(
+      <ActivePlansCard
+        plans={[
+          aSubscription({ currentPeriodEnd: periodEnd, cancelAt: periodEnd }),
+        ]}
+        cancelFor={() => vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Ends Dec 1, 2026")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Cancel plan" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("explains there is no plan yet", () => {
     render(
       <ActivePlansCard

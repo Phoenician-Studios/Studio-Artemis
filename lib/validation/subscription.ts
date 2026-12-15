@@ -52,6 +52,9 @@ export const subscriptionSchema = z.object({
   // charging their saved card. Missing on records saved before it was
   // stored; those plans pay automatically.
   autoPay: z.boolean().optional(),
+  // When Stripe will end the plan: the client canceled it, or its fixed
+  // term runs out. Missing while it renews.
+  cancelAt: z.date().optional(),
   // When Stripe created the newest event applied, so older ones are skipped.
   lastEventAt: z.date(),
 });
@@ -90,3 +93,20 @@ export const paysAutomatically = ({
 }: {
   autoPay?: boolean | undefined;
 }): boolean => autoPay ?? true;
+
+type CancelablePlan = {
+  status: SubscriptionStatus;
+  currentPeriodEnd: Date;
+  cancelAt?: Date | undefined;
+};
+
+// A fixed-term plan already has an end, but the client can still end it
+// sooner, with the period they've paid for.
+export const canCancelPlan = ({
+  status,
+  currentPeriodEnd,
+  cancelAt,
+}: CancelablePlan): boolean => {
+  if (isSubscriptionEnded(status)) return false;
+  return cancelAt === undefined || cancelAt > currentPeriodEnd;
+};

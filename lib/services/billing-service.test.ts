@@ -145,6 +145,7 @@ const setup = ({
       .mockResolvedValue(embeddedCheckout),
     changeMonthlyPlanAmount: vi.fn().mockResolvedValue(undefined),
     setAutoPay: vi.fn().mockResolvedValue(undefined),
+    cancelAtPeriodEnd: vi.fn().mockResolvedValue(undefined),
     hasPaymentMethod: vi.fn().mockResolvedValue(true),
     listInvoices: vi
       .fn()
@@ -767,6 +768,55 @@ describe("setPlanAutoPay", () => {
       PlanEndedError,
     );
     expect(context.stripe.setAutoPay).not.toHaveBeenCalled();
+  });
+});
+
+describe("cancelPlan", () => {
+  const cancellation = { uid: "client-uid", subscriptionId: "sub_1" };
+
+  it("asks Stripe to end the client's plan with the period they paid for", async () => {
+    context = setup({ subscriptions: [subscription()] });
+
+    await context.service.cancelPlan(cancellation);
+
+    expect(context.stripe.cancelAtPeriodEnd).toHaveBeenCalledWith("sub_1");
+  });
+
+  it("hides another client's plan and an unknown one", async () => {
+    context = setup({ subscriptions: [subscription({ uid: "someone-else" })] });
+
+    await expect(context.service.cancelPlan(cancellation)).rejects.toThrow(
+      PlanNotFoundError,
+    );
+    await expect(
+      context.service.cancelPlan({
+        ...cancellation,
+        subscriptionId: "sub_missing",
+      }),
+    ).rejects.toThrow(PlanNotFoundError);
+    expect(context.stripe.cancelAtPeriodEnd).not.toHaveBeenCalled();
+  });
+
+  it("refuses a plan that has ended", async () => {
+    context = setup({ subscriptions: [subscription({ status: "canceled" })] });
+
+    await expect(context.service.cancelPlan(cancellation)).rejects.toThrow(
+      PlanEndedError,
+    );
+    expect(context.stripe.cancelAtPeriodEnd).not.toHaveBeenCalled();
+  });
+
+  it("leaves a plan that already ends with this period as it is", async () => {
+    const periodEnd = new Date("2026-12-01T00:00:00.000Z");
+    context = setup({
+      subscriptions: [
+        subscription({ currentPeriodEnd: periodEnd, cancelAt: periodEnd }),
+      ],
+    });
+
+    await context.service.cancelPlan(cancellation);
+
+    expect(context.stripe.cancelAtPeriodEnd).not.toHaveBeenCalled();
   });
 });
 

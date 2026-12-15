@@ -247,6 +247,10 @@ export const billingEventFromSubscription = (
     ? subscription.metadata.subscriptionRequestId
     : undefined;
   const autoPayChoice = autoPayChoiceOf(subscription);
+  const cancelAt =
+    subscription.cancel_at === null
+      ? null
+      : fromUnixSeconds(subscription.cancel_at);
   return {
     kind: "subscription",
     owner: {
@@ -263,13 +267,11 @@ export const billingEventFromSubscription = (
       currentPeriodEnd: fromUnixSeconds(planItem.item.current_period_end),
       ...(unit_amount !== null && { monthlyAmount: unit_amount }),
       autoPay: subscription.collection_method === "charge_automatically",
+      ...(cancelAt && { cancelAt }),
     },
     billingCycle: {
       anchor: fromUnixSeconds(subscription.billing_cycle_anchor),
-      cancelAt:
-        subscription.cancel_at === null
-          ? null
-          : fromUnixSeconds(subscription.cancel_at),
+      cancelAt,
     },
     ...(subscriptionRequestId && { subscriptionRequestId }),
     ...(autoPayChoice !== undefined && { autoPayChoice }),

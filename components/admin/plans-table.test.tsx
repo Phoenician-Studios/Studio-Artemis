@@ -37,6 +37,19 @@ describe("PlansTable", () => {
     expect(changeAmountFor).toHaveBeenCalledWith("sub_1");
   });
 
+  it("shows when a plan the client canceled ends", () => {
+    const endsAt = new Date("2026-12-01T12:00:00.000Z");
+    render(
+      <PlansTable
+        emptyMessage="No monthly plan yet."
+        plans={[aPlan({ currentPeriodEnd: endsAt, cancelAt: endsAt })]}
+        changeAmountFor={() => vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Ends Dec 1, 2026")).toBeInTheDocument();
+  });
+
   it("offers no change on a plan that has ended", () => {
     render(
       <PlansTable
