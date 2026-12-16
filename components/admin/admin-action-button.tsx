@@ -46,6 +46,10 @@ type AdminActionButtonProps = Pick<
   // Why the action isn't allowed, such as deleting a paid item. The button
   // turns off and this shows beneath it.
   disabledReason?: string;
+  // Other controls in this button's row, placed before it. The notes then
+  // run under the whole row; next to the button alone they would widen it
+  // and push the button onto a line of its own.
+  alongside?: ReactNode;
   // A server action that saves the change and refreshes the page.
   onAction: () => Promise<ActionResult>;
 };
@@ -73,6 +77,7 @@ export const AdminActionButton = ({
   pendingLabel,
   confirm,
   disabledReason,
+  alongside,
   onAction,
   variant = "outline",
   size,
@@ -106,43 +111,48 @@ export const AdminActionButton = ({
     if (!isPending) setIsConfirming(open);
   };
 
+  const trigger = confirm ? (
+    <AlertDialog open={isConfirming} onOpenChange={keepOpenWhilePending}>
+      <AlertDialogTrigger asChild>
+        <Button {...triggerProps}>{triggerContent}</Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{confirm.title}</AlertDialogTitle>
+          <AlertDialogDescription>{confirm.description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={isPending}>Keep it</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={isPending}
+            aria-busy={isPending}
+            onClick={runConfirmed}
+          >
+            <PendingLabel isPending={isPending} pendingText={pendingLabel}>
+              {confirm.confirmLabel}
+            </PendingLabel>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  ) : (
+    <Button {...triggerProps} aria-busy={isPending} onClick={() => run()}>
+      <PendingLabel isPending={isPending} pendingText={pendingLabel}>
+        {triggerContent}
+      </PendingLabel>
+    </Button>
+  );
+
   return (
     <div className="flex flex-col gap-2">
-      {confirm ? (
-        <AlertDialog open={isConfirming} onOpenChange={keepOpenWhilePending}>
-          <AlertDialogTrigger asChild>
-            <Button {...triggerProps}>{triggerContent}</Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{confirm.title}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {confirm.description}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={isPending}>
-                Keep it
-              </AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                disabled={isPending}
-                aria-busy={isPending}
-                onClick={runConfirmed}
-              >
-                <PendingLabel isPending={isPending} pendingText={pendingLabel}>
-                  {confirm.confirmLabel}
-                </PendingLabel>
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+      {alongside ? (
+        <div className="flex flex-wrap gap-2">
+          {alongside}
+          {trigger}
+        </div>
       ) : (
-        <Button {...triggerProps} aria-busy={isPending} onClick={() => run()}>
-          <PendingLabel isPending={isPending} pendingText={pendingLabel}>
-            {triggerContent}
-          </PendingLabel>
-        </Button>
+        trigger
       )}
       {isBlocked && (
         <p

@@ -73,6 +73,29 @@ describe("AdminActionButton", () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
+  it("shares its row with other controls, with the reason under the row", () => {
+    render(
+      <AdminActionButton
+        label="Delete"
+        icon={<TrashIcon aria-hidden />}
+        aria-label="Delete Pricing"
+        pendingLabel="Deleting…"
+        disabledReason="Paid, so it stays on record."
+        alongside={<button type="button">Edit Pricing</button>}
+        onAction={vi.fn(succeed)}
+      />,
+    );
+
+    const edit = screen.getByRole("button", { name: "Edit Pricing" });
+    const remove = screen.getByRole("button", { name: "Delete Pricing" });
+    const reason = screen.getByText("Paid, so it stays on record.");
+    expect(remove.parentElement).toBe(edit.parentElement);
+    expect(edit.parentElement).not.toContainElement(reason);
+    expect(edit.compareDocumentPosition(remove)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
   it("shows why the action failed", async () => {
     const onAction = vi.fn(async (): Promise<ActionResult> => ({
       status: "error",

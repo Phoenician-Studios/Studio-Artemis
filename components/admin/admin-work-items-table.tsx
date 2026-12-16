@@ -110,28 +110,28 @@ export const AdminWorkItemsTable = ({
     renderActions={(item) => {
       const billing = billingStates.get(item.id);
       return (
-        <div className="flex flex-wrap gap-2">
-          <EditWorkItemDialog
-            item={item}
-            onSave={actions.updateWorkItem.bind(null, item.id)}
-          />
-          <AdminActionButton
-            label="Delete"
-            icon={<TrashIcon aria-hidden />}
-            pendingLabel="Deleting…"
-            aria-label={`Delete ${item.where}`}
-            size="icon-sm"
-            confirm={{
-              title: "Delete this work item?",
-              description: `"${item.where}" comes off the client's list, and they no longer see it in their portal. This can't be undone.`,
-              confirmLabel: "Delete item",
-            }}
-            disabledReason={
-              billing && workItemDeletionBlockedReasons[billing.status]
-            }
-            onAction={actions.deleteWorkItem.bind(null, item.id)}
-          />
-        </div>
+        <AdminActionButton
+          alongside={
+            <EditWorkItemDialog
+              item={item}
+              onSave={actions.updateWorkItem.bind(null, item.id)}
+            />
+          }
+          label="Delete"
+          icon={<TrashIcon aria-hidden />}
+          pendingLabel="Deleting…"
+          aria-label={`Delete ${item.where}`}
+          size="icon-sm"
+          confirm={{
+            title: "Delete this work item?",
+            description: `"${item.where}" comes off the client's list, and they no longer see it in their portal. This can't be undone.`,
+            confirmLabel: "Delete item",
+          }}
+          disabledReason={
+            billing && workItemDeletionBlockedReasons[billing.status]
+          }
+          onAction={actions.deleteWorkItem.bind(null, item.id)}
+        />
       );
     }}
   />
