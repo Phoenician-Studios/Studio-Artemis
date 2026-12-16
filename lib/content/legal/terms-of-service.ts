@@ -7,7 +7,7 @@ export const termsOfService: LegalDocument = {
   description:
     "The terms that govern your use of studioartemis.io and the design, development and AI assistant services provided by Studio Artemis LLC.",
   path: routes.terms,
-  effectiveDate: "2026-11-30",
+  effectiveDate: "2026-12-16",
   intro: [
     {
       kind: "paragraph",
@@ -46,7 +46,7 @@ export const termsOfService: LegalDocument = {
               text: "Invoices are due within 15 days. Late balances may pause work and accrue a late fee of 1.5% per month or the maximum allowed by law, whichever is lower.",
             },
             {
-              text: "Monthly plans (care plans and AI assistants) bill in advance and renew automatically until cancelled with 30 days' notice. Care plans are optional: you never need one to own or use your deliverables.",
+              text: "Monthly plans (care plans and AI assistants) bill in advance and renew automatically until cancelled. You can cancel at any time from your client portal; the plan, and the services it covers, end when the month you have already paid for runs out, with no further charges and no refund for that month. Care plans are optional: you never need one to own or use your deliverables.",
             },
             {
               text: "Pay-monthly websites need no deposit. They bill monthly in advance for a minimum term of 12 months. If you cancel before the 12th payment, you can pay the remaining months to keep the site; otherwise we take the site offline and it remains ours.",
