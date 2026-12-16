@@ -1,4 +1,5 @@
 import { autoPayFor } from "@/app/portal/billing/auto-pay-for";
+import { cancelPlanFor } from "@/app/portal/billing/cancel-plan-for";
 import {
   isPlanAwaitingWebhook,
   isReturnedPlanMissing,
@@ -144,6 +145,7 @@ const PortalBillingPage = async ({
             plans={activePlans}
             recordedPlans={recordedPlans}
             autoPayFor={autoPayFor}
+            cancelFor={cancelPlanFor}
             action={<BillingActions hasPaymentMethod={hasPaymentMethod} />}
           />
         </PortalSection>

@@ -1073,6 +1073,18 @@ describe("setAutoPay", () => {
   });
 });
 
+describe("cancelAtPeriodEnd", () => {
+  // No proration and no refund: the client has paid for the month they're in.
+  it("ends the plan when the period the client has paid for runs out", async () => {
+    await gateway.cancelAtPeriodEnd("sub_1");
+
+    expect(stripe.subscriptions.update).toHaveBeenCalledWith("sub_1", {
+      cancel_at: "min_period_end",
+      proration_behavior: "none",
+    });
+  });
+});
+
 describe("syncAutoPayChoice", () => {
   const current = (overrides: Record<string, unknown>) => ({
     id: "sub_1",

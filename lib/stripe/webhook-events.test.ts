@@ -322,6 +322,24 @@ describe("billingEventFromSubscription", () => {
     ).toEqual(createdAt);
   });
 
+  it("stores when a canceled plan ends, so the portal can show it", () => {
+    const event = billingEventFromSubscription(
+      subscription({ cancel_at: created }),
+    );
+
+    expect(
+      event.kind === "subscription" && event.subscription.cancelAt,
+    ).toEqual(createdAt);
+  });
+
+  it("stores no end on a plan that renews", () => {
+    const event = billingEventFromSubscription(subscription());
+
+    expect(
+      event.kind === "subscription" && event.subscription,
+    ).not.toHaveProperty("cancelAt");
+  });
+
   it("carries Stripe's status through unchanged", () => {
     const event = billingEventFromSubscription(
       subscription({ status: "past_due" }),

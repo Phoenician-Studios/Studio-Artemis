@@ -124,3 +124,25 @@ test("a plan just started from Checkout hides its banner and shows up without a 
     page.getByRole("button", { name: "Start subscription" }),
   ).toHaveCount(0);
 });
+
+test("a client cancels their plan after being warned its services stop", async ({
+  page,
+}) => {
+  const client = await seedBilledClient("Hedy");
+  await signIn(
+    page,
+    { email: client.email, password: testPassword },
+    "/portal/billing",
+  );
+
+  await page.getByRole("button", { name: "Cancel plan" }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Cancel Website care?",
+  });
+  await expect(dialog).toContainText(/the services Website care covers stop/);
+  await dialog.getByRole("button", { name: "Cancel Website care" }).click();
+
+  await expect(page.getByRole("status")).toContainText(
+    /Canceled\. Website care ends on/,
+  );
+});

@@ -59,6 +59,7 @@ import type {
   Payment,
   PaymentRequest,
   ProjectRequest,
+  Subscription,
   SubscriptionPlan,
   SubscriptionRequest,
   User,
@@ -66,7 +67,10 @@ import type {
 import { hasReceipt } from "@/lib/validation/payment";
 import { isPaymentRequestDue, totalOf } from "@/lib/validation/payment-request";
 import { isSubscriptionRequestDue } from "@/lib/validation/subscription-request";
-import { isSubscriptionEnded } from "@/lib/validation/subscription";
+import {
+  canCancelPlan,
+  isSubscriptionEnded,
+} from "@/lib/validation/subscription";
 
 // What a page learns about the Checkout the client just returned from.
 export type { CompletedCheckout } from "@/lib/stripe/stripe-gateway";
@@ -161,6 +165,7 @@ type BillingServiceDependencies = {
     | "createSubscriptionRequestCheckout"
     | "changeMonthlyPlanAmount"
     | "setAutoPay"
+    | "cancelAtPeriodEnd"
     | "listInvoices"
     | "findReceiptUrl"
     | "findCompletedCheckout"
@@ -197,11 +202,9 @@ type ReceiptLookup = { uid: string; paymentId: string };
 
 type ReturnedCheckout = { uid: string; sessionId: string };
 
-type PlanAutoPayChange = {
-  uid: string;
-  subscriptionId: string;
-  autoPay: boolean;
-};
+type OwnedPlan = { uid: string; subscriptionId: string };
+
+type PlanAutoPayChange = OwnedPlan & { autoPay: boolean };
 
 type RequestPaymentLink = {
   projectRequestId: string;
@@ -491,11 +494,10 @@ export const createBillingService = ({
 
   // The plan card shows the stored setting, which the webhook updates once
   // Stripe confirms the change.
-  const setPlanAutoPay = async ({
+  const findOpenPlan = async ({
     uid,
     subscriptionId,
-    autoPay,
-  }: PlanAutoPayChange): Promise<void> => {
+  }: OwnedPlan): Promise<Subscription> => {
     const plan = await subscriptions.findById(subscriptionId);
     if (plan?.uid !== uid) {
       throw new PlanNotFoundError(subscriptionId);
@@ -503,10 +505,26 @@ export const createBillingService = ({
     if (isSubscriptionEnded(plan.status)) {
       throw new PlanEndedError(subscriptionId);
     }
+    return plan;
+  };
+
+  const setPlanAutoPay = async ({
+    autoPay,
+    ...owned
+  }: PlanAutoPayChange): Promise<void> => {
+    const plan = await findOpenPlan(owned);
     await stripe.setAutoPay({
       subscriptionId: plan.stripeSubscriptionId,
       autoPay,
     });
+  };
+
+  // The plan card shows the stored end date once the webhook confirms it.
+  const cancelPlan = async (owned: OwnedPlan): Promise<void> => {
+    const plan = await findOpenPlan(owned);
+    // Already ends with this period: a repeat click succeeds without Stripe.
+    if (!canCancelPlan(plan)) return;
+    await stripe.cancelAtPeriodEnd(plan.stripeSubscriptionId);
   };
 
   // A paid request's page asks by the request id, so its payment is found
@@ -599,6 +617,7 @@ export const createBillingService = ({
     createRequestMonthlyPlanLink,
     changeCustomPlanAmount,
     setPlanAutoPay,
+    cancelPlan,
     listInvoices,
     findReceiptUrl,
     findReturnedCheckout,

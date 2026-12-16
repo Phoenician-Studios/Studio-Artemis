@@ -1127,6 +1127,16 @@ export const createStripeGateway = ({
     );
   };
 
+  // Ends with the period the client has paid for, so there's nothing to
+  // prorate or refund. Repeating it changes nothing, so it needs no
+  // idempotency key. Stripe confirms it through the webhook.
+  const cancelAtPeriodEnd = async (subscriptionId: string): Promise<void> => {
+    await stripe.subscriptions.update(subscriptionId, {
+      cancel_at: "min_period_end",
+      proration_behavior: "none",
+    });
+  };
+
   const verifyEvent = (payload: string, signature: string): Stripe.Event => {
     try {
       return stripe.webhooks.constructEvent(
@@ -1177,6 +1187,7 @@ export const createStripeGateway = ({
     findCompletedCheckout,
     createPortalSession,
     endSubscriptionAt,
+    cancelAtPeriodEnd,
     parseWebhookEvent,
   };
 };
