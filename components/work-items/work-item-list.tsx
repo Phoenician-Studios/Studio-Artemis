@@ -182,12 +182,14 @@ const WorkItemCard = <Item extends WorkItemListItem>({
   renderSelect,
 }: WorkItemCardProps<Item>) => (
   <li className="flex flex-col gap-3 px-5 py-4">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="flex items-start gap-3">
+    {/* A fixed direction per breakpoint, so the status sits in the same
+        place on every card whatever the title's length. */}
+    <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
         {renderSelect(item)}
         <p className={cn("font-medium", longTextClassName)}>{item.where}</p>
       </div>
-      {renderStatus(item)}
+      <div className="shrink-0">{renderStatus(item)}</div>
     </div>
     <p className={longTextClassName}>{item.change}</p>
     <dl className="grid grid-cols-3 gap-3 text-sm">

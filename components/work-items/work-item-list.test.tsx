@@ -73,6 +73,26 @@ describe("WorkItemList", () => {
     ).toBeInTheDocument();
   });
 
+  // A wrapping row put the status beside short titles and under long ones.
+  it("puts the status in the same place on every card", () => {
+    render(
+      <WorkItemList
+        items={items}
+        emptyState={null}
+        renderStatus={(item) => <span>Status of {item.id}</span>}
+      />,
+    );
+
+    const cards = within(
+      screen.getByRole("list", { name: "Your work items" }),
+    ).getAllByRole("listitem");
+    for (const card of cards) {
+      const header =
+        within(card).getByText(/^Status of/).parentElement?.parentElement;
+      expect(header).toHaveClass("flex-col", "sm:flex-row");
+    }
+  });
+
   it("takes the status and per-item controls from the caller", () => {
     render(
       <WorkItemList
