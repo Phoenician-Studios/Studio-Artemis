@@ -226,6 +226,27 @@ describe("AdminWorkItemsTable", () => {
       ).toBeEnabled();
     });
 
+    it("keeps a billed card's buttons in one row, with the reason under it", () => {
+      renderBilling();
+      const cards = screen.getByRole("list", { name: "Work items for Ada" });
+      const card = within(cards)
+        .getAllByRole("listitem")
+        .find((item) => within(item).queryByText("Pricing"));
+      if (!card) throw new Error("No card for Pricing");
+
+      const edit = within(card).getByRole("button", { name: "Edit Pricing" });
+      const remove = within(card).getByRole("button", {
+        name: "Delete Pricing",
+      });
+      const reason = within(card).getByText(
+        "Billed: cancel its payment request to delete it.",
+      );
+      const row = edit.parentElement;
+      expect(remove.parentElement).toBe(row);
+      expect(row).not.toContainElement(reason);
+      expect(row?.nextElementSibling).toBe(reason);
+    });
+
     it("leaves the select column off without a selection", () => {
       const { table } = renderTable();
 
