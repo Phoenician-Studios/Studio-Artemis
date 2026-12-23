@@ -15,6 +15,13 @@ type ProjectControlsProps = {
 };
 
 /** Edit and delete for a project on its admin page. */
+// Contact form messages have no company.
+const describeOwner = ({
+  name,
+  company,
+}: Pick<ProjectRequest, "name" | "company">) =>
+  company ? `${name}'s project for ${company}` : `${name}'s project`;
+
 export const ProjectControls = ({
   project,
   isDeletable,
@@ -28,7 +35,7 @@ export const ProjectControls = ({
       pendingLabel="Deleting…"
       confirm={{
         title: "Delete this project?",
-        description: `${project.name}'s project${project.company ? ` for ${project.company}` : ""} comes off the admin lists and the client's Projects tab. This can't be undone.`,
+        description: `${describeOwner(project)} comes off the admin lists and the client's Projects tab. This can't be undone.`,
         confirmLabel: "Delete project",
       }}
       disabledReason={isDeletable ? undefined : projectDeletionBlockedReason}

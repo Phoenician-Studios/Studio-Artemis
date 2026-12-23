@@ -14,7 +14,7 @@ test("a visitor sends their calculator price with a message", async ({
   await expect(page.getByRole("region", { name: "Your price" })).toContainText(
     "$748 one time",
   );
-  await page.getByLabel("Name").fill("Grace Hopper");
+  await page.getByLabel("Name", { exact: true }).fill("Grace Hopper");
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Phone (optional)").fill("256-555-0100");
   await page
@@ -53,7 +53,7 @@ test("the corner button sends a message from any page", async ({ page }) => {
     "href",
     /^mailto:/,
   );
-  await panel.getByLabel("Name").fill("Ada Lovelace");
+  await panel.getByLabel("Name", { exact: true }).fill("Ada Lovelace");
   await panel.getByLabel("Email", { exact: true }).fill(email);
   await panel.getByLabel("How can we help?").fill("Do you serve Anniston?");
   await panel.getByRole("button", { name: "Send message" }).click();

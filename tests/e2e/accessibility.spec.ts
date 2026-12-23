@@ -67,7 +67,9 @@ test("the open contact panel has no serious accessibility violations", async ({
   await page.goto("/work");
   await page.getByRole("button", { name: "Contact us" }).click();
   await expect(
-    page.getByRole("dialog", { name: "Get in touch" }).getByLabel("Name"),
+    page
+      .getByRole("dialog", { name: "Get in touch" })
+      .getByLabel("Name", { exact: true }),
   ).toBeVisible();
   await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });
