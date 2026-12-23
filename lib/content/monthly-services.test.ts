@@ -111,6 +111,15 @@ describe("monthlyTotalOf", () => {
     });
   });
 
+  it("leaves out a paused service, now and after a cancellation", () => {
+    const paused = { ...receptionist, status: "paused" as const };
+
+    expect(monthlyTotalOf([care, paused]).amount).toBe("$79");
+    expect(
+      monthlyTotalOf([canceled(care, "keep_hosting"), paused]),
+    ).toMatchObject({ amount: "$79", next: "Then $9 a month" });
+  });
+
   it("says what is left to pay after a cancellation", () => {
     expect(
       monthlyTotalOf([canceled(care, "keep_hosting"), receptionist, ads]),

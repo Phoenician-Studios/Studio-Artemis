@@ -160,10 +160,11 @@ const amountAfter = (plan: Subscription, day: string): number => {
 };
 
 // Services may renew on different days, so the total names the first change
-// and what is paid each month from then.
+// and what is paid each month from then. A paused one isn't charged.
 export const monthlyTotalOf = (
-  plans: readonly Subscription[],
+  services: readonly Subscription[],
 ): MonthlyTotal => {
+  const plans = services.filter(({ status }) => status !== "paused");
   const amount = formatUsd(
     sumOf(plans.map((plan) => chargedMonthlyAmountOf(plan) ?? 0)),
   );
