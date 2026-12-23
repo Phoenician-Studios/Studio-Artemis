@@ -40,7 +40,7 @@ export const balmaMotors = {
   },
 } as const satisfies LiveCaseStudy;
 
-const southeasternElectrical = {
+export const southeasternElectrical = {
   title: "Southeastern Electrical Services",
   siteUrl: "https://seselectric.org",
   category: "Local business website",
@@ -52,7 +52,7 @@ const southeasternElectrical = {
   },
 } as const satisfies LiveCaseStudy;
 
-export const originSupplyPartners = {
+const originSupplyPartners = {
   title: "Origin Supply Partners",
   siteUrl: "https://www.originsupply.co",
   category: "B2B business website",

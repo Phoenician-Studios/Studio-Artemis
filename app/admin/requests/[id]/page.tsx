@@ -86,7 +86,7 @@ const AdminRequestPage = async ({
   return (
     <AdminPage
       title={projectTitle(request)}
-      description={`${request.name}, ${request.company}`}
+      description={[request.name, request.company].filter(Boolean).join(", ")}
       backLink={{ href: routes.admin, label: "All requests" }}
       actions={
         <div className="flex flex-wrap gap-4">

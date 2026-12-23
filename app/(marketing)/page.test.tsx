@@ -29,20 +29,21 @@ describe("HomePage", () => {
       "ai",
       "work",
       "process",
-      "quote",
       "questions",
       "contact",
     ]);
   });
 
-  it("swaps the quote picker for the prices once they are public", async () => {
+  it("adds the prices once they are public", async () => {
     vi.mocked(isPricingPublished).mockResolvedValue(true);
-    render(await HomePage());
+    const { container } = render(await HomePage());
 
     expect(
       screen.getByRole("heading", { name: "Clear prices, in writing" }),
     ).toBeVisible();
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(
+      Array.from(container.querySelectorAll("section"), ({ id }) => id),
+    ).toEqual(expect.arrayContaining(["process", "pricing", "questions"]));
   });
 
   it("is the canonical home of the site", () => {

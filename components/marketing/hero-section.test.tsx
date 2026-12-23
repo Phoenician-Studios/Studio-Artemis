@@ -5,7 +5,7 @@ import { customerStory, heroContent } from "@/lib/content/hero";
 
 describe("HeroSection", () => {
   it("opens with the headline and what the studio sets up", () => {
-    render(<HeroSection />);
+    render(<HeroSection showPricing />);
 
     expect(
       screen.getByRole("heading", {
@@ -16,19 +16,29 @@ describe("HeroSection", () => {
     expect(screen.getByText(heroContent.description)).toBeInTheDocument();
   });
 
-  it("links to the quote picker and the services page", () => {
-    render(<HeroSection />);
+  it("links to the prices and the services page", () => {
+    render(<HeroSection showPricing />);
 
     expect(
-      screen.getByRole("link", { name: "Get a free quote" }),
-    ).toHaveAttribute("href", "#quote");
+      screen.getByRole("link", { name: "See our prices" }),
+    ).toHaveAttribute("href", "#pricing");
     expect(
       screen.getByRole("link", { name: "See what is included" }),
     ).toHaveAttribute("href", "/services");
   });
 
+  it("links to the contact form while prices are hidden", () => {
+    render(<HeroSection showPricing={false} />);
+
+    expect(screen.getByRole("link", { name: "Contact us" })).toHaveAttribute(
+      "href",
+      "/contact",
+    );
+    expect(screen.queryByRole("link", { name: "See our prices" })).toBeNull();
+  });
+
   it("follows one made-up customer through all six services, in order", () => {
-    render(<HeroSection />);
+    render(<HeroSection showPricing />);
 
     expect(
       screen.getByText("Example, with a made-up customer"),

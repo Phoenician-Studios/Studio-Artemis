@@ -11,12 +11,13 @@ describe("FinalCtaSection", () => {
     ).toHaveAttribute("id", "contact");
   });
 
-  it("links the CTA to the quote form", () => {
+  it("links the CTA to the contact form", () => {
     render(<FinalCtaSection />);
 
-    expect(
-      screen.getByRole("link", { name: "Get a free quote" }),
-    ).toHaveAttribute("href", "/start-project");
+    expect(screen.getByRole("link", { name: "Contact us" })).toHaveAttribute(
+      "href",
+      "/contact",
+    );
   });
 
   it("offers the studio phone number as an alternative", () => {

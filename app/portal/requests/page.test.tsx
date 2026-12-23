@@ -92,7 +92,7 @@ describe("PortalRequestsPage", () => {
     ).toHaveAttribute("href", "/portal/requests/req_1");
     expect(
       screen.getByRole("link", { name: "Start a project" }),
-    ).toHaveAttribute("href", "/start-project");
+    ).toHaveAttribute("href", "/contact");
   });
 
   it("falls back to projects for an unknown tab", async () => {

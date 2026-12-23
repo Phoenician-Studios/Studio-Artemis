@@ -26,7 +26,9 @@ const PortalRequestPage = async ({
   return (
     <PortalPage
       title={projectTitle(request)}
-      description={`${request.company}, sent by ${request.name}.`}
+      description={[request.company, `Sent by ${request.name}.`]
+        .filter(Boolean)
+        .join(". ")}
     >
       <BackLink href={routes.portalRequests} label="All requests" />
       <RequestDetails request={request} />

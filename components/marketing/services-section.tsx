@@ -7,8 +7,8 @@ import { Section, SectionHeading } from "@/components/marketing/section";
 import { ServiceCard } from "@/components/marketing/service-card";
 import { TextLink } from "@/components/marketing/text-link";
 import { servicesById } from "@/lib/content/services";
-import { originSupplyPartners } from "@/lib/content/work";
-import { startProjectHref } from "@/lib/routes";
+import { southeasternElectrical } from "@/lib/content/work";
+import { routes } from "@/lib/routes";
 
 /** Five of the six services; the AI receptionist has its own section. */
 export const ServicesSection = () => (
@@ -28,15 +28,15 @@ export const ServicesSection = () => (
         layout="wide"
         example={
           <ClientSiteExample
-            screenshot={originSupplyPartners.screenshot}
+            screenshot={southeasternElectrical.screenshot}
             caption={
               <>
                 <TextLink
-                  href={originSupplyPartners.siteUrl}
+                  href={southeasternElectrical.siteUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {originSupplyPartners.title}
+                  {southeasternElectrical.title}
                   <span className="sr-only"> (opens in a new tab)</span>
                 </TextLink>
                 , a real client site
@@ -70,9 +70,7 @@ export const ServicesSection = () => (
     <p className="text-muted-foreground">
       Need a logo? We design those too. For something bigger, we build custom
       software and mobile apps.{" "}
-      <TextLink href={startProjectHref([])}>
-        Tell us what you have in mind.
-      </TextLink>
+      <TextLink href={routes.contact}>Tell us what you have in mind.</TextLink>
     </p>
   </Section>
 );

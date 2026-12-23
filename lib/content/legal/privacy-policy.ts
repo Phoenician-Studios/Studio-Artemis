@@ -7,7 +7,7 @@ export const privacyPolicy: LegalDocument = {
   description:
     "How Studio Artemis collects, uses and shares information when you visit our site, contact us, or use an AI assistant we operate.",
   path: routes.privacy,
-  effectiveDate: "2026-11-01",
+  effectiveDate: "2026-12-23",
   intro: [
     {
       kind: "paragraph",
@@ -23,7 +23,7 @@ export const privacyPolicy: LegalDocument = {
           items: [
             {
               lead: "Information you give us:",
-              text: "name, email, company, website, project details, budget and timeline you submit through our project form or by email.",
+              text: "name, email, phone number, message, project details and any price calculator picks you submit through our contact form or by email.",
             },
             {
               lead: "AI assistant conversations:",

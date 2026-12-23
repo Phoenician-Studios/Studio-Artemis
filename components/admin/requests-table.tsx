@@ -50,7 +50,7 @@ export const RequestsTable = ({ requests }: RequestsTableProps) => (
               {projectTitle(request)}
             </TableCell>
             <TableCell className="hidden md:table-cell">
-              {budgetLabel(request.budget)}
+              {request.budget && budgetLabel(request.budget)}
             </TableCell>
             <TableCell>
               <ProjectStatusBadges project={request} />

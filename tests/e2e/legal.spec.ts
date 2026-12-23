@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const legalPages = [
-  { path: "/privacy", title: "Privacy Policy", effective: "November 1, 2026" },
+  { path: "/privacy", title: "Privacy Policy", effective: "December 23, 2026" },
   { path: "/terms", title: "Terms of Service", effective: "December 23, 2026" },
 ];
 

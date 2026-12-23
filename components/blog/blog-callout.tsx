@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PhoneLink } from "@/components/layout/phone-link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { freeQuoteLink } from "@/lib/site-config";
+import { contactLink } from "@/lib/site-config";
 
 export const BlogCallout = () => (
   <Card className="mt-12 gap-4 p-7 sm:p-9">
@@ -15,7 +15,7 @@ export const BlogCallout = () => (
     </p>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
       <Button asChild>
-        <Link href={freeQuoteLink.href}>{freeQuoteLink.label}</Link>
+        <Link href={contactLink.href}>{contactLink.label}</Link>
       </Button>
       <PhoneLink
         showIcon

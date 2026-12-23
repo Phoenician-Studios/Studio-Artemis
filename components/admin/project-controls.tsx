@@ -28,7 +28,7 @@ export const ProjectControls = ({
       pendingLabel="Deleting…"
       confirm={{
         title: "Delete this project?",
-        description: `${project.name}'s project for ${project.company} comes off the admin lists and the client's Projects tab. This can't be undone.`,
+        description: `${project.name}'s project${project.company ? ` for ${project.company}` : ""} comes off the admin lists and the client's Projects tab. This can't be undone.`,
         confirmLabel: "Delete project",
       }}
       disabledReason={isDeletable ? undefined : projectDeletionBlockedReason}

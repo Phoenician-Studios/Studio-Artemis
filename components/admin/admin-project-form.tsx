@@ -143,8 +143,8 @@ const isOfferedBudget = (
 ): budget is AdminProjectFormInput["budget"] =>
   offeredBudgetIds.some((offered) => offered === budget);
 
-// Older requests may carry a budget the wizard no longer offers; it starts
-// blank, so the admin picks a current one before saving.
+// Contact form messages carry no budget or timeline, and older requests may
+// have a retired budget. Those start blank, so the admin picks one to save.
 const storedProjectValues = (
   project: ProjectRequest,
 ): DefaultValues<AdminProjectFormInput> => ({
@@ -152,7 +152,7 @@ const storedProjectValues = (
   services: project.services,
   budget: isOfferedBudget(project.budget) ? project.budget : undefined,
   timeline: project.timeline,
-  company: project.company,
+  company: project.company ?? "",
   website: project.website ?? "",
   problem: project.problem,
   status: project.status,

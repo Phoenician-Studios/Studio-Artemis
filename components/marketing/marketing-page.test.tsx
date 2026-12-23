@@ -16,8 +16,9 @@ describe("MarketingPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(servicesPage.description)).toBeInTheDocument();
     expect(screen.getByText("Body")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Get a free quote" }),
-    ).toHaveAttribute("href", "/start-project");
+    expect(screen.getByRole("link", { name: "Contact us" })).toHaveAttribute(
+      "href",
+      "/contact",
+    );
   });
 });

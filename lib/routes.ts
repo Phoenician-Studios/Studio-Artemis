@@ -1,9 +1,5 @@
 import type { BusinessServiceId } from "@/lib/content/services";
-import type {
-  ProjectRequestStatus,
-  ServiceId,
-  WorkItemFilters,
-} from "@/lib/types/models";
+import type { ProjectRequestStatus, WorkItemFilters } from "@/lib/types/models";
 
 // Single source of truth for internal paths, so links never drift from routes.
 export const routes = {
@@ -12,7 +8,7 @@ export const routes = {
   pricing: "/pricing",
   work: "/work",
   aiAssistants: "/ai-assistants",
-  startProject: "/start-project",
+  contact: "/contact",
   privacy: "/privacy",
   terms: "/terms",
   blog: "/blog",
@@ -133,13 +129,11 @@ export const blogPostHref = (slug: string) =>
 export const serviceHref = (serviceId: BusinessServiceId) =>
   `${routes.services}#${serviceId}`;
 
-// Fills in the first step of the quote form with a visitor's picks.
-export const requestedServicesParam = "services";
+// Where prices sit on the homepage, for the hero button to jump to.
+export const homePricingSectionId = "pricing";
 
-export const startProjectHref = (services: readonly ServiceId[]) =>
-  services.length === 0
-    ? routes.startProject
-    : `${routes.startProject}?${requestedServicesParam}=${services.join(",")}`;
+// The price calculator, on the pricing page.
+export const calculatorHref = `${routes.pricing}#calculator`;
 
 // `next` is validated where it is used (resolveRedirectPath), not here.
 export const withReturnTo = (path: string, returnTo?: string | null) =>

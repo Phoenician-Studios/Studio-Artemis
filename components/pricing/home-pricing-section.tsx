@@ -7,14 +7,17 @@ import { WebsiteDetailsSection } from "@/components/pricing/website-details-sect
 import { Button } from "@/components/ui/button";
 import { monthlyItems } from "@/lib/content/price-list";
 import { formatUsd } from "@/lib/format/currency";
-import { routes } from "@/lib/routes";
+import { homePricingSectionId, routes } from "@/lib/routes";
 
-/** Takes the quote picker's place, and its anchor, once prices are public. */
+/** Shown once prices are public. */
 export const HomePricingSection = () => (
   <>
-    <Section id="quote" containerClassName="flex flex-col gap-10">
+    <Section
+      id={homePricingSectionId}
+      containerClassName="flex flex-col gap-10"
+    >
       <div className="flex flex-wrap items-end justify-between gap-5">
-        <SectionHeading sectionId="quote">
+        <SectionHeading sectionId={homePricingSectionId}>
           Clear prices, in writing
         </SectionHeading>
         <p className="max-w-[500px] text-lg text-muted-foreground">

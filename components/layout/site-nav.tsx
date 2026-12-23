@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { freeQuoteLink, mainNavLinks, siteConfig } from "@/lib/site-config";
+import { contactLink, mainNavLinks, siteConfig } from "@/lib/site-config";
 
 const callLabel = "Call us";
 
@@ -47,8 +47,8 @@ export const SiteNav = ({
     {/* The link may be a server component, so the click is caught here. */}
     <span onClick={onNavigate}>{accountLink}</span>
     <Button asChild>
-      <Link href={freeQuoteLink.href} onClick={onNavigate}>
-        {freeQuoteLink.label}
+      <Link href={contactLink.href} onClick={onNavigate}>
+        {contactLink.label}
       </Link>
     </Button>
   </nav>

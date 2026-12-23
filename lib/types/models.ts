@@ -11,9 +11,8 @@ import type {
 import type { paymentRequestSchema } from "@/lib/validation/payment-request";
 import type {
   adminProjectInputSchema,
-  projectRequestInputSchema,
+  contactRequestSchema,
   projectRequestSchema,
-  projectRequestSubmissionSchema,
 } from "@/lib/validation/project-request";
 import type {
   callLeadSchema,
@@ -49,15 +48,14 @@ export type ProjectRequestStatus = ProjectRequestData["status"];
 export type ProjectDeliveryStatus = NonNullable<
   ProjectRequestData["deliveryStatus"]
 >;
-export type ProjectRequestInput = z.output<typeof projectRequestInputSchema>;
 export type AdminProjectInput = z.output<typeof adminProjectInputSchema>;
 export type AdminProjectFormInput = z.input<typeof adminProjectInputSchema>;
-export type ProjectRequestSubmission = z.output<
-  typeof projectRequestSubmissionSchema
->;
+export type ContactRequest = z.output<typeof contactRequestSchema>;
+// What the contact form holds before parsing.
+export type ContactRequestFormInput = z.input<typeof contactRequestSchema>;
 export type ServiceId = ProjectRequestData["services"][number];
-export type BudgetId = ProjectRequestData["budget"];
-export type TimelineId = ProjectRequestData["timeline"];
+export type BudgetId = NonNullable<ProjectRequestData["budget"]>;
+export type TimelineId = NonNullable<ProjectRequestData["timeline"]>;
 
 export type PaymentData = z.infer<typeof paymentSchema>;
 export type Payment = WithId<PaymentData>;

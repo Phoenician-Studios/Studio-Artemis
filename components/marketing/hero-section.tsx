@@ -4,9 +4,15 @@ import { CustomerStory } from "@/components/marketing/customer-story";
 import { headingIdFor } from "@/components/marketing/section";
 import { Button } from "@/components/ui/button";
 import { heroContent } from "@/lib/content/hero";
-import { routes } from "@/lib/routes";
+import { homePricingSectionId, routes } from "@/lib/routes";
+import { contactLink } from "@/lib/site-config";
 
-export const HeroSection = () => (
+type HeroSectionProps = {
+  /** Whether the page has a pricing section to jump to. */
+  showPricing: boolean;
+};
+
+export const HeroSection = ({ showPricing }: HeroSectionProps) => (
   <section id="top" aria-labelledby={headingIdFor("top")}>
     <Container className="flex flex-col gap-12 pt-10 pb-14 sm:pt-14 lg:gap-16 lg:pb-15">
       <div className="flex flex-col gap-7 lg:gap-9">
@@ -23,7 +29,11 @@ export const HeroSection = () => (
           </p>
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:gap-3.5">
             <Button asChild size="lg">
-              <a href="#quote">Get a free quote</a>
+              {showPricing ? (
+                <a href={`#${homePricingSectionId}`}>See our prices</a>
+              ) : (
+                <Link href={contactLink.href}>{contactLink.label}</Link>
+              )}
             </Button>
             <Button asChild size="lg" variant="outline">
               <Link href={routes.services}>See what is included</Link>

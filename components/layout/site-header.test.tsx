@@ -15,7 +15,7 @@ const expectedLinks = [
   ["Blog", "/blog"],
   ["Call us", "tel:+12565811214"],
   ["Sign in", "/sign-in"],
-  ["Get a free quote", "/start-project"],
+  ["Contact us", "/contact"],
 ] as const;
 
 describe("SiteHeader", () => {

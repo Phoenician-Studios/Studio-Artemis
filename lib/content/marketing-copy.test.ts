@@ -5,7 +5,6 @@ import {
   workPage,
 } from "@/lib/content/marketing-pages";
 import { questions } from "@/lib/content/questions";
-import { quoteContents, quoteOptions } from "@/lib/content/quote";
 
 describe("marketing copy", () => {
   it("quotes no prices", () => {
@@ -14,8 +13,6 @@ describe("marketing copy", () => {
       workPage,
       aiAssistantsPage,
       questions,
-      quoteOptions,
-      quoteContents,
     ]);
 
     expect(copy).not.toMatch(/\$/);

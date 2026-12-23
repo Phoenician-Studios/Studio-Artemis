@@ -79,7 +79,7 @@ describe("PricePlanner", () => {
     expect(total).toHaveTextContent("$1,299");
   });
 
-  it("sends the services and price to the quote form", async () => {
+  it("sends the price to the contact form", async () => {
     const { summary, press } = setup();
 
     await press("Start with a website");
@@ -87,10 +87,7 @@ describe("PricePlanner", () => {
 
     expect(
       summary.getByRole("link", { name: "Get this price in writing" }),
-    ).toHaveAttribute(
-      "href",
-      "/start-project?services=website,logo&price=website.3.logo",
-    );
+    ).toHaveAttribute("href", "/contact?price=website.3.logo");
   });
 
   it("starts over", async () => {

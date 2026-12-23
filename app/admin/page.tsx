@@ -26,7 +26,7 @@ type SearchParams = Awaited<PageProps<"/admin">["searchParams"]>;
 const emptyRequestsMessage = (status?: ProjectRequestStatus) =>
   status
     ? `No ${requestStatusLabel(status).toLowerCase()} requests yet.`
-    : "No project requests yet. They appear here as soon as someone sends the Start a project form.";
+    : "No project requests yet. They appear here as soon as someone sends the contact form.";
 
 const noWorkItemsMessage =
   "No work items yet. Clients add them from their portal, and you can add them from a client's page.";

@@ -15,6 +15,14 @@ describe("ServicesSection", () => {
     ).toHaveAttribute("id", "services");
   });
 
+  it("shows a client's website as the example, and links to it", () => {
+    render(<ServicesSection />);
+
+    expect(
+      screen.getByRole("link", { name: /Southeastern Electrical Services/ }),
+    ).toHaveAttribute("href", "https://seselectric.org");
+  });
+
   it("shows them in the site's order", () => {
     render(<ServicesSection />);
 

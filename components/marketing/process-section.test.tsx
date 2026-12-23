@@ -15,7 +15,7 @@ describe("ProcessSection", () => {
         .map(({ textContent }) => textContent),
     ).toEqual([
       "We talk",
-      "You get a written quote",
+      "You get the price in writing",
       "We set it up",
       "You take the keys",
     ]);

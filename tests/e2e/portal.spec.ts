@@ -99,7 +99,7 @@ test("a client asks for a change and sees it on their own list", async ({
   ).toHaveAttribute("aria-current", "page");
   await expect(
     page.getByRole("link", { name: "Start a project" }).first(),
-  ).toHaveAttribute("href", "/start-project");
+  ).toHaveAttribute("href", "/contact");
   await requestTabs.getByRole("link", { name: "Changes & bugs" }).click();
   await expect(page).toHaveURL("/portal/requests?tab=changes");
   // Phones get cards and wider screens a table; only one shows at a time.
