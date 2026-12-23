@@ -4,6 +4,7 @@ import {
   budgetTimelineStepSchema,
   contactStepSchema,
   intakeDraftSchema,
+  parseRequestedServices,
   projectRequestInputSchema,
   projectRequestSchema,
   projectRequestSubmissionSchema,
@@ -328,5 +329,17 @@ describe("adminProjectInputSchema", () => {
       adminProjectInputSchema.safeParse({ ...adminInput, status: "paid" })
         .success,
     ).toBe(false);
+  });
+});
+
+describe("parseRequestedServices", () => {
+  it("keeps known services once each, in the form's order", () => {
+    expect(
+      parseRequestedServices("logo,google-ads,nonsense,google-ads"),
+    ).toEqual(["google-ads", "logo"]);
+  });
+
+  it.each([null, "", ","])("finds nothing in %j", (value) => {
+    expect(parseRequestedServices(value)).toEqual([]);
   });
 });

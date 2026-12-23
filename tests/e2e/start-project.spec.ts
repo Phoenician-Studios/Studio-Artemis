@@ -31,6 +31,23 @@ test("the wizard walks from services to contact details", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("the homepage's picks carry over to the form", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("checkbox", { name: "Google Ads" }).click();
+  await page.getByRole("checkbox", { name: "Brand logo" }).click();
+  await page.getByRole("link", { name: "Get a quote for 6 services" }).click();
+
+  await expect(page).toHaveURL(/\/start-project$/);
+  await expect(page.getByRole("button", { pressed: true })).toHaveText([
+    /^Google Business Profile/,
+    /^Analytics/,
+    /^Website/,
+    /^Admin dashboard/,
+    /^AI phone or chat assistant/,
+    /^Brand logo/,
+  ]);
+});
+
 test("a submitted request is stored in Firestore", async ({ page }) => {
   const email = `grace-${uniqueSuffix()}@example.com`;
   await pickServicesBudgetAndTiming(page);

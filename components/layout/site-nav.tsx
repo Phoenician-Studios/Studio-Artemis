@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { PhoneLink } from "@/components/layout/phone-link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { mainNavLinks, siteConfig, startProjectLink } from "@/lib/site-config";
+import { freeQuoteLink, mainNavLinks, siteConfig } from "@/lib/site-config";
 
 const callLabel = `Call ${siteConfig.phone.display}`;
 
@@ -36,15 +36,15 @@ export const SiteNav = ({
       onClick={onNavigate}
       aria-label={callLabel}
       title={callLabel}
-      // The desktop bar shows only the icon; the mobile menu keeps the number.
-      numberClassName="lg:sr-only"
-      className="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground"
+      // The bar has room for the number from xl; the mobile menu always does.
+      numberClassName="lg:sr-only xl:not-sr-only"
+      className="font-semibold whitespace-nowrap text-foreground transition-colors hover:text-primary"
     />
     {/* The link may be a server component, so the click is caught here. */}
     <span onClick={onNavigate}>{accountLink}</span>
     <Button asChild>
-      <Link href={startProjectLink.href} onClick={onNavigate}>
-        {startProjectLink.label}
+      <Link href={freeQuoteLink.href} onClick={onNavigate}>
+        {freeQuoteLink.label}
       </Link>
     </Button>
   </nav>

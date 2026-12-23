@@ -10,7 +10,7 @@ describe("businessSchema", () => {
       name: "Studio Artemis",
       legalName: "Studio Artemis LLC",
       description:
-        "Custom websites, web apps and mobile platforms, connected to AI phone and chat assistants.",
+        "Google Business Profiles, Google Ads, analytics, websites, admin dashboards and AI phone receptionists, set up for small businesses.",
       url: "http://localhost:3000/",
       logo: "http://localhost:3000/apple-icon",
       image: "http://localhost:3000/opengraph-image",

@@ -21,7 +21,7 @@ export const siteConfig = {
   name: "Studio Artemis",
   legalName: "Studio Artemis LLC",
   description:
-    "Custom websites, web apps and mobile platforms, connected to AI phone and chat assistants.",
+    "Google Business Profiles, Google Ads, analytics, websites, admin dashboards and AI phone receptionists, set up for small businesses.",
   email: "hello@studioartemis.io",
   phone: {
     display: "(256) 581-1214",
@@ -37,17 +37,25 @@ export const siteConfig = {
   areaServed: "US",
   registration:
     "Studio Artemis LLC is a limited liability company registered in the State of Alabama.",
+  trademarkNotice:
+    "Google Business Profile, Google Ads and Google Analytics are products of Google. Studio Artemis is an independent company.",
 } as const;
 
 export const mainNavLinks: readonly NavLink[] = [
   { label: "Services", href: routes.services },
   { label: "Projects", href: routes.work },
-  { label: "AI assistants", href: routes.aiAssistants },
+  { label: "AI receptionist", href: routes.aiAssistants },
   { label: "Blog", href: routes.blog },
 ];
 
 export const startProjectLink: NavLink = {
   label: "Start a project",
+  href: routes.startProject,
+};
+
+// The same form as "Start a project", worded for visitors who aren't clients yet.
+export const freeQuoteLink: NavLink = {
+  label: "Get a free quote",
   href: routes.startProject,
 };
 

@@ -12,9 +12,9 @@ export const servicesPage = {
   path: routes.services,
   title: "Services",
   eyebrow: "Services",
-  heading: "Websites, apps and AI assistants, built to fit",
+  heading: "Six things we set up, explained in full",
   description:
-    "From a single landing page to a full web or mobile platform, we design, build and launch it, then keep it running.",
+    "Google Business Profile, Google Ads, analytics, a website, an admin dashboard and an AI phone receptionist: what each one is, what we do and what you have at the end.",
 } as const satisfies MarketingPageContent;
 
 export const workPage = {

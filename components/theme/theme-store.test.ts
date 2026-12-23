@@ -57,52 +57,52 @@ describe("setTheme", () => {
 });
 
 describe("storedTheme", () => {
-  it("reads the cookie first, then localStorage, else dark", () => {
-    expect(storedTheme()).toBe("dark");
-
-    localStorage.setItem(themeStorageKey, "light");
+  it("reads the cookie first, then localStorage, else light", () => {
     expect(storedTheme()).toBe("light");
 
-    document.cookie = `${themeStorageKey}=dark; Path=/`;
+    localStorage.setItem(themeStorageKey, "dark");
     expect(storedTheme()).toBe("dark");
+
+    document.cookie = `${themeStorageKey}=light; Path=/`;
+    expect(storedTheme()).toBe("light");
   });
 });
 
 describe("restoreTheme", () => {
   it("puts the stored choice back on <html>", () => {
-    localStorage.setItem(themeStorageKey, "light");
-    html.dataset.theme = "dark";
+    localStorage.setItem(themeStorageKey, "dark");
+    html.dataset.theme = "light";
 
     restoreTheme();
 
-    expect(html.dataset.theme).toBe("light");
-    expect(html.style.colorScheme).toBe("light");
+    expect(html.dataset.theme).toBe("dark");
+    expect(html.style.colorScheme).toBe("dark");
   });
 });
 
 describe("useTheme", () => {
   it("reads the theme the inline script set", () => {
-    html.dataset.theme = "light";
-
-    const { result } = renderHook(() => useTheme());
-
-    expect(result.current).toBe("light");
-  });
-
-  it("is dark when <html> has no valid theme", () => {
-    html.dataset.theme = "sepia";
+    html.dataset.theme = "dark";
 
     const { result } = renderHook(() => useTheme());
 
     expect(result.current).toBe("dark");
   });
 
+  it("is light when <html> has no valid theme", () => {
+    html.dataset.theme = "sepia";
+
+    const { result } = renderHook(() => useTheme());
+
+    expect(result.current).toBe("light");
+  });
+
   it("follows changes made through setTheme", () => {
     const { result } = renderHook(() => useTheme());
 
-    act(() => setTheme("light"));
+    act(() => setTheme("dark"));
 
-    expect(result.current).toBe("light");
+    expect(result.current).toBe("dark");
   });
 
   it("follows a choice made in another tab and ignores invalid ones", () => {
@@ -114,11 +114,11 @@ describe("useTheme", () => {
         );
       });
 
-    otherTab("light");
-    expect(result.current).toBe("light");
-    expect(html.dataset.theme).toBe("light");
+    otherTab("dark");
+    expect(result.current).toBe("dark");
+    expect(html.dataset.theme).toBe("dark");
 
     otherTab("blue");
-    expect(result.current).toBe("light");
+    expect(result.current).toBe("dark");
   });
 });

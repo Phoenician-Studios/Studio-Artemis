@@ -42,12 +42,20 @@ describe("SiteFooter", () => {
     ).toHaveAttribute("href", "tel:+12565811214");
   });
 
+  it("says the studio is independent of Google", () => {
+    render(<SiteFooter />);
+
+    expect(
+      screen.getByText(/Studio Artemis is an independent company\./),
+    ).toBeInTheDocument();
+  });
+
   it("states where the company is registered", () => {
     render(<SiteFooter />);
 
     expect(
       screen.getByText(
-        "Studio Artemis LLC is a limited liability company registered in the State of Alabama.",
+        /Studio Artemis LLC is a limited liability company registered in the State of Alabama\./,
       ),
     ).toBeInTheDocument();
   });

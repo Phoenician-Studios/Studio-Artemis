@@ -36,7 +36,10 @@ describe("IntakeWizard", () => {
 
     expect(screen.getByText("Step 1 of 3")).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { level: 1, name: "What are we building?" }),
+      screen.getByRole("heading", {
+        level: 1,
+        name: "What would help your business?",
+      }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   });
@@ -55,7 +58,9 @@ describe("IntakeWizard", () => {
 
     await userEvent.click(continueButton());
 
-    expect(screen.getByRole("button", { name: /^Website/ })).toHaveFocus();
+    expect(
+      screen.getByRole("button", { name: /^Google Business Profile/ }),
+    ).toHaveFocus();
   });
 
   it("moves focus to the first chip of the first unanswered group", async () => {

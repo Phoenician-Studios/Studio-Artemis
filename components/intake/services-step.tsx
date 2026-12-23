@@ -22,8 +22,11 @@ export const ServicesStep = ({
 
   return (
     <div className="flex flex-col gap-6">
-      <StepHeading ref={headingRef}>What are we building?</StepHeading>
-      <p className="text-muted-foreground">Pick everything that applies.</p>
+      <StepHeading ref={headingRef}>What would help your business?</StepHeading>
+      <p className="text-muted-foreground">
+        Pick everything you need. Not sure? Pick your best guess and we will
+        sort it out on the call.
+      </p>
       <div
         role="group"
         aria-label="Services"

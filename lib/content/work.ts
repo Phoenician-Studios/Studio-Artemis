@@ -25,51 +25,62 @@ export type CaseStudy = {
   siteUrl?: `https://${string}`;
 };
 
+/** A client's site that visitors can open. */
+export type LiveCaseStudy = CaseStudy & Required<Pick<CaseStudy, "siteUrl">>;
+
+export const balmaMotors = {
+  title: "Balma Motors",
+  siteUrl: "https://balmamotors.com",
+  category: "Local business website",
+  summary:
+    "A website for a family-run used car dealership in Anniston, Alabama, formerly S&L Auto Sales. Shoppers browse the lot, filter by budget and book a test drive in two taps, with financing and trade-in requests built in.",
+  screenshot: {
+    src: balmaMotorsScreenshot,
+    alt: "Balma Motors on desktop and phone: the newest cars on the lot with prices and monthly estimates, beside the mobile home page with its Book a test drive, Text and Call bar",
+  },
+} as const satisfies LiveCaseStudy;
+
+const southeasternElectrical = {
+  title: "Southeastern Electrical Services",
+  siteUrl: "https://seselectric.org",
+  category: "Local business website",
+  summary:
+    "A fast, mobile-first website for a local electrical contractor, built to turn visitors into service calls and quote requests.",
+  screenshot: {
+    src: southeasternElectricalScreenshot,
+    alt: "Southeastern Electrical Services home page with an electrician working on a breaker panel",
+  },
+} as const satisfies LiveCaseStudy;
+
+export const originSupplyPartners = {
+  title: "Origin Supply Partners",
+  siteUrl: "https://www.originsupply.co",
+  category: "B2B business website",
+  summary:
+    "A website for a manufacturing supply firm that connects manufacturers with partners for CNC machining, castings, forgings and logistics, at home and abroad.",
+  screenshot: {
+    src: originSupplyPartnersScreenshot,
+    alt: "Origin Supply Partners home page with an illustrated factory line beside the headline",
+  },
+} as const satisfies LiveCaseStudy;
+
+const cenkReklam = {
+  title: "Cenk Reklam",
+  siteUrl: "https://cenkreklam.com.tr",
+  category: "Bilingual business website",
+  summary:
+    "A website for a sign workshop in İzmir: channel letters, illuminated signs, vehicle wraps and window graphics. Turkish and English, with light and dark themes.",
+  screenshot: {
+    src: cenkReklamScreenshot,
+    alt: "Cenk Reklam home page side by side: the Turkish site in the light theme and the English site in the dark theme, each with a glowing CENK channel-letter sign",
+  },
+} as const satisfies LiveCaseStudy;
+
 export const caseStudies: readonly CaseStudy[] = [
-  {
-    title: "Balma Motors",
-    siteUrl: "https://balmamotors.com",
-    category: "Local business website",
-    summary:
-      "A website for a family-run used car dealership in Anniston, Alabama, formerly S&L Auto Sales. Shoppers browse the lot, filter by budget and book a test drive in two taps, with financing and trade-in requests built in.",
-    screenshot: {
-      src: balmaMotorsScreenshot,
-      alt: "Balma Motors on desktop and phone: the newest cars on the lot with prices and monthly estimates, beside the mobile home page with its Book a test drive, Text and Call bar",
-    },
-  },
-  {
-    title: "Southeastern Electrical Services",
-    siteUrl: "https://seselectric.org",
-    category: "Local business website",
-    summary:
-      "A fast, mobile-first website for a local electrical contractor, built to turn visitors into service calls and quote requests.",
-    screenshot: {
-      src: southeasternElectricalScreenshot,
-      alt: "Southeastern Electrical Services home page with an electrician working on a breaker panel",
-    },
-  },
-  {
-    title: "Origin Supply Partners",
-    siteUrl: "https://www.originsupply.co",
-    category: "B2B business website",
-    summary:
-      "A website for a manufacturing supply firm that connects manufacturers with partners for CNC machining, castings, forgings and logistics, at home and abroad.",
-    screenshot: {
-      src: originSupplyPartnersScreenshot,
-      alt: "Origin Supply Partners home page with an illustrated factory line beside the headline",
-    },
-  },
-  {
-    title: "Cenk Reklam",
-    siteUrl: "https://cenkreklam.com.tr",
-    category: "Bilingual business website",
-    summary:
-      "A website for a sign workshop in İzmir: channel letters, illuminated signs, vehicle wraps and window graphics. Turkish and English, with light and dark themes.",
-    screenshot: {
-      src: cenkReklamScreenshot,
-      alt: "Cenk Reklam home page side by side: the Turkish site in the light theme and the English site in the dark theme, each with a glowing CENK channel-letter sign",
-    },
-  },
+  balmaMotors,
+  southeasternElectrical,
+  originSupplyPartners,
+  cenkReklam,
   {
     title: "Soccerville",
     siteUrl: "https://www.soccerville.club",
@@ -113,5 +124,30 @@ export const caseStudies: readonly CaseStudy[] = [
       src: teamHangoutScreenshot,
       alt: "Three Team Hangout iPhone screens: household events, a team's attendance summary and the schedule",
     },
+  },
+];
+
+export type FeaturedClient = {
+  caseStudy: LiveCaseStudy;
+  /** Shorter than the case study's own summary. */
+  summary: string;
+};
+
+/** The homepage's three, the first shown largest. */
+export const featuredClients: readonly [FeaturedClient, ...FeaturedClient[]] = [
+  {
+    caseStudy: balmaMotors,
+    summary:
+      "A family-run used car dealership in Anniston, Alabama. Shoppers browse the lot, filter by budget and book a test drive in two taps.",
+  },
+  {
+    caseStudy: southeasternElectrical,
+    summary:
+      "A local electrical contractor. The site turns visitors into service calls and quote requests.",
+  },
+  {
+    caseStudy: cenkReklam,
+    summary:
+      "A sign workshop in İzmir, Türkiye. The site runs in Turkish and English.",
   },
 ];

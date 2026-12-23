@@ -17,21 +17,46 @@ export type ServiceOption = ProjectOption<ServiceId> & {
 
 export const serviceOptions: readonly ServiceOption[] = [
   {
-    id: "website",
-    label: "Website",
-    description: "Marketing site, landing pages, SEO",
+    id: "google-business",
+    label: "Google Business Profile",
+    description: "Your listing on Search and Maps",
   },
   {
-    id: "web-app",
-    label: "Web application",
-    description: "Portals, dashboards, SaaS",
+    id: "google-ads",
+    label: "Google Ads",
+    description: "Paid spots at the top of Google",
   },
-  { id: "mobile-app", label: "Mobile app", description: "iOS and Android" },
+  {
+    id: "analytics",
+    label: "Analytics",
+    description: "Where your calls and visitors come from",
+  },
+  {
+    id: "website",
+    label: "Website",
+    description: "A new site, or a rebuild of yours",
+  },
+  {
+    id: "admin-dashboard",
+    label: "Admin dashboard",
+    description: "Manage leads, bookings or stock",
+  },
   {
     id: "ai-assistant",
     label: "AI phone or chat assistant",
     description: "Answer calls, book jobs, capture leads",
   },
+  {
+    id: "logo",
+    label: "Brand logo",
+    description: "A new one, or a cleaned-up version of yours",
+  },
+  {
+    id: "web-app",
+    label: "Web application",
+    description: "Custom software built around how you work",
+  },
+  { id: "mobile-app", label: "Mobile app", description: "iOS and Android" },
 ];
 
 const budgetLabels: Record<BudgetId, string> = {

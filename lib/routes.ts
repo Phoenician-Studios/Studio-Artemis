@@ -1,4 +1,9 @@
-import type { ProjectRequestStatus, WorkItemFilters } from "@/lib/types/models";
+import type { BusinessServiceId } from "@/lib/content/services";
+import type {
+  ProjectRequestStatus,
+  ServiceId,
+  WorkItemFilters,
+} from "@/lib/types/models";
 
 // Single source of truth for internal paths, so links never drift from routes.
 export const routes = {
@@ -122,16 +127,17 @@ export const demoChatEndHref = (callId: string) =>
 export const blogPostHref = (slug: string) =>
   `${routes.blog}/${encodeURIComponent(slug)}`;
 
-export const homeSectionIds = [
-  "services",
-  "process",
-  "help",
-  "work",
-  "industries",
-  "ai",
-] as const;
+// Where a service is explained in full. The section ids are the service ids.
+export const serviceHref = (serviceId: BusinessServiceId) =>
+  `${routes.services}#${serviceId}`;
 
-export type HomeSectionId = (typeof homeSectionIds)[number];
+// Fills in the first step of the quote form with a visitor's picks.
+export const requestedServicesParam = "services";
+
+export const startProjectHref = (services: readonly ServiceId[]) =>
+  services.length === 0
+    ? routes.startProject
+    : `${routes.startProject}?${requestedServicesParam}=${services.join(",")}`;
 
 // `next` is validated where it is used (resolveRedirectPath), not here.
 export const withReturnTo = (path: string, returnTo?: string | null) =>

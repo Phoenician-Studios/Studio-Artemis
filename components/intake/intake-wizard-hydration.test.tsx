@@ -48,7 +48,7 @@ describe("IntakeWizard hydration", () => {
 
     const markup = renderToString(<IntakeWizard submit={succeed} />);
 
-    expect(markup).toContain("What are we building?");
+    expect(markup).toContain("What would help your business?");
     expect(markup).not.toContain("Grace Hopper");
   });
 

@@ -16,31 +16,31 @@ afterEach(() => {
 });
 
 describe("themeScript", () => {
-  it("defaults to dark when nothing is saved", () => {
-    runThemeScript();
-
-    expect(html.dataset.theme).toBe("dark");
-    expect(html.style.colorScheme).toBe("dark");
-  });
-
-  it("applies the cookie and brings localStorage in line with it", () => {
-    document.cookie = `${themeStorageKey}=light; Path=/`;
-    localStorage.setItem(themeStorageKey, "dark");
-
+  it("defaults to light when nothing is saved", () => {
     runThemeScript();
 
     expect(html.dataset.theme).toBe("light");
     expect(html.style.colorScheme).toBe("light");
-    expect(localStorage.getItem(themeStorageKey)).toBe("light");
   });
 
-  it("falls back to localStorage and writes the cookie back", () => {
+  it("applies the cookie and brings localStorage in line with it", () => {
+    document.cookie = `${themeStorageKey}=dark; Path=/`;
     localStorage.setItem(themeStorageKey, "light");
 
     runThemeScript();
 
-    expect(html.dataset.theme).toBe("light");
-    expect(document.cookie).toContain(`${themeStorageKey}=light`);
+    expect(html.dataset.theme).toBe("dark");
+    expect(html.style.colorScheme).toBe("dark");
+    expect(localStorage.getItem(themeStorageKey)).toBe("dark");
+  });
+
+  it("falls back to localStorage and writes the cookie back", () => {
+    localStorage.setItem(themeStorageKey, "dark");
+
+    runThemeScript();
+
+    expect(html.dataset.theme).toBe("dark");
+    expect(document.cookie).toContain(`${themeStorageKey}=dark`);
   });
 
   it("ignores tampered values", () => {
@@ -49,16 +49,16 @@ describe("themeScript", () => {
 
     runThemeScript();
 
-    expect(html.dataset.theme).toBe("dark");
+    expect(html.dataset.theme).toBe("light");
   });
 
   it("still applies the cookie when storage is blocked", () => {
-    document.cookie = `${themeStorageKey}=light; Path=/`;
+    document.cookie = `${themeStorageKey}=dark; Path=/`;
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("SecurityError");
     });
 
     expect(runThemeScript).not.toThrow();
-    expect(html.dataset.theme).toBe("light");
+    expect(html.dataset.theme).toBe("dark");
   });
 });

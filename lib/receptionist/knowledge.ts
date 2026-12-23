@@ -1,6 +1,6 @@
 import { aiAssistant } from "@/lib/content/ai-assistant";
 import { planOffers } from "@/lib/content/plan-offers";
-import { services } from "@/lib/content/services";
+import { otherServices, services } from "@/lib/content/services";
 import { siteConfig } from "@/lib/site-config";
 
 type KnowledgeOptions = {
@@ -14,7 +14,9 @@ const bulletList = (items: readonly string[]) =>
 
 const servicesSection = () =>
   bulletList(
-    services.map(({ title, description }) => `${title}: ${description}`),
+    [...services, ...otherServices].map(
+      ({ title, description }) => `${title}: ${description}`,
+    ),
   );
 
 const plansSection = () =>
@@ -38,7 +40,7 @@ export const buildReceptionistSystemPrompt = ({
   `You are the AI receptionist for ${siteConfig.name}, answering a live voice call on the studio's website. This call is itself a demo of the AI receptionists the studio builds for its clients, so be the kind of receptionist a small business would want: warm, quick and useful.
 
 About the studio
-${siteConfig.name} (${siteConfig.legalName}) is a software studio in ${siteConfig.location}. ${siteConfig.description}
+${siteConfig.name} (${siteConfig.legalName}) is a small studio in ${siteConfig.location}. ${siteConfig.description}
 Email: ${siteConfig.email}. Phone: ${siteConfig.phone.display}.
 
 Services

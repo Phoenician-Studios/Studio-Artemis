@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { aiAssistant } from "@/lib/content/ai-assistant";
 import { planOffers } from "@/lib/content/plan-offers";
-import { services } from "@/lib/content/services";
+import { otherServices, services } from "@/lib/content/services";
 import {
   buildReceptionistSystemPrompt,
   buildSummaryPrompt,
@@ -21,7 +21,7 @@ describe("buildReceptionistSystemPrompt", () => {
   });
 
   it("knows every service the site offers", () => {
-    for (const service of services) {
+    for (const service of [...services, ...otherServices]) {
       expect(prompt).toContain(service.title);
       expect(prompt).toContain(service.description);
     }

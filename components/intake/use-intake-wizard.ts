@@ -15,11 +15,13 @@ import {
   type IntakeDraft,
 } from "@/components/intake/intake-draft";
 import { submissionFailedMessage } from "@/lib/content/project-request-messages";
+import { requestedServicesParam } from "@/lib/routes";
 import type { ActionResult } from "@/lib/types/action-result";
 import type { BudgetId, ServiceId, TimelineId } from "@/lib/types/models";
 import {
   budgetTimelineStepSchema,
   contactStepSchema,
+  parseRequestedServices,
   servicesStepSchema,
 } from "@/lib/validation/project-request";
 
@@ -134,6 +136,22 @@ const useIsHydrated = () =>
     () => false,
   );
 
+// Read from the address bar, not `useSearchParams`, so the page stays
+// prerendered with the form in its HTML.
+const readRequestedServices = () =>
+  parseRequestedServices(
+    new URLSearchParams(window.location.search).get(requestedServicesParam),
+  );
+
+// Once applied, the picks live in the draft. Left in the URL, they would undo
+// the visitor's changes on every reload.
+const forgetRequestedServices = () => {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has(requestedServicesParam)) return;
+  url.searchParams.delete(requestedServicesParam);
+  window.history.replaceState(window.history.state, "", url);
+};
+
 // A dropped connection must not throw away everything the visitor typed.
 const submitSafely = async (
   submit: UseIntakeWizardOptions["submit"],
@@ -177,6 +195,19 @@ export const useIntakeWizard = ({ submit }: UseIntakeWizardOptions) => {
       setStepIndex(Math.min(draft.stepIndex, lastStepIndex));
     }
   }
+
+  // In an effect because Next.js updates the address after the first render
+  // when the visitor arrives through a link. Waits for the draft, so fresh
+  // picks beat its services, and opens the step that shows them.
+  useEffect(() => {
+    if (!hasRestoredDraft) return;
+    const requestedServices = readRequestedServices();
+    forgetRequestedServices();
+    if (requestedServices.length === 0) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is only right after the commit
+    setValues((current) => ({ ...current, services: requestedServices }));
+    setStepIndex(0);
+  }, [hasRestoredDraft]);
 
   // Waits for the restore so the empty hydration render cannot wipe a draft.
   useEffect(() => {
