@@ -22,6 +22,8 @@ vi.mock("@/lib/services/billing-service", async (importOriginal) => ({
 const { CancellationChoiceError, PlanEndedError, PlanNotFoundError } =
   await import("@/lib/services/billing-service");
 
+const endsOn = new Date("2027-01-14T00:00:00.000Z");
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -29,21 +31,23 @@ beforeEach(() => {
 
 describe("cancelService", () => {
   it("cancels the client's own service the way they chose", async () => {
-    expect(await cancelService("sub_1", "keep_hosting")).toEqual({
+    expect(await cancelService("sub_1", "keep_hosting", endsOn)).toEqual({
       status: "success",
     });
     expect(billing.cancelPlan).toHaveBeenCalledWith({
       uid: "client-uid",
       subscriptionId: "sub_1",
       choice: "keep_hosting",
+      endsOn,
     });
   });
 
   it.each([
-    ["a/b", "end"],
-    ["sub_1", "refund_me"],
-  ])("rejects malformed input (%s, %s)", async (id, choice) => {
-    expect((await cancelService(id, choice)).status).toBe("error");
+    ["a/b", "end", endsOn],
+    ["sub_1", "refund_me", endsOn],
+    ["sub_1", "end", "tomorrow"],
+  ])("rejects malformed input (%s, %s, %s)", async (id, choice, end) => {
+    expect((await cancelService(id, choice, end)).status).toBe("error");
     expect(billing.cancelPlan).not.toHaveBeenCalled();
   });
 
@@ -56,7 +60,7 @@ describe("cancelService", () => {
   ])("explains %s to the client", async (error, message) => {
     billing.cancelPlan.mockRejectedValue(error);
 
-    expect(await cancelService("sub_1", "end")).toEqual({
+    expect(await cancelService("sub_1", "end", endsOn)).toEqual({
       status: "error",
       message: expect.stringMatching(message),
     });

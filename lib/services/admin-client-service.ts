@@ -43,6 +43,18 @@ import { endingDateOf } from "@/lib/validation/subscription";
 // listed for two weeks after the day.
 const endedServiceShownMs = 14 * 24 * 60 * 60 * 1000;
 
+// Once Care Pro has renewed as hosting, Stripe knows only the hosting. The
+// studio's list still shows the Care Pro that ended.
+const asLastEnded = (plan: Subscription): Subscription =>
+  plan.movedToHostingAt && !endingDateOf(plan)
+    ? {
+        ...plan,
+        plan: "care_pro",
+        hostingFrom: plan.movedToHostingAt,
+        hostingAmount: plan.monthlyAmount,
+      }
+    : plan;
+
 export class ClientNotFoundError extends Error {
   constructor(uid: string) {
     super(`No client account ${uid}.`);
@@ -141,6 +153,7 @@ export const createAdminClientService = ({
     ]);
     const shownSince = now().getTime() - endedServiceShownMs;
     return plans
+      .map(asLastEnded)
       .flatMap((plan) => {
         const endsOn = endingDateOf(plan);
         if (!endsOn || endsOn.getTime() < shownSince) return [];

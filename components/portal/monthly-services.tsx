@@ -35,6 +35,7 @@ import {
 export type CancelServiceAction = (
   subscriptionId: string,
   choice: CancellationChoice,
+  endsOn: Date,
 ) => Promise<ActionResult>;
 export type UndoCancellationAction = (
   subscriptionId: string,
@@ -127,7 +128,7 @@ const MonthlyService = ({
   const canUndo = canUndoCancellation(plan);
 
   const cancel = async (choice: CancellationChoice) => {
-    const result = await cancelService(plan.id, choice);
+    const result = await cancelService(plan.id, choice, plan.currentPeriodEnd);
     if (result.status === "success") {
       setIsDialogOpen(false);
       onChanged(plan, { kind: "canceled", choice });

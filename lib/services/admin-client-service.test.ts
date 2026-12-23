@@ -137,6 +137,29 @@ describe("listEndingServices", () => {
   });
 });
 
+describe("listEndingServices after Care Pro became hosting", () => {
+  it("still lists the Care Pro that ended, with its task", async () => {
+    const movedAt = new Date("2026-12-05T00:00:00.000Z");
+    context.subscriptions.listAll.mockResolvedValue([
+      aSubscription({
+        uid: ada.id,
+        plan: "website_hosting",
+        monthlyAmount: 900,
+        currentPeriodEnd: new Date("2027-01-05T00:00:00.000Z"),
+        movedToHostingAt: movedAt,
+      }),
+    ]);
+
+    const [service] = await context.service.listEndingServices();
+
+    expect(service).toMatchObject({
+      endsOn: movedAt,
+      client: ada,
+      plan: { plan: "care_pro", hostingFrom: movedAt, hostingAmount: 900 },
+    });
+  });
+});
+
 describe("getClientDetail", () => {
   it("returns the client with their plans, payments and requests", async () => {
     expect(await context.service.getClientDetail("ada-uid")).toEqual({

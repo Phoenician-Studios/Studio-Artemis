@@ -222,7 +222,11 @@ type OwnedPlan = { uid: string; subscriptionId: string };
 
 type PlanAutoPayChange = OwnedPlan & { autoPay: boolean };
 
-type OwnedPlanCancellation = OwnedPlan & { choice: CancellationChoice };
+type OwnedPlanCancellation = OwnedPlan & {
+  choice: CancellationChoice;
+  // The date the client was shown. Past a renewal it's no longer true.
+  endsOn: Date;
+};
 
 type RequestPaymentLink = {
   projectRequestId: string;
@@ -541,27 +545,34 @@ export const createBillingService = ({
   // ahead could charge for hosting twice, or take the website offline.
   const keepWebsiteOnline = async (
     plan: Subscription,
-    uid: string,
+    { uid, endsOn }: Pick<OwnedPlanCancellation, "uid" | "endsOn">,
   ): Promise<void> => {
     if (otherHostingPlanOf(plan, await subscriptions.listByUid(uid))) {
       throw new ServiceChangedError(plan.id);
     }
-    await stripe.switchToHosting(plan.stripeSubscriptionId);
+    await stripe.switchToHosting({
+      subscriptionId: plan.stripeSubscriptionId,
+      endsOn,
+    });
   };
 
   // The stored plan shows its end once the webhook confirms it.
   const cancelPlan = async ({
     choice,
+    endsOn,
     ...owned
   }: OwnedPlanCancellation): Promise<void> => {
     const plan = await findOpenPlan(owned);
     if (!choicesFor(plan.plan).includes(choice)) {
       throw new CancellationChoiceError(plan.id, choice);
     }
-    if (choice === "keep_hosting") return keepWebsiteOnline(plan, owned.uid);
+    if (choice === "keep_hosting") {
+      return keepWebsiteOnline(plan, { uid: owned.uid, endsOn });
+    }
     const adsAfterEnd = adsAfterEndFor(choice);
     await stripe.cancelAtPeriodEnd({
       subscriptionId: plan.stripeSubscriptionId,
+      endsOn,
       ...(adsAfterEnd && { adsAfterEnd }),
     });
   };

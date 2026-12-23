@@ -37,6 +37,9 @@ const cancellationChoices = [
 
 export const cancellationChoiceSchema = z.enum(cancellationChoices);
 
+// The date the client was shown when they confirmed.
+export const serviceEndSchema = z.date();
+
 export type CancellationChoice = z.infer<typeof cancellationChoiceSchema>;
 
 export const subscriptionPlans = [...catalogPlanIds, customPlanId] as const;
@@ -86,6 +89,9 @@ export const subscriptionSchema = z.object({
   // subscription renews as website hosting, and what it then charges.
   hostingFrom: z.date().optional(),
   hostingAmount: z.number().int().nonnegative().optional(),
+  // Website hosting that Care Pro turned into, and when: the studio still has
+  // Care Pro's own work to stop around that day.
+  movedToHostingAt: z.date().optional(),
   // When Stripe created the newest event applied, so older ones are skipped.
   lastEventAt: z.date(),
 });

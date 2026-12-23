@@ -79,7 +79,11 @@ describe("MonthlyServices", () => {
       within(dialog).getByRole("button", { name: "Cancel Care Pro" }),
     );
 
-    expect(cancelService).toHaveBeenCalledWith("sub_care", "keep_hosting");
+    expect(cancelService).toHaveBeenCalledWith(
+      "sub_care",
+      "keep_hosting",
+      periodEnd,
+    );
     expect(screen.getByRole("status")).toHaveTextContent(
       "Care Pro is canceled. You can undo this until January 14, 2027.",
     );
@@ -105,7 +109,7 @@ describe("MonthlyServices", () => {
 
     await user.click(screen.getByRole("checkbox"));
     await user.click(confirm);
-    expect(cancelService).toHaveBeenCalledWith("sub_care", "end");
+    expect(cancelService).toHaveBeenCalledWith("sub_care", "end", periodEnd);
   });
 
   it("changes nothing when the client keeps the service", async () => {

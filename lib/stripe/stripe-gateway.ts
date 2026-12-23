@@ -163,8 +163,13 @@ type SubscriptionRequestCheckout = {
   autoPay: boolean;
 };
 
-export type PlanCancellation = {
+export type ServiceEnd = {
   subscriptionId: string;
+  // The end of the paid month, as the client saw it when they confirmed.
+  endsOn: Date;
+};
+
+export type PlanCancellation = ServiceEnd & {
   // Set when the client cancels ads management.
   adsAfterEnd?: AdsAfterEnd;
 };
@@ -1177,6 +1182,20 @@ export const createStripeGateway = ({
     subscription.cancel_at !== null &&
     subscription.cancel_at <= singleItemOf(subscription).current_period_end;
 
+  // A page left open past a renewal still promises the old date, after another
+  // month has been charged.
+  const retrieveEndingOn = async ({
+    subscriptionId,
+    endsOn,
+  }: ServiceEnd): Promise<Stripe.Subscription> => {
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    const { current_period_end: periodEnd } = singleItemOf(subscription);
+    if (periodEnd * 1000 !== endsOn.getTime()) {
+      throw new ServiceChangedError(subscriptionId);
+    }
+    return subscription;
+  };
+
   // Canceling and undoing read the subscription as it is now: the stored
   // plan trails by a webhook, and a client may change their mind in between.
   // Asking for the same end twice is fine. A different one is refused, never
@@ -1185,10 +1204,11 @@ export const createStripeGateway = ({
   // Ends with the period the client has paid for, so there's nothing to
   // prorate or refund. Stripe confirms it through the webhook.
   const cancelAtPeriodEnd = async ({
-    subscriptionId,
     adsAfterEnd,
+    ...end
   }: PlanCancellation): Promise<void> => {
-    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    const { subscriptionId } = end;
+    const subscription = await retrieveEndingOn(end);
     if (pendingHostingSwitchOf(subscription)) {
       throw new ServiceChangedError(subscriptionId);
     }
@@ -1230,8 +1250,9 @@ export const createStripeGateway = ({
 
   // Ends Care Pro but keeps the website online: the same subscription renews
   // as website hosting, so there's no second Checkout and no gap.
-  const switchToHosting = async (subscriptionId: string): Promise<void> => {
-    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  const switchToHosting = async (end: ServiceEnd): Promise<void> => {
+    const { subscriptionId } = end;
+    const subscription = await retrieveEndingOn(end);
     if (pendingHostingSwitchOf(subscription)) return;
     if (endsWithThisPeriod(subscription)) {
       throw new ServiceChangedError(subscriptionId);

@@ -18,7 +18,10 @@ import {
   ServiceChangedError,
 } from "@/lib/stripe/errors";
 import { subscriptionIdSchema } from "@/lib/validation/admin";
-import { cancellationChoiceSchema } from "@/lib/validation/subscription";
+import {
+  cancellationChoiceSchema,
+  serviceEndSchema,
+} from "@/lib/validation/subscription";
 
 const missingServiceMessage = "This service no longer exists.";
 const endedServiceMessage = "This service has already ended.";
@@ -50,18 +53,22 @@ const failureFor = (error: unknown) => {
 export const cancelService = async (
   subscriptionId: unknown,
   choice: unknown,
+  endsOn: unknown,
 ): ReturnType<CancelServiceAction> => {
   const user = await requireUser(routes.portalServices);
   const parsedId = subscriptionIdSchema.safeParse(subscriptionId);
   if (!parsedId.success) return failure(missingServiceMessage);
   const parsedChoice = cancellationChoiceSchema.safeParse(choice);
   if (!parsedChoice.success) return failure(invalidChoiceMessage);
+  const parsedEnd = serviceEndSchema.safeParse(endsOn);
+  if (!parsedEnd.success) return failure(changedMessage);
 
   try {
     await getBillingService().cancelPlan({
       uid: user.uid,
       subscriptionId: parsedId.data,
       choice: parsedChoice.data,
+      endsOn: parsedEnd.data,
     });
     return { status: "success" };
   } catch (error) {

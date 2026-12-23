@@ -240,24 +240,30 @@ export const clearedCancellationMetadata: Stripe.MetadataParam = {
   previousAmount: "",
 };
 
-// The hosting price is on the subscription from the moment the client cancels
-// Care Pro, but the month they paid for is still Care Pro. The switch is over
-// once Stripe starts a period past that month.
-export const pendingHostingSwitchOf = ({
+const hostingSwitchOf = ({
   metadata,
-  items,
-}: Pick<SubscriptionFields, "metadata" | "items">):
-  HostingSwitch | undefined => {
-  const [item] = items.data;
+}: Pick<SubscriptionFields, "metadata">): HostingSwitch | undefined => {
   const previousPlan = toCatalogPlanId(metadata.previousPlan);
-  if (!item || !previousPlan || !metadata.hostingFrom) return undefined;
-  const from = Number(metadata.hostingFrom);
-  if (item.current_period_end > from) return undefined;
+  if (!previousPlan || !metadata.hostingFrom) return undefined;
   return {
-    from,
+    from: Number(metadata.hostingFrom),
     previousPlan,
     previousAmount: Number(metadata.previousAmount),
   };
+};
+
+// The hosting price is on the subscription from the moment the client cancels
+// Care Pro, but the month they paid for is still Care Pro. The switch is over
+// once Stripe starts a period past that month.
+export const pendingHostingSwitchOf = (
+  subscription: Pick<SubscriptionFields, "metadata" | "items">,
+): HostingSwitch | undefined => {
+  const [item] = subscription.items.data;
+  const hostingSwitch = hostingSwitchOf(subscription);
+  if (!item || !hostingSwitch) return undefined;
+  return item.current_period_end > hostingSwitch.from
+    ? undefined
+    : hostingSwitch;
 };
 
 // Compared with the end itself: metadata left from an earlier cancellation
@@ -326,6 +332,10 @@ export const billingEventFromSubscription = (
     : undefined;
   const { projectRequestId, subscriptionRequestId } = subscription.metadata;
   const hostingSwitch = pendingHostingSwitchOf(subscription);
+  const completedSwitch =
+    !hostingSwitch && planItem.plan === "website_hosting"
+      ? hostingSwitchOf(subscription)
+      : undefined;
   const monthlyAmount = hostingSwitch?.previousAmount ?? unit_amount;
   const adsAfterEnd = adsAfterEndChoices.find(
     (choice) => choice === subscription.metadata.adsAfterEnd,
@@ -359,6 +369,9 @@ export const billingEventFromSubscription = (
       ...(hostingSwitch && {
         hostingFrom: fromUnixSeconds(hostingSwitch.from),
         ...(unit_amount !== null && { hostingAmount: unit_amount }),
+      }),
+      ...(completedSwitch && {
+        movedToHostingAt: fromUnixSeconds(completedSwitch.from),
       }),
     },
     billingCycle: {

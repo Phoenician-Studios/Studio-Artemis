@@ -784,6 +784,7 @@ describe("cancelPlan", () => {
     uid: "client-uid",
     subscriptionId: "sub_1",
     choice: "end",
+    endsOn: new Date("2027-01-14T00:00:00.000Z"),
   } as const;
 
   it("asks Stripe to end the client's plan with the period they paid for", async () => {
@@ -793,6 +794,7 @@ describe("cancelPlan", () => {
 
     expect(context.stripe.cancelAtPeriodEnd).toHaveBeenCalledWith({
       subscriptionId: "sub_1",
+      endsOn: cancellation.endsOn,
     });
   });
 
@@ -828,7 +830,10 @@ describe("cancelPlan", () => {
       choice: "keep_hosting",
     });
 
-    expect(context.stripe.switchToHosting).toHaveBeenCalledWith("sub_1");
+    expect(context.stripe.switchToHosting).toHaveBeenCalledWith({
+      subscriptionId: "sub_1",
+      endsOn: cancellation.endsOn,
+    });
     expect(context.stripe.cancelAtPeriodEnd).not.toHaveBeenCalled();
   });
 
@@ -860,6 +865,7 @@ describe("cancelPlan", () => {
 
     expect(context.stripe.cancelAtPeriodEnd).toHaveBeenCalledWith({
       subscriptionId: "sub_1",
+      endsOn: cancellation.endsOn,
       adsAfterEnd,
     });
   });

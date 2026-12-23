@@ -597,7 +597,11 @@ describe("billingEventFromSubscription", () => {
       const event = onHosting(created + 2_678_400);
 
       expect(event).toMatchObject({
-        subscription: { plan: "website_hosting", monthlyAmount: 900 },
+        subscription: {
+          plan: "website_hosting",
+          monthlyAmount: 900,
+          movedToHostingAt: createdAt,
+        },
       });
       expect(event).not.toHaveProperty("subscription.hostingFrom");
     });
