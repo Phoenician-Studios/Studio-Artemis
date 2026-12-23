@@ -1,8 +1,10 @@
+import { connection } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import sitemap from "@/app/sitemap";
 import { isPricingPublished } from "@/lib/pricing/is-pricing-published";
 import { blogPosts } from "@/lib/content/blog/posts";
 
+vi.mock("next/server", () => ({ connection: vi.fn() }));
 vi.mock("@/lib/pricing/is-pricing-published", () => ({
   isPricingPublished: vi.fn(),
 }));
@@ -30,6 +32,12 @@ describe("sitemap", () => {
     expect((await sitemap()).map(({ url }) => url)).toContain(
       "http://localhost:3000/pricing",
     );
+  });
+
+  it("is built per request, so it follows the pricing flag", async () => {
+    await sitemap();
+
+    expect(connection).toHaveBeenCalled();
   });
 
   it("leaves out signed-in areas", async () => {

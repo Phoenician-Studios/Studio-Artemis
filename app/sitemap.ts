@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { connection } from "next/server";
 import { blogPosts } from "@/lib/content/blog/posts";
 import { blogPostHref, routes } from "@/lib/routes";
 import { absoluteUrl } from "@/lib/absolute-url";
@@ -17,9 +18,14 @@ const publicPaths = (showPricing: boolean) => [
   ...blogPosts.map(({ slug }) => blogPostHref(slug)),
 ];
 
-const sitemap = async (): Promise<MetadataRoute.Sitemap> =>
-  publicPaths(await isPricingPublished()).map((path) => ({
+const sitemap = async (): Promise<MetadataRoute.Sitemap> => {
+  // Vercel serves a prerendered sitemap as a fixed file, so it would keep the
+  // pricing link it was built with until the next deploy.
+  await connection();
+
+  return publicPaths(await isPricingPublished()).map((path) => ({
     url: absoluteUrl(path),
   }));
+};
 
 export default sitemap;
