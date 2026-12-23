@@ -177,7 +177,7 @@ export const describeMonthlyTotal = (cents: number) => {
   return `plus ${formatUsd(cents)} a month`;
 };
 
-/** The quote form's services that match what is in the price. */
+/** The project request services that match what is in the price. */
 export const servicesInPrice = (selection: PriceSelection): ServiceId[] => {
   const services = allItems
     .filter((item) => {
@@ -188,7 +188,7 @@ export const servicesInPrice = (selection: PriceSelection): ServiceId[] => {
   return [...new Set(services)];
 };
 
-/** The price as text, kept with a quote request as the visitor saw it. */
+/** The price as text, kept with a contact request as the visitor saw it. */
 export const describeEstimate = (selection: PriceSelection) => {
   const { oneTimeCents, monthlyCents, oneTimeLines, monthlyLines } =
     estimatePrice(selection);

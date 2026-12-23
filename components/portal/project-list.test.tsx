@@ -9,7 +9,7 @@ describe("ProjectList", () => {
 
     expect(
       screen.getByRole("link", { name: "Start a project" }),
-    ).toHaveAttribute("href", "/start-project");
+    ).toHaveAttribute("href", "/contact");
     expect(screen.getByRole("link", { name: /Website/ })).toHaveAttribute(
       "href",
       "/portal/requests/req_1",

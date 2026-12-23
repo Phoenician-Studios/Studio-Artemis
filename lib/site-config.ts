@@ -53,13 +53,13 @@ export const mainNavLinks = (showPricing: boolean): readonly NavLink[] => [
 
 export const startProjectLink: NavLink = {
   label: "Start a project",
-  href: routes.startProject,
+  href: routes.contact,
 };
 
 // The same form as "Start a project", worded for visitors who aren't clients yet.
-export const freeQuoteLink: NavLink = {
-  label: "Get a free quote",
-  href: routes.startProject,
+export const contactLink: NavLink = {
+  label: "Contact us",
+  href: routes.contact,
 };
 
 export const legalNavLinks: readonly NavLink[] = [

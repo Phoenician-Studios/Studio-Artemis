@@ -18,7 +18,7 @@ describe("sitemap", () => {
       "http://localhost:3000/services",
       "http://localhost:3000/work",
       "http://localhost:3000/ai-assistants",
-      "http://localhost:3000/start-project",
+      "http://localhost:3000/contact",
       "http://localhost:3000/privacy",
       "http://localhost:3000/terms",
       "http://localhost:3000/blog",

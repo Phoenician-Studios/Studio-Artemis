@@ -35,7 +35,7 @@ export const serviceIds = [
   "mobile-app",
 ] as const;
 
-// The ranges the wizard offers today, smallest first.
+// The ranges an admin can pick today, smallest first.
 export const offeredBudgetIds = [
   "under-1k",
   "1k-2500",
@@ -88,21 +88,14 @@ const websiteSchema = z.preprocess(
 const hasNoDuplicates = (values: readonly string[]) =>
   new Set(values).size === values.length;
 
-export const servicesStepSchema = z.object({
+export const projectServicesSchema = z.object({
   services: z
     .array(z.enum(serviceIds))
     .min(1, { error: "Pick at least one service." })
     .refine(hasNoDuplicates, { error: "Pick each service once." }),
 });
 
-// Picks carried in a link, so anything unknown or repeated is dropped rather
-// than refused.
-export const parseRequestedServices = (value: string | null) => {
-  const requested = new Set(value?.split(","));
-  return serviceIds.filter((id) => requested.has(id));
-};
-
-export const budgetTimelineStepSchema = z.object({
+export const projectScopeSchema = z.object({
   budget: z.enum(offeredBudgetIds, { error: "Pick a budget range." }),
   timeline: z.enum(timelineIds, { error: "Pick a launch window." }),
 });
@@ -128,32 +121,14 @@ export const deliveryStatusSchema = z.enum(projectDeliveryStatuses, {
   error: "Pick a delivery status.",
 });
 
-export const contactStepSchema = z.object({
-  name: requiredText(maxProjectRequestNameLength, "Enter your name."),
-  email: z
-    .string()
-    .trim()
-    .pipe(z.email({ error: "Enter a valid email address." }).max(254)),
-  company: requiredText(120, "Enter your company name."),
-  website: websiteSchema,
-  problem: requiredText(5000, "Tell us what this should solve."),
-});
-
-// What a visitor fills in across the three wizard steps.
-export const projectRequestInputSchema = z.object({
-  ...servicesStepSchema.shape,
-  ...budgetTimelineStepSchema.shape,
-  ...contactStepSchema.shape,
-});
-
 // What an admin records for a client with an account. Name and email come
 // from the account, and the admin sets where it stands in the pipeline and,
 // once won, in delivery. The date is when the project started, so past work
 // can be back-filled.
 export const adminProjectInputSchema = z.object({
   title: projectTitleSchema,
-  ...servicesStepSchema.shape,
-  ...budgetTimelineStepSchema.shape,
+  ...projectServicesSchema.shape,
+  ...projectScopeSchema.shape,
   company: requiredText(120, "Enter the client's company name."),
   website: websiteSchema,
   problem: requiredText(5000, "Describe what the project covers."),
@@ -162,34 +137,51 @@ export const adminProjectInputSchema = z.object({
   date: pastOrTodaySchema,
 });
 
-// What the wizard posts: the input plus a hidden field only bots fill in.
-export const projectRequestSubmissionSchema = projectRequestInputSchema.extend({
+const digitCount = (text: string) => text.replace(/\D/g, "").length;
+
+// Any way of writing a number: spaces, dots, brackets, an extension.
+const phoneSchema = z.preprocess(
+  blankToUndefined,
+  z
+    .string()
+    .trim()
+    .max(40, { error: "Enter a valid phone number." })
+    .refine((phone) => digitCount(phone) >= 7, {
+      error: "Enter a valid phone number.",
+    })
+    .optional(),
+);
+
+// What a visitor sends from the contact form, plus a hidden field only bots
+// fill in.
+export const contactRequestSchema = z.object({
+  name: requiredText(maxProjectRequestNameLength, "Enter your name."),
+  email: z
+    .string()
+    .trim()
+    .pipe(z.email({ error: "Enter a valid email address." }).max(254)),
+  phone: phoneSchema,
+  message: requiredText(5000, "Tell us how we can help."),
   honeypot: z.string().max(1000).default(""),
   // From the price calculator. The server works the price out again.
   priceSelection: priceSelectionSchema.optional(),
 });
 
-// A half-finished wizard saved in the visitor's tab. Text stays loose because
-// it holds whatever was typed so far; the step schemas check it on Continue.
-// Zod strips unknown keys, so a stored honeypot value never comes back.
-export const intakeDraftSchema = z.object({
-  stepIndex: z.number().int().nonnegative(),
-  values: z.object({
-    services: z.array(z.enum(serviceIds)),
-    budget: z.enum(budgetIds).optional(),
-    timeline: z.enum(timelineIds).optional(),
-    name: z.string(),
-    email: z.string(),
-    company: z.string(),
-    website: z.string(),
-    problem: z.string(),
-    priceSelection: priceSelectionSchema.optional(),
-  }),
-});
-
-export const projectRequestSchema = projectRequestInputSchema.extend({
-  budget: z.enum(budgetIds),
-  // Null when a visitor submits the wizard without an account.
+// The contact form asks only for a name, an email and a message, so the rest
+// is missing until an admin fills it in.
+export const projectRequestSchema = z.object({
+  name: contactRequestSchema.shape.name,
+  email: contactRequestSchema.shape.email,
+  phone: contactRequestSchema.shape.phone,
+  problem: requiredText(5000, "Describe the request."),
+  services: z
+    .array(z.enum(serviceIds))
+    .refine(hasNoDuplicates, { error: "Pick each service once." }),
+  budget: z.enum(budgetIds).optional(),
+  timeline: z.enum(timelineIds).optional(),
+  company: z.string().trim().min(1).max(120).optional(),
+  website: websiteSchema,
+  // Null when a visitor writes in without an account.
   uid: z.string().min(1).nullable(),
   status: z.enum(projectRequestStatuses),
   // The calculator price the visitor asked for, as text, so it stays as they

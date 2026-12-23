@@ -1,217 +1,110 @@
 import { describe, expect, it } from "vitest";
 import {
   adminProjectInputSchema,
-  budgetTimelineStepSchema,
-  contactStepSchema,
-  intakeDraftSchema,
-  parseRequestedServices,
-  projectRequestInputSchema,
+  contactRequestSchema,
   projectRequestSchema,
-  projectRequestSubmissionSchema,
-  servicesStepSchema,
 } from "@/lib/validation/project-request";
 
-const validInput = {
-  services: ["website", "ai-assistant"],
-  budget: "10k-25k",
-  timeline: "1-3-months",
-  name: "Grace Hopper",
-  email: "grace@example.com",
-  company: "Navy",
-  website: "https://navy.example.com",
-  problem: "We need a new booking site.",
-};
+const messagesOf = (result: { error?: { issues: { message: string }[] } }) =>
+  result.error?.issues.map(({ message }) => message);
 
-const firstError = (result: { error?: { issues: { message: string }[] } }) =>
-  result.error?.issues[0]?.message;
+describe("contactRequestSchema", () => {
+  const contact = {
+    name: "Grace Hopper",
+    email: "grace@example.com",
+    message: "We need a new booking site.",
+  };
 
-describe("servicesStepSchema", () => {
-  it("requires at least one service", () => {
-    const result = servicesStepSchema.safeParse({ services: [] });
-
-    expect(firstError(result)).toBe("Pick at least one service.");
-  });
-
-  it("rejects unknown and repeated services", () => {
-    expect(servicesStepSchema.safeParse({ services: ["crypto"] }).success).toBe(
-      false,
-    );
+  it("trims text and leaves a blank phone out", () => {
     expect(
-      servicesStepSchema.safeParse({ services: ["website", "website"] })
-        .success,
-    ).toBe(false);
+      contactRequestSchema.parse({
+        name: "  Grace  ",
+        email: " grace@example.com ",
+        phone: "  ",
+        message: " A booking site. ",
+      }),
+    ).toEqual({
+      name: "Grace",
+      email: "grace@example.com",
+      phone: undefined,
+      message: "A booking site.",
+      honeypot: "",
+    });
   });
-});
 
-describe("budgetTimelineStepSchema", () => {
-  it("asks for a budget and a timeline", () => {
-    const result = budgetTimelineStepSchema.safeParse({});
+  it("explains each missing or malformed field", () => {
+    const result = contactRequestSchema.safeParse({
+      name: "",
+      email: "not-an-email",
+      phone: "call me",
+      message: "",
+    });
 
-    expect(result.error?.issues.map(({ message }) => message)).toEqual([
-      "Pick a budget range.",
-      "Pick a launch window.",
+    expect(messagesOf(result)).toEqual([
+      "Enter your name.",
+      "Enter a valid email address.",
+      "Enter a valid phone number.",
+      "Tell us how we can help.",
     ]);
   });
 
-  it("accepts the small-project ranges", () => {
+  it.each(["2565550100", "(256) 555-0100", "+1 256.555.0100 ext. 12"])(
+    "accepts a phone number written as %s",
+    (phone) => {
+      expect(contactRequestSchema.parse({ ...contact, phone }).phone).toBe(
+        phone,
+      );
+    },
+  );
+
+  it("caps the message length", () => {
     expect(
-      budgetTimelineStepSchema.safeParse({
-        budget: "under-1k",
-        timeline: "asap",
-      }).success,
-    ).toBe(true);
+      contactRequestSchema.safeParse({ ...contact, message: "a".repeat(5001) })
+        .success,
+    ).toBe(false);
   });
 
-  it("no longer offers the retired Under $5k range", () => {
+  it("keeps a filled honeypot so the service can discard the message", () => {
     expect(
-      budgetTimelineStepSchema.safeParse({
-        budget: "under-5k",
-        timeline: "asap",
-      }).success,
-    ).toBe(false);
+      contactRequestSchema.parse({ ...contact, honeypot: "555-0100" }).honeypot,
+    ).toBe("555-0100");
   });
 });
 
 describe("projectRequestSchema", () => {
-  it("still reads requests saved with a retired budget range", () => {
-    const stored = {
-      ...validInput,
-      budget: "under-5k",
-      uid: null,
-      status: "new",
-      createdAt: new Date("2026-10-01T00:00:00.000Z"),
-    };
-
-    expect(projectRequestSchema.parse(stored).budget).toBe("under-5k");
-  });
-
-  it("reads requests saved before projects had a name or delivery status", () => {
-    const parsed = projectRequestSchema.parse({
-      ...validInput,
-      uid: "ada",
-      status: "won",
-      createdAt: new Date("2026-10-01T00:00:00.000Z"),
-    });
-
-    expect(parsed.title).toBeUndefined();
-    expect(parsed.deliveryStatus).toBeUndefined();
-  });
-});
-
-describe("contactStepSchema", () => {
-  it("trims text and leaves an empty website out", () => {
-    const result = contactStepSchema.parse({
-      name: "  Grace  ",
-      email: " grace@example.com ",
-      company: " Navy ",
-      website: "  ",
-      problem: " A booking site. ",
-    });
-
-    expect(result).toEqual({
-      name: "Grace",
-      email: "grace@example.com",
-      company: "Navy",
-      website: undefined,
-      problem: "A booking site.",
-    });
-  });
-
-  it("adds https:// to a bare domain", () => {
-    const result = contactStepSchema.parse({
-      ...validInput,
-      website: "navy.example.com",
-    });
-
-    expect(result.website).toBe("https://navy.example.com");
-  });
-
-  it("explains each missing or malformed field", () => {
-    const result = contactStepSchema.safeParse({
-      name: "",
-      email: "not-an-email",
-      company: "",
-      website: "javascript:alert(1)",
-      problem: "",
-    });
-
-    expect(result.error?.issues.map(({ message }) => message)).toEqual([
-      "Enter your name.",
-      "Enter a valid email address.",
-      "Enter your company name.",
-      "Enter a valid website address, like acme.com.",
-      "Tell us what this should solve.",
-    ]);
-  });
-
-  it("caps the problem description length", () => {
-    const result = contactStepSchema.safeParse({
-      ...validInput,
-      problem: "a".repeat(5001),
-    });
-
-    expect(result.success).toBe(false);
-  });
-});
-
-describe("projectRequestInputSchema", () => {
-  it("accepts a complete request", () => {
-    expect(projectRequestInputSchema.parse(validInput)).toEqual(validInput);
-  });
-});
-
-describe("projectRequestSubmissionSchema", () => {
-  it("defaults the honeypot to empty", () => {
-    expect(projectRequestSubmissionSchema.parse(validInput).honeypot).toBe("");
-  });
-
-  it("keeps a filled honeypot so the service can discard the request", () => {
-    const result = projectRequestSubmissionSchema.parse({
-      ...validInput,
-      honeypot: "555-0100",
-    });
-
-    expect(result.honeypot).toBe("555-0100");
-  });
-});
-
-describe("intakeDraftSchema", () => {
-  const draft = {
-    stepIndex: 1,
-    values: {
-      services: ["website"],
-      budget: "5k-10k",
-      name: "Grace",
-      email: "not an email yet",
-      company: "",
-      website: "",
-      problem: "",
-    },
+  const stored = {
+    name: "Grace Hopper",
+    email: "grace@example.com",
+    problem: "We need a new booking site.",
+    services: [],
+    uid: null,
+    status: "new",
+    createdAt: new Date("2026-10-01T00:00:00.000Z"),
   };
 
-  it("keeps half-finished answers as typed", () => {
-    expect(intakeDraftSchema.parse(draft)).toEqual(draft);
+  it("reads a contact form message, which has no budget, timeline or company", () => {
+    expect(projectRequestSchema.parse(stored)).toEqual(stored);
   });
 
-  it("drops a honeypot value so a restored draft never carries one", () => {
-    const parsed = intakeDraftSchema.parse({
-      ...draft,
-      values: { ...draft.values, honeypot: "555-0100" },
-    });
+  it("still reads requests saved by the old three-step form", () => {
+    const older = {
+      ...stored,
+      services: ["website"],
+      budget: "under-5k",
+      timeline: "1-3-months",
+      company: "Navy",
+      website: "https://navy.example.com",
+    };
 
-    expect(parsed.values).not.toHaveProperty("honeypot");
+    expect(projectRequestSchema.parse(older)).toEqual(older);
   });
 
-  it("rejects unknown option ids and negative steps", () => {
-    expect(
-      intakeDraftSchema.safeParse({
-        ...draft,
-        values: { ...draft.values, services: ["rocket"] },
-      }).success,
-    ).toBe(false);
-    expect(
-      intakeDraftSchema.safeParse({ ...draft, stepIndex: -1 }).success,
-    ).toBe(false);
+  it("rejects unknown and repeated services", () => {
+    for (const services of [["crypto"], ["website", "website"]]) {
+      expect(
+        projectRequestSchema.safeParse({ ...stored, services }).success,
+      ).toBe(false);
+    }
   });
 });
 
@@ -264,7 +157,9 @@ describe("adminProjectInputSchema", () => {
       title: "a".repeat(121),
     });
 
-    expect(firstError(result)).toBe("Keep the project name to 120 characters.");
+    expect(messagesOf(result)?.[0]).toBe(
+      "Keep the project name to 120 characters.",
+    );
   });
 
   it("rejects a delivery status it doesn't know", () => {
@@ -282,7 +177,7 @@ describe("adminProjectInputSchema", () => {
       date: "2999-01-01",
     });
 
-    expect(firstError(result)).toBe("Pick today or an earlier day.");
+    expect(messagesOf(result)?.[0]).toBe("Pick today or an earlier day.");
   });
 
   it("leaves the website out when it's blank", () => {
@@ -329,17 +224,5 @@ describe("adminProjectInputSchema", () => {
       adminProjectInputSchema.safeParse({ ...adminInput, status: "paid" })
         .success,
     ).toBe(false);
-  });
-});
-
-describe("parseRequestedServices", () => {
-  it("keeps known services once each, in the form's order", () => {
-    expect(
-      parseRequestedServices("logo,google-ads,nonsense,google-ads"),
-    ).toEqual(["google-ads", "logo"]);
-  });
-
-  it.each([null, "", ","])("finds nothing in %j", (value) => {
-    expect(parseRequestedServices(value)).toEqual([]);
   });
 });

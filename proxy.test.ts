@@ -23,17 +23,14 @@ describe("proxy matcher", () => {
     },
   );
 
-  it.each([
-    "/",
-    "/sign-in",
-    "/start-project",
-    "/portalish",
-    "/api/auth/session",
-  ])("leaves %s alone", (url) => {
-    expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(
-      false,
-    );
-  });
+  it.each(["/", "/sign-in", "/contact", "/portalish", "/api/auth/session"])(
+    "leaves %s alone",
+    (url) => {
+      expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(
+        false,
+      );
+    },
+  );
 });
 
 describe("proxy", () => {

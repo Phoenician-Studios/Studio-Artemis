@@ -14,7 +14,7 @@ Marketing site, project intake, client accounts, and Stripe billing for Studio A
 ## Goals (v1)
 
 - **Marketing site** that matches the designs in [`docs/design/`](../design/): homepage, Privacy, Terms.
-- **Start a project** 3-step wizard that stores requests in Firestore (anonymous or signed in).
+- **Contact form** at `/contact`, and behind the button in the corner of every public page, that stores requests in Firestore (anonymous or signed in) with the price calculator's picks attached. It replaced the 3-step Start a project wizard; `/start-project` redirects to it.
 - **Client accounts** with Firebase Auth (email/password + Google) and a `/portal` showing the client's requests, payments, and plan.
 - **Payments** with Stripe: one-time Checkout for project deposits (50% per Terms, or paid in full up to $1,000) and invoices, plus monthly subscriptions (Website hosting $9, Care Pro $79, AI phone receptionist $99, Google Ads management $199). Prices live in `lib/content/price-list.ts` and reach Stripe through `lib/stripe/catalog.ts`. Care Essential ($29) and the pay-monthly website ($79 for 12 months) are retired: no longer sold, still recognised for clients who have them.
 - **Monthly services:** on `/portal/services` a client sees what they pay each month and can cancel each service, after a warning about what stops. A service runs to the end of the month already paid for, and the client can undo the cancellation until then. Ending Care Pro offers to keep the website online on hosting alone; ending ads management asks whether to pause the ads. Admins see what is ending, and what they must do that day, on `/admin/clients`.
@@ -62,7 +62,7 @@ Designs live in [`docs/design/`](../design/) (`*.dc.html` artboards; open in a b
 ```
 app/                      routes, layouts, thin server actions and route handlers
 components/ui/            shadcn/ui primitives (generated, themed)
-components/<domain>/      reusable composed components (marketing, intake, portal, admin, auth)
+components/<domain>/      reusable composed components (marketing, contact, portal, admin, auth)
 lib/env.ts                typed, validated env (zod), server/client split
 lib/validation/           zod schemas shared by client and server
 lib/services/             business logic (pure where possible, unit tested)
@@ -79,7 +79,7 @@ Dependency direction: `app` -> `components` / `lib/services` -> `lib/repositorie
 | Collection | Fields | Writer |
 |---|---|---|
 | `users/{uid}` | email, displayName, role (`client`/`admin`, mirrored from custom claim), stripeCustomerId, createdAt | server |
-| `projectRequests/{id}` | uid \| null, name, email, company, website?, problem, services[], budget, timeline, status (`new`/`contacted`/`quoted`/`won`/`lost`), stripeCustomerId? (guest requests an admin billed), createdAt | server action (wizard, admin add, edit and delete project), admin |
+| `projectRequests/{id}` | uid \| null, name, email, phone?, company?, website?, problem, services[], budget?, timeline?, estimate?, status (`new`/`contacted`/`quoted`/`won`/`lost`), stripeCustomerId? (guest requests an admin billed), createdAt | server action (wizard, admin add, edit and delete project), admin |
 | `payments/{id}` | uid \| null (null for a guest's request), projectRequestId?, paymentRequestId?, checkoutSessionId \| null, invoiceId \| null, paymentIntentId, amount, currency, description, status, createdAt | admin (pending link only), then Stripe webhook |
 | `paymentRequests/{id}` | uid, projectRequestId?, items[{description, amount}], amount (sum of items), currency, note?, status (`open`/`processing`/`paid`/`canceled`), createdAt, checkoutSessionId?, paidAt?, canceledAt? | admin (create, cancel), then Stripe webhook |
 | `subscriptionRequests/{id}` | uid, projectRequestId?, plan? (a monthly service on sale; missing for a custom plan), planName, monthlyAmount (cents, before tax), currency, status (`open`/`processing`/`paid`/`canceled`), createdAt, subscriptionId?, failedSubscriptionIds?, paidAt?, canceledAt? | admin (create, withdraw), then Stripe webhook |

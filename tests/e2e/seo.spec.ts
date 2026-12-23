@@ -13,7 +13,7 @@ test("robots.txt keeps crawlers out of private areas", async ({ request }) => {
 test("the sitemap lists the public pages", async ({ request }) => {
   const sitemap = await (await request.get("/sitemap.xml")).text();
 
-  for (const path of ["/pricing", "/start-project", "/privacy", "/terms"]) {
+  for (const path of ["/pricing", "/contact", "/privacy", "/terms"]) {
     expect(sitemap).toContain(`${path}</loc>`);
   }
   expect(sitemap).not.toContain("/portal");
@@ -45,7 +45,7 @@ test("the homepage links a favicon Google Search accepts", async ({ page }) => {
   ).toHaveAttribute("sizes", "96x96");
 });
 
-for (const path of ["/", "/privacy", "/start-project"]) {
+for (const path of ["/", "/privacy", "/contact"]) {
   test(`${path} has a canonical URL and a share image`, async ({ page }) => {
     await page.goto(path);
 

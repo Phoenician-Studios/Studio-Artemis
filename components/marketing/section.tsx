@@ -10,7 +10,7 @@ type SectionId =
   | "ai"
   | "work"
   | "process"
-  | "quote"
+  | "pricing"
   | "questions"
   | "also-available"
   | "calculator"

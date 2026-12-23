@@ -10,7 +10,7 @@ export const processSteps: readonly ProcessStep[] = [
       "A free call about your business, your customers and what you already have online.",
   },
   {
-    title: "You get a written quote",
+    title: "You get the price in writing",
     description:
       "What we will set up, what it costs once, what costs monthly and what you pay to others.",
   },

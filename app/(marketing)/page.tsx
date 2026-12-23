@@ -5,7 +5,6 @@ import { HeroSection } from "@/components/marketing/hero-section";
 import { IndustryStrip } from "@/components/marketing/industry-strip";
 import { ProcessSection } from "@/components/marketing/process-section";
 import { QuestionsSection } from "@/components/marketing/questions-section";
-import { QuoteSection } from "@/components/marketing/quote-section";
 import { ReceptionistSection } from "@/components/marketing/receptionist-section";
 import { ServicesSection } from "@/components/marketing/services-section";
 import { HomePricingSection } from "@/components/pricing/home-pricing-section";
@@ -18,18 +17,22 @@ export const metadata = {
   alternates: { canonical: routes.home },
 } satisfies Metadata;
 
-const HomePage = async () => (
-  <>
-    <HeroSection />
-    <IndustryStrip />
-    <ServicesSection />
-    <ReceptionistSection />
-    <ClientsSection />
-    <ProcessSection />
-    {(await isPricingPublished()) ? <HomePricingSection /> : <QuoteSection />}
-    <QuestionsSection heading="Fair questions" questions={questions} />
-    <FinalCtaSection />
-  </>
-);
+const HomePage = async () => {
+  const showPricing = await isPricingPublished();
+
+  return (
+    <>
+      <HeroSection showPricing={showPricing} />
+      <IndustryStrip />
+      <ServicesSection />
+      <ReceptionistSection />
+      <ClientsSection />
+      <ProcessSection />
+      {showPricing && <HomePricingSection />}
+      <QuestionsSection heading="Fair questions" questions={questions} />
+      <FinalCtaSection />
+    </>
+  );
+};
 
 export default HomePage;

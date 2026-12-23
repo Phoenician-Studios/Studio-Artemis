@@ -26,6 +26,15 @@ export const pricingPage = {
     "Setup is a one-time price. Add or remove anything below and watch the total change, then get it in writing before we start.",
 } as const satisfies MarketingPageContent;
 
+export const contactPage = {
+  path: routes.contact,
+  title: "Contact us",
+  eyebrow: "Contact",
+  heading: "Tell us about your business",
+  description:
+    "Send a message, call or email. You will be talking to the people who do the work, and we reply within one business day.",
+} as const satisfies MarketingPageContent;
+
 export const workPage = {
   path: routes.work,
   title: "Projects",

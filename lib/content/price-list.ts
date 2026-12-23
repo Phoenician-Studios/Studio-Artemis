@@ -34,7 +34,7 @@ export type PriceItem = {
   needsWebsite?: boolean;
   /** Longer details behind an info icon. */
   info?: string;
-  /** The matching choice on the quote form, when there is one. */
+  /** The matching service on a project request, when there is one. */
   service?: ServiceId;
 };
 

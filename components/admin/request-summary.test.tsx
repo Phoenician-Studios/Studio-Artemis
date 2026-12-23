@@ -42,6 +42,27 @@ describe("RequestSummary", () => {
     expect(screen.queryByText("Price from the calculator")).toBeNull();
   });
 
+  it("shows a contact form message, with a phone number to tap", () => {
+    render(
+      <RequestSummary
+        request={buildProjectRequest({
+          phone: "256-555-0100",
+          services: [],
+          budget: undefined,
+          timeline: undefined,
+        })}
+      />,
+    );
+
+    expect(screen.getByRole("link", { name: "256-555-0100" })).toHaveAttribute(
+      "href",
+      "tel:256-555-0100",
+    );
+    expect(term("Services")).toHaveTextContent("Not given");
+    expect(screen.queryByText("Budget")).toBeNull();
+    expect(screen.queryByText("Timeline")).toBeNull();
+  });
+
   it("notes when the client has an account", () => {
     render(<RequestSummary request={buildProjectRequest({ uid: "uid-1" })} />);
 

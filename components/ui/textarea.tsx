@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "cn";
 
-// Brand: matches the intake fields in docs/design/StartProject.dc.html.
+// Brand: matches the form fields in docs/design/StartProject.dc.html.
 
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (

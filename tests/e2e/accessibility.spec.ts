@@ -37,7 +37,7 @@ const publicPages = [
     path: "/ai-assistants",
     heading: "An assistant that answers when you can't",
   },
-  { path: "/start-project", heading: "What would help your business?" },
+  { path: "/contact", heading: "Tell us about your business" },
   { path: "/privacy", heading: "Privacy Policy" },
   { path: "/terms", heading: "Terms of Service" },
   { path: "/blog", heading: "Answers for small business owners" },
@@ -61,28 +61,15 @@ for (const { path, heading } of publicPages) {
   });
 }
 
-test("the wizard's later steps have no serious accessibility violations", async ({
+test("the open contact panel has no serious accessibility violations", async ({
   page,
 }, testInfo) => {
-  await page.goto("/start-project");
-  await page.getByRole("button", { name: /Web application/ }).click();
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.goto("/work");
+  await page.getByRole("button", { name: "Contact us" }).click();
   await expect(
-    page.getByRole("heading", { name: "Budget and timing" }),
-  ).toBeVisible();
-  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
-
-  await page.getByRole("radio", { name: "$10k–25k" }).click();
-  await page.getByRole("radio", { name: "1–3 months" }).click();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Tell us about you" }),
-  ).toBeVisible();
-  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
-
-  await page.getByRole("link", { name: "Back to site" }).click();
-  await expect(
-    page.getByRole("alertdialog", { name: "Leave before sending?" }),
+    page
+      .getByRole("dialog", { name: "Get in touch" })
+      .getByLabel("Name", { exact: true }),
   ).toBeVisible();
   await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });

@@ -48,6 +48,6 @@ describe("RequestList", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Start a project" }),
-    ).toHaveAttribute("href", "/start-project");
+    ).toHaveAttribute("href", "/contact");
   });
 });

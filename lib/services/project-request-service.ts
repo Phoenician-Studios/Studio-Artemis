@@ -1,6 +1,6 @@
 import "server-only";
 import { getAdminFirestore } from "@/lib/firebase/admin";
-import { describeEstimate } from "@/lib/pricing/estimate";
+import { describeEstimate, servicesInPrice } from "@/lib/pricing/estimate";
 import {
   createProjectRequestsRepository,
   type ProjectRequestsRepository,
@@ -9,7 +9,7 @@ import {
   createInMemoryRateLimiter,
   type RateLimiter,
 } from "@/lib/services/rate-limiter";
-import type { ProjectRequestSubmission } from "@/lib/types/models";
+import type { ContactRequest } from "@/lib/types/models";
 import { projectRequestSchema } from "@/lib/validation/project-request";
 
 export class RateLimitExceededError extends Error {
@@ -26,7 +26,7 @@ type ProjectRequestServiceDependencies = {
 };
 
 type SubmitProjectRequest = {
-  submission: ProjectRequestSubmission;
+  contact: ContactRequest;
   uid: string | null;
   // Identifies the sender for rate limiting, usually the client IP.
   clientKey: string;
@@ -37,22 +37,20 @@ export const createProjectRequestService = ({
   rateLimiter,
   now,
 }: ProjectRequestServiceDependencies) => {
-  const submit = async ({
-    submission,
-    uid,
-    clientKey,
-  }: SubmitProjectRequest) => {
+  const submit = async ({ contact, uid, clientKey }: SubmitProjectRequest) => {
     if (!(await rateLimiter.tryConsume(clientKey))) {
       throw new RateLimitExceededError();
     }
 
-    const { honeypot, priceSelection, ...input } = submission;
+    const { honeypot, priceSelection, message, ...sender } = contact;
     // Bots get the same success response as people, so they learn nothing.
     if (honeypot !== "") return;
 
     await projectRequests.create(
       projectRequestSchema.parse({
-        ...input,
+        ...sender,
+        problem: message,
+        services: priceSelection ? servicesInPrice(priceSelection) : [],
         estimate: priceSelection && describeEstimate(priceSelection),
         uid,
         status: "new",

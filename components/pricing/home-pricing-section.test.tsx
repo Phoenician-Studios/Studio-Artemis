@@ -15,10 +15,7 @@ describe("HomePricingSection", () => {
     }
     expect(
       screen.getByRole("link", { name: "Get the complete package" }),
-    ).toHaveAttribute(
-      "href",
-      "/start-project?services=google-business,website,analytics,google-ads&price=package.3",
-    );
+    ).toHaveAttribute("href", "/contact?price=package.3");
     expect(
       screen.getByRole("link", { name: "See full pricing" }),
     ).toHaveAttribute("href", "/pricing");

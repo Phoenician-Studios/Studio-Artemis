@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import { useId, type ComponentProps } from "react";
 import {
   Controller,
   type Control,
@@ -21,7 +21,7 @@ type FormTextFieldProps<
   Parsed extends FieldValues,
 > = Pick<
   ComponentProps<"input">,
-  "inputMode" | "placeholder" | "type" | "max" | "disabled"
+  "autoComplete" | "inputMode" | "placeholder" | "type" | "max" | "disabled"
 > & {
   control: Control<Values, unknown, Parsed>;
   name: FieldPath<Values>;
@@ -42,33 +42,39 @@ export const FormTextField = <
   label,
   hint,
   multiline = false,
+  autoComplete = "off",
   ...inputProps
-}: FormTextFieldProps<Values, Parsed>) => (
-  <Controller
-    control={control}
-    name={name}
-    render={({ field, fieldState }) => {
-      const errorId = `${field.name}-error`;
-      const hintId = `${field.name}-hint`;
-      const describedBy = [hint && hintId, fieldState.error && errorId]
-        .filter(Boolean)
-        .join(" ");
-      const Control = multiline ? Textarea : Input;
-      return (
-        <Field data-invalid={fieldState.invalid}>
-          <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
-          <Control
-            {...field}
-            {...inputProps}
-            id={field.name}
-            autoComplete="off"
-            aria-invalid={fieldState.invalid}
-            aria-describedby={describedBy || undefined}
-          />
-          {hint && <FieldDescription id={hintId}>{hint}</FieldDescription>}
-          <FieldError id={errorId} errors={[fieldState.error]} />
-        </Field>
-      );
-    }}
-  />
-);
+}: FormTextFieldProps<Values, Parsed>) => {
+  // Not the field name: two forms on one page would share ids.
+  const id = useId();
+
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field, fieldState }) => {
+        const errorId = `${id}-error`;
+        const hintId = `${id}-hint`;
+        const describedBy = [hint && hintId, fieldState.error && errorId]
+          .filter(Boolean)
+          .join(" ");
+        const Control = multiline ? Textarea : Input;
+        return (
+          <Field data-invalid={fieldState.invalid}>
+            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <Control
+              {...field}
+              {...inputProps}
+              id={id}
+              autoComplete={autoComplete}
+              aria-invalid={fieldState.invalid}
+              aria-describedby={describedBy || undefined}
+            />
+            {hint && <FieldDescription id={hintId}>{hint}</FieldDescription>}
+            <FieldError id={errorId} errors={[fieldState.error]} />
+          </Field>
+        );
+      }}
+    />
+  );
+};

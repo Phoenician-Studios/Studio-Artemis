@@ -17,12 +17,33 @@ describe("RequestDetails", () => {
     expect(term("Timeline")).toHaveTextContent("1–3 months");
     expect(term("Company")).toHaveTextContent("Analytical Engines");
     expect(term("Submitted")).toHaveTextContent("Oct 20, 2026");
-    expect(term("What it should solve")).toHaveTextContent(
+    expect(term("Message")).toHaveTextContent(
       "Our booking form loses leads after hours.",
     );
     expect(
       screen.getByRole("link", { name: "https://engines.example.com" }),
     ).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("leaves out what a contact form message doesn't have", () => {
+    render(
+      <RequestDetails
+        request={aProjectRequest({
+          services: [],
+          budget: undefined,
+          timeline: undefined,
+          company: undefined,
+          estimate: "Total: $599 one time",
+        })}
+      />,
+    );
+
+    for (const name of ["Services", "Budget", "Timeline", "Company"]) {
+      expect(screen.queryByText(name)).not.toBeInTheDocument();
+    }
+    expect(term("Price from the calculator")).toHaveTextContent(
+      "Total: $599 one time",
+    );
   });
 
   it("shows where a won project's work stands", () => {

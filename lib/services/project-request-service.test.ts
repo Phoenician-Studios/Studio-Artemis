@@ -4,19 +4,15 @@ import {
   RateLimitExceededError,
 } from "@/lib/services/project-request-service";
 import type { RateLimiter } from "@/lib/services/rate-limiter";
-import type { ProjectRequestSubmission } from "@/lib/types/models";
+import type { ContactRequest } from "@/lib/types/models";
 
 const submittedAt = new Date("2026-11-01T12:00:00.000Z");
 
-const submission: ProjectRequestSubmission = {
-  services: ["web-app"],
-  budget: "25k-plus",
-  timeline: "flexible",
+const contact: ContactRequest = {
   name: "Grace Hopper",
   email: "grace@example.com",
-  company: "Navy",
-  website: undefined,
-  problem: "We need a client portal.",
+  phone: "256-555-0100",
+  message: "We need a client portal.",
   honeypot: "",
 };
 
@@ -37,16 +33,13 @@ describe("project request service", () => {
   it("stores a new guest request without the honeypot", async () => {
     const { projectRequests, service } = setup();
 
-    await service.submit({ submission, uid: null, clientKey: "1.2.3.4" });
+    await service.submit({ contact, uid: null, clientKey: "1.2.3.4" });
 
     expect(projectRequests.create).toHaveBeenCalledWith({
-      services: ["web-app"],
-      budget: "25k-plus",
-      timeline: "flexible",
+      services: [],
       name: "Grace Hopper",
       email: "grace@example.com",
-      company: "Navy",
-      website: undefined,
+      phone: "256-555-0100",
       problem: "We need a client portal.",
       uid: null,
       status: "new",
@@ -54,12 +47,12 @@ describe("project request service", () => {
     });
   });
 
-  it("keeps the calculator's price as text", async () => {
+  it("keeps the calculator's price as text, with the services in it", async () => {
     const { projectRequests, service } = setup();
 
     await service.submit({
-      submission: {
-        ...submission,
+      contact: {
+        ...contact,
         priceSelection: { start: "website", pages: 3, addOns: [] },
       },
       uid: null,
@@ -68,6 +61,7 @@ describe("project request service", () => {
 
     const [stored] = projectRequests.create.mock.lastCall ?? [];
     expect(stored).toMatchObject({
+      services: ["website"],
       estimate:
         "Marketing website: $599\nWebsite hosting: $9/mo\nTotal: $599 one time, plus $9 a month for hosting",
     });
@@ -77,7 +71,7 @@ describe("project request service", () => {
   it("attaches the uid of a signed-in client", async () => {
     const { projectRequests, service } = setup();
 
-    await service.submit({ submission, uid: "client-uid", clientKey: "a" });
+    await service.submit({ contact, uid: "client-uid", clientKey: "a" });
 
     expect(projectRequests.create).toHaveBeenCalledWith(
       expect.objectContaining({ uid: "client-uid" }),
@@ -88,7 +82,7 @@ describe("project request service", () => {
     const { projectRequests, service } = setup();
 
     await service.submit({
-      submission: { ...submission, honeypot: "555-0100" },
+      contact: { ...contact, honeypot: "555-0100" },
       uid: null,
       clientKey: "a",
     });
@@ -101,7 +95,7 @@ describe("project request service", () => {
     const { projectRequests, service } = setup(rateLimiter);
 
     await expect(
-      service.submit({ submission, uid: null, clientKey: "1.2.3.4" }),
+      service.submit({ contact, uid: null, clientKey: "1.2.3.4" }),
     ).rejects.toBeInstanceOf(RateLimitExceededError);
 
     expect(rateLimiter.tryConsume).toHaveBeenCalledWith("1.2.3.4");
@@ -113,7 +107,7 @@ describe("project request service", () => {
 
     await expect(
       service.submit({
-        submission: { ...submission, services: [] },
+        contact: { ...contact, name: "" },
         uid: null,
         clientKey: "a",
       }),

@@ -64,7 +64,7 @@ export const RequestActions = ({ current }: RequestActionsProps) => (
       current={current === "projects"}
       icon={RocketLaunchIcon}
       title="Start a new project"
-      description="A website, web app, mobile app or AI assistant. Tell the studio what you need and get a quote."
+      description="A website, web app, mobile app or AI assistant. Tell the studio what you need and get the price in writing."
     />
     <ActionCard
       tab="changes"

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "cn";
 
-// Brand: matches the intake fields in docs/design/StartProject.dc.html
+// Brand: matches the form fields in docs/design/StartProject.dc.html
 // (Surface fill, 10px radius, 14px padding, 16px text). Chrome pads a date
 // input's fields, which would make it 2px taller than the text inputs.
 

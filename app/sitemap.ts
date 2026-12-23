@@ -11,7 +11,7 @@ const publicPaths = (showPricing: boolean) => [
   ...(showPricing ? [routes.pricing] : []),
   routes.work,
   routes.aiAssistants,
-  routes.startProject,
+  routes.contact,
   routes.privacy,
   routes.terms,
   routes.blog,

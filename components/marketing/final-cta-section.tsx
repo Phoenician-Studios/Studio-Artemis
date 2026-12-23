@@ -4,7 +4,7 @@ import { CrescentArt } from "@/components/marketing/crescent-art";
 import { Section, SectionHeading } from "@/components/marketing/section";
 import { TextLink } from "@/components/marketing/text-link";
 import { Button } from "@/components/ui/button";
-import { freeQuoteLink, siteConfig } from "@/lib/site-config";
+import { contactLink, siteConfig } from "@/lib/site-config";
 
 type FinalCtaSectionProps = {
   heading?: string;
@@ -27,7 +27,7 @@ export const FinalCtaSection = ({
       </p>
       <div className="flex flex-col gap-3.5 sm:flex-row">
         <Button asChild size="lg">
-          <Link href={freeQuoteLink.href}>{freeQuoteLink.label}</Link>
+          <Link href={contactLink.href}>{contactLink.label}</Link>
         </Button>
         <Button
           asChild

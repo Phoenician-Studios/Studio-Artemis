@@ -9,6 +9,8 @@ import type { ProjectRequest } from "@/lib/types/models";
 
 const linkClassName = "text-primary hover:text-primary-hover";
 
+const notGiven = <span className="text-subtle-foreground">Not given</span>;
+
 export const RequestSummary = ({ request }: { request: ProjectRequest }) => (
   <div className="flex flex-col gap-8">
     <dl className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -16,6 +18,15 @@ export const RequestSummary = ({ request }: { request: ProjectRequest }) => (
         <a href={`mailto:${request.email}`} className={linkClassName}>
           {request.email}
         </a>
+      </Detail>
+      <Detail term="Phone">
+        {request.phone ? (
+          <a href={`tel:${request.phone}`} className={linkClassName}>
+            {request.phone}
+          </a>
+        ) : (
+          notGiven
+        )}
       </Detail>
       <Detail term="Website">
         {request.website ? (
@@ -28,13 +39,19 @@ export const RequestSummary = ({ request }: { request: ProjectRequest }) => (
             {request.website}
           </a>
         ) : (
-          <span className="text-subtle-foreground">Not given</span>
+          notGiven
         )}
       </Detail>
       <Detail term="Account">{request.uid ? "Signed in" : "Guest"}</Detail>
-      <Detail term="Services">{describeServices(request.services)}</Detail>
-      <Detail term="Budget">{budgetLabel(request.budget)}</Detail>
-      <Detail term="Timeline">{timelineLabel(request.timeline)}</Detail>
+      <Detail term="Services">
+        {describeServices(request.services) || notGiven}
+      </Detail>
+      {request.budget && (
+        <Detail term="Budget">{budgetLabel(request.budget)}</Detail>
+      )}
+      {request.timeline && (
+        <Detail term="Timeline">{timelineLabel(request.timeline)}</Detail>
+      )}
       <Detail term="Received">{formatDate(request.createdAt)}</Detail>
     </dl>
     {request.estimate && (
@@ -48,7 +65,7 @@ export const RequestSummary = ({ request }: { request: ProjectRequest }) => (
       </div>
     )}
     <div className="flex flex-col gap-2">
-      <h3 className="text-sm text-subtle-foreground">What it should solve</h3>
+      <h3 className="text-sm text-subtle-foreground">Message</h3>
       <p className="whitespace-pre-line text-prose-foreground">
         {request.problem}
       </p>

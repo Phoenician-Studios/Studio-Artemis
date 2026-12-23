@@ -11,52 +11,40 @@ export type ProjectOption<Id extends string> = {
   label: string;
 };
 
-export type ServiceOption = ProjectOption<ServiceId> & {
-  description: string;
-};
-
-export const serviceOptions: readonly ServiceOption[] = [
+export const serviceOptions: readonly ProjectOption<ServiceId>[] = [
   {
     id: "website",
     label: "Website",
-    description: "A new site, or a rebuild of yours",
   },
   {
     id: "google-business",
     label: "Google Business Profile",
-    description: "Your listing on Search and Maps",
   },
   {
     id: "google-ads",
     label: "Google Ads",
-    description: "Paid spots at the top of Google",
   },
   {
     id: "analytics",
     label: "Analytics",
-    description: "Where your calls and visitors come from",
   },
   {
     id: "admin-dashboard",
     label: "Admin dashboard",
-    description: "Manage leads, bookings or stock",
   },
   {
     id: "ai-assistant",
     label: "AI phone or chat assistant",
-    description: "Answer calls, book jobs, capture leads",
   },
   {
     id: "logo",
     label: "Brand logo",
-    description: "A new one, or a cleaned-up version of yours",
   },
   {
     id: "web-app",
     label: "Web application",
-    description: "Custom software built around how you work",
   },
-  { id: "mobile-app", label: "Mobile app", description: "iOS and Android" },
+  { id: "mobile-app", label: "Mobile app" },
 ];
 
 const budgetLabels: Record<BudgetId, string> = {
@@ -80,17 +68,6 @@ export const timelineOptions: readonly ProjectOption<TimelineId>[] = [
   { id: "flexible", label: "Flexible" },
 ];
 
-type ProjectPicks = {
-  services: readonly ServiceId[];
-  budget?: BudgetId;
-  timeline?: TimelineId;
-};
-
-const labelOf = <Id extends string>(
-  options: readonly ProjectOption<Id>[],
-  id: Id | undefined,
-) => options.find((option) => option.id === id)?.label;
-
 export const describeServices = (services: readonly ServiceId[]) =>
   serviceOptions
     .filter(({ id }) => services.includes(id))
@@ -102,22 +79,9 @@ export const projectTitle = ({
   title,
   services,
 }: Pick<ProjectRequest, "services" | "title">) =>
-  title ?? describeServices(services);
+  title ?? (describeServices(services) || "New inquiry");
 
 export const budgetLabel = (budget: BudgetId) => budgetLabels[budget];
 
 export const timelineLabel = (timeline: TimelineId) =>
-  labelOf(timelineOptions, timeline);
-
-export const describeProjectPicks = ({
-  services,
-  budget,
-  timeline,
-}: ProjectPicks) =>
-  [
-    describeServices(services) || "Nothing selected",
-    budget && budgetLabel(budget),
-    labelOf(timelineOptions, timeline),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  timelineOptions.find(({ id }) => id === timeline)?.label;

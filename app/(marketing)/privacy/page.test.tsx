@@ -24,8 +24,8 @@ describe("Privacy page", () => {
       screen.getByRole("heading", { level: 1, name: "Privacy Policy" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("November 1, 2026").parentElement,
-    ).toHaveTextContent("Effective date: November 1, 2026");
+      screen.getByText("December 23, 2026").parentElement,
+    ).toHaveTextContent("Effective date: December 23, 2026");
   });
 
   it("shows every section heading from the design", () => {

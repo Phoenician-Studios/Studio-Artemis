@@ -2,8 +2,8 @@
 
 import { CheckCircleIcon } from "@heroicons/react/24/outline";
 import { useId, useState, useTransition, type FormEvent } from "react";
-import { FieldError } from "@/components/intake/field-error";
-import { FormField } from "@/components/intake/form-field";
+import { FieldError } from "@/components/shared/field-error";
+import { FormField } from "@/components/shared/form-field";
 import { HoneypotField } from "@/components/shared/honeypot-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

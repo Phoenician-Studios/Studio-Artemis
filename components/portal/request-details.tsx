@@ -37,11 +37,17 @@ export const RequestDetails = ({ request }: RequestDetailsProps) => (
     </CardHeader>
     <CardContent>
       <dl className="grid gap-6 sm:grid-cols-2">
-        <Detail term="Services">{describeServices(request.services)}</Detail>
+        {request.services.length > 0 && (
+          <Detail term="Services">{describeServices(request.services)}</Detail>
+        )}
         <Detail term="Submitted">{formatDate(request.createdAt)}</Detail>
-        <Detail term="Budget">{budgetLabel(request.budget)}</Detail>
-        <Detail term="Timeline">{timelineLabel(request.timeline)}</Detail>
-        <Detail term="Company">{request.company}</Detail>
+        {request.budget && (
+          <Detail term="Budget">{budgetLabel(request.budget)}</Detail>
+        )}
+        {request.timeline && (
+          <Detail term="Timeline">{timelineLabel(request.timeline)}</Detail>
+        )}
+        {request.company && <Detail term="Company">{request.company}</Detail>}
         {request.website && (
           <Detail term="Website">
             <a
@@ -54,7 +60,12 @@ export const RequestDetails = ({ request }: RequestDetailsProps) => (
             </a>
           </Detail>
         )}
-        <Detail term="What it should solve" wide>
+        {request.estimate && (
+          <Detail term="Price from the calculator" wide>
+            {request.estimate}
+          </Detail>
+        )}
+        <Detail term="Message" wide>
           {request.problem}
         </Detail>
       </dl>
