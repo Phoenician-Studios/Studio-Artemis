@@ -23,6 +23,15 @@ export class WebhookSignatureError extends Error {
   }
 }
 
+// The service changed since the client's page loaded, for example in another
+// tab, so what they just asked for no longer matches it.
+export class ServiceChangedError extends Error {
+  constructor(subscriptionId: string) {
+    super(`Subscription ${subscriptionId} has changed in the meantime.`);
+    this.name = "ServiceChangedError";
+  }
+}
+
 // The end was scheduled by the studio, or the service has already stopped, so
 // the client can't take it back.
 export class CancellationNotReversibleError extends Error {

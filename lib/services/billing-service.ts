@@ -65,10 +65,15 @@ import type {
   SubscriptionRequest,
   User,
 } from "@/lib/types/models";
+import {
+  CancellationNotReversibleError,
+  ServiceChangedError,
+} from "@/lib/stripe/errors";
 import { hasReceipt } from "@/lib/validation/payment";
 import { isPaymentRequestDue, totalOf } from "@/lib/validation/payment-request";
 import { isSubscriptionRequestDue } from "@/lib/validation/subscription-request";
 import {
+  hasFixedTerm,
   isSubscriptionEnded,
   otherHostingPlanOf,
   type CancellationChoice,
@@ -88,20 +93,6 @@ export class AlreadySubscribedError extends Error {
   constructor(plan: SubscriptionPlan) {
     super(`The client already has the ${plan} plan.`);
     this.name = "AlreadySubscribedError";
-  }
-}
-
-export class CustomPlanNotFoundError extends Error {
-  constructor(subscriptionId: string) {
-    super(`No custom monthly plan ${subscriptionId}.`);
-    this.name = "CustomPlanNotFoundError";
-  }
-}
-
-export class CustomPlanEndedError extends Error {
-  constructor(subscriptionId: string) {
-    super(`Monthly plan ${subscriptionId} has ended.`);
-    this.name = "CustomPlanEndedError";
   }
 }
 
@@ -501,18 +492,16 @@ export const createBillingService = ({
     });
   };
 
-  // Catalog prices are the same for everyone, so only custom plans change.
-  // The stored amount updates when the webhook reports the new price.
-  const changeCustomPlanAmount = async ({
+  // Only this client's price changes, never the price list. The stored amount
+  // updates when the webhook reports the new price.
+  const changePlanAmount = async ({
     subscriptionId,
     monthlyAmount,
   }: MonthlyPlanAmountChange): Promise<void> => {
     const plan = await subscriptions.findById(subscriptionId);
-    if (plan?.plan !== "custom") {
-      throw new CustomPlanNotFoundError(subscriptionId);
-    }
+    if (!plan) throw new PlanNotFoundError(subscriptionId);
     if (isSubscriptionEnded(plan.status)) {
-      throw new CustomPlanEndedError(subscriptionId);
+      throw new PlanEndedError(subscriptionId);
     }
     await stripe.changeMonthlyPlanAmount({
       subscriptionId: plan.stripeSubscriptionId,
@@ -547,15 +536,18 @@ export const createBillingService = ({
     });
   };
 
-  // A client whose website is already hosted by another of their plans must
-  // not start paying for hosting twice.
-  const startsHosting = async (
+  // The client is offered this only when nothing else hosts their website, so
+  // finding another plan that does means one of the two is out of date. Going
+  // ahead could charge for hosting twice, or take the website offline.
+  const keepWebsiteOnline = async (
     plan: Subscription,
     uid: string,
-    choice: CancellationChoice,
-  ): Promise<boolean> =>
-    choice === "keep_hosting" &&
-    otherHostingPlanOf(plan, await subscriptions.listByUid(uid)) === undefined;
+  ): Promise<void> => {
+    if (otherHostingPlanOf(plan, await subscriptions.listByUid(uid))) {
+      throw new ServiceChangedError(plan.id);
+    }
+    await stripe.switchToHosting(plan.stripeSubscriptionId);
+  };
 
   // The stored plan shows its end once the webhook confirms it.
   const cancelPlan = async ({
@@ -566,10 +558,7 @@ export const createBillingService = ({
     if (!choicesFor(plan.plan).includes(choice)) {
       throw new CancellationChoiceError(plan.id, choice);
     }
-    if (await startsHosting(plan, owned.uid, choice)) {
-      await stripe.switchToHosting(plan.stripeSubscriptionId);
-      return;
-    }
+    if (choice === "keep_hosting") return keepWebsiteOnline(plan, owned.uid);
     const adsAfterEnd = adsAfterEndFor(choice);
     await stripe.cancelAtPeriodEnd({
       subscriptionId: plan.stripeSubscriptionId,
@@ -579,6 +568,7 @@ export const createBillingService = ({
 
   const undoCancellation = async (owned: OwnedPlan): Promise<void> => {
     const plan = await findOpenPlan(owned);
+    if (hasFixedTerm(plan)) throw new CancellationNotReversibleError(plan.id);
     await stripe.undoCancellation(plan.stripeSubscriptionId);
   };
 
@@ -670,7 +660,7 @@ export const createBillingService = ({
     startSubscriptionRequestCheckout,
     createRequestPaymentLink,
     createRequestMonthlyPlanLink,
-    changeCustomPlanAmount,
+    changePlanAmount,
     setPlanAutoPay,
     cancelPlan,
     undoCancellation,

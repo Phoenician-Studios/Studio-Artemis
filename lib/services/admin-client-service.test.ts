@@ -67,6 +67,7 @@ const setup = () => {
     paymentRequests,
     subscriptionRequests,
     workItems,
+    now: () => new Date("2026-12-10T09:00:00.000Z"),
   });
   return {
     service,
@@ -100,8 +101,9 @@ describe("listAdmins", () => {
 });
 
 describe("listEndingServices", () => {
-  it("lists services that stop soon with their client, soonest first", async () => {
+  it("lists services that stop soon or just did, soonest first", async () => {
     const early = new Date("2026-12-01T00:00:00.000Z");
+    const longPast = new Date("2026-11-20T00:00:00.000Z");
     const late = new Date("2026-12-20T00:00:00.000Z");
     const later = aSubscription({
       id: "sub_guest",
@@ -112,13 +114,19 @@ describe("listEndingServices", () => {
     const sooner = aSubscription({
       id: "sub_ada",
       uid: ada.id,
+      status: "canceled",
       currentPeriodEnd: early,
       cancelAt: early,
     });
     context.subscriptions.listAll.mockResolvedValue([
       later,
       aSubscription({ id: "sub_renews" }),
-      aSubscription({ id: "sub_over", status: "canceled", cancelAt: early }),
+      aSubscription({
+        id: "sub_long_over",
+        status: "canceled",
+        currentPeriodEnd: longPast,
+        cancelAt: longPast,
+      }),
       sooner,
     ]);
 

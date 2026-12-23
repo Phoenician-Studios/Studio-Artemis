@@ -15,7 +15,7 @@ export const offeredPlanIds = [
 ] as const;
 
 // No longer sold. Clients who started one keep it, so it is still recognised.
-export const retiredPlanIds = ["care_essential", "website_monthly"] as const;
+const retiredPlanIds = ["care_essential", "website_monthly"] as const;
 
 export const catalogPlanIds = [...offeredPlanIds, ...retiredPlanIds] as const;
 
@@ -28,7 +28,7 @@ export const adsAfterEndChoices = ["pause", "run"] as const;
 
 // What a client picks when canceling: end the service, keep the website online
 // on hosting alone, or say what happens to their ads.
-export const cancellationChoices = [
+const cancellationChoices = [
   "end",
   "keep_hosting",
   "pause_ads",
@@ -135,6 +135,14 @@ type CancelablePlan = Pick<
 export const canCancelPlan = (plan: Omit<CancelablePlan, "plan">): boolean =>
   !isSubscriptionEnded(plan.status) && endingDateOf(plan) === undefined;
 
+// The new amount starts with the next period. One that renews as hosting has
+// its next price set already.
+export const canChangePlanAmount = ({
+  status,
+  hostingFrom,
+}: Pick<Subscription, "status" | "hostingFrom">): boolean =>
+  !isSubscriptionEnded(status) && hostingFrom === undefined;
+
 // When the service stops, once it no longer renews as it is. A fixed term's
 // last day counts only in its last month.
 export const endingDateOf = ({
@@ -148,11 +156,15 @@ export const endingDateOf = ({
 };
 
 // A pay-monthly website runs for a fixed term, so its end can't be lifted.
+export const hasFixedTerm = ({ plan }: Pick<Subscription, "plan">): boolean =>
+  plan === "website_monthly";
+
+// A client's own cancellation, until the service stops.
 export const canUndoCancellation = (
   plan: CancelablePlan & Pick<Subscription, "canceledByClient">,
 ): boolean =>
   !isSubscriptionEnded(plan.status) &&
-  plan.plan !== "website_monthly" &&
+  !hasFixedTerm(plan) &&
   (plan.hostingFrom !== undefined ||
     (plan.canceledByClient === true && endingDateOf(plan) !== undefined));
 

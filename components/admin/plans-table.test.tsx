@@ -68,12 +68,17 @@ describe("PlansTable", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("offers no change on a catalog plan, whose price is the same for everyone", () => {
+  it("offers no change on a plan that renews as hosting", () => {
     render(
       <PlansTable
         emptyMessage="No monthly plan yet."
         plans={[
-          aPlan({ plan: "care_pro", name: undefined, monthlyAmount: 9900 }),
+          aPlan({
+            plan: "care_pro",
+            name: undefined,
+            monthlyAmount: 7900,
+            hostingFrom: new Date("2026-12-01T12:00:00.000Z"),
+          }),
         ]}
         changeAmountFor={() => vi.fn()}
       />,

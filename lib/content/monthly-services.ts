@@ -137,7 +137,7 @@ export const serviceScheduleText = (
 
 export const servicePriceOf = chargedMonthlyPriceOf;
 
-export type MonthlyTotal = {
+type MonthlyTotal = {
   amount: string;
   period: string;
   next?: string;

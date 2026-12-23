@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cancelService, undoCancellation } from "./actions";
-import { CancellationNotReversibleError } from "@/lib/stripe/errors";
+import {
+  CancellationNotReversibleError,
+  ServiceChangedError,
+} from "@/lib/stripe/errors";
 
 const billing = vi.hoisted(() => ({
   cancelPlan: vi.fn(),
@@ -48,6 +51,7 @@ describe("cancelService", () => {
     [new PlanNotFoundError("sub_1"), /no longer exists/],
     [new PlanEndedError("sub_1"), /already ended/],
     [new CancellationChoiceError("sub_1", "end"), /Choose one/],
+    [new ServiceChangedError("sub_1"), /Refresh the page/],
     [new Error("Stripe is down"), /nothing changed/],
   ])("explains %s to the client", async (error, message) => {
     billing.cancelPlan.mockRejectedValue(error);

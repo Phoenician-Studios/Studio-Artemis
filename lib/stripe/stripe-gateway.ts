@@ -12,6 +12,7 @@ import {
   CancellationNotReversibleError,
   CatalogPriceMissingError,
   CheckoutAlreadyCompletedError,
+  ServiceChangedError,
   WebhookSignatureError,
 } from "@/lib/stripe/errors";
 import { serviceLineProductData } from "@/lib/stripe/tax-codes";
@@ -460,8 +461,12 @@ export const createStripeGateway = ({
       customer: customerId,
       status: "open",
     });
+    // A plan request's Checkout carries its own price, so it isn't this one.
     return openSessions.find(
-      (session) => session.metadata?.plan === plan && isMountable(session),
+      (session) =>
+        session.metadata?.plan === plan &&
+        !session.metadata.subscriptionRequestId &&
+        isMountable(session),
     );
   };
 
@@ -810,11 +815,15 @@ export const createStripeGateway = ({
     return toEmbeddedCheckout(session);
   };
 
-  const findCustomPlanItem = async (subscriptionId: string) => {
+  const findPlanItem = async (subscriptionId: string) => {
     const subscription = await stripe.subscriptions.retrieve(subscriptionId);
     const [item] = subscription.items.data;
     if (!item) {
       throw new Error(`Subscription ${subscriptionId} has no price to change.`);
+    }
+    // The price on it now is the hosting it moves to, not the plan's own.
+    if (pendingHostingSwitchOf(subscription)) {
+      throw new ServiceChangedError(subscriptionId);
     }
     const { product } = item.price;
     return {
@@ -833,7 +842,7 @@ export const createStripeGateway = ({
     monthlyAmount,
   }: MonthlyPlanAmountChange): Promise<void> => {
     const { itemId, priceId, productId, currentAmount } =
-      await findCustomPlanItem(subscriptionId);
+      await findPlanItem(subscriptionId);
     // Already applied, for example by an earlier attempt whose response was
     // lost: another update would only add an unused price.
     if (currentAmount === monthlyAmount) return;
@@ -1164,17 +1173,14 @@ export const createStripeGateway = ({
     return item;
   };
 
-  const isAlreadyEnding = (subscription: Stripe.Subscription): boolean => {
-    if (pendingHostingSwitchOf(subscription)) return true;
-    const { cancel_at: cancelAt } = subscription;
-    return (
-      cancelAt !== null &&
-      cancelAt <= singleItemOf(subscription).current_period_end
-    );
-  };
+  const endsWithThisPeriod = (subscription: Stripe.Subscription): boolean =>
+    subscription.cancel_at !== null &&
+    subscription.cancel_at <= singleItemOf(subscription).current_period_end;
 
-  // Cancelling and undoing read the subscription as it is now: the stored
+  // Canceling and undoing read the subscription as it is now: the stored
   // plan trails by a webhook, and a client may change their mind in between.
+  // Asking for the same end twice is fine. A different one is refused, never
+  // dropped: the client would be told something that isn't happening.
   //
   // Ends with the period the client has paid for, so there's nothing to
   // prorate or refund. Stripe confirms it through the webhook.
@@ -1183,11 +1189,21 @@ export const createStripeGateway = ({
     adsAfterEnd,
   }: PlanCancellation): Promise<void> => {
     const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-    if (isAlreadyEnding(subscription)) return;
+    if (pendingHostingSwitchOf(subscription)) {
+      throw new ServiceChangedError(subscriptionId);
+    }
+    if (endsWithThisPeriod(subscription)) {
+      if (subscription.metadata.adsAfterEnd === adsAfterEnd) return;
+      throw new ServiceChangedError(subscriptionId);
+    }
     await stripe.subscriptions.update(subscriptionId, {
       cancel_at: "min_period_end",
       proration_behavior: "none",
-      metadata: clientCancellationMetadata(adsAfterEnd),
+      metadata: clientCancellationMetadata({
+        endsAt: singleItemOf(subscription).current_period_end,
+        previousEnd: subscription.cancel_at,
+        ...(adsAfterEnd && { adsAfterEnd }),
+      }),
     });
   };
 
@@ -1216,7 +1232,10 @@ export const createStripeGateway = ({
   // as website hosting, so there's no second Checkout and no gap.
   const switchToHosting = async (subscriptionId: string): Promise<void> => {
     const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-    if (isAlreadyEnding(subscription)) return;
+    if (pendingHostingSwitchOf(subscription)) return;
+    if (endsWithThisPeriod(subscription)) {
+      throw new ServiceChangedError(subscriptionId);
+    }
     const item = singleItemOf(subscription);
     const previousPlan = planForProductId(idOf(item.price.product));
     if (previousPlan !== "care_pro" || item.price.unit_amount === null) {
@@ -1236,12 +1255,21 @@ export const createStripeGateway = ({
     });
   };
 
-  // Stripe refuses both ways of scheduling an end in one update, so only the
-  // one in use is cleared.
-  const withoutScheduledEnd = ({
+  // Puts back an end that was scheduled before the client canceled. Stripe
+  // refuses both ways of scheduling an end in one update, so otherwise only
+  // the one in use is cleared.
+  const withoutClientEnd = ({
     cancel_at_period_end: endsWithPeriod,
-  }: Stripe.Subscription): Stripe.SubscriptionUpdateParams =>
-    endsWithPeriod ? { cancel_at_period_end: false } : { cancel_at: "" };
+    metadata,
+  }: Stripe.Subscription): Stripe.SubscriptionUpdateParams => {
+    if (metadata.previousEnd) {
+      return {
+        cancel_at: Number(metadata.previousEnd),
+        proration_behavior: "none",
+      };
+    }
+    return endsWithPeriod ? { cancel_at_period_end: false } : { cancel_at: "" };
+  };
 
   const undoCancellation = async (subscriptionId: string): Promise<void> => {
     const subscription = await stripe.subscriptions.retrieve(subscriptionId);
@@ -1271,7 +1299,7 @@ export const createStripeGateway = ({
       throw new CancellationNotReversibleError(subscriptionId);
     }
     await stripe.subscriptions.update(subscriptionId, {
-      ...withoutScheduledEnd(subscription),
+      ...withoutClientEnd(subscription),
       metadata: clearedCancellationMetadata,
     });
   };

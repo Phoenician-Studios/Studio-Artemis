@@ -192,13 +192,24 @@ export const billingEventFromInvoice = (
   };
 };
 
+type ClientCancellation = {
+  // Unix seconds: when the client's cancellation ends the subscription.
+  endsAt: number;
+  // Unix seconds: an end already scheduled for later, put back by an undo.
+  previousEnd?: number | null;
+  adsAfterEnd?: AdsAfterEnd;
+};
+
 // How a cancellation made in the portal is written on the subscription, so
 // webhooks can tell it from an end the studio scheduled. Values are strings,
 // as Stripe stores them; an empty one removes the key.
-export const clientCancellationMetadata = (
-  adsAfterEnd?: AdsAfterEnd,
-): Stripe.MetadataParam => ({
-  canceledBy: "client",
+export const clientCancellationMetadata = ({
+  endsAt,
+  previousEnd,
+  adsAfterEnd,
+}: ClientCancellation): Stripe.MetadataParam => ({
+  clientEndsAt: String(endsAt),
+  previousEnd: previousEnd ? String(previousEnd) : "",
   adsAfterEnd: adsAfterEnd ?? "",
 });
 
@@ -221,7 +232,8 @@ export const hostingSwitchMetadata = ({
 });
 
 export const clearedCancellationMetadata: Stripe.MetadataParam = {
-  canceledBy: "",
+  clientEndsAt: "",
+  previousEnd: "",
   adsAfterEnd: "",
   hostingFrom: "",
   previousPlan: "",
@@ -248,10 +260,13 @@ export const pendingHostingSwitchOf = ({
   };
 };
 
+// Compared with the end itself: metadata left from an earlier cancellation
+// must not make an end the studio scheduled later look like the client's.
 export const isCanceledByClient = ({
   metadata,
-}: Pick<SubscriptionFields, "metadata">): boolean =>
-  metadata.canceledBy === "client";
+  cancel_at: cancelAt,
+}: Pick<SubscriptionFields, "metadata" | "cancel_at">): boolean =>
+  cancelAt !== null && metadata.clientEndsAt === String(cancelAt);
 
 type SubscriptionItem = SubscriptionFields["items"]["data"][number];
 
@@ -337,9 +352,10 @@ export const billingEventFromSubscription = (
       ...(monthlyAmount !== null && { monthlyAmount }),
       autoPay: subscription.collection_method === "charge_automatically",
       ...(cancelAt && { cancelAt }),
-      ...(cancelAt &&
-        isCanceledByClient(subscription) && { canceledByClient: true }),
-      ...(cancelAt && adsAfterEnd && { adsAfterEnd }),
+      ...(isCanceledByClient(subscription) && {
+        canceledByClient: true,
+        ...(adsAfterEnd && { adsAfterEnd }),
+      }),
       ...(hostingSwitch && {
         hostingFrom: fromUnixSeconds(hostingSwitch.from),
         ...(unit_amount !== null && { hostingAmount: unit_amount }),

@@ -10,13 +10,25 @@ const periodEnd = new Date("2026-12-01T00:00:00.000Z");
 
 describe("scheduledEndText", () => {
   it("says when a plan ends, and nothing while it renews", () => {
-    expect(scheduledEndText({ cancelAt: periodEnd })).toBe("Ends Dec 1, 2026");
-    expect(scheduledEndText({})).toBeUndefined();
+    expect(scheduledEndText({ status: "active", cancelAt: periodEnd })).toBe(
+      "Ends Dec 1, 2026",
+    );
+    expect(scheduledEndText({ status: "active" })).toBeUndefined();
+  });
+
+  it("says when a plan has ended", () => {
+    expect(scheduledEndText({ status: "canceled", cancelAt: periodEnd })).toBe(
+      "Ended Dec 1, 2026",
+    );
   });
 
   it("says what Care Pro becomes when the website stays online", () => {
     expect(
-      scheduledEndText({ hostingFrom: periodEnd, hostingAmount: 900 }),
+      scheduledEndText({
+        status: "active",
+        hostingFrom: periodEnd,
+        hostingAmount: 900,
+      }),
     ).toBe("Ends Dec 1, 2026, then hosting only at $9/mo");
   });
 });

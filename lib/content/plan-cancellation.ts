@@ -2,15 +2,19 @@ import { chargedMonthlyPriceOf } from "@/lib/content/plan-offers";
 import { formatUsd } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
 import type { Subscription } from "@/lib/types/models";
-import { endingDateOf } from "@/lib/validation/subscription";
+import {
+  endingDateOf,
+  isSubscriptionEnded,
+} from "@/lib/validation/subscription";
 
 type ScheduledEnd = Pick<
   Subscription,
-  "cancelAt" | "hostingFrom" | "hostingAmount"
+  "status" | "cancelAt" | "hostingFrom" | "hostingAmount"
 >;
 
 // Set once the client cancels, or from the start on a fixed-term plan.
 export const scheduledEndText = ({
+  status,
   cancelAt,
   hostingFrom,
   hostingAmount,
@@ -22,7 +26,8 @@ export const scheduledEndText = ({
         : `hosting only at ${formatUsd(hostingAmount)}/mo`;
     return `Ends ${formatDate(hostingFrom)}, then ${hosting}`;
   }
-  return cancelAt && `Ends ${formatDate(cancelAt)}`;
+  const verb = isSubscriptionEnded(status) ? "Ended" : "Ends";
+  return cancelAt && `${verb} ${formatDate(cancelAt)}`;
 };
 
 // What the studio has to do on the day a service ends. Nothing here happens

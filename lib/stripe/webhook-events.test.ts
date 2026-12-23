@@ -525,18 +525,33 @@ describe("billingEventFromSubscription", () => {
         metadata: {
           uid: "client-uid",
           plan: "care_pro",
-          ...clientCancellationMetadata("pause"),
+          ...clientCancellationMetadata({
+            endsAt: created,
+            adsAfterEnd: "pause",
+          }),
         },
       }),
     );
+    // Metadata left from an earlier cancellation the studio lifted.
     const scheduled = billingEventFromSubscription(
-      subscription({ cancel_at: created }),
+      subscription({
+        cancel_at: created + 1_000_000,
+        metadata: {
+          uid: "client-uid",
+          plan: "care_pro",
+          ...clientCancellationMetadata({
+            endsAt: created,
+            adsAfterEnd: "pause",
+          }),
+        },
+      }),
     );
 
     expect(canceled).toMatchObject({
       subscription: { canceledByClient: true, adsAfterEnd: "pause" },
     });
     expect(scheduled).not.toHaveProperty("subscription.canceledByClient");
+    expect(scheduled).not.toHaveProperty("subscription.adsAfterEnd");
   });
 
   describe("after a client moves from Care Pro to hosting", () => {

@@ -9,8 +9,8 @@ import { portalPaymentHref, routes } from "@/lib/routes";
 import { getAdminRequestService } from "@/lib/services/admin-request-service";
 import {
   BillingProfileNotFoundError,
-  CustomPlanEndedError,
-  CustomPlanNotFoundError,
+  PlanEndedError,
+  PlanNotFoundError,
   getBillingService,
 } from "@/lib/services/billing-service";
 import {
@@ -130,10 +130,10 @@ const failureFor = (error: unknown, fallbackMessage: string) => {
   if (error instanceof BillingProfileNotFoundError) {
     return failure(missingAccountMessage);
   }
-  if (error instanceof CustomPlanNotFoundError) {
+  if (error instanceof PlanNotFoundError) {
     return failure(missingPlanMessage);
   }
-  if (error instanceof CustomPlanEndedError) {
+  if (error instanceof PlanEndedError) {
     return failure(endedPlanMessage);
   }
   if (error instanceof ProjectRequestWithoutAccountError) {
@@ -286,7 +286,7 @@ export const changeMonthlyPlanAmount = async (
   }
 
   try {
-    await getBillingService().changeCustomPlanAmount({
+    await getBillingService().changePlanAmount({
       subscriptionId: parsedId.data,
       monthlyAmount: parsedForm.data.amount,
     });
@@ -434,11 +434,11 @@ export const createClientSubscriptionRequest = async (
   createSubscriptionRequest({
     ownerId: uid,
     form,
-    create: async (clientUid, { amount, history, ...form }) => {
+    create: async (clientUid, { amount, history, ...service }) => {
       await getSubscriptionRequestService().createForClient({
         uid: clientUid,
         monthlyAmount: amount,
-        ...requestedPlanOf(form),
+        ...requestedPlanOf(service),
         history,
       });
     },
@@ -452,11 +452,11 @@ export const createProjectSubscriptionRequest = async (
   createSubscriptionRequest({
     ownerId: requestId,
     form,
-    create: async (projectRequestId, { amount, history, ...form }) => {
+    create: async (projectRequestId, { amount, history, ...service }) => {
       await getSubscriptionRequestService().createForProjectRequest({
         projectRequestId,
         monthlyAmount: amount,
-        ...requestedPlanOf(form),
+        ...requestedPlanOf(service),
         history,
       });
     },

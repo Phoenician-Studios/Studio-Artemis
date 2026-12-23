@@ -37,11 +37,11 @@ import type {
   User,
   WorkItem,
 } from "@/lib/types/models";
+import { endingDateOf } from "@/lib/validation/subscription";
 
-import {
-  endingDateOf,
-  isSubscriptionEnded,
-} from "@/lib/validation/subscription";
+// Stripe ends a service before anyone may be at their desk, so its task stays
+// listed for two weeks after the day.
+const endedServiceShownMs = 14 * 24 * 60 * 60 * 1000;
 
 export class ClientNotFoundError extends Error {
   constructor(uid: string) {
@@ -58,6 +58,7 @@ type AdminClientServiceDependencies = {
   paymentRequests: Pick<PaymentRequestsRepository, "listByUid">;
   subscriptionRequests: Pick<SubscriptionRequestsRepository, "listByUid">;
   workItems: Pick<WorkItemsRepository, "listByUid">;
+  now: () => Date;
 };
 
 export type ClientDetail = {
@@ -88,6 +89,7 @@ export const createAdminClientService = ({
   paymentRequests,
   subscriptionRequests,
   workItems,
+  now,
 }: AdminClientServiceDependencies) => {
   const listClients = () => users.listAll();
 
@@ -130,25 +132,20 @@ export const createAdminClientService = ({
     };
   };
 
-  // Services that stop soon, soonest first. The studio has to act on that
-  // day, like taking a website offline or pausing ads.
+  // Services that stop soon or just did, soonest first. The studio has to act
+  // on that day, like taking a website offline or pausing ads.
   const listEndingServices = async (): Promise<EndingService[]> => {
     const [plans, clients] = await Promise.all([
       subscriptions.listAll(),
       users.listAll(),
     ]);
+    const shownSince = now().getTime() - endedServiceShownMs;
     return plans
       .flatMap((plan) => {
         const endsOn = endingDateOf(plan);
-        return endsOn && !isSubscriptionEnded(plan.status)
-          ? [
-              {
-                plan,
-                endsOn,
-                client: clients.find(({ id }) => id === plan.uid),
-              },
-            ]
-          : [];
+        if (!endsOn || endsOn.getTime() < shownSince) return [];
+        const client = clients.find(({ id }) => id === plan.uid);
+        return [{ plan, endsOn, client }];
       })
       .toSorted((a, b) => a.endsOn.getTime() - b.endsOn.getTime());
   };
@@ -168,5 +165,6 @@ export const getAdminClientService = (): AdminClientService => {
     paymentRequests: createPaymentRequestsRepository(db),
     subscriptionRequests: createSubscriptionRequestsRepository(db),
     workItems: createWorkItemsRepository(db),
+    now: () => new Date(),
   });
 };

@@ -4,8 +4,6 @@ import {
   AlreadySubscribedError,
   CancellationChoiceError,
   BillingProfileNotFoundError,
-  CustomPlanEndedError,
-  CustomPlanNotFoundError,
   createBillingService,
   isBillingTestMode,
   NoBillingAccountError,
@@ -18,6 +16,10 @@ import {
   PaymentRequestClosedError,
   PaymentRequestNotFoundError,
 } from "@/lib/services/payment-request-errors";
+import {
+  CancellationNotReversibleError,
+  ServiceChangedError,
+} from "@/lib/stripe/errors";
 import { ProjectRequestNotFoundError } from "@/lib/services/project-request-errors";
 import {
   SubscriptionRequestClosedError,
@@ -692,7 +694,7 @@ describe("createRequestMonthlyPlanLink", () => {
   });
 });
 
-describe("changeCustomPlanAmount", () => {
+describe("changePlanAmount", () => {
   const customPlan = subscription({
     plan: "custom",
     name: "Website care",
@@ -703,23 +705,26 @@ describe("changeCustomPlanAmount", () => {
   it("changes the monthly amount of a running custom plan", async () => {
     context = setup({ subscriptions: [customPlan] });
 
-    await context.service.changeCustomPlanAmount(change);
+    await context.service.changePlanAmount(change);
 
     expect(context.stripe.changeMonthlyPlanAmount).toHaveBeenCalledWith(change);
   });
 
-  it("refuses an unknown plan or a catalog plan", async () => {
+  it("changes what one client pays for a catalog service", async () => {
     context = setup({ subscriptions: [subscription({ plan: "care_pro" })] });
 
+    await context.service.changePlanAmount(change);
+
+    expect(context.stripe.changeMonthlyPlanAmount).toHaveBeenCalledWith(change);
+  });
+
+  it("refuses an unknown plan", async () => {
     await expect(
-      context.service.changeCustomPlanAmount(change),
-    ).rejects.toThrow(CustomPlanNotFoundError);
-    await expect(
-      context.service.changeCustomPlanAmount({
+      context.service.changePlanAmount({
         ...change,
         subscriptionId: "sub_missing",
       }),
-    ).rejects.toThrow(CustomPlanNotFoundError);
+    ).rejects.toThrow(PlanNotFoundError);
     expect(context.stripe.changeMonthlyPlanAmount).not.toHaveBeenCalled();
   });
 
@@ -728,9 +733,9 @@ describe("changeCustomPlanAmount", () => {
       subscriptions: [{ ...customPlan, status: "canceled" }],
     });
 
-    await expect(
-      context.service.changeCustomPlanAmount(change),
-    ).rejects.toThrow(CustomPlanEndedError);
+    await expect(context.service.changePlanAmount(change)).rejects.toThrow(
+      PlanEndedError,
+    );
     expect(context.stripe.changeMonthlyPlanAmount).not.toHaveBeenCalled();
   });
 });
@@ -827,7 +832,7 @@ describe("cancelPlan", () => {
     expect(context.stripe.cancelAtPeriodEnd).not.toHaveBeenCalled();
   });
 
-  it("never charges for hosting twice", async () => {
+  it("asks for a fresh page when another plan seems to host the website", async () => {
     context = setup({
       subscriptions: [
         subscription({ plan: "care_pro" }),
@@ -835,15 +840,12 @@ describe("cancelPlan", () => {
       ],
     });
 
-    await context.service.cancelPlan({
-      ...cancellation,
-      choice: "keep_hosting",
-    });
+    await expect(
+      context.service.cancelPlan({ ...cancellation, choice: "keep_hosting" }),
+    ).rejects.toThrow(ServiceChangedError);
 
     expect(context.stripe.switchToHosting).not.toHaveBeenCalled();
-    expect(context.stripe.cancelAtPeriodEnd).toHaveBeenCalledWith({
-      subscriptionId: "sub_1",
-    });
+    expect(context.stripe.cancelAtPeriodEnd).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -897,6 +899,22 @@ describe("undoCancellation", () => {
         subscriptionId: "sub_1",
       }),
     ).rejects.toThrow(PlanNotFoundError);
+    expect(context.stripe.undoCancellation).not.toHaveBeenCalled();
+  });
+});
+
+describe("undoCancellation on a fixed term", () => {
+  it("refuses to lift the term's end", async () => {
+    context = setup({
+      subscriptions: [subscription({ plan: "website_monthly" })],
+    });
+
+    await expect(
+      context.service.undoCancellation({
+        uid: "client-uid",
+        subscriptionId: "sub_1",
+      }),
+    ).rejects.toThrow(CancellationNotReversibleError);
     expect(context.stripe.undoCancellation).not.toHaveBeenCalled();
   });
 });

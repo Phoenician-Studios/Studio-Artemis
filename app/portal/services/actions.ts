@@ -13,7 +13,10 @@ import {
   PlanNotFoundError,
 } from "@/lib/services/billing-service";
 import { siteConfig } from "@/lib/site-config";
-import { CancellationNotReversibleError } from "@/lib/stripe/errors";
+import {
+  CancellationNotReversibleError,
+  ServiceChangedError,
+} from "@/lib/stripe/errors";
 import { subscriptionIdSchema } from "@/lib/validation/admin";
 import { cancellationChoiceSchema } from "@/lib/validation/subscription";
 
@@ -21,6 +24,8 @@ const missingServiceMessage = "This service no longer exists.";
 const endedServiceMessage = "This service has already ended.";
 const invalidChoiceMessage = "Choose one of the options listed.";
 const notReversibleMessage = `This can't be undone here. Email us at ${siteConfig.email} and we'll help.`;
+const changedMessage =
+  "Your services changed a moment ago. Refresh the page and choose again.";
 const unavailableMessage =
   "We couldn't reach our payment provider, so nothing changed. Please try again in a moment.";
 
@@ -35,6 +40,7 @@ const failureFor = (error: unknown) => {
   if (error instanceof CancellationNotReversibleError) {
     return failure(notReversibleMessage);
   }
+  if (error instanceof ServiceChangedError) return failure(changedMessage);
   console.error("Changing a monthly service failed", error);
   return failure(unavailableMessage);
 };
