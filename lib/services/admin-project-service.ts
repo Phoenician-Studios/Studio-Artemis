@@ -139,7 +139,8 @@ export const createAdminProjectService = ({
     if (!updated) throw new ProjectRequestNotFoundError(id);
   };
 
-  const ensureNothingBilled = async (id: string) => {
+  const ensureNothingBilled = async (request: ProjectRequest) => {
+    const { id } = request;
     const [
       projectPayments,
       projectPaymentRequests,
@@ -152,6 +153,7 @@ export const createAdminProjectService = ({
       subscriptionRequests.listByProjectRequestId(id),
     ]);
     const deletable = isProjectDeletable({
+      request,
       payments: projectPayments,
       paymentRequests: projectPaymentRequests,
       subscriptionRequests: projectSubscriptionRequests,
@@ -214,7 +216,7 @@ export const createAdminProjectService = ({
   // moment between the check and the delete would point at a missing project.
   const deleteProject = async (id: string) => {
     const request = await findProjectRequestOrThrow(projectRequests, id);
-    await ensureNothingBilled(id);
+    await ensureNothingBilled(request);
     await closeCheckouts(request);
     if (!(await projectRequests.delete(id))) {
       throw new ProjectRequestNotFoundError(id);

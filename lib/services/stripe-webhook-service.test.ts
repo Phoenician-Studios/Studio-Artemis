@@ -6,9 +6,11 @@ import type { BillingEvent, BillingOwner } from "@/lib/stripe/webhook-events";
 import type {
   Payment,
   PaymentRequest,
+  ProjectRequest,
   Subscription,
   SubscriptionRequest,
 } from "@/lib/types/models";
+import { buildProjectRequest } from "@/tests/support/billing-fixtures";
 import { aSubscriptionRequest } from "@/tests/support/portal-fixtures";
 
 const processedAt = new Date("2026-11-01T12:00:00.000Z");
@@ -122,6 +124,8 @@ const setup = ({
   subscriptions = [] as Subscription[],
   paymentRequests = [] as PaymentRequest[],
   subscriptionRequests = [] as SubscriptionRequest[],
+  // A guest's project that has since been linked to an account.
+  linkedProject = undefined as ProjectRequest | undefined,
 } = {}) => {
   let nextEvent: ParsedWebhookEvent;
   const processed = new Set<string>();
@@ -153,6 +157,11 @@ const setup = ({
               createdAt: processedAt,
             }
           : undefined,
+      ),
+    },
+    projectRequests: {
+      findById: vi.fn(async (id: string) =>
+        linkedProject?.id === id ? linkedProject : undefined,
       ),
     },
     stripeEvents: {
@@ -735,6 +744,24 @@ describe("handleEvent", () => {
       ...payment,
       projectRequestId: "request-1",
       uid: null,
+    });
+  });
+
+  // A guest pays through an admin's link, then their request moves to the
+  // account they create. Stripe still knows them only as a guest.
+  it("files a guest's late payment under the account their project moved to", async () => {
+    context = setup({
+      linkedProject: buildProjectRequest({ uid: "linked-uid" }),
+    });
+
+    await context.deliver({
+      kind: "payment",
+      payment: { ...payment, projectRequestId: "request-1" },
+      owner: { uid: null, customerId: "cus_guest" },
+    });
+
+    expect(context.deps.payments.store.get("cs_1")).toMatchObject({
+      uid: "linked-uid",
     });
   });
 

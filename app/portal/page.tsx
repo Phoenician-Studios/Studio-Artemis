@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { loadClient } from "@/app/portal/load-client";
 import { startFor } from "@/app/portal/billing/start-for";
 import { payFor } from "@/app/portal/payments/pay-for";
+import { AgreementsToSign } from "@/components/portal/agreement-banner";
 import { ActivePlansCard } from "@/components/portal/active-plans-card";
 import { PaymentHistory } from "@/components/portal/payment-history";
 import { DuePaymentRequests } from "@/components/portal/payment-request-banner";
@@ -9,7 +11,7 @@ import { PortalSection } from "@/components/portal/portal-section";
 import { RequestList } from "@/components/portal/request-list";
 import { DueSubscriptionRequests } from "@/components/portal/subscription-request-banner";
 import { Button } from "@/components/ui/button";
-import { requireUser } from "@/lib/auth/current-user";
+import { isSigningOpen } from "@/lib/agreements/is-signing-open";
 import { routes } from "@/lib/routes";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import { getClientPortalService } from "@/lib/services/client-portal-service";
@@ -17,15 +19,20 @@ import { getClientPortalService } from "@/lib/services/client-portal-service";
 export const metadata = privatePageMetadata("Portal");
 
 const PortalOverviewPage = async () => {
-  const user = await requireUser(routes.portal);
+  const user = await loadClient(routes.portal);
+  const [overview, canSign] = await Promise.all([
+    getClientPortalService().getOverview(user.uid),
+    isSigningOpen(),
+  ]);
   const {
     recentRequests,
+    requestsToSign,
     recentPayments,
     activePlans,
     recordedPlans,
     duePaymentRequests,
     dueSubscriptionRequests,
-  } = await getClientPortalService().getOverview(user.uid);
+  } = overview;
   const greeting = user.name ? `Welcome, ${user.name}` : "Welcome";
 
   return (
@@ -33,6 +40,7 @@ const PortalOverviewPage = async () => {
       title={greeting}
       description="Your project requests, payments and plan, all in one place."
     >
+      {canSign && <AgreementsToSign requests={requestsToSign} />}
       <DuePaymentRequests requests={duePaymentRequests} payFor={payFor} />
       <DueSubscriptionRequests
         requests={dueSubscriptionRequests}

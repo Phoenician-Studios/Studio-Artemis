@@ -2,8 +2,8 @@ import { z } from "zod";
 import { billingCurrency } from "@/lib/stripe/catalog";
 import { isDocumentId } from "@/lib/validation/document-id";
 import {
-  dollarAmountPattern,
-  dollarsToCents,
+  amountInCentsSchema,
+  maximumChargeCents,
 } from "@/lib/validation/dollar-amount";
 import { pastOrTodaySchema } from "@/lib/validation/past-day";
 import { manualPaymentCurrencies } from "@/lib/validation/payment";
@@ -18,29 +18,7 @@ import { customPlanId, offeredPlanIds } from "@/lib/validation/subscription";
 // Custom plans are set up by an admin, never bought from the portal.
 export const planCheckoutSchema = z.enum(offeredPlanIds);
 
-// Stripe's limits for a USD Checkout, in cents.
-const minimumChargeCents = 50;
-const maximumChargeCents = 99_999_999;
-
 const maximumChargeMessage = "A payment link can't be more than $999,999.99.";
-
-// Admins type dollars the way they'd write them ("$2,375.50"); Stripe wants cents.
-const amountInCentsSchema = z
-  .string()
-  .trim()
-  .regex(dollarAmountPattern, {
-    error: "Enter an amount in dollars, like 2375 or 2,375.50.",
-  })
-  .transform(dollarsToCents)
-  .pipe(
-    z
-      .number()
-      .int()
-      .min(minimumChargeCents, {
-        error: "Stripe can't charge less than $0.50.",
-      })
-      .max(maximumChargeCents, { error: maximumChargeMessage }),
-  );
 
 // A running total while the admin types: amounts that don't parse yet count
 // as nothing.

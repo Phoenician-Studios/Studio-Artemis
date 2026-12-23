@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { isProjectDeletable } from "@/lib/project-requests/deletion";
+import type { Agreement } from "@/lib/types/models";
+import { aSignature, anAgreement } from "@/tests/support/agreement-fixtures";
 import {
   aPayment,
   aPaymentRequest,
+  aProjectRequest,
   aSubscription,
   aSubscriptionRequest,
 } from "@/tests/support/portal-fixtures";
 
 const noBilling = {
+  request: aProjectRequest(),
   payments: [],
   paymentRequests: [],
   subscriptionRequests: [],
@@ -17,6 +21,17 @@ const noBilling = {
 describe("isProjectDeletable", () => {
   it("allows a project nothing is billed on", () => {
     expect(isProjectDeletable(noBilling)).toBe(true);
+  });
+
+  it("keeps a project once its agreement is signed", () => {
+    const withAgreement = (agreement: Agreement) =>
+      isProjectDeletable({
+        ...noBilling,
+        request: aProjectRequest({ agreement }),
+      });
+
+    expect(withAgreement(anAgreement())).toBe(true);
+    expect(withAgreement(anAgreement({ signature: aSignature() }))).toBe(false);
   });
 
   // The admin deletes their own records first, so the project's history is

@@ -5,11 +5,13 @@ import { requireUser } from "@/lib/auth/current-user";
 import { portalPaymentHref, routes } from "@/lib/routes";
 import { siteConfig } from "@/lib/site-config";
 import { getBillingService } from "@/lib/services/billing-service";
+import { AgreementUnsignedError } from "@/lib/services/agreement-errors";
 import {
   PaymentRequestClosedError,
   PaymentRequestNotFoundError,
 } from "@/lib/services/payment-request-errors";
 import { CheckoutAlreadyCompletedError } from "@/lib/stripe/errors";
+import { agreementUnsignedMessage } from "@/lib/content/agreement-messages";
 import type { ActionResult } from "@/lib/types/action-result";
 import type { ClosedPaymentRequestStatus } from "@/lib/validation/payment-request";
 import { paymentRequestIdSchema } from "@/lib/validation/admin";
@@ -36,6 +38,9 @@ const closedMessages: Record<ClosedPaymentRequestStatus, string> = {
 const failureFor = (error: unknown): ActionFailure => {
   if (error instanceof PaymentRequestNotFoundError) {
     return failure(missingMessage);
+  }
+  if (error instanceof AgreementUnsignedError) {
+    return failure(agreementUnsignedMessage);
   }
   if (error instanceof PaymentRequestClosedError) {
     return failure(closedMessages[error.status]);

@@ -1,5 +1,11 @@
 import type { z } from "zod";
 import type {
+  agreementDocumentSchema,
+  agreementPricesSchema,
+  agreementSchema,
+  signAgreementSchema,
+} from "@/lib/validation/agreement";
+import type {
   demoAccessRequestSchema,
   demoGrantSchema,
 } from "@/lib/validation/demo-access";
@@ -48,6 +54,14 @@ export type ProjectRequestStatus = ProjectRequestData["status"];
 export type ProjectDeliveryStatus = NonNullable<
   ProjectRequestData["deliveryStatus"]
 >;
+export type Agreement = z.infer<typeof agreementSchema>;
+export type AgreementLine = Agreement["oneTimeLines"][number];
+export type AgreementDocument = z.infer<typeof agreementDocumentSchema>;
+export type AgreementSignature = NonNullable<Agreement["signature"]>;
+export type SignAgreementInput = z.output<typeof signAgreementSchema>;
+export type AgreementPrices = z.output<typeof agreementPricesSchema>;
+// What the admin's form holds before parsing: the amounts are typed text.
+export type AgreementPricesInput = z.input<typeof agreementPricesSchema>;
 export type AdminProjectInput = z.output<typeof adminProjectInputSchema>;
 export type AdminProjectFormInput = z.input<typeof adminProjectInputSchema>;
 export type ContactRequest = z.output<typeof contactRequestSchema>;

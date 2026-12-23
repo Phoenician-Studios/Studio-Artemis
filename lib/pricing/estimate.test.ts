@@ -86,24 +86,33 @@ describe("estimatePrice", () => {
     );
 
     expect(oneTimeLines).toEqual([
-      { name: "Complete package", amount: "$1,299" },
-      { name: "1 extra page", amount: "$99", removes: "extra-pages" },
+      { name: "Complete package", amount: "$1,299", cents: 129_900 },
+      {
+        name: "1 extra page",
+        amount: "$99",
+        cents: 9_900,
+        removes: "extra-pages",
+      },
       {
         name: "Online payments",
         amount: "from $299",
+        cents: 29_900,
+        isFrom: true,
         removes: "online-payments",
       },
       {
         name: "AI phone receptionist setup",
         amount: "$299",
+        cents: 29_900,
         removes: "ai-assistant",
       },
     ]);
     expect(monthlyLines).toEqual([
-      { name: "Website hosting", amount: "$9/mo", removes: undefined },
+      { name: "Website hosting", amount: "$9/mo", cents: 900 },
       {
         name: "AI phone receptionist",
         amount: "$99/mo",
+        cents: 9_900,
         removes: "ai-assistant",
       },
     ]);

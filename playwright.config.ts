@@ -77,6 +77,9 @@ export default defineConfig({
         // Blank, so a key in .env.local can't hand the choice to LaunchDarkly.
         LAUNCHDARKLY_SDK_KEY: "",
         SHOW_PRICING: "true",
+        SIGN_AGREEMENTS: "true",
+        // Blank, so a key in .env.local can't send email from a test.
+        RESEND_API_KEY: "",
         STRIPE_SECRET_KEY: "sk_test_e2e",
         NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_e2e",
         STRIPE_API_URL: fakeStripeUrl,

@@ -1,6 +1,7 @@
 import "server-only";
 import { absoluteUrl } from "@/lib/absolute-url";
 import { describePaymentRequest } from "@/lib/content/payment-requests";
+import { isSigningOpen } from "@/lib/agreements/is-signing-open";
 import { getServerEnv } from "@/lib/env";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
@@ -33,6 +34,7 @@ import {
   routes,
   withCheckoutSessionId,
 } from "@/lib/routes";
+import { AgreementUnsignedError } from "@/lib/services/agreement-errors";
 import {
   PaymentRequestClosedError,
   PaymentRequestNotFoundError,
@@ -200,6 +202,8 @@ type BillingServiceDependencies = {
   >;
   paymentRequests: Pick<PaymentRequestsRepository, "findById">;
   subscriptionRequests: Pick<SubscriptionRequestsRepository, "findById">;
+  // Whether clients can sign agreements yet, so must before they pay.
+  isSigningOpen: () => Promise<boolean>;
   urls: BillingUrls;
   now: () => Date;
 };
@@ -259,6 +263,7 @@ export const createBillingService = ({
   payments,
   paymentRequests,
   subscriptionRequests,
+  isSigningOpen,
   urls,
   now,
 }: BillingServiceDependencies) => {
@@ -317,6 +322,18 @@ export const createBillingService = ({
     });
   };
 
+  // A project with an agreement takes no money before the client signs it.
+  // Projects without one are billed as before.
+  const ensureAgreementSigned = async (
+    projectRequestId: string | undefined,
+  ): Promise<void> => {
+    if (!projectRequestId || !(await isSigningOpen())) return;
+    const project = await projectRequests.findById(projectRequestId);
+    if (project?.agreement && !project.agreement.signature) {
+      throw new AgreementUnsignedError(projectRequestId);
+    }
+  };
+
   // Someone else's request is reported missing, so ids reveal nothing.
   const findPayableRequest = async ({
     uid,
@@ -338,6 +355,7 @@ export const createBillingService = ({
     checkout: PaymentRequestCheckout,
   ): Promise<EmbeddedCheckout> => {
     const request = await findPayableRequest(checkout);
+    await ensureAgreementSigned(request.projectRequestId);
     const customerId = await ensureCustomerId(checkout.uid);
     return stripe.createPaymentRequestCheckout({
       customerId,
@@ -378,6 +396,7 @@ export const createBillingService = ({
     checkout: SubscriptionRequestCheckout,
   ): Promise<EmbeddedCheckout> => {
     const request = await findStartableSubscriptionRequest(checkout);
+    await ensureAgreementSigned(request.projectRequestId);
     const customerId = await ensureCustomerId(checkout.uid);
     return stripe.createSubscriptionRequestCheckout({
       customerId,
@@ -696,6 +715,7 @@ export const getBillingService = (): BillingService => {
     payments: createPaymentsRepository(db),
     paymentRequests: createPaymentRequestsRepository(db),
     subscriptionRequests: createSubscriptionRequestsRepository(db),
+    isSigningOpen,
     urls: {
       checkoutSuccess: absoluteUrl(checkoutReturnHref("success")),
       checkoutCancel: absoluteUrl(checkoutReturnHref("canceled")),

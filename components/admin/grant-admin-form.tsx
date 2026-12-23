@@ -9,13 +9,13 @@ import { FormTextField } from "@/components/shared/form-text-field";
 import { FieldGroup } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/types/action-result";
 import {
-  adminGrantSchema,
-  type AdminGrant,
-  type AdminGrantInput,
+  accountEmailSchema,
+  type AccountEmail,
+  type AccountEmailInput,
 } from "@/lib/validation/admin";
 
 export type GrantAdmin = (
-  form: AdminGrantInput,
+  form: AccountEmailInput,
 ) => Promise<ActionResult<{ email: string }>>;
 
 type GrantAdminFormProps = { onGrant: GrantAdmin };
@@ -27,8 +27,8 @@ export const GrantAdminForm = ({ onGrant }: GrantAdminFormProps) => {
   const [grantedEmail, setGrantedEmail] = useState<string>();
   // The parsed email from the last submit, shown once the grant succeeds.
   const submittedEmail = useRef<string>(undefined);
-  const form = useForm<AdminGrantInput, unknown, AdminGrant>({
-    resolver: zodResolver(adminGrantSchema),
+  const form = useForm<AccountEmailInput, unknown, AccountEmail>({
+    resolver: zodResolver(accountEmailSchema),
     defaultValues: { email: "" },
   });
   const { isPending, formError, save } = useSaveAction(onGrant, () => {

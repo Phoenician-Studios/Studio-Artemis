@@ -5,10 +5,15 @@ import {
   ContactForm,
   type SendContactRequest,
 } from "@/components/contact/contact-form";
+import { takeSignUpPrefill } from "@/lib/auth/sign-up-prefill";
 import type { PriceSelection } from "@/lib/pricing/price-selection";
 
 const setup = ({
-  onSubmit = vi.fn<SendContactRequest>(async () => ({ status: "success" })),
+  onSubmit = vi.fn<SendContactRequest>(async () => ({
+    status: "success",
+    isSignedIn: false,
+    canSign: false,
+  })),
   ...props
 }: {
   onSubmit?: SendContactRequest;
@@ -79,6 +84,61 @@ describe("ContactForm", () => {
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ priceSelection }),
     );
+  });
+
+  it.each<[string, { isSignedIn: boolean; canSign: boolean }, string, string]>([
+    [
+      "a guest with a price to sign and pay",
+      { isSignedIn: false, canSign: true },
+      "Create your account",
+      "/sign-up",
+    ],
+    [
+      "a guest without one to follow along",
+      { isSignedIn: false, canSign: false },
+      "Create your account",
+      "/sign-up",
+    ],
+    [
+      "a client to their agreement",
+      { isSignedIn: true, canSign: true },
+      "Review and sign",
+      "/portal/requests",
+    ],
+    [
+      "a client to their portal",
+      { isSignedIn: true, canSign: false },
+      "Open your portal",
+      "/portal/requests",
+    ],
+  ])("points %s once sent", async (_case, sender, name, href) => {
+    setup({ onSubmit: async () => ({ status: "success", ...sender }) });
+
+    await fillIn();
+    await send();
+
+    expect(await screen.findByRole("link", { name })).toHaveAttribute(
+      "href",
+      href,
+    );
+  });
+
+  it("hands the sender's name and email to the sign-up form", async () => {
+    setup();
+    await fillIn();
+    await send();
+
+    const link = await screen.findByRole("link", {
+      name: "Create your account",
+    });
+    link.addEventListener("click", (event) => event.preventDefault());
+    await userEvent.click(link);
+
+    expect(takeSignUpPrefill()).toEqual({
+      name: "Grace Hopper",
+      email: "grace@example.com",
+    });
+    expect(takeSignUpPrefill()).toBeUndefined();
   });
 
   it.each([

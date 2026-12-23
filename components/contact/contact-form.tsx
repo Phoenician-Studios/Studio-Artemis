@@ -1,7 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState, useTransition, type FormEvent } from "react";
+import {
+  useState,
+  useTransition,
+  type ComponentProps,
+  type FormEvent,
+} from "react";
 import { Controller, useForm } from "react-hook-form";
 import { ContactSent } from "@/components/contact/contact-sent";
 import { PickedPrice } from "@/components/contact/picked-price";
@@ -19,10 +24,18 @@ import type {
 } from "@/lib/types/models";
 import { contactRequestSchema } from "@/lib/validation/project-request";
 
+type SendContactResult = ActionResult<{
+  isSignedIn: boolean;
+  // Whether an agreement for the price they sent can be signed in the portal.
+  canSign: boolean;
+}>;
+
+type SentMessage = Omit<ComponentProps<typeof ContactSent>, "bookingUrl">;
+
 // A server action. It parses the raw values with the same schema.
 export type SendContactRequest = (
   values: ContactRequestFormInput,
-) => Promise<ActionResult>;
+) => Promise<SendContactResult>;
 
 type ContactFormProps = {
   onSubmit: SendContactRequest;
@@ -43,7 +56,7 @@ const emptyValues: ContactRequestFormInput = {
 const sendSafely = async (
   send: SendContactRequest,
   values: ContactRequestFormInput,
-): Promise<ActionResult> => {
+): Promise<SendContactResult> => {
   try {
     return await send(values);
   } catch {
@@ -58,26 +71,28 @@ export const ContactForm = ({
 }: ContactFormProps) => {
   const [isPending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string>();
-  const [isSent, setIsSent] = useState(false);
+  const [sent, setSent] = useState<SentMessage>();
   const form = useForm<ContactRequestFormInput, unknown, ContactRequest>({
     resolver: zodResolver(contactRequestSchema),
     defaultValues: emptyValues,
   });
 
-  if (isSent) return <ContactSent bookingUrl={bookingUrl} />;
+  if (sent) return <ContactSent bookingUrl={bookingUrl} {...sent} />;
 
   const send = () => {
     setFormError(undefined);
     startTransition(async () => {
-      const result = await sendSafely(onSubmit, {
-        ...form.getValues(),
-        priceSelection,
-      });
+      const values = form.getValues();
+      const result = await sendSafely(onSubmit, { ...values, priceSelection });
       if (result.status === "error") {
         setFormError(result.message);
         return;
       }
-      setIsSent(true);
+      setSent({
+        sender: { name: values.name.trim(), email: values.email.trim() },
+        isSignedIn: result.isSignedIn,
+        canSign: result.canSign,
+      });
     });
   };
 

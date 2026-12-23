@@ -177,6 +177,10 @@ export const portalRequestsHref = (tab: RequestsTab = "projects") =>
 export const portalRequestHref = (requestId: string) =>
   `${routes.portalRequests}/${encodeURIComponent(requestId)}`;
 
+// The signed agreement as a file. Admins use the same address.
+export const portalAgreementHref = (requestId: string) =>
+  `${portalRequestHref(requestId)}/agreement`;
+
 export const portalPaymentHref = (paymentId: string) =>
   `${routes.portalPayments}/${encodeURIComponent(paymentId)}`;
 

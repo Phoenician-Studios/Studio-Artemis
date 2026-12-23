@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { firstPaymentRequest } from "@/lib/agreements/first-payment";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { createPaymentRequestsRepository } from "@/lib/repositories/payment-requests-repository";
+import { createPaymentsRepository } from "@/lib/repositories/payments-repository";
 import { createProjectRequestsRepository } from "@/lib/repositories/project-requests-repository";
+import { createSubscriptionsRepository } from "@/lib/repositories/subscriptions-repository";
+import { createUsersRepository } from "@/lib/repositories/users-repository";
 import type { ProjectRequestData } from "@/lib/types/models";
+import { aSignature, anAgreement } from "@/tests/support/agreement-fixtures";
+import { aPayment, aSubscription } from "@/tests/support/portal-fixtures";
 import { clearFirestore } from "@/tests/support/emulator";
 
 const projectRequests = createProjectRequestsRepository(getAdminFirestore());
@@ -22,6 +29,9 @@ const buildRequest = (
   ...overrides,
 });
 
+const storeRecord = (collection: string, { id, ...record }: { id: string }) =>
+  getAdminFirestore().collection(collection).doc(id).set(record);
+
 beforeEach(clearFirestore);
 
 describe("project requests repository", () => {
@@ -30,6 +40,82 @@ describe("project requests repository", () => {
 
     expect(created.id).toEqual(expect.any(String));
     expect(await projectRequests.findById(created.id)).toEqual(created);
+  });
+
+  it("moves a guest's request, payments, plan and Stripe customer to their account", async () => {
+    const db = getAdminFirestore();
+    const guest = await projectRequests.create(buildRequest({ uid: null }));
+    await projectRequests.setStripeCustomerId(guest.id, "cus_guest");
+    const users = createUsersRepository(db);
+    const payments = createPaymentsRepository(db);
+    const subscriptions = createSubscriptionsRepository(db);
+    const linked = { projectRequestId: guest.id, uid: null };
+    await Promise.all([
+      db.doc("users/grace-uid").set({
+        email: "grace@example.com",
+        displayName: "Grace Hopper",
+        role: "client",
+        stripeCustomerId: null,
+        createdAt: new Date("2026-03-01T00:00:00.000Z"),
+      }),
+      storeRecord("payments", aPayment({ ...linked, id: "pay_1" })),
+      storeRecord(
+        "payments",
+        aPayment({ id: "other", projectRequestId: "other", uid: null }),
+      ),
+      storeRecord("subscriptions", aSubscription({ ...linked, id: "sub_1" })),
+    ]);
+
+    const [found] =
+      await projectRequests.listGuestRequestsByEmail("grace@example.com");
+    expect(found?.id).toBe(guest.id);
+    expect(await projectRequests.assignToAccount(guest.id, "grace-uid")).toBe(
+      true,
+    );
+
+    expect((await projectRequests.findById(guest.id))?.uid).toBe("grace-uid");
+    expect((await payments.findById("pay_1"))?.uid).toBe("grace-uid");
+    expect((await payments.findById("other"))?.uid).toBeNull();
+    expect((await subscriptions.findById("sub_1"))?.uid).toBe("grace-uid");
+    expect((await users.findById("grace-uid"))?.stripeCustomerId).toBe(
+      "cus_guest",
+    );
+  });
+
+  it("never takes a request from the account that has it", async () => {
+    const owned = await projectRequests.create(buildRequest());
+
+    expect(
+      await projectRequests.listGuestRequestsByEmail("grace@example.com"),
+    ).toEqual([]);
+    expect(await projectRequests.assignToAccount(owned.id, "mallory")).toBe(
+      false,
+    );
+    expect((await projectRequests.findById(owned.id))?.uid).toBe("client-uid");
+  });
+
+  it("stores a signature and its payment request together", async () => {
+    const { id } = await projectRequests.create(
+      buildRequest({ agreement: anAgreement() }),
+    );
+    const signed = anAgreement({ signature: aSignature() });
+    const paymentRequest = firstPaymentRequest(
+      { id, agreement: signed },
+      "client-uid",
+      new Date("2026-12-02T15:00:00.000Z"),
+    );
+
+    await projectRequests.updateWithPaymentRequest(id, (stored) => ({
+      request: { ...stored, agreement: signed },
+      paymentRequest,
+    }));
+
+    expect((await projectRequests.findById(id))?.agreement).toEqual(signed);
+    expect(
+      await createPaymentRequestsRepository(getAdminFirestore()).findById(
+        paymentRequest.id,
+      ),
+    ).toEqual(paymentRequest);
   });
 
   it("stores guest requests without a uid and without a website", async () => {

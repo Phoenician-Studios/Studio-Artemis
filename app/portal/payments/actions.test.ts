@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AgreementUnsignedError } from "@/lib/services/agreement-errors";
 import {
   PaymentRequestClosedError,
   PaymentRequestNotFoundError,
@@ -51,6 +52,7 @@ describe("startPaymentRequestCheckout", () => {
 
   it.each([
     [new PaymentRequestNotFoundError("pr_1"), /no longer exists/],
+    [new AgreementUnsignedError("request-1"), /Sign your agreement/],
     [new PaymentRequestClosedError("pr_1", "paid"), /already paid/],
     [new PaymentRequestClosedError("pr_1", "canceled"), /withdrew/],
     [new PaymentRequestClosedError("pr_1", "processing"), /on its way/],
