@@ -178,6 +178,7 @@ const websiteHostingPlans: readonly SubscriptionPlan[] = [
   "website_hosting",
   "care_essential",
   "care_pro",
+  "website_monthly",
 ];
 
 type HostingPlan = CancelablePlan & Pick<Subscription, "id">;

@@ -72,6 +72,18 @@ describe("otherHostingPlanOf", () => {
     expect(otherHostingPlanOf(hosting, [moving, hosting])).toBe(moving);
   });
 
+  it("counts a pay-monthly website until its last month", () => {
+    const website = {
+      ...hosting,
+      plan: "website_monthly" as const,
+      cancelAt: new Date(hosting.currentPeriodEnd.getTime() + 1),
+    };
+    const lastMonth = { ...website, cancelAt: hosting.currentPeriodEnd };
+
+    expect(otherHostingPlanOf(care, [care, website])).toBe(website);
+    expect(otherHostingPlanOf(care, [care, lastMonth])).toBeUndefined();
+  });
+
   it.each([
     ["is ending", { cancelAt: hosting.currentPeriodEnd }],
     ["is unpaid", { status: "unpaid" }],
