@@ -33,7 +33,7 @@ Each phase is a separately stated professional service.
 | Care plan (optional) | Monitoring, backups, small edits; no software downloads | {amount} |
 | AI assistant service | Phone or chat assistant, accessed remotely | {amount} |
 
-> **Managed service note.** Hosting, care plans and AI assistants are provided as managed services that we host and run for you. You access them remotely; no software is sold or transferred with them. Care plans are optional and are not required to own or use your deliverables.
+> **Managed service note.** Hosting, care plans and AI assistants are provided as managed services that we host and run for you. You access them remotely; no software is sold or transferred with them. Every website needs a hosting plan for as long as it is online; Care Pro includes it. All other monthly plans are optional.
 
 ## 4. Deliverable transfers (only if you self-host)
 
