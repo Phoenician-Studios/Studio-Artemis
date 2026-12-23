@@ -1,5 +1,6 @@
 import "server-only";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { describeEstimate } from "@/lib/pricing/estimate";
 import {
   createProjectRequestsRepository,
   type ProjectRequestsRepository,
@@ -45,13 +46,14 @@ export const createProjectRequestService = ({
       throw new RateLimitExceededError();
     }
 
-    const { honeypot, ...input } = submission;
+    const { honeypot, priceSelection, ...input } = submission;
     // Bots get the same success response as people, so they learn nothing.
     if (honeypot !== "") return;
 
     await projectRequests.create(
       projectRequestSchema.parse({
         ...input,
+        estimate: priceSelection && describeEstimate(priceSelection),
         uid,
         status: "new",
         createdAt: now(),

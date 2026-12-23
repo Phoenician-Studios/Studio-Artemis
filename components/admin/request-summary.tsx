@@ -37,6 +37,16 @@ export const RequestSummary = ({ request }: { request: ProjectRequest }) => (
       <Detail term="Timeline">{timelineLabel(request.timeline)}</Detail>
       <Detail term="Received">{formatDate(request.createdAt)}</Detail>
     </dl>
+    {request.estimate && (
+      <div className="flex flex-col gap-2">
+        <h3 className="text-sm text-subtle-foreground">
+          Price from the calculator
+        </h3>
+        <p className="whitespace-pre-line text-prose-foreground">
+          {request.estimate}
+        </p>
+      </div>
+    )}
     <div className="flex flex-col gap-2">
       <h3 className="text-sm text-subtle-foreground">What it should solve</h3>
       <p className="whitespace-pre-line text-prose-foreground">

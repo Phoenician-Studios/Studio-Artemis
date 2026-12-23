@@ -12,9 +12,8 @@ vi.mock("@/components/layout/session-account-link", () => ({
 const expectedLinks = [
   ["Services", "/services"],
   ["Projects", "/work"],
-  ["AI receptionist", "/ai-assistants"],
   ["Blog", "/blog"],
-  ["Call (256) 581-1214", "tel:+12565811214"],
+  ["Call us", "tel:+12565811214"],
   ["Sign in", "/sign-in"],
   ["Get a free quote", "/start-project"],
 ] as const;

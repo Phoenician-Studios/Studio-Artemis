@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { priceSelectionSchema } from "@/lib/pricing/price-selection";
 import { pastOrTodaySchema } from "@/lib/validation/past-day";
 
 export const projectRequestStatuses = [
@@ -23,10 +24,10 @@ export const defaultDeliveryStatus = "in_progress";
 
 // Stored as stable ids; display labels live in lib/content/project-request-options.ts.
 export const serviceIds = [
+  "website",
   "google-business",
   "google-ads",
   "analytics",
-  "website",
   "admin-dashboard",
   "ai-assistant",
   "logo",
@@ -164,6 +165,8 @@ export const adminProjectInputSchema = z.object({
 // What the wizard posts: the input plus a hidden field only bots fill in.
 export const projectRequestSubmissionSchema = projectRequestInputSchema.extend({
   honeypot: z.string().max(1000).default(""),
+  // From the price calculator. The server works the price out again.
+  priceSelection: priceSelectionSchema.optional(),
 });
 
 // A half-finished wizard saved in the visitor's tab. Text stays loose because
@@ -180,6 +183,7 @@ export const intakeDraftSchema = z.object({
     company: z.string(),
     website: z.string(),
     problem: z.string(),
+    priceSelection: priceSelectionSchema.optional(),
   }),
 });
 
@@ -188,6 +192,9 @@ export const projectRequestSchema = projectRequestInputSchema.extend({
   // Null when a visitor submits the wizard without an account.
   uid: z.string().min(1).nullable(),
   status: z.enum(projectRequestStatuses),
+  // The calculator price the visitor asked for, as text, so it stays as they
+  // saw it when prices change.
+  estimate: z.string().max(2000).optional(),
   // Both set by an admin; older requests have neither.
   title: z.string().trim().min(1).max(maxProjectTitleLength).optional(),
   deliveryStatus: z.enum(projectDeliveryStatuses).optional(),

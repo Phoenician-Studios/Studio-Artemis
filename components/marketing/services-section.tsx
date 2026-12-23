@@ -24,24 +24,8 @@ export const ServicesSection = () => (
     </div>
     <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
       <ServiceCard
-        service={servicesById["google-business"]}
-        layout="wide"
-        example={<GoogleProfileExample />}
-      />
-      <ServiceCard
-        service={servicesById["google-ads"]}
-        layout="stacked"
-        example={<SearchAdExample />}
-      />
-      <ServiceCard
-        service={servicesById.analytics}
-        layout="stacked"
-        example={<MonthlyReportExample />}
-      />
-      <ServiceCard
         service={servicesById.website}
         layout="wide"
-        exampleFirst
         example={
           <ClientSiteExample
             screenshot={originSupplyPartners.screenshot}
@@ -60,6 +44,22 @@ export const ServicesSection = () => (
             }
           />
         }
+      />
+      <ServiceCard
+        service={servicesById["google-business"]}
+        layout="wide"
+        exampleFirst
+        example={<GoogleProfileExample />}
+      />
+      <ServiceCard
+        service={servicesById["google-ads"]}
+        layout="stacked"
+        example={<SearchAdExample />}
+      />
+      <ServiceCard
+        service={servicesById.analytics}
+        layout="stacked"
+        example={<MonthlyReportExample />}
       />
       <ServiceCard
         service={servicesById["admin-dashboard"]}

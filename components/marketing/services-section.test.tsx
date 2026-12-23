@@ -15,6 +15,18 @@ describe("ServicesSection", () => {
     ).toHaveAttribute("id", "services");
   });
 
+  it("shows them in the site's order", () => {
+    render(<ServicesSection />);
+
+    const titles = listedServices.map(({ title }) => title);
+    expect(
+      screen
+        .getAllByRole("heading", { level: 3 })
+        .map(({ textContent }) => textContent)
+        .filter((heading) => titles.includes(heading)),
+    ).toEqual(titles);
+  });
+
   it.each(listedServices)(
     "sums up $title and links to its steps",
     ({ id, title, description, highlights }) => {

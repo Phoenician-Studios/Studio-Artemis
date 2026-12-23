@@ -5,7 +5,7 @@ import { questions } from "@/lib/content/questions";
 
 describe("QuestionsSection", () => {
   it.each(questions)("answers: $question", ({ question, answer }) => {
-    render(<QuestionsSection />);
+    render(<QuestionsSection heading="Fair questions" questions={questions} />);
 
     expect(
       screen.getByRole("heading", { level: 3, name: question }),

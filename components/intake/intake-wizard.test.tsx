@@ -58,9 +58,7 @@ describe("IntakeWizard", () => {
 
     await userEvent.click(continueButton());
 
-    expect(
-      screen.getByRole("button", { name: /^Google Business Profile/ }),
-    ).toHaveFocus();
+    expect(screen.getByRole("button", { name: /^Website/ })).toHaveFocus();
   });
 
   it("moves focus to the first chip of the first unanswered group", async () => {

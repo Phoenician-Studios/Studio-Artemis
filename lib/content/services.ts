@@ -10,10 +10,10 @@ import type { IconComponent } from "@/lib/content/types";
 
 /** The six things the studio sets up, in the order the site presents them. */
 export const businessServiceIds = [
+  "website",
   "google-business",
   "google-ads",
   "analytics",
-  "website",
   "admin-dashboard",
   "ai-assistant",
 ] as const;

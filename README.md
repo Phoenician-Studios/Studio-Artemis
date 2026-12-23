@@ -40,6 +40,7 @@ Every variable is documented in [`.env.example`](.env.example) and validated by 
 | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_SITE_URL`                                                 | Canonical URLs, sitemap, Stripe return URLs (`https://studioartemis.io` in production) |
 | `NEXT_PUBLIC_BOOKING_URL`                                              | "Book a call" after a project request (hidden while unset)                             |
+| `NEXT_PUBLIC_SHOW_PRICING`                                             | `true` publishes the prices; redeploy after changing it (hidden while unset)           |
 | `NEXT_PUBLIC_FIREBASE_*`                                               | Browser sign-in against the real Firebase project                                      |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Admin SDK on the server (sessions, Firestore)                                          |
 | `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`               | Local development against the emulators                                                |

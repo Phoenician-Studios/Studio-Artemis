@@ -20,30 +20,30 @@ const ServicesPage = () => (
   <>
     <ServicesIntro />
     <ServiceDetailSection
-      service={servicesById["google-business"]}
-      tone="card"
-      example={<GoogleProfileExample isDetailed />}
-    />
-    <ServiceDetailSection
-      service={servicesById["google-ads"]}
-      tone="paper"
-      example={<SearchAdExample className="bg-card" />}
-      exampleFirst
-    />
-    <ServiceDetailSection
-      service={servicesById.analytics}
-      tone="card"
-      example={<MonthlyReportExample isDetailed />}
-    />
-    <ServiceDetailSection
       service={servicesById.website}
-      tone="paper"
+      tone="card"
       example={
         <ClientSiteExample
           screenshot={balmaMotors.screenshot}
           caption="Balma Motors, a real client. Shoppers filter cars by budget and book a test drive."
         />
       }
+    />
+    <ServiceDetailSection
+      service={servicesById["google-business"]}
+      tone="paper"
+      example={<GoogleProfileExample isDetailed className="bg-card" />}
+      exampleFirst
+    />
+    <ServiceDetailSection
+      service={servicesById["google-ads"]}
+      tone="card"
+      example={<SearchAdExample />}
+    />
+    <ServiceDetailSection
+      service={servicesById.analytics}
+      tone="paper"
+      example={<MonthlyReportExample isDetailed className="bg-card" />}
       exampleFirst
     />
     <ServiceDetailSection

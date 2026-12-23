@@ -8,6 +8,9 @@ import { QuestionsSection } from "@/components/marketing/questions-section";
 import { QuoteSection } from "@/components/marketing/quote-section";
 import { ReceptionistSection } from "@/components/marketing/receptionist-section";
 import { ServicesSection } from "@/components/marketing/services-section";
+import { HomePricingSection } from "@/components/pricing/home-pricing-section";
+import { questions } from "@/lib/content/questions";
+import { clientEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
 
 // Title, description and Open Graph come from the root layout.
@@ -23,8 +26,12 @@ const HomePage = () => (
     <ReceptionistSection />
     <ClientsSection />
     <ProcessSection />
-    <QuoteSection />
-    <QuestionsSection />
+    {clientEnv.NEXT_PUBLIC_SHOW_PRICING ? (
+      <HomePricingSection />
+    ) : (
+      <QuoteSection />
+    )}
+    <QuestionsSection heading="Fair questions" questions={questions} />
     <FinalCtaSection />
   </>
 );

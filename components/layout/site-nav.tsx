@@ -1,11 +1,11 @@
+import { PhoneIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { PhoneLink } from "@/components/layout/phone-link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { freeQuoteLink, mainNavLinks, siteConfig } from "@/lib/site-config";
 
-const callLabel = `Call ${siteConfig.phone.display}`;
+const callLabel = "Call us";
 
 type SiteNavProps = {
   /** Sign in or Portal, depending on the session. */
@@ -31,15 +31,16 @@ export const SiteNav = ({
         {link.label}
       </Link>
     ))}
-    <PhoneLink
-      showIcon
-      onClick={onNavigate}
-      aria-label={callLabel}
-      title={callLabel}
-      // The bar has room for the number from xl; the mobile menu always does.
-      numberClassName="lg:sr-only xl:not-sr-only"
-      className="font-semibold whitespace-nowrap text-foreground transition-colors hover:text-primary"
-    />
+    <Button asChild variant="outline" size="icon">
+      <a
+        href={siteConfig.phone.href}
+        onClick={onNavigate}
+        aria-label={callLabel}
+        title={callLabel}
+      >
+        <PhoneIcon aria-hidden="true" />
+      </a>
+    </Button>
     {/* The link may be a server component, so the click is caught here. */}
     <span onClick={onNavigate}>{accountLink}</span>
     <Button asChild>

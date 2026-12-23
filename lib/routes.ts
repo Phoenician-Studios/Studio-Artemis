@@ -9,6 +9,7 @@ import type {
 export const routes = {
   home: "/",
   services: "/services",
+  pricing: "/pricing",
   work: "/work",
   aiAssistants: "/ai-assistants",
   startProject: "/start-project",

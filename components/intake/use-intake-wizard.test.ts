@@ -71,6 +71,23 @@ describe("useIntakeWizard", () => {
       ]);
     });
 
+    it("keeps the calculator's price until the services change", () => {
+      arriveWith("website,logo&price=website.4.logo");
+
+      const { result } = setup();
+
+      expect(result.current.values.priceSelection).toEqual({
+        start: "website",
+        pages: 4,
+        addOns: ["logo"],
+      });
+      expect(window.location.search).toBe("");
+
+      act(() => result.current.toggleService("logo"));
+
+      expect(result.current.values.priceSelection).toBeUndefined();
+    });
+
     it("picks them up after a link click, where the address changes after the first render", () => {
       const { result } = renderHook(() => {
         // Next.js updates the address in an insertion effect too.
