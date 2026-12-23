@@ -1,5 +1,5 @@
 import "server-only";
-import type { Firestore } from "firebase-admin/firestore";
+import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { z } from "zod";
 import { createEntityCollection } from "@/lib/repositories/entity-collection";
 import type {
@@ -97,6 +97,19 @@ export const createProjectRequestsRepository = (db: Firestore) => {
       return request;
     });
 
+  // The project's payments and plans that no account owns yet.
+  const readGuestRecords = async (transaction: Transaction, id: string) => {
+    const [linkedPayments, linkedPlans] = await Promise.all([
+      transaction.get(payments.collection.where("projectRequestId", "==", id)),
+      transaction.get(
+        subscriptions.collection.where("projectRequestId", "==", id),
+      ),
+    ]);
+    return [...linkedPayments.docs, ...linkedPlans.docs]
+      .filter((snapshot) => snapshot.data().uid === null)
+      .map(({ ref }) => db.doc(ref.path));
+  };
+
   // Gives a guest's request to an account, along with the payments and plans
   // made for it. The account takes over the request's Stripe customer when it
   // has none, so its next payment uses the same one. Resolves to false when
@@ -105,33 +118,16 @@ export const createProjectRequestsRepository = (db: Firestore) => {
     db.runTransaction(async (transaction) => {
       const document = collection.doc(id);
       const userDocument = users.collection.doc(uid);
-      const [requestSnapshot, userSnapshot, linkedPayments, linkedPlans] =
-        await Promise.all([
-          transaction.get(document),
-          transaction.get(userDocument),
-          transaction.get(
-            payments.collection.where("projectRequestId", "==", id),
-          ),
-          transaction.get(
-            subscriptions.collection.where("projectRequestId", "==", id),
-          ),
-        ]);
+      const [requestSnapshot, userSnapshot, guestRecords] = await Promise.all([
+        transaction.get(document),
+        transaction.get(userDocument),
+        readGuestRecords(transaction, id),
+      ]);
       const request = requestSnapshot.data();
       if (!request || request.uid !== null) return false;
 
       transaction.set(document, { ...request, uid });
-      for (const snapshot of linkedPayments.docs) {
-        const record = snapshot.data();
-        if (record.uid === null) {
-          transaction.set(snapshot.ref, { ...record, uid });
-        }
-      }
-      for (const snapshot of linkedPlans.docs) {
-        const record = snapshot.data();
-        if (record.uid === null) {
-          transaction.set(snapshot.ref, { ...record, uid });
-        }
-      }
+      for (const record of guestRecords) transaction.update(record, { uid });
       const user = userSnapshot.data();
       if (user && !user.stripeCustomerId && request.stripeCustomerId) {
         transaction.set(userDocument, {
@@ -140,6 +136,19 @@ export const createProjectRequestsRepository = (db: Firestore) => {
         });
       }
       return true;
+    });
+
+  // For a webhook that looked up the owner just before the request was
+  // linked, and so stored a payment or plan as a guest's just after.
+  const claimGuestRecords = (id: string): Promise<void> =>
+    db.runTransaction(async (transaction) => {
+      const [requestSnapshot, guestRecords] = await Promise.all([
+        transaction.get(collection.doc(id)),
+        readGuestRecords(transaction, id),
+      ]);
+      const uid = requestSnapshot.data()?.uid;
+      if (!uid) return;
+      for (const record of guestRecords) transaction.update(record, { uid });
     });
 
   return {
@@ -153,6 +162,7 @@ export const createProjectRequestsRepository = (db: Firestore) => {
     listGuestRequestsByEmail,
     updateWithPaymentRequest,
     assignToAccount,
+    claimGuestRecords,
     updateStatus,
     setStripeCustomerId,
   };

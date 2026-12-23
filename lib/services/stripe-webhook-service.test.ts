@@ -163,6 +163,7 @@ const setup = ({
       findById: vi.fn(async (id: string) =>
         linkedProject?.id === id ? linkedProject : undefined,
       ),
+      claimGuestRecords: vi.fn<(id: string) => Promise<void>>(async () => {}),
     },
     stripeEvents: {
       hasProcessed: vi.fn(async (id: string) => processed.has(id)),
@@ -764,6 +765,40 @@ describe("handleEvent", () => {
       uid: "linked-uid",
     });
   });
+
+  it.each<[string, BillingEvent]>([
+    [
+      "payment",
+      {
+        kind: "payment",
+        payment: { ...payment, projectRequestId: "request-1" },
+        owner: { uid: null, customerId: "cus_guest" },
+      },
+    ],
+    [
+      "plan",
+      {
+        kind: "subscription",
+        subscription: {
+          ...subscription,
+          plan: "custom",
+          name: "Website care",
+          projectRequestId: "request-1",
+        },
+        billingCycle,
+        owner: { uid: null, customerId: "cus_guest" },
+      },
+    ],
+  ])(
+    "claims a guest's %s after storing it, in case the project was just linked",
+    async (_case, event) => {
+      await context.deliver(event);
+
+      expect(
+        context.deps.projectRequests.claimGuestRecords,
+      ).toHaveBeenCalledExactlyOnceWith("request-1");
+    },
+  );
 
   it("settles the pending payment an admin's link created", async () => {
     context = setup({

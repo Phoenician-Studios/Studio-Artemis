@@ -69,7 +69,10 @@ type StripeWebhookServiceDependencies = {
   paymentRequests: Pick<PaymentRequestsRepository, "update">;
   subscriptionRequests: Pick<SubscriptionRequestsRepository, "update">;
   users: Pick<UsersRepository, "findByStripeCustomerId">;
-  projectRequests: Pick<ProjectRequestsRepository, "findById">;
+  projectRequests: Pick<
+    ProjectRequestsRepository,
+    "findById" | "claimGuestRecords"
+  >;
   stripeEvents: Pick<StripeEventsRepository, "hasProcessed" | "markProcessed">;
   now: () => Date;
 };
@@ -154,6 +157,17 @@ export const createStripeWebhookService = ({
     return (await projectRequests.findById(projectRequestId))?.uid ?? null;
   };
 
+  // The request may be linked to an account between reading its owner and
+  // storing the record. Runs after every guest delivery, even one that wrote
+  // nothing, so a retry repairs what an interrupted attempt left behind.
+  const settleOwner = async (
+    { uid }: BillingOwner,
+    projectRequestId: string | undefined,
+  ) => {
+    if (uid || !projectRequestId) return;
+    await projectRequests.claimGuestRecords(projectRequestId);
+  };
+
   // Runs on every delivery, even when the payment itself was already stored,
   // so a request settles even if an earlier attempt failed after that write.
   // A request deleted since is no reason to refuse the money.
@@ -198,6 +212,7 @@ export const createStripeWebhookService = ({
       return ignored(`No user owns payment ${payment.id}.`);
     }
 
+    await settleOwner(owner, payment.projectRequestId);
     await settlePaymentRequest(payment, eventAt);
     if (decision.kind === "write") return processed;
     return ignored(
@@ -284,6 +299,7 @@ export const createStripeWebhookService = ({
       { ...subscription, uid, lastEventAt: eventAt },
       (stored) => !isStale(stored, subscription, eventAt),
     );
+    await settleOwner(owner, subscription.projectRequestId);
     await settleSubscriptionRequest(event, eventAt);
     if (!written) {
       return ignored(`Subscription ${subscription.id} has a newer state.`);

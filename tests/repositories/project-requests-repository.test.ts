@@ -82,6 +82,26 @@ describe("project requests repository", () => {
     );
   });
 
+  it("claims a payment stored as a guest's after the project was linked", async () => {
+    const guest = await projectRequests.create(buildRequest({ uid: null }));
+    const payments = createPaymentsRepository(getAdminFirestore());
+    const uidOfLatePayment = async () => (await payments.findById("late"))?.uid;
+    await storeRecord(
+      "payments",
+      aPayment({ id: "late", projectRequestId: guest.id, uid: null }),
+    );
+
+    await projectRequests.claimGuestRecords(guest.id);
+    expect(await uidOfLatePayment()).toBeNull();
+
+    await projectRequests.update(guest.id, (stored) => ({
+      ...stored,
+      uid: "grace-uid",
+    }));
+    await projectRequests.claimGuestRecords(guest.id);
+    expect(await uidOfLatePayment()).toBe("grace-uid");
+  });
+
   it("never takes a request from the account that has it", async () => {
     const owned = await projectRequests.create(buildRequest());
 
