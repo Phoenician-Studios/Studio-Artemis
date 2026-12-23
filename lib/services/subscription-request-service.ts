@@ -29,7 +29,7 @@ import {
 } from "@/lib/services/subscription-request-errors";
 import { billingCurrency } from "@/lib/stripe/catalog";
 import { getStripeGateway } from "@/lib/stripe/stripe-gateway";
-import type { SubscriptionRequest } from "@/lib/types/models";
+import type { OfferedPlanId, SubscriptionRequest } from "@/lib/types/models";
 import type {
   PlanRequestEdit,
   PlanRequestHistory,
@@ -52,6 +52,8 @@ type SubscriptionRequestServiceDependencies = {
 };
 
 type RequestedPlan = {
+  // The monthly service it starts; left out for a plan of the admin's own.
+  plan?: OfferedPlanId;
   planName: string;
   // Smallest currency unit (cents), before tax.
   monthlyAmount: number;
@@ -140,6 +142,7 @@ export const createSubscriptionRequestService = ({
 }: SubscriptionRequestServiceDependencies) => {
   const store = ({
     uid,
+    plan,
     planName,
     monthlyAmount,
     projectRequestId,
@@ -152,6 +155,7 @@ export const createSubscriptionRequestService = ({
     return subscriptionRequests.create({
       uid,
       ...(projectRequestId && { projectRequestId }),
+      ...(plan && { plan }),
       planName,
       monthlyAmount,
       createdAt,
@@ -203,6 +207,10 @@ export const createSubscriptionRequestService = ({
       // Set even when undefined, so a cleared link is removed.
       projectRequestId: projectRequestId ?? undefined,
       ...(description !== undefined && { planName: description }),
+      // A service is billed and listed under its own name, so a renamed one
+      // becomes a plan of the admin's own.
+      ...(description !== undefined &&
+        description !== stored.planName && { plan: undefined }),
       ...(amount !== undefined && { monthlyAmount: amount }),
     };
     if (!history) return edited;

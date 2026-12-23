@@ -4,10 +4,18 @@ import {
   planForLookupKey,
   planForProductId,
 } from "@/lib/stripe/catalog";
-import type { Payment, PaymentStatus, Subscription } from "@/lib/types/models";
+import type {
+  AdsAfterEnd,
+  CatalogPlanId,
+  Payment,
+  PaymentStatus,
+  Subscription,
+} from "@/lib/types/models";
 import {
+  adsAfterEndChoices,
   customPlanId,
   subscriptionStatuses,
+  toCatalogPlanId,
   toSubscriptionPlan,
 } from "@/lib/validation/subscription";
 
@@ -184,6 +192,67 @@ export const billingEventFromInvoice = (
   };
 };
 
+// How a cancellation made in the portal is written on the subscription, so
+// webhooks can tell it from an end the studio scheduled. Values are strings,
+// as Stripe stores them; an empty one removes the key.
+export const clientCancellationMetadata = (
+  adsAfterEnd?: AdsAfterEnd,
+): Stripe.MetadataParam => ({
+  canceledBy: "client",
+  adsAfterEnd: adsAfterEnd ?? "",
+});
+
+type HostingSwitch = {
+  // Unix seconds: the end of the month already paid for at the old price.
+  from: number;
+  previousPlan: CatalogPlanId;
+  // Smallest currency unit (cents), for undoing the switch.
+  previousAmount: number;
+};
+
+export const hostingSwitchMetadata = ({
+  from,
+  previousPlan,
+  previousAmount,
+}: HostingSwitch): Stripe.MetadataParam => ({
+  hostingFrom: String(from),
+  previousPlan,
+  previousAmount: String(previousAmount),
+});
+
+export const clearedCancellationMetadata: Stripe.MetadataParam = {
+  canceledBy: "",
+  adsAfterEnd: "",
+  hostingFrom: "",
+  previousPlan: "",
+  previousAmount: "",
+};
+
+// The hosting price is on the subscription from the moment the client cancels
+// Care Pro, but the month they paid for is still Care Pro. The switch is over
+// once Stripe starts a period past that month.
+export const pendingHostingSwitchOf = ({
+  metadata,
+  items,
+}: Pick<SubscriptionFields, "metadata" | "items">):
+  HostingSwitch | undefined => {
+  const [item] = items.data;
+  const previousPlan = toCatalogPlanId(metadata.previousPlan);
+  if (!item || !previousPlan || !metadata.hostingFrom) return undefined;
+  const from = Number(metadata.hostingFrom);
+  if (item.current_period_end > from) return undefined;
+  return {
+    from,
+    previousPlan,
+    previousAmount: Number(metadata.previousAmount),
+  };
+};
+
+export const isCanceledByClient = ({
+  metadata,
+}: Pick<SubscriptionFields, "metadata">): boolean =>
+  metadata.canceledBy === "client";
+
 type SubscriptionItem = SubscriptionFields["items"]["data"][number];
 
 const catalogPlanOf = ({ price }: SubscriptionItem) =>
@@ -240,12 +309,12 @@ export const billingEventFromSubscription = (
   const customPlanName = isCustomPlan
     ? subscription.metadata.planName
     : undefined;
-  const projectRequestId = isCustomPlan
-    ? subscription.metadata.projectRequestId
-    : undefined;
-  const subscriptionRequestId = isCustomPlan
-    ? subscription.metadata.subscriptionRequestId
-    : undefined;
+  const { projectRequestId, subscriptionRequestId } = subscription.metadata;
+  const hostingSwitch = pendingHostingSwitchOf(subscription);
+  const monthlyAmount = hostingSwitch?.previousAmount ?? unit_amount;
+  const adsAfterEnd = adsAfterEndChoices.find(
+    (choice) => choice === subscription.metadata.adsAfterEnd,
+  );
   const autoPayChoice = autoPayChoiceOf(subscription);
   const cancelAt =
     subscription.cancel_at === null
@@ -260,14 +329,21 @@ export const billingEventFromSubscription = (
     subscription: {
       id: subscription.id,
       stripeSubscriptionId: subscription.id,
-      plan: planItem.plan,
+      plan: hostingSwitch?.previousPlan ?? planItem.plan,
       ...(customPlanName && { name: customPlanName }),
       ...(projectRequestId && { projectRequestId }),
       status: subscription.status,
       currentPeriodEnd: fromUnixSeconds(planItem.item.current_period_end),
-      ...(unit_amount !== null && { monthlyAmount: unit_amount }),
+      ...(monthlyAmount !== null && { monthlyAmount }),
       autoPay: subscription.collection_method === "charge_automatically",
       ...(cancelAt && { cancelAt }),
+      ...(cancelAt &&
+        isCanceledByClient(subscription) && { canceledByClient: true }),
+      ...(cancelAt && adsAfterEnd && { adsAfterEnd }),
+      ...(hostingSwitch && {
+        hostingFrom: fromUnixSeconds(hostingSwitch.from),
+        ...(unit_amount !== null && { hostingAmount: unit_amount }),
+      }),
     },
     billingCycle: {
       anchor: fromUnixSeconds(subscription.billing_cycle_anchor),

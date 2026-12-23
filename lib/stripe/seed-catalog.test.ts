@@ -13,27 +13,18 @@ type StoredPrice = {
   tax_behavior: string | null;
 };
 
-type StoredProduct = { id: string; tax_code: string | null };
-
-const codedProducts: Record<string, Omit<StoredProduct, "id">> = {
-  studio_artemis_care_essential: {
-    tax_code: "txcd_10701100",
-  },
-  studio_artemis_care_pro: {
-    tax_code: "txcd_10701100",
-  },
-  studio_artemis_ai_assistant: {
-    tax_code: "txcd_10105002",
-  },
-  studio_artemis_website_monthly: {
-    tax_code: "txcd_10701100",
-  },
+type StoredProduct = {
+  id: string;
+  name: string;
+  description: string | null;
+  tax_code: string | null;
 };
 
 const codedProduct = (id: string): StoredProduct => {
-  const coded = codedProducts[id];
-  if (!coded) throw new Error(`No catalog product ${id}`);
-  return { id, ...coded };
+  const price = catalogPrices.find(({ product }) => product.id === id);
+  if (!price) throw new Error(`No catalog product ${id}`);
+  const { name, description, taxCode } = price.product;
+  return { id, name, description, tax_code: taxCode };
 };
 
 const storedPrice = (lookupKey: string): StoredPrice => {
@@ -70,10 +61,10 @@ const fakeStripe = ({
 });
 
 const everyProductId = [
-  "studio_artemis_care_essential",
+  "studio_artemis_website_hosting",
   "studio_artemis_care_pro",
   "studio_artemis_ai_assistant",
-  "studio_artemis_website_monthly",
+  "studio_artemis_ads_management",
 ];
 
 describe("assertSeedKey", () => {
@@ -111,22 +102,23 @@ describe("seedCatalog", () => {
     const results = await seedCatalog(stripe);
 
     expect(results.prices).toEqual([
-      { lookupKey: "care_essential", outcome: "created" },
+      { lookupKey: "website_hosting", outcome: "created" },
       { lookupKey: "care_pro", outcome: "created" },
       { lookupKey: "ai_assistant", outcome: "created" },
-      { lookupKey: "website_monthly", outcome: "created" },
+      { lookupKey: "ads_management", outcome: "created" },
     ]);
     expect(stripe.products.create).toHaveBeenCalledTimes(4);
     expect(stripe.products.create).toHaveBeenCalledWith({
       id: "studio_artemis_care_pro",
       name: "Care Pro",
-      description: "Care Essential plus monthly dev hours and reports.",
+      description:
+        "Content updates, 2 custom features a month and custom reports. Website hosting is included.",
       tax_code: "txcd_10701100",
     });
     expect(stripe.prices.create).toHaveBeenCalledWith({
       product: "studio_artemis_care_pro",
       currency: "usd",
-      unit_amount: 9900,
+      unit_amount: 7900,
       lookup_key: "care_pro",
       recurring: { interval: "month" },
       tax_behavior: "exclusive",
@@ -173,7 +165,7 @@ describe("seedCatalog", () => {
     expect(stripe.prices.create).toHaveBeenCalledWith(
       expect.objectContaining({
         lookup_key: "care_pro",
-        unit_amount: 9900,
+        unit_amount: 7900,
         transfer_lookup_key: true,
       }),
     );
@@ -182,7 +174,7 @@ describe("seedCatalog", () => {
   it("codes products created before tax codes, keeping their copy", async () => {
     stripe = fakeStripe({
       products: everyProductId.map((id) => ({
-        id,
+        ...codedProduct(id),
         tax_code: "txcd_10000000",
       })),
       prices: catalogPrices.map(({ lookupKey }) => storedPrice(lookupKey)),
@@ -193,7 +185,7 @@ describe("seedCatalog", () => {
     expect(results.products).toContainEqual({
       productId: "studio_artemis_ai_assistant",
       taxCode: "txcd_10105002",
-      outcome: "recoded",
+      outcome: "updated",
     });
     expect(stripe.products.update).toHaveBeenCalledTimes(4);
     expect(stripe.products.update).toHaveBeenCalledWith(
@@ -202,6 +194,49 @@ describe("seedCatalog", () => {
         tax_code: "txcd_10105002",
       },
     );
+  });
+
+  it("rewords a product still carrying an earlier seed's copy", async () => {
+    stripe = fakeStripe({
+      products: everyProductId.map((id) =>
+        id === "studio_artemis_ai_assistant"
+          ? {
+              ...codedProduct(id),
+              name: "AI Assistant",
+              description:
+                "A hosted phone or chat assistant trained on your business.",
+            }
+          : codedProduct(id),
+      ),
+      prices: catalogPrices.map(({ lookupKey }) => storedPrice(lookupKey)),
+    });
+
+    await seedCatalog(stripe);
+
+    expect(stripe.products.update).toHaveBeenCalledOnce();
+    expect(stripe.products.update).toHaveBeenCalledWith(
+      "studio_artemis_ai_assistant",
+      {
+        name: "AI phone receptionist",
+        description:
+          "Answers your calls day and night. 200 call minutes a month, then $0.35 a minute.",
+      },
+    );
+  });
+
+  it("keeps wording the owner edited in Stripe", async () => {
+    stripe = fakeStripe({
+      products: everyProductId.map((id) => ({
+        ...codedProduct(id),
+        name: "My own name",
+        description: "My own words.",
+      })),
+      prices: catalogPrices.map(({ lookupKey }) => storedPrice(lookupKey)),
+    });
+
+    await seedCatalog(stripe);
+
+    expect(stripe.products.update).not.toHaveBeenCalled();
   });
 
   it("replaces a price that has no tax behavior, so tax is added on top", async () => {

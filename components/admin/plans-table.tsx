@@ -15,7 +15,10 @@ import {
   chargedMonthlyPriceOf,
   subscriptionNameOf,
 } from "@/lib/content/plan-offers";
-import { scheduledEndText } from "@/lib/content/plan-cancellation";
+import {
+  scheduledEndText,
+  studioTaskOnEnd,
+} from "@/lib/content/plan-cancellation";
 import { formatDate } from "@/lib/format/date";
 import type { Subscription } from "@/lib/types/models";
 import { isSubscriptionEnded } from "@/lib/validation/subscription";
@@ -71,6 +74,7 @@ export const PlansTable = ({
               </TableCell>
               <TableCell className="hidden text-muted-foreground sm:table-cell">
                 {scheduledEndText(plan) ?? renewalDate}
+                <p className="whitespace-normal">{studioTaskOnEnd(plan)}</p>
               </TableCell>
               <TableCell className="text-right">
                 {canChangeAmount(plan) && (

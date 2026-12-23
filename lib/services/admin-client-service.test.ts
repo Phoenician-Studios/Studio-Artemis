@@ -14,6 +14,8 @@ import type {
   WorkItem,
 } from "@/lib/types/models";
 
+import { aSubscription } from "@/tests/support/portal-fixtures";
+
 const ada: User = {
   id: "ada-uid",
   email: "ada@example.com",
@@ -44,7 +46,10 @@ const setup = () => {
     listAdmins: vi.fn().mockResolvedValue([]),
     findById: vi.fn(async (uid: string) => (uid === ada.id ? ada : undefined)),
   };
-  const subscriptions = { listByUid: vi.fn().mockResolvedValue([plan]) };
+  const subscriptions = {
+    listByUid: vi.fn().mockResolvedValue([plan]),
+    listAll: vi.fn().mockResolvedValue([]),
+  };
   const payments = { listByUid: vi.fn().mockResolvedValue([payment]) };
   const projectRequests = { listByUid: vi.fn().mockResolvedValue([request]) };
   const paymentRequests = {
@@ -91,6 +96,36 @@ describe("listAdmins", () => {
     context.users.listAdmins.mockResolvedValue([owner]);
 
     expect(await context.service.listAdmins()).toEqual([owner]);
+  });
+});
+
+describe("listEndingServices", () => {
+  it("lists services that stop soon with their client, soonest first", async () => {
+    const early = new Date("2026-12-01T00:00:00.000Z");
+    const late = new Date("2026-12-20T00:00:00.000Z");
+    const later = aSubscription({
+      id: "sub_guest",
+      uid: null,
+      currentPeriodEnd: late,
+      hostingFrom: late,
+    });
+    const sooner = aSubscription({
+      id: "sub_ada",
+      uid: ada.id,
+      currentPeriodEnd: early,
+      cancelAt: early,
+    });
+    context.subscriptions.listAll.mockResolvedValue([
+      later,
+      aSubscription({ id: "sub_renews" }),
+      aSubscription({ id: "sub_over", status: "canceled", cancelAt: early }),
+      sooner,
+    ]);
+
+    expect(await context.service.listEndingServices()).toEqual([
+      { plan: sooner, endsOn: early, client: ada },
+      { plan: later, endsOn: late, client: undefined },
+    ]);
   });
 });
 

@@ -48,6 +48,9 @@ describe("PlansTable", () => {
     );
 
     expect(screen.getByText("Ends Dec 1, 2026")).toBeInTheDocument();
+    expect(
+      screen.getByText("Stop what this $80/mo plan covers."),
+    ).toBeInTheDocument();
   });
 
   it("offers no change on a plan that has ended", () => {

@@ -23,6 +23,15 @@ export class WebhookSignatureError extends Error {
   }
 }
 
+// The end was scheduled by the studio, or the service has already stopped, so
+// the client can't take it back.
+export class CancellationNotReversibleError extends Error {
+  constructor(subscriptionId: string) {
+    super(`The end of subscription ${subscriptionId} can't be undone.`);
+    this.name = "CancellationNotReversibleError";
+  }
+}
+
 // Checkout finished but its webhook hasn't landed yet: starting another one
 // could charge the client twice.
 export class CheckoutAlreadyCompletedError extends Error {

@@ -359,6 +359,21 @@ describe("createClientSubscriptionRequest", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("sets up a monthly service under its own name", async () => {
+    await createClientSubscriptionRequest("ada-uid", {
+      plan: "care_pro",
+      amount: "79",
+      description: "Something else",
+    });
+
+    expect(subscriptionRequests.createForClient).toHaveBeenCalledWith({
+      uid: "ada-uid",
+      plan: "care_pro",
+      monthlyAmount: 7900,
+      planName: "Care Pro",
+    });
+  });
+
   it("stops at the admin check for everyone else", async () => {
     requireAdmin.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;404"));
 

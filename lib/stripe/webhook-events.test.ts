@@ -3,6 +3,8 @@ import {
   billingEventFromCheckoutSession,
   billingEventFromInvoice,
   billingEventFromSubscription,
+  clientCancellationMetadata,
+  hostingSwitchMetadata,
   type CheckoutSessionFields,
   type InvoiceFields,
   type SubscriptionFields,
@@ -494,6 +496,96 @@ describe("billingEventFromSubscription", () => {
     expect(event.kind === "subscription" && event.subscriptionRequestId).toBe(
       "sr_1",
     );
+  });
+
+  it("carries the request and project a catalog service was set up from", () => {
+    const event = billingEventFromSubscription(
+      subscription({
+        metadata: {
+          uid: "client-uid",
+          plan: "care_pro",
+          planName: "Care Pro",
+          projectRequestId: "request-1",
+          subscriptionRequestId: "sr_1",
+        },
+      }),
+    );
+
+    expect(event).toMatchObject({
+      kind: "subscription",
+      subscriptionRequestId: "sr_1",
+      subscription: { plan: "care_pro", projectRequestId: "request-1" },
+    });
+  });
+
+  it("tells a client's cancellation from an end the studio scheduled", () => {
+    const canceled = billingEventFromSubscription(
+      subscription({
+        cancel_at: created,
+        metadata: {
+          uid: "client-uid",
+          plan: "care_pro",
+          ...clientCancellationMetadata("pause"),
+        },
+      }),
+    );
+    const scheduled = billingEventFromSubscription(
+      subscription({ cancel_at: created }),
+    );
+
+    expect(canceled).toMatchObject({
+      subscription: { canceledByClient: true, adsAfterEnd: "pause" },
+    });
+    expect(scheduled).not.toHaveProperty("subscription.canceledByClient");
+  });
+
+  describe("after a client moves from Care Pro to hosting", () => {
+    const onHosting = (currentPeriodEnd: number) =>
+      billingEventFromSubscription(
+        subscription({
+          metadata: {
+            uid: "client-uid",
+            plan: "care_pro",
+            ...hostingSwitchMetadata({
+              from: created,
+              previousPlan: "care_pro",
+              previousAmount: 7900,
+            }),
+          },
+          items: {
+            data: [
+              {
+                current_period_end: currentPeriodEnd,
+                price: {
+                  lookup_key: null,
+                  unit_amount: 900,
+                  product: "studio_artemis_website_hosting",
+                },
+              },
+            ],
+          },
+        }),
+      );
+
+    it("still records Care Pro for the month they paid for", () => {
+      expect(onHosting(created)).toMatchObject({
+        subscription: {
+          plan: "care_pro",
+          monthlyAmount: 7900,
+          hostingFrom: createdAt,
+          hostingAmount: 900,
+        },
+      });
+    });
+
+    it("records hosting once the next month starts", () => {
+      const event = onHosting(created + 2_678_400);
+
+      expect(event).toMatchObject({
+        subscription: { plan: "website_hosting", monthlyAmount: 900 },
+      });
+      expect(event).not.toHaveProperty("subscription.hostingFrom");
+    });
   });
 
   it("leaves the subscription request off a plan bought without one", () => {

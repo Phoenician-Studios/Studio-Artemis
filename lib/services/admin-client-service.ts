@@ -38,6 +38,11 @@ import type {
   WorkItem,
 } from "@/lib/types/models";
 
+import {
+  endingDateOf,
+  isSubscriptionEnded,
+} from "@/lib/validation/subscription";
+
 export class ClientNotFoundError extends Error {
   constructor(uid: string) {
     super(`No client account ${uid}.`);
@@ -47,7 +52,7 @@ export class ClientNotFoundError extends Error {
 
 type AdminClientServiceDependencies = {
   users: Pick<UsersRepository, "listAll" | "listAdmins" | "findById">;
-  subscriptions: Pick<SubscriptionsRepository, "listByUid">;
+  subscriptions: Pick<SubscriptionsRepository, "listByUid" | "listAll">;
   payments: Pick<PaymentsRepository, "listByUid">;
   projectRequests: Pick<ProjectRequestsRepository, "listByUid">;
   paymentRequests: Pick<PaymentRequestsRepository, "listByUid">;
@@ -65,6 +70,13 @@ export type ClientDetail = {
   requests: ProjectRequest[];
   // The client's change list, in its own order.
   workItems: WorkItem[];
+};
+
+export type EndingService = {
+  plan: Subscription;
+  endsOn: Date;
+  // Missing for a guest's plan, which has no account.
+  client: User | undefined;
 };
 
 // Callers must have checked the admin claim; nothing here is scoped to a user.
@@ -118,7 +130,30 @@ export const createAdminClientService = ({
     };
   };
 
-  return { listClients, listAdmins, getClientDetail };
+  // Services that stop soon, soonest first. The studio has to act on that
+  // day, like taking a website offline or pausing ads.
+  const listEndingServices = async (): Promise<EndingService[]> => {
+    const [plans, clients] = await Promise.all([
+      subscriptions.listAll(),
+      users.listAll(),
+    ]);
+    return plans
+      .flatMap((plan) => {
+        const endsOn = endingDateOf(plan);
+        return endsOn && !isSubscriptionEnded(plan.status)
+          ? [
+              {
+                plan,
+                endsOn,
+                client: clients.find(({ id }) => id === plan.uid),
+              },
+            ]
+          : [];
+      })
+      .toSorted((a, b) => a.endsOn.getTime() - b.endsOn.getTime());
+  };
+
+  return { listClients, listAdmins, listEndingServices, getClientDetail };
 };
 
 export type AdminClientService = ReturnType<typeof createAdminClientService>;

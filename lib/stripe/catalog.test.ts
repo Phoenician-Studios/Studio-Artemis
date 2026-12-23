@@ -8,16 +8,16 @@ import {
 } from "@/lib/stripe/catalog";
 
 describe("catalog", () => {
-  it("prices the plans as the Terms describe them", () => {
+  it("prices the services on sale as the price list does", () => {
     const amounts = Object.fromEntries(
       catalogPrices.map(({ lookupKey, unitAmount }) => [lookupKey, unitAmount]),
     );
 
     expect(amounts).toEqual({
-      care_essential: 2900,
-      care_pro: 9900,
+      website_hosting: 900,
+      care_pro: 7900,
       ai_assistant: 9900,
-      website_monthly: 7900,
+      ads_management: 19900,
     });
   });
 
@@ -27,10 +27,10 @@ describe("catalog", () => {
     );
 
     expect(intervals).toEqual({
-      care_essential: "month",
+      website_hosting: "month",
       care_pro: "month",
       ai_assistant: "month",
-      website_monthly: "month",
+      ads_management: "month",
     });
   });
 
@@ -65,6 +65,13 @@ describe("catalog", () => {
   it("maps a catalog product back to its plan", () => {
     expect(planForProductId("studio_artemis_care_pro")).toBe("care_pro");
     expect(planForProductId("prod_custom")).toBeUndefined();
+  });
+
+  it("still recognises a retired plan's price and product", () => {
+    expect(planForLookupKey("website_monthly")).toBe("website_monthly");
+    expect(planForProductId("studio_artemis_care_essential")).toBe(
+      "care_essential",
+    );
   });
 
   it("maps anything else to no plan", () => {

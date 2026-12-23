@@ -13,10 +13,10 @@ import {
   paymentRequestWorkItemIdsSchema,
   totalOf,
 } from "@/lib/validation/payment-request";
-import { catalogPlanIds } from "@/lib/validation/subscription";
+import { customPlanId, offeredPlanIds } from "@/lib/validation/subscription";
 
 // Custom plans are set up by an admin, never bought from the portal.
-export const planCheckoutSchema = z.enum(catalogPlanIds);
+export const planCheckoutSchema = z.enum(offeredPlanIds);
 
 // Stripe's limits for a USD Checkout, in cents.
 const minimumChargeCents = 50;
@@ -224,6 +224,8 @@ export const paymentRequestFormSchema = z.object({
 // records as running or ended outside Stripe.
 export const planRequestFormSchema = z
   .object({
+    // One of the monthly services, or a plan of the admin's own.
+    plan: z.enum([...offeredPlanIds, customPlanId]).default(customPlanId),
     description: planNameSchema,
     amount: amountInCentsSchema,
     // Left out, the plan is dated now and waits for the client.

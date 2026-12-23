@@ -1,9 +1,15 @@
 import "server-only";
 import Stripe from "stripe";
-import { billingCurrency, checkoutLookupKeysFor } from "@/lib/stripe/catalog";
+import {
+  billingCurrency,
+  catalogPlans,
+  checkoutLookupKeysFor,
+  planForProductId,
+} from "@/lib/stripe/catalog";
 import { getServerEnv } from "@/lib/env";
 import { getStripe, getStripeWebhookSecret } from "@/lib/stripe/client";
 import {
+  CancellationNotReversibleError,
   CatalogPriceMissingError,
   CheckoutAlreadyCompletedError,
   WebhookSignatureError,
@@ -15,14 +21,21 @@ import {
   autoPayMetadataValue,
   billingEventFromSubscription,
   checkoutInvoiceMetadata,
+  clearedCancellationMetadata,
+  clientCancellationMetadata,
+  hostingSwitchMetadata,
   idOf,
+  isCanceledByClient,
+  pendingHostingSwitchOf,
   type BillingEvent,
 } from "@/lib/stripe/webhook-events";
 import type {
+  AdsAfterEnd,
   CatalogPlanId,
   Invoice,
   InvoiceHistory,
   InvoiceStatus,
+  OfferedPlanId,
   PaymentRequestItem,
 } from "@/lib/types/models";
 import {
@@ -137,6 +150,9 @@ type SubscriptionRequestCheckout = {
   // Subscriptions whose first payment failed; their completed Checkouts
   // don't block a retry.
   failedSubscriptionIds: readonly string[];
+  // The monthly service it starts, billed on that service's own product.
+  // Missing for a plan the admin named and priced.
+  plan?: OfferedPlanId;
   // Shown on Checkout, the client's invoices and the Stripe dashboard.
   planName: string;
   // Smallest currency unit (cents), before tax.
@@ -144,6 +160,12 @@ type SubscriptionRequestCheckout = {
   // False when the client would rather pay an emailed invoice each month.
   // Checkout always takes the first payment either way.
   autoPay: boolean;
+};
+
+export type PlanCancellation = {
+  subscriptionId: string;
+  // Set when the client cancels ads management.
+  adsAfterEnd?: AdsAfterEnd;
 };
 
 export type AutoPayChange = { subscriptionId: string; autoPay: boolean };
@@ -208,6 +230,10 @@ const manualPayDaysUntilDue = 15;
 // Checkouts made before clients could choose had auto pay, the default.
 const autoPayOfCheckout = (session: Stripe.Checkout.Session) =>
   session.metadata?.autoPay !== autoPayMetadataValue(false);
+
+// Takes Stripe's own status, which can be newer than the ones stored here.
+const isSubscriptionOpen = (status: Stripe.Subscription.Status) =>
+  status !== "canceled" && status !== "incomplete_expired";
 
 const isMissingResource = (error: unknown) =>
   error instanceof Stripe.errors.StripeInvalidRequestError &&
@@ -606,6 +632,7 @@ export const createStripeGateway = ({
   const monthlyPlanLineItems = (
     planName: string,
     monthlyAmount: number,
+    plan?: OfferedPlanId,
   ): Stripe.Checkout.SessionCreateParams.LineItem[] => [
     {
       quantity: 1,
@@ -614,7 +641,10 @@ export const createStripeGateway = ({
         unit_amount: monthlyAmount,
         recurring: { interval: "month" },
         tax_behavior: inlineTaxBehavior,
-        product_data: serviceLineProductData(planName),
+        // A service's own product tells the webhook which service runs.
+        ...(plan
+          ? { product: catalogPlans[plan].product.id }
+          : { product_data: serviceLineProductData(planName) }),
       },
     },
   ];
@@ -725,6 +755,7 @@ export const createStripeGateway = ({
     subscriptionRequestId,
     projectRequestId,
     failedSubscriptionIds,
+    plan,
     planName,
     monthlyAmount,
     autoPay,
@@ -755,7 +786,7 @@ export const createStripeGateway = ({
     const metadata = {
       uid,
       ...(projectRequestId && { projectRequestId }),
-      plan: customPlanId,
+      plan: plan ?? customPlanId,
       planName,
       subscriptionRequestId,
       autoPay: autoPayMetadataValue(autoPay),
@@ -766,7 +797,7 @@ export const createStripeGateway = ({
         ui_mode: "embedded_page",
         customer: customerId,
         client_reference_id: uid,
-        line_items: monthlyPlanLineItems(planName, monthlyAmount),
+        line_items: monthlyPlanLineItems(planName, monthlyAmount, plan),
         metadata,
         subscription_data: { metadata },
         ...taxParams,
@@ -1127,13 +1158,121 @@ export const createStripeGateway = ({
     );
   };
 
+  const singleItemOf = ({ id, items }: Stripe.Subscription) => {
+    const [item] = items.data;
+    if (!item) throw new Error(`Subscription ${id} has no monthly price.`);
+    return item;
+  };
+
+  const isAlreadyEnding = (subscription: Stripe.Subscription): boolean => {
+    if (pendingHostingSwitchOf(subscription)) return true;
+    const { cancel_at: cancelAt } = subscription;
+    return (
+      cancelAt !== null &&
+      cancelAt <= singleItemOf(subscription).current_period_end
+    );
+  };
+
+  // Cancelling and undoing read the subscription as it is now: the stored
+  // plan trails by a webhook, and a client may change their mind in between.
+  //
   // Ends with the period the client has paid for, so there's nothing to
-  // prorate or refund. Repeating it changes nothing, so it needs no
-  // idempotency key. Stripe confirms it through the webhook.
-  const cancelAtPeriodEnd = async (subscriptionId: string): Promise<void> => {
+  // prorate or refund. Stripe confirms it through the webhook.
+  const cancelAtPeriodEnd = async ({
+    subscriptionId,
+    adsAfterEnd,
+  }: PlanCancellation): Promise<void> => {
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    if (isAlreadyEnding(subscription)) return;
     await stripe.subscriptions.update(subscriptionId, {
       cancel_at: "min_period_end",
       proration_behavior: "none",
+      metadata: clientCancellationMetadata(adsAfterEnd),
+    });
+  };
+
+  const catalogPriceChange = (
+    itemId: string,
+    plan: CatalogPlanId,
+    monthlyAmount: number,
+  ): Pick<Stripe.SubscriptionUpdateParams, "items" | "proration_behavior"> => ({
+    items: [
+      {
+        id: itemId,
+        price_data: {
+          currency: billingCurrency,
+          product: catalogPlans[plan].product.id,
+          unit_amount: monthlyAmount,
+          recurring: { interval: "month" },
+          tax_behavior: inlineTaxBehavior,
+        },
+      },
+    ],
+    // The month is paid for, so the new price starts with the next one.
+    proration_behavior: "none",
+  });
+
+  // Ends Care Pro but keeps the website online: the same subscription renews
+  // as website hosting, so there's no second Checkout and no gap.
+  const switchToHosting = async (subscriptionId: string): Promise<void> => {
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    if (isAlreadyEnding(subscription)) return;
+    const item = singleItemOf(subscription);
+    const previousPlan = planForProductId(idOf(item.price.product));
+    if (previousPlan !== "care_pro" || item.price.unit_amount === null) {
+      throw new Error(`Subscription ${subscriptionId} is not on Care Pro.`);
+    }
+    await stripe.subscriptions.update(subscriptionId, {
+      ...catalogPriceChange(
+        item.id,
+        "website_hosting",
+        catalogPlans.website_hosting.monthlyAmount,
+      ),
+      metadata: hostingSwitchMetadata({
+        from: item.current_period_end,
+        previousPlan,
+        previousAmount: item.price.unit_amount,
+      }),
+    });
+  };
+
+  // Stripe refuses both ways of scheduling an end in one update, so only the
+  // one in use is cleared.
+  const withoutScheduledEnd = ({
+    cancel_at_period_end: endsWithPeriod,
+  }: Stripe.Subscription): Stripe.SubscriptionUpdateParams =>
+    endsWithPeriod ? { cancel_at_period_end: false } : { cancel_at: "" };
+
+  const undoCancellation = async (subscriptionId: string): Promise<void> => {
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    if (!isSubscriptionOpen(subscription.status)) {
+      throw new CancellationNotReversibleError(subscriptionId);
+    }
+    const hostingSwitch = pendingHostingSwitchOf(subscription);
+    if (hostingSwitch) {
+      await stripe.subscriptions.update(subscriptionId, {
+        ...catalogPriceChange(
+          singleItemOf(subscription).id,
+          hostingSwitch.previousPlan,
+          hostingSwitch.previousAmount,
+        ),
+        metadata: clearedCancellationMetadata,
+      });
+      return;
+    }
+    if (subscription.cancel_at === null) {
+      // The hosting it switched to has already started.
+      if (subscription.metadata.hostingFrom) {
+        throw new CancellationNotReversibleError(subscriptionId);
+      }
+      return;
+    }
+    if (!isCanceledByClient(subscription)) {
+      throw new CancellationNotReversibleError(subscriptionId);
+    }
+    await stripe.subscriptions.update(subscriptionId, {
+      ...withoutScheduledEnd(subscription),
+      metadata: clearedCancellationMetadata,
     });
   };
 
@@ -1188,6 +1327,8 @@ export const createStripeGateway = ({
     createPortalSession,
     endSubscriptionAt,
     cancelAtPeriodEnd,
+    switchToHosting,
+    undoCancellation,
     parseWebhookEvent,
   };
 };

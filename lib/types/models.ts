@@ -83,6 +83,8 @@ export type SubscriptionData = z.infer<typeof subscriptionSchema>;
 export type Subscription = WithId<SubscriptionData>;
 export type SubscriptionPlan = SubscriptionData["plan"];
 export type CatalogPlanId = Exclude<SubscriptionPlan, "custom">;
+export type OfferedPlanId = NonNullable<SubscriptionRequestData["plan"]>;
+export type AdsAfterEnd = NonNullable<SubscriptionData["adsAfterEnd"]>;
 export type SubscriptionStatus = SubscriptionData["status"];
 
 export type WorkItemData = z.infer<typeof workItemSchema>;

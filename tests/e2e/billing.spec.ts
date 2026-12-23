@@ -125,24 +125,32 @@ test("a plan just started from Checkout hides its banner and shows up without a 
   ).toHaveCount(0);
 });
 
-test("a client cancels their plan after being warned its services stop", async ({
+test("a client cancels a monthly service after a warning, then undoes it", async ({
   page,
 }) => {
   const client = await seedBilledClient("Hedy");
   await signIn(
     page,
     { email: client.email, password: testPassword },
-    "/portal/billing",
+    "/portal/services",
   );
 
-  await page.getByRole("button", { name: "Cancel plan" }).click();
+  await page
+    .getByRole("button", { name: "Cancel service: Website care" })
+    .click();
   const dialog = page.getByRole("alertdialog", {
     name: "Cancel Website care?",
   });
-  await expect(dialog).toContainText(/the services Website care covers stop/);
+  await expect(dialog).toContainText(/Everything Website care covers stops/);
   await dialog.getByRole("button", { name: "Cancel Website care" }).click();
-
   await expect(page.getByRole("status")).toContainText(
-    /Canceled\. Website care ends on/,
+    /Website care is canceled/,
+  );
+
+  await page
+    .getByRole("button", { name: "Undo cancellation: Website care" })
+    .click();
+  await expect(page.getByRole("status")).toContainText(
+    /Website care is no longer canceled/,
   );
 });

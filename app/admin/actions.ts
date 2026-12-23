@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { absoluteUrl } from "@/lib/absolute-url";
 import { requireAdmin } from "@/lib/auth/current-user";
+import { planOfferFor } from "@/lib/content/plan-offers";
 import { stripePlanProjectLockedMessage } from "@/lib/content/request-history";
 import { portalPaymentHref, routes } from "@/lib/routes";
 import { getAdminRequestService } from "@/lib/services/admin-request-service";
@@ -37,6 +38,7 @@ import { getSubscriptionRequestService } from "@/lib/services/subscription-reque
 import type { ActionResult } from "@/lib/types/action-result";
 import type { ClosedPaymentRequestStatus } from "@/lib/validation/payment-request";
 import type { WorkItemBillingStatus } from "@/lib/work-items/billing-state";
+import { customPlanId } from "@/lib/validation/subscription";
 import type { ClosedSubscriptionRequestStatus } from "@/lib/validation/subscription-request";
 import {
   documentIdSchema,
@@ -414,6 +416,15 @@ const createSubscriptionRequest = async ({
   return { status: "success", url: absoluteUrl(routes.portalBilling) };
 };
 
+// A service keeps its catalog name, which is what Stripe puts on invoices.
+const requestedPlanOf = ({
+  plan,
+  description,
+}: Pick<ParsedPlanRequestForm, "plan" | "description">) =>
+  plan === customPlanId
+    ? { planName: description }
+    : { plan, planName: planOfferFor(plan).name };
+
 // A monthly plan the client starts from their portal. Checkout starts only
 // when they click Start subscription, so the request never expires.
 export const createClientSubscriptionRequest = async (
@@ -423,11 +434,11 @@ export const createClientSubscriptionRequest = async (
   createSubscriptionRequest({
     ownerId: uid,
     form,
-    create: async (clientUid, { amount, description, history }) => {
+    create: async (clientUid, { amount, history, ...form }) => {
       await getSubscriptionRequestService().createForClient({
         uid: clientUid,
         monthlyAmount: amount,
-        planName: description,
+        ...requestedPlanOf(form),
         history,
       });
     },
@@ -441,11 +452,11 @@ export const createProjectSubscriptionRequest = async (
   createSubscriptionRequest({
     ownerId: requestId,
     form,
-    create: async (projectRequestId, { amount, description, history }) => {
+    create: async (projectRequestId, { amount, history, ...form }) => {
       await getSubscriptionRequestService().createForProjectRequest({
         projectRequestId,
         monthlyAmount: amount,
-        planName: description,
+        ...requestedPlanOf(form),
         history,
       });
     },

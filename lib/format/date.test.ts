@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatIsoDay } from "@/lib/format/date";
+import {
+  formatDate,
+  formatDateTime,
+  formatIsoDay,
+  formatLongDate,
+} from "@/lib/format/date";
+
+describe("formatLongDate", () => {
+  it("spells the month out", () => {
+    expect(formatLongDate(new Date("2027-01-14T23:30:00.000Z"))).toBe(
+      "January 14, 2027",
+    );
+  });
+});
 
 describe("formatDate", () => {
   it("formats a day the same way on every server and browser", () => {

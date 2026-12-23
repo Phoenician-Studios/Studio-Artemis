@@ -17,9 +17,9 @@ Each code was checked against Stripe's Tax Codes API on 2026-11-30, and lives in
 
 | What | Stripe tax code | Stripe name |
 | --- | --- | --- |
-| Every line an admin bills: payment links, portal payment requests, custom monthly plans | `txcd_20030000` | General - Services |
-| Catalog plans Care Essential, Care Pro and the pay-monthly website | `txcd_10701100` | Website Hosting |
-| Catalog plan AI Assistant | `txcd_10105002` | AIaaS - Cloud Based - Business Use |
+| Every line an admin bills (payment links, portal payment requests, custom monthly plans), and the catalog plan Google Ads management | `txcd_20030000` | General - Services |
+| Catalog plans Website hosting and Care Pro, and the retired Care Essential and pay-monthly website | `txcd_10701100` | Website Hosting |
+| Catalog plan AI phone receptionist | `txcd_10105002` | AIaaS - Cloud Based - Business Use |
 
 The account's preset code is `txcd_10000000` (General - Electronically Supplied Services). Stripe advises against it for US sales, and it is what Stripe applies to anything left uncoded, which is why every line sets a code. Change the preset in the dashboard too (see the checklist below).
 
@@ -29,7 +29,8 @@ The account's preset code is `txcd_10000000` (General - Electronically Supplied 
 | --- | --- |
 | Custom websites and web apps (hosted) | Itemized payment link or payment request, one line per SOW phase, plus hosting. |
 | AI phone and chat assistants | Catalog plan `ai_assistant`, or a custom monthly plan. Remote access only. |
-| Hosting and care plans | Catalog plans `care_essential` and `care_pro`, or a custom monthly plan. Optional, and never tied to a license. |
+| Hosting and care plans | Catalog plans `website_hosting` and `care_pro`, or a custom monthly plan. Never tied to a license. |
+| Google Ads management | Catalog plan `ads_management`. The ad budget is paid to Google directly and never passes through us. |
 | Ready-to-brand templates (The Daily Grind) | Deployed and hosted by us: SOW phases plus hosting. A downloadable zip is sold outside the app. |
 | Commissioned mobile apps (Soccerville, Team Hangout) | SOW phases: `Discovery & UI/UX Design`, `Custom Engineering & Programming`, `API Integration`, `Deployment & Training`. A binary or source handover is invoiced outside the app. |
 | Consumer and white-label apps | Sold through the App Store and Google Play, never through this app's Stripe, so the marketplace facilitator collects the tax. |
@@ -51,7 +52,7 @@ The account's preset code is `txcd_10000000` (General - Electronically Supplied 
 
 ## Known gaps
 
-- **Care Pro bundles hosting and labor in one $99 price.** Both are services. Splitting it needs the owner to set how the $99 divides; Checkout already supports several prices per plan (`checkoutLookupKeysFor`).
-- **The pay-monthly website bundles build and hosting in one $79 price,** and the Terms hand the client ownership after the 12th payment. If a client then takes the files to self-host, invoice that handover outside the app.
+- **Care Pro bundles hosting and labor in one $79 price.** Both are services. Splitting it needs the owner to set how the $79 divides; Checkout already supports several prices per plan (`checkoutLookupKeysFor`).
+- **The pay-monthly website (no longer sold) bundles build and hosting in one $79 price,** and the Terms hand the client ownership after the 12th payment. If a client then takes the files to self-host, invoice that handover outside the app.
 - **Deposits.** A 50% deposit should be itemized as half of each SOW phase, not one "Project deposit" line. The dialog no longer suggests a lump-sum deposit description.
 - **Subscriptions started before this change** keep their old prices and products until the client changes plan. The re-coded product applies to them; the old price keeps its unspecified tax behavior.

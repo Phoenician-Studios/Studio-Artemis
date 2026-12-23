@@ -1,9 +1,5 @@
 import type { ReactNode } from "react";
 import {
-  CancelPlanButton,
-  type CancelPlanAction,
-} from "@/components/portal/cancel-plan-button";
-import {
   PlanAutoPay,
   type AutoPayAction,
 } from "@/components/portal/plan-auto-pay";
@@ -21,18 +17,12 @@ import {
   subscriptionNameOf,
 } from "@/lib/content/plan-offers";
 import { recordedByStudioLabel } from "@/lib/content/manual-payments";
-import {
-  planCancellationFor,
-  scheduledEndText,
-} from "@/lib/content/plan-cancellation";
+import { scheduledEndText } from "@/lib/content/plan-cancellation";
 import { recordedPlanStatusLabel } from "@/lib/content/request-history";
 import { formatMoney } from "@/lib/format/currency";
 import { formatDate } from "@/lib/format/date";
 import type { Subscription, SubscriptionRequest } from "@/lib/types/models";
-import {
-  canCancelPlan,
-  paysAutomatically,
-} from "@/lib/validation/subscription";
+import { paysAutomatically } from "@/lib/validation/subscription";
 
 type ActivePlansCardProps = {
   plans: readonly Subscription[];
@@ -43,8 +33,6 @@ type ActivePlansCardProps = {
   action?: ReactNode;
   // Given on the billing page, where each plan's auto pay can be changed.
   autoPayFor?: (subscriptionId: string) => AutoPayAction;
-  // Given on the billing page, where each plan can be canceled.
-  cancelFor?: (subscriptionId: string) => CancelPlanAction;
 };
 
 const periodEndText = (plan: Subscription) => {
@@ -59,10 +47,9 @@ const periodEndText = (plan: Subscription) => {
 type PlanSummaryProps = {
   plan: Subscription;
   setAutoPay?: AutoPayAction;
-  cancelPlan?: CancelPlanAction;
 };
 
-const PlanSummary = ({ plan, setAutoPay, cancelPlan }: PlanSummaryProps) => {
+const PlanSummary = ({ plan, setAutoPay }: PlanSummaryProps) => {
   const price = chargedMonthlyPriceOf(plan);
   return (
     <li className="flex flex-col gap-1 py-4 first:pt-0 last:pb-0">
@@ -81,14 +68,6 @@ const PlanSummary = ({ plan, setAutoPay, cancelPlan }: PlanSummaryProps) => {
             key={String(paysAutomatically(plan))}
             autoPay={paysAutomatically(plan)}
             setAutoPay={setAutoPay}
-          />
-        </div>
-      )}
-      {cancelPlan && canCancelPlan(plan) && (
-        <div className="pt-3">
-          <CancelPlanButton
-            cancellation={planCancellationFor(plan)}
-            cancelPlan={cancelPlan}
           />
         </div>
       )}
@@ -125,7 +104,6 @@ export const ActivePlansCard = ({
   recordedPlans = [],
   action,
   autoPayFor,
-  cancelFor,
 }: ActivePlansCardProps) => {
   const planCount = plans.length + recordedPlans.length;
   return (
@@ -145,7 +123,6 @@ export const ActivePlansCard = ({
                 key={plan.id}
                 plan={plan}
                 setAutoPay={autoPayFor?.(plan.id)}
-                cancelPlan={cancelFor?.(plan.id)}
               />
             ))}
             {recordedPlans.map((plan) => (

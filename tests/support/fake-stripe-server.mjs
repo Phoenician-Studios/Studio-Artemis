@@ -74,15 +74,23 @@ const routes = {
   },
 };
 
-// Every subscription has one item on one product, enough to change its price.
+const oneMonthInSeconds = 30 * 24 * 60 * 60;
+
+// Every subscription runs, with one item on one product: enough to change its
+// price, or to cancel it. Nothing is remembered between calls.
 const fakeSubscription = (id) => ({
   id,
   object: "subscription",
+  status: "active",
+  metadata: {},
+  cancel_at: null,
+  cancel_at_period_end: false,
   items: {
     object: "list",
     data: [
       {
         id: `si_${id}`,
+        current_period_end: Math.floor(Date.now() / 1000) + oneMonthInSeconds,
         price: { id: `price_${id}`, product: "prod_e2e_custom" },
       },
     ],

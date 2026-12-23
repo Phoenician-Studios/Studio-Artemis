@@ -1,8 +1,14 @@
 import type { CatalogPlanId, SubscriptionPlan } from "@/lib/types/models";
-import { aiAssistantTaxCode, hostingTaxCode } from "@/lib/stripe/tax-codes";
+import { monthlyItems } from "@/lib/content/price-list";
+import {
+  aiAssistantTaxCode,
+  hostingTaxCode,
+  serviceTaxCode,
+} from "@/lib/stripe/tax-codes";
 import {
   catalogPlanIds,
   customPlanId,
+  offeredPlanIds,
   toCatalogPlanId,
 } from "@/lib/validation/subscription";
 
@@ -15,6 +21,10 @@ export type CatalogProduct = {
   id: string;
   name: string;
   description: string;
+  // Wording an earlier seed wrote, replaced on the next run. Anything else in
+  // Stripe is the owner's own edit and stays.
+  formerName?: string;
+  formerDescription?: string;
   // Stripe tax code. Every catalog plan is a service the studio runs;
   // nothing in the catalog transfers software.
   taxCode: string;
@@ -36,7 +46,55 @@ export type CatalogPrice = {
   interval: "month";
 };
 
+// Amounts on sale come from the public price list, so the prices shown can't
+// drift from the prices charged.
 export const catalogPlans: Record<CatalogPlanId, CatalogPlan> = {
+  website_hosting: {
+    product: {
+      id: "studio_artemis_website_hosting",
+      name: "Website hosting",
+      description:
+        "Your website on our servers, with a security certificate, updates and backups.",
+      taxCode: hostingTaxCode,
+    },
+    monthlyAmount: monthlyItems.hosting.priceCents,
+  },
+  care_pro: {
+    product: {
+      id: "studio_artemis_care_pro",
+      name: "Care Pro",
+      description:
+        "Content updates, 2 custom features a month and custom reports. Website hosting is included.",
+      formerDescription: "Care Essential plus monthly dev hours and reports.",
+      // Hosting and labor share one price until the owner sets how it
+      // divides; both are exempt services.
+      taxCode: hostingTaxCode,
+    },
+    monthlyAmount: monthlyItems["care-pro"].priceCents,
+  },
+  ai_assistant: {
+    product: {
+      id: "studio_artemis_ai_assistant",
+      name: "AI phone receptionist",
+      formerName: "AI Assistant",
+      description:
+        "Answers your calls day and night. 200 call minutes a month, then $0.35 a minute.",
+      formerDescription:
+        "A hosted phone or chat assistant trained on your business.",
+      taxCode: aiAssistantTaxCode,
+    },
+    monthlyAmount: monthlyItems["ai-assistant"].priceCents,
+  },
+  ads_management: {
+    product: {
+      id: "studio_artemis_ads_management",
+      name: "Google Ads management",
+      description:
+        "We check searches and refresh your ads. Your ad budget is separate and goes to Google.",
+      taxCode: serviceTaxCode,
+    },
+    monthlyAmount: monthlyItems["ads-management"].priceCents,
+  },
   care_essential: {
     product: {
       id: "studio_artemis_care_essential",
@@ -45,26 +103,6 @@ export const catalogPlans: Record<CatalogPlanId, CatalogPlan> = {
       taxCode: hostingTaxCode,
     },
     monthlyAmount: 2900,
-  },
-  care_pro: {
-    product: {
-      id: "studio_artemis_care_pro",
-      name: "Care Pro",
-      description: "Care Essential plus monthly dev hours and reports.",
-      // Hosting and optional labor share one price until the owner sets
-      // how the $99 divides; both are exempt services.
-      taxCode: hostingTaxCode,
-    },
-    monthlyAmount: 9900,
-  },
-  ai_assistant: {
-    product: {
-      id: "studio_artemis_ai_assistant",
-      name: "AI Assistant",
-      description: "A hosted phone or chat assistant trained on your business.",
-      taxCode: aiAssistantTaxCode,
-    },
-    monthlyAmount: 9900,
   },
   website_monthly: {
     product: {
@@ -118,8 +156,9 @@ const priceForPlan = (plan: CatalogPlanId): CatalogPrice => {
   };
 };
 
+// Only what is on sale: a retired plan keeps the price its clients pay.
 export const catalogPrices: readonly CatalogPrice[] =
-  catalogPlanIds.map(priceForPlan);
+  offeredPlanIds.map(priceForPlan);
 
 export const checkoutLookupKeysFor = (plan: CatalogPlanId): string[] => [
   priceForPlan(plan).lookupKey,

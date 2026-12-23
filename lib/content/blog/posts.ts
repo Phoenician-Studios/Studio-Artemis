@@ -336,7 +336,7 @@ const aiReceptionist: BlogPost = {
         },
         {
           kind: "paragraph",
-          text: "Our AI Assistant has no setup fee. We set it up around your services and connect it to your calendar.",
+          text: "We set our AI phone receptionist up around your services and connect it to your calendar.",
         },
       ],
     },

@@ -119,6 +119,19 @@ describe("createForClient", () => {
     });
   });
 
+  it("keeps which monthly service the request starts", async () => {
+    const { service } = setup();
+
+    const created = await service.createForClient({
+      uid: "ada",
+      plan: "care_pro",
+      planName: "Care Pro",
+      monthlyAmount: 7900,
+    });
+
+    expect(created.plan).toBe("care_pro");
+  });
+
   it("refuses a client whose account no longer exists", async () => {
     const { service } = setup({ users: [] });
 

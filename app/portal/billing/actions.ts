@@ -10,7 +10,6 @@ import {
   PlanEndedError,
   PlanNotFoundError,
 } from "@/lib/services/billing-service";
-import type { CancelPlanAction } from "@/components/portal/cancel-plan-button";
 import type { AutoPayAction } from "@/components/portal/plan-auto-pay";
 import type { StartSubscriptionAction } from "@/components/portal/start-subscription-button";
 import type { PlanCheckoutAction } from "@/components/billing/plan-checkout-button";
@@ -44,7 +43,6 @@ const invalidAutoPayMessage = "Choose whether to turn auto pay on or off.";
 const missingPlanMessage = "This plan no longer exists.";
 const endedPlanMessage =
   "This plan has ended, so its auto pay can't be changed.";
-const alreadyEndedPlanMessage = "This plan has already ended.";
 
 const closedPlanRequestMessages: Record<
   ClosedSubscriptionRequestStatus,
@@ -152,29 +150,6 @@ export const setPlanAutoPay = async (
     });
     return { status: "success" };
   } catch (error) {
-    return failureFor(error);
-  }
-};
-
-// Stripe confirms the cancellation through the webhook, which stores when
-// the plan ends; the button says so meanwhile.
-export const cancelPlan = async (
-  subscriptionId: unknown,
-): ReturnType<CancelPlanAction> => {
-  const user = await requireUser(routes.portalBilling);
-  const parsedId = subscriptionIdSchema.safeParse(subscriptionId);
-  if (!parsedId.success) return failure(missingPlanMessage);
-
-  try {
-    await getBillingService().cancelPlan({
-      uid: user.uid,
-      subscriptionId: parsedId.data,
-    });
-    return { status: "success" };
-  } catch (error) {
-    if (error instanceof PlanEndedError) {
-      return failure(alreadyEndedPlanMessage);
-    }
     return failureFor(error);
   }
 };

@@ -54,6 +54,7 @@ import {
   type StripeGateway,
 } from "@/lib/stripe/stripe-gateway";
 import type {
+  AdsAfterEnd,
   CatalogPlanId,
   InvoiceHistory,
   Payment,
@@ -68,8 +69,9 @@ import { hasReceipt } from "@/lib/validation/payment";
 import { isPaymentRequestDue, totalOf } from "@/lib/validation/payment-request";
 import { isSubscriptionRequestDue } from "@/lib/validation/subscription-request";
 import {
-  canCancelPlan,
   isSubscriptionEnded,
+  otherHostingPlanOf,
+  type CancellationChoice,
 } from "@/lib/validation/subscription";
 
 // What a page learns about the Checkout the client just returned from.
@@ -118,6 +120,14 @@ export class PlanEndedError extends Error {
   }
 }
 
+// The choice belongs to another service, so it says nothing about this one.
+export class CancellationChoiceError extends Error {
+  constructor(subscriptionId: string, choice: CancellationChoice) {
+    super(`Plan ${subscriptionId} can't be canceled with "${choice}".`);
+    this.name = "CancellationChoiceError";
+  }
+}
+
 // Also thrown for another client's payment, so ids reveal nothing.
 export class ReceiptNotFoundError extends Error {
   constructor(paymentId: string) {
@@ -139,6 +149,19 @@ export class NoBillingAccountError extends Error {
     this.name = "NoBillingAccountError";
   }
 }
+
+const choicesFor = (plan: SubscriptionPlan): readonly CancellationChoice[] => {
+  if (plan === "care_pro") return ["end", "keep_hosting"];
+  if (plan === "ads_management") return ["pause_ads", "leave_ads_running"];
+  return ["end"];
+};
+
+const adsAfterEndFor = (
+  choice: CancellationChoice,
+): AdsAfterEnd | undefined => {
+  if (choice === "pause_ads") return "pause";
+  return choice === "leave_ads_running" ? "run" : undefined;
+};
 
 type BillingUrls = {
   checkoutSuccess: string;
@@ -166,6 +189,8 @@ type BillingServiceDependencies = {
     | "changeMonthlyPlanAmount"
     | "setAutoPay"
     | "cancelAtPeriodEnd"
+    | "switchToHosting"
+    | "undoCancellation"
     | "listInvoices"
     | "findReceiptUrl"
     | "findCompletedCheckout"
@@ -205,6 +230,8 @@ type ReturnedCheckout = { uid: string; sessionId: string };
 type OwnedPlan = { uid: string; subscriptionId: string };
 
 type PlanAutoPayChange = OwnedPlan & { autoPay: boolean };
+
+type OwnedPlanCancellation = OwnedPlan & { choice: CancellationChoice };
 
 type RequestPaymentLink = {
   projectRequestId: string;
@@ -365,6 +392,7 @@ export const createBillingService = ({
         projectRequestId: request.projectRequestId,
       }),
       failedSubscriptionIds: request.failedSubscriptionIds ?? [],
+      ...(request.plan && { plan: request.plan }),
       planName: request.planName,
       monthlyAmount: request.monthlyAmount,
       autoPay: checkout.autoPay,
@@ -519,12 +547,39 @@ export const createBillingService = ({
     });
   };
 
-  // The plan card shows the stored end date once the webhook confirms it.
-  const cancelPlan = async (owned: OwnedPlan): Promise<void> => {
+  // A client whose website is already hosted by another of their plans must
+  // not start paying for hosting twice.
+  const startsHosting = async (
+    plan: Subscription,
+    uid: string,
+    choice: CancellationChoice,
+  ): Promise<boolean> =>
+    choice === "keep_hosting" &&
+    otherHostingPlanOf(plan, await subscriptions.listByUid(uid)) === undefined;
+
+  // The stored plan shows its end once the webhook confirms it.
+  const cancelPlan = async ({
+    choice,
+    ...owned
+  }: OwnedPlanCancellation): Promise<void> => {
     const plan = await findOpenPlan(owned);
-    // Already ends with this period: a repeat click succeeds without Stripe.
-    if (!canCancelPlan(plan)) return;
-    await stripe.cancelAtPeriodEnd(plan.stripeSubscriptionId);
+    if (!choicesFor(plan.plan).includes(choice)) {
+      throw new CancellationChoiceError(plan.id, choice);
+    }
+    if (await startsHosting(plan, owned.uid, choice)) {
+      await stripe.switchToHosting(plan.stripeSubscriptionId);
+      return;
+    }
+    const adsAfterEnd = adsAfterEndFor(choice);
+    await stripe.cancelAtPeriodEnd({
+      subscriptionId: plan.stripeSubscriptionId,
+      ...(adsAfterEnd && { adsAfterEnd }),
+    });
+  };
+
+  const undoCancellation = async (owned: OwnedPlan): Promise<void> => {
+    const plan = await findOpenPlan(owned);
+    await stripe.undoCancellation(plan.stripeSubscriptionId);
   };
 
   // A paid request's page asks by the request id, so its payment is found
@@ -618,6 +673,7 @@ export const createBillingService = ({
     changeCustomPlanAmount,
     setPlanAutoPay,
     cancelPlan,
+    undoCancellation,
     listInvoices,
     findReceiptUrl,
     findReturnedCheckout,

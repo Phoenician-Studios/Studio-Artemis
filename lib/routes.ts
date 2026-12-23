@@ -29,6 +29,7 @@ export const routes = {
   // The signed-in client's own list as a CSV sheet.
   portalWorkItemsCsv: "/portal/work-items/export.csv",
   portalPayments: "/portal/payments",
+  portalServices: "/portal/services",
   portalBilling: "/portal/billing",
   portalDemos: "/portal/demos",
   admin: "/admin",

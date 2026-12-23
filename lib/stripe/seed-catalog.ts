@@ -2,7 +2,6 @@ import "server-only";
 import type Stripe from "stripe";
 import {
   billingCurrency,
-  catalogPlans,
   catalogPrices,
   type CatalogPrice,
   type CatalogProduct,
@@ -23,6 +22,8 @@ type StoredPrice = {
 
 type StoredProduct = {
   id: string;
+  name: string;
+  description: string | null;
   tax_code?: string | { id: string } | null;
 };
 
@@ -48,7 +49,7 @@ export type SeedOutcome = "created" | "unchanged" | "replaced";
 
 export type SeedResult = { lookupKey: string; outcome: SeedOutcome };
 
-export type ProductSeedOutcome = "created" | "unchanged" | "recoded";
+export type ProductSeedOutcome = "created" | "unchanged" | "updated";
 
 export type ProductSeedResult = {
   productId: string;
@@ -84,16 +85,28 @@ const isCoded = (stored: StoredProduct, { taxCode }: CatalogProduct) =>
   stored.tax_code != null && idOf(stored.tax_code) === taxCode;
 
 // Products made before tax codes existed fall back to the account's preset
-// code, so a re-run codes them in place. Name and description stay as the
-// owner may have edited them in the dashboard.
+// code, so a re-run codes them in place. A name or description changes only
+// from wording an earlier seed wrote: any other is the owner's edit.
+const outdatedFields = (
+  stored: StoredProduct,
+  product: CatalogProduct,
+): Stripe.ProductUpdateParams => ({
+  ...(!isCoded(stored, product) && { tax_code: product.taxCode }),
+  ...(product.formerName !== undefined &&
+    stored.name === product.formerName && { name: product.name }),
+  ...(product.formerDescription !== undefined &&
+    stored.description === product.formerDescription && {
+      description: product.description,
+    }),
+});
+
 const ensureProduct = async (
   stripe: SeedStripeApi,
   product: CatalogProduct,
 ): Promise<ProductSeedResult> => {
-  const taxFields = { tax_code: product.taxCode };
   const result = (outcome: ProductSeedOutcome): ProductSeedResult => ({
     productId: product.id,
-    taxCode: taxFields.tax_code,
+    taxCode: product.taxCode,
     outcome,
   });
 
@@ -104,14 +117,15 @@ const ensureProduct = async (
       id: product.id,
       name: product.name,
       description: product.description,
-      ...taxFields,
+      tax_code: product.taxCode,
     });
     return result("created");
   }
-  if (isCoded(stored, product)) return result("unchanged");
+  const updates = outdatedFields(stored, product);
+  if (Object.keys(updates).length === 0) return result("unchanged");
 
-  await stripe.products.update(product.id, taxFields);
-  return result("recoded");
+  await stripe.products.update(product.id, updates);
+  return result("updated");
 };
 
 const matchesCatalog = (stored: StoredPrice, price: CatalogPrice) =>
@@ -157,7 +171,7 @@ export const seedCatalog = async (
   stripe: SeedStripeApi,
 ): Promise<CatalogSeedResult> => {
   const products: ProductSeedResult[] = [];
-  for (const { product } of Object.values(catalogPlans)) {
+  for (const { product } of catalogPrices) {
     products.push(await ensureProduct(stripe, product));
   }
 

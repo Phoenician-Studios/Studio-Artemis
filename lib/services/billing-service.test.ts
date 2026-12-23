@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AlreadySubscribedError,
+  CancellationChoiceError,
   BillingProfileNotFoundError,
   CustomPlanEndedError,
   CustomPlanNotFoundError,
@@ -146,6 +147,8 @@ const setup = ({
     changeMonthlyPlanAmount: vi.fn().mockResolvedValue(undefined),
     setAutoPay: vi.fn().mockResolvedValue(undefined),
     cancelAtPeriodEnd: vi.fn().mockResolvedValue(undefined),
+    switchToHosting: vi.fn().mockResolvedValue(undefined),
+    undoCancellation: vi.fn().mockResolvedValue(undefined),
     hasPaymentMethod: vi.fn().mockResolvedValue(true),
     listInvoices: vi
       .fn()
@@ -772,14 +775,20 @@ describe("setPlanAutoPay", () => {
 });
 
 describe("cancelPlan", () => {
-  const cancellation = { uid: "client-uid", subscriptionId: "sub_1" };
+  const cancellation = {
+    uid: "client-uid",
+    subscriptionId: "sub_1",
+    choice: "end",
+  } as const;
 
   it("asks Stripe to end the client's plan with the period they paid for", async () => {
     context = setup({ subscriptions: [subscription()] });
 
     await context.service.cancelPlan(cancellation);
 
-    expect(context.stripe.cancelAtPeriodEnd).toHaveBeenCalledWith("sub_1");
+    expect(context.stripe.cancelAtPeriodEnd).toHaveBeenCalledWith({
+      subscriptionId: "sub_1",
+    });
   });
 
   it("hides another client's plan and an unknown one", async () => {
@@ -806,17 +815,89 @@ describe("cancelPlan", () => {
     expect(context.stripe.cancelAtPeriodEnd).not.toHaveBeenCalled();
   });
 
-  it("leaves a plan that already ends with this period as it is", async () => {
-    const periodEnd = new Date("2026-12-01T00:00:00.000Z");
+  it("moves Care Pro to hosting when the client keeps their website", async () => {
+    context = setup({ subscriptions: [subscription({ plan: "care_pro" })] });
+
+    await context.service.cancelPlan({
+      ...cancellation,
+      choice: "keep_hosting",
+    });
+
+    expect(context.stripe.switchToHosting).toHaveBeenCalledWith("sub_1");
+    expect(context.stripe.cancelAtPeriodEnd).not.toHaveBeenCalled();
+  });
+
+  it("never charges for hosting twice", async () => {
     context = setup({
       subscriptions: [
-        subscription({ currentPeriodEnd: periodEnd, cancelAt: periodEnd }),
+        subscription({ plan: "care_pro" }),
+        subscription({ id: "sub_hosting", plan: "website_hosting" }),
       ],
     });
 
-    await context.service.cancelPlan(cancellation);
+    await context.service.cancelPlan({
+      ...cancellation,
+      choice: "keep_hosting",
+    });
 
+    expect(context.stripe.switchToHosting).not.toHaveBeenCalled();
+    expect(context.stripe.cancelAtPeriodEnd).toHaveBeenCalledWith({
+      subscriptionId: "sub_1",
+    });
+  });
+
+  it.each([
+    ["pause_ads", "pause"],
+    ["leave_ads_running", "run"],
+  ] as const)("passes on the ads choice %s", async (choice, adsAfterEnd) => {
+    context = setup({
+      subscriptions: [subscription({ plan: "ads_management" })],
+    });
+
+    await context.service.cancelPlan({ ...cancellation, choice });
+
+    expect(context.stripe.cancelAtPeriodEnd).toHaveBeenCalledWith({
+      subscriptionId: "sub_1",
+      adsAfterEnd,
+    });
+  });
+
+  it.each([
+    ["website_hosting", "keep_hosting"],
+    ["ads_management", "end"],
+    ["care_pro", "pause_ads"],
+  ] as const)("refuses %s canceled with %s", async (plan, choice) => {
+    context = setup({ subscriptions: [subscription({ plan })] });
+
+    await expect(
+      context.service.cancelPlan({ ...cancellation, choice }),
+    ).rejects.toThrow(CancellationChoiceError);
     expect(context.stripe.cancelAtPeriodEnd).not.toHaveBeenCalled();
+  });
+});
+
+describe("undoCancellation", () => {
+  it("asks Stripe to keep the client's own plan", async () => {
+    context = setup({ subscriptions: [subscription()] });
+
+    await context.service.undoCancellation({
+      uid: "client-uid",
+      subscriptionId: "sub_1",
+    });
+
+    expect(context.stripe.undoCancellation).toHaveBeenCalledWith("sub_1");
+  });
+
+  it("hides another client's plan", async () => {
+    context = setup({ subscriptions: [subscription({ uid: "someone-else" })] });
+
+    await expect(
+      context.service.undoCancellation({
+        uid: "client-uid",
+        subscriptionId: "sub_1",
+      }),
+    ).rejects.toThrow(PlanNotFoundError);
+    expect(context.stripe.undoCancellation).not.toHaveBeenCalled();
   });
 });
 
