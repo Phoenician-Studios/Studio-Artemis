@@ -8,6 +8,11 @@ export type QuoteOption = {
 
 export const quoteOptions: readonly QuoteOption[] = [
   {
+    id: "website",
+    label: "Marketing website",
+    hint: "New site, or a rebuild of yours",
+  },
+  {
     id: "google-business",
     label: "Google Business Profile",
     hint: "Your listing on Search and Maps",
@@ -18,11 +23,6 @@ export const quoteOptions: readonly QuoteOption[] = [
     hint: "Paid spots at the top of Google",
   },
   { id: "analytics", label: "Analytics", hint: "Where your calls come from" },
-  {
-    id: "website",
-    label: "Marketing website",
-    hint: "New site, or a rebuild of yours",
-  },
   {
     id: "admin-dashboard",
     label: "Admin dashboard",
@@ -42,10 +42,10 @@ export const quoteOptions: readonly QuoteOption[] = [
 
 // The whole package starts ticked, so a visitor only removes what they have.
 export const defaultQuotePicks: readonly ServiceId[] = [
+  "website",
   "google-business",
   "google-ads",
   "analytics",
-  "website",
   "admin-dashboard",
   "ai-assistant",
 ];

@@ -14,7 +14,7 @@ export const servicesPage = {
   eyebrow: "Services",
   heading: "Six things we set up, explained in full",
   description:
-    "Google Business Profile, Google Ads, analytics, a website, an admin dashboard and an AI phone receptionist: what each one is, what we do and what you have at the end.",
+    "A website, Google Business Profile, Google Ads, analytics, an admin dashboard and an AI phone receptionist: what each one is, what we do and what you have at the end.",
 } as const satisfies MarketingPageContent;
 
 export const pricingPage = {

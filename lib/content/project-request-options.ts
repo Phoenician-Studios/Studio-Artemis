@@ -17,6 +17,11 @@ export type ServiceOption = ProjectOption<ServiceId> & {
 
 export const serviceOptions: readonly ServiceOption[] = [
   {
+    id: "website",
+    label: "Website",
+    description: "A new site, or a rebuild of yours",
+  },
+  {
     id: "google-business",
     label: "Google Business Profile",
     description: "Your listing on Search and Maps",
@@ -30,11 +35,6 @@ export const serviceOptions: readonly ServiceOption[] = [
     id: "analytics",
     label: "Analytics",
     description: "Where your calls and visitors come from",
-  },
-  {
-    id: "website",
-    label: "Website",
-    description: "A new site, or a rebuild of yours",
   },
   {
     id: "admin-dashboard",

@@ -59,7 +59,7 @@ describe("IntakeWizard", () => {
     await userEvent.click(continueButton());
 
     expect(
-      screen.getByRole("button", { name: /^Google Business Profile/ }),
+      screen.getByRole("button", { name: /^Website/ }),
     ).toHaveFocus();
   });
 

@@ -3,17 +3,19 @@ import { describe, expect, it } from "vitest";
 import { SiteNav } from "@/components/layout/site-nav";
 
 describe("SiteNav", () => {
-  it("links the studio phone number for tap-to-call", () => {
+  it("offers a call button without showing the number", () => {
     render(<SiteNav accountLink={null} />);
 
-    expect(
-      screen.getByRole("link", { name: "Call (256) 581-1214" }),
-    ).toHaveAttribute("href", "tel:+12565811214");
+    const callButton = screen.getByRole("link", { name: "Call us" });
+    expect(callButton).toHaveAttribute("href", "tel:+12565811214");
+    expect(callButton).toHaveAttribute("title", "Call us");
+    expect(callButton).toHaveTextContent("");
+    expect(screen.queryByText(/581-1214/)).toBeNull();
   });
 
-  it("hides the phone number on desktop so only the icon shows", () => {
+  it("leaves the AI receptionist page out of the menu", () => {
     render(<SiteNav accountLink={null} />);
 
-    expect(screen.getByText("(256) 581-1214")).toHaveClass("lg:sr-only");
+    expect(screen.queryByRole("link", { name: "AI receptionist" })).toBeNull();
   });
 });

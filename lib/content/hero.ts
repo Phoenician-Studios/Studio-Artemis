@@ -11,7 +11,7 @@ export const heroContent = {
   headlineAccent,
   headline: `${headlineLead} ${headlineAccent}`,
   description:
-    "Studio Artemis is a small studio in Jacksonville, Alabama. We set up your Google Business Profile, Google Ads, analytics, website, admin dashboard and AI phone receptionist, and explain each one in plain English.",
+    "Studio Artemis is a small studio in Jacksonville, Alabama. We set up your website, Google Business Profile, Google Ads, analytics, admin dashboard and AI phone receptionist, and explain each one in plain English.",
 } as const;
 
 export type CustomerStoryStep = {

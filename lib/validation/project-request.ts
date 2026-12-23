@@ -24,10 +24,10 @@ export const defaultDeliveryStatus = "in_progress";
 
 // Stored as stable ids; display labels live in lib/content/project-request-options.ts.
 export const serviceIds = [
+  "website",
   "google-business",
   "google-ads",
   "analytics",
-  "website",
   "admin-dashboard",
   "ai-assistant",
   "logo",
