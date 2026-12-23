@@ -128,13 +128,13 @@ describe("ActivePlansCard", () => {
     render(
       <ActivePlansCard
         plans={[]}
-        action={<a href="/portal/billing">View billing</a>}
+        action={<a href="/portal/services">Manage services</a>}
       />,
     );
 
     expect(screen.getByText("No monthly plan")).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "View billing" }),
+      screen.getByRole("link", { name: "Manage services" }),
     ).toBeInTheDocument();
   });
 
