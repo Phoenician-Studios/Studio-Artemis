@@ -48,7 +48,11 @@ export const StatusSelect = <Status extends string>({
     startTransition(async () => {
       showStatus(picked);
       const result = await onChange(picked);
-      if (result.status === "error") setError(result.message);
+      if (result.status !== "error") return;
+
+      // React drops the transition after an await. Starting it again shows the
+      // error together with the reverted status, not before it.
+      startTransition(() => setError(result.message));
     });
   };
 
