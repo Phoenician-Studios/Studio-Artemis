@@ -1,5 +1,9 @@
 import "server-only";
-import { init, type LDContext } from "@launchdarkly/node-server-sdk";
+import {
+  init,
+  type LDClient,
+  type LDContext,
+} from "@launchdarkly/node-server-sdk";
 import type { FlagKey } from "@/lib/launchdarkly/flags";
 
 // Flags switch things for the whole site, so there is no visitor to describe.
@@ -10,6 +14,10 @@ const siteContext: LDContext = {
 };
 
 const connectTimeoutSeconds = 3;
+
+// How LaunchDarkly knows the flag is still in use. Only a statistic, so a
+// failure must not change what visitors see.
+const reportFlagUse = (client: LDClient) => client.flush().catch(() => {});
 
 /**
  * Asks LaunchDarkly for a flag's value now. Off when it can't be reached, so
@@ -27,8 +35,7 @@ export const readFlag = async (
   try {
     await client.waitForInitialization({ timeout: connectTimeoutSeconds });
     const isOn = await client.boolVariation(flagKey, siteContext, false);
-    // Sends the evaluation, which is how LaunchDarkly knows the flag is in use.
-    await client.flush();
+    await reportFlagUse(client);
     return isOn;
   } catch (error) {
     console.error(`Could not read the ${flagKey} flag`, error);

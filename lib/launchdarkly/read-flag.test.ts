@@ -13,7 +13,10 @@ const client = vi.hoisted(() => ({
 vi.mock("@launchdarkly/node-server-sdk", () => ({ init: vi.fn(() => client) }));
 
 describe("readFlag", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    client.flush.mockResolvedValue(undefined);
+  });
 
   it("returns the flag's value and closes the connection", async () => {
     client.boolVariation.mockResolvedValue(true);
@@ -25,6 +28,14 @@ describe("readFlag", () => {
       expect.objectContaining({ kind: "site" }),
       false,
     );
+    expect(client.close).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the value it read when reporting the read fails", async () => {
+    client.boolVariation.mockResolvedValue(true);
+    client.flush.mockRejectedValueOnce(new Error("events are down"));
+
+    expect(await readFlag("sdk-test", "show-pricing")).toBe(true);
     expect(client.close).toHaveBeenCalledOnce();
   });
 
