@@ -27,8 +27,8 @@ describe("Terms page", () => {
       screen.getByRole("heading", { level: 1, name: "Terms of Service" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("December 16, 2026").parentElement,
-    ).toHaveTextContent("Effective date: December 16, 2026");
+      screen.getByText("December 23, 2026").parentElement,
+    ).toHaveTextContent("Effective date: December 23, 2026");
   });
 
   it("shows every section heading from the design", () => {
@@ -85,7 +85,11 @@ describe("Terms page", () => {
         /billed as its own line, with Alabama state and local sales tax/,
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Care plans are optional/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Website hosting is required.*All other monthly plans are optional/,
+      ),
+    ).toBeInTheDocument();
   });
 
   it("sets the page title and description", () => {
