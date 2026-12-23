@@ -1,4 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
+import { useInsertionEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   readIntakeDraft,
@@ -46,6 +47,72 @@ describe("useIntakeWizard", () => {
     expect(result.current.stepNumber).toBe(1);
     expect(result.current.values.services).toEqual([]);
     expect(result.current.isSubmitted).toBe(false);
+  });
+
+  describe("arriving from the quote picker", () => {
+    afterEach(() => window.history.replaceState(null, "", "/"));
+
+    const arriveWith = (services: string) =>
+      window.history.replaceState(
+        null,
+        "",
+        `/start-project?services=${services}`,
+      );
+
+    it("starts with the visitor's picks and drops unknown ones", () => {
+      arriveWith("google-ads,nonsense,google-business");
+
+      const { result } = setup();
+
+      expect(result.current.step).toBe("services");
+      expect(result.current.values.services).toEqual([
+        "google-business",
+        "google-ads",
+      ]);
+    });
+
+    it("picks them up after a link click, where the address changes after the first render", () => {
+      const { result } = renderHook(() => {
+        // Next.js updates the address in an insertion effect too.
+        useInsertionEffect(() => arriveWith("google-ads"), []);
+        return useIntakeWizard({ submit: async () => success });
+      });
+
+      expect(result.current.values.services).toEqual(["google-ads"]);
+      expect(window.location.search).toBe("");
+    });
+
+    it("clears the picks from the address, so a reload keeps later changes", () => {
+      arriveWith("google-ads");
+
+      const { result } = setup();
+      act(() => result.current.toggleService("google-ads"));
+      act(() => result.current.toggleService("logo"));
+
+      expect(window.location.search).toBe("");
+      expect(readIntakeDraft()?.values.services).toEqual(["logo"]);
+    });
+
+    it("replaces a draft's services but keeps its other answers", () => {
+      saveIntakeDraft({
+        stepIndex: 2,
+        values: {
+          services: ["mobile-app"],
+          name: "Grace Hopper",
+          email: "",
+          company: "",
+          website: "",
+          problem: "",
+        },
+      });
+      arriveWith("logo");
+
+      const { result } = setup();
+
+      expect(result.current.step).toBe("services");
+      expect(result.current.values.services).toEqual(["logo"]);
+      expect(result.current.values.name).toBe("Grace Hopper");
+    });
   });
 
   it("toggles services on and off", () => {

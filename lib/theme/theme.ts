@@ -5,10 +5,11 @@ export const themes = ["light", "dark"] as const;
 
 export type Theme = (typeof themes)[number];
 
-// The brand is dark-first, so a first visit is dark whatever the system
-// setting says. Following `prefers-color-scheme` would show most visitors a
-// version of the site that isn't the one the brand was designed in.
-export const defaultTheme: Theme = "dark";
+// A first visit is light whatever the system setting says: shop owners read
+// the site on a phone, often outdoors, where dark text on paper is easiest to
+// read. Following `prefers-color-scheme` would show some of them a version
+// the marketing pages weren't designed in.
+export const defaultTheme: Theme = "light";
 
 // Cookie and localStorage key. Not personal: it only says "light" or "dark".
 export const themeStorageKey = "studio-artemis-theme";

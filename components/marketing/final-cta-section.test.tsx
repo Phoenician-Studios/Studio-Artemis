@@ -7,15 +7,15 @@ describe("FinalCtaSection", () => {
     render(<FinalCtaSection />);
 
     expect(
-      screen.getByRole("region", { name: "Have a target in mind?" }),
+      screen.getByRole("region", { name: "Tell us about your business." }),
     ).toHaveAttribute("id", "contact");
   });
 
-  it("links the CTA to the Start a project page", () => {
+  it("links the CTA to the quote form", () => {
     render(<FinalCtaSection />);
 
     expect(
-      screen.getByRole("link", { name: "Start a project" }),
+      screen.getByRole("link", { name: "Get a free quote" }),
     ).toHaveAttribute("href", "/start-project");
   });
 
@@ -23,8 +23,16 @@ describe("FinalCtaSection", () => {
     render(<FinalCtaSection />);
 
     expect(
-      screen.getByRole("link", { name: "(256) 581-1214" }),
+      screen.getByRole("link", { name: "Call (256) 581-1214" }),
     ).toHaveAttribute("href", "tel:+12565811214");
+  });
+
+  it("takes a page's own heading and description", () => {
+    render(<FinalCtaSection heading="Not sure?" description="Ask us." />);
+
+    expect(screen.getByRole("region", { name: "Not sure?" })).toHaveTextContent(
+      "Ask us.",
+    );
   });
 
   it("offers the studio email as an alternative", () => {

@@ -15,7 +15,9 @@ import {
   demoHref,
   receptionistCallEndHref,
   receptionistCallTurnsHref,
+  serviceHref,
   signInHref,
+  startProjectHref,
   twilioVoiceHref,
   verifyEmailCheckHref,
   verifyEmailHref,
@@ -189,5 +191,23 @@ describe("withCheckoutSessionId", () => {
     ).toBe(
       "/portal/payments/pr_1?checkout=success&session_id={CHECKOUT_SESSION_ID}",
     );
+  });
+});
+
+describe("serviceHref", () => {
+  it("links to a service's section on the services page", () => {
+    expect(serviceHref("google-ads")).toBe("/services#google-ads");
+  });
+});
+
+describe("startProjectHref", () => {
+  it("carries the picked services", () => {
+    expect(startProjectHref(["google-business", "logo"])).toBe(
+      "/start-project?services=google-business,logo",
+    );
+  });
+
+  it("is the plain form with nothing picked", () => {
+    expect(startProjectHref([])).toBe("/start-project");
   });
 });

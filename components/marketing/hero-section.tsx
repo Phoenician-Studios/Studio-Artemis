@@ -1,61 +1,37 @@
 import Link from "next/link";
 import { Container } from "@/components/layout/container";
-import { Eyebrow } from "@/components/marketing/eyebrow";
-import { HeroHeadline } from "@/components/marketing/hero-headline";
-import { HeroOrbit } from "@/components/marketing/hero-orbit";
-import {
-  delayStyle,
-  heroCopyDelay,
-} from "@/components/marketing/hero-timeline";
+import { CustomerStory } from "@/components/marketing/customer-story";
 import { headingIdFor } from "@/components/marketing/section";
 import { Button } from "@/components/ui/button";
 import { heroContent } from "@/lib/content/hero";
 import { routes } from "@/lib/routes";
 
-// The intro and the scroll story play with CSS alone, so the hero stays a
-// server component and renders complete without JavaScript.
 export const HeroSection = () => (
-  <section
-    id="top"
-    aria-labelledby={headingIdFor("top")}
-    className="relative overflow-clip"
-  >
-    <div data-hero-stage="" className="hero-stage">
-      <HeroOrbit className="absolute hero-orbit-position hidden hero-scroll-orbit hero-orbit-fade opacity-70 lg:block" />
-      <Container
-        data-hero-content=""
-        className="relative flex hero-scroll-content flex-col gap-6 pt-10 pb-12 sm:gap-7 sm:pt-16 sm:pb-20 lg:pt-24 lg:pb-28"
-      >
-        <Eyebrow
-          style={delayStyle(heroCopyDelay.eyebrow)}
-          className="motion-safe:animate-hero-fade-up"
-        >
-          {heroContent.eyebrow}
-        </Eyebrow>
-        <HeroHeadline
+  <section id="top" aria-labelledby={headingIdFor("top")}>
+    <Container className="flex flex-col gap-12 pt-10 pb-14 sm:pt-14 lg:gap-16 lg:pb-15">
+      <div className="flex flex-col gap-7 lg:gap-9">
+        <h1
           id={headingIdFor("top")}
-          lead={heroContent.headlineLead}
-          accent={heroContent.headlineAccent}
-        />
-        <p
-          style={delayStyle(heroCopyDelay.description)}
-          className="max-w-[640px] text-xl text-muted-foreground motion-safe:animate-hero-fade-up"
+          className="max-w-[980px] font-heading text-[clamp(42px,8vw,84px)] leading-[1.04] font-bold tracking-[-0.02em] text-balance"
         >
-          {heroContent.description}
-        </p>
-        <div
-          style={delayStyle(heroCopyDelay.actions)}
-          className="mt-2 flex flex-col gap-3 motion-safe:animate-hero-fade-up sm:flex-row sm:flex-wrap sm:gap-4"
-        >
-          <Button asChild size="lg">
-            <Link href={routes.startProject}>Book a free discovery call</Link>
-          </Button>
-          <Button asChild size="lg" variant="outline" className="font-medium">
-            <Link href={routes.work}>See our projects</Link>
-          </Button>
+          {heroContent.headlineLead}{" "}
+          <span className="text-primary">{heroContent.headlineAccent}</span>
+        </h1>
+        <div className="flex flex-wrap items-end justify-between gap-8">
+          <p className="max-w-[640px] text-lg text-muted-foreground sm:text-xl">
+            {heroContent.description}
+          </p>
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:gap-3.5">
+            <Button asChild size="lg">
+              <a href="#quote">Get a free quote</a>
+            </Button>
+            <Button asChild size="lg" variant="outline">
+              <Link href={routes.services}>See what is included</Link>
+            </Button>
+          </div>
         </div>
-      </Container>
-    </div>
-    <div aria-hidden="true" className="hero-pin-spacer" />
+      </div>
+      <CustomerStory />
+    </Container>
   </section>
 );

@@ -1,31 +1,37 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ServicesSection } from "@/components/marketing/services-section";
 import { services } from "@/lib/content/services";
+
+// The receptionist has a section of its own.
+const listedServices = services.filter(({ id }) => id !== "ai-assistant");
 
 describe("ServicesSection", () => {
   it("is a labelled region anchored at #services", () => {
     render(<ServicesSection />);
 
     expect(
-      screen.getByRole("region", { name: "What we build" }),
+      screen.getByRole("region", { name: "What we set up for you" }),
     ).toHaveAttribute("id", "services");
   });
 
-  it("renders a card for every service", () => {
-    render(<ServicesSection />);
+  it.each(listedServices)(
+    "sums up $title and links to its steps",
+    ({ id, title, description, highlights }) => {
+      render(<ServicesSection />);
 
-    expect(services.length).toBeGreaterThan(0);
-    for (const service of services) {
-      const heading = screen.getByRole("heading", {
-        level: 3,
-        name: service.title,
-      });
-      const card = heading.closest("[data-slot=card]");
-      expect(card).not.toBeNull();
       expect(
-        within(card as HTMLElement).getByText(service.description),
+        screen.getByRole("heading", { level: 3, name: title }),
       ).toBeInTheDocument();
-    }
-  });
+      expect(screen.getByText(description)).toBeInTheDocument();
+      for (const highlight of highlights) {
+        expect(screen.getByText(highlight)).toBeInTheDocument();
+      }
+      expect(
+        screen.getByRole("link", {
+          name: `What we do, step by step: ${title}`,
+        }),
+      ).toHaveAttribute("href", `/services#${id}`);
+    },
+  );
 });

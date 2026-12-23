@@ -23,17 +23,20 @@ import {
 } from "./support/emulators";
 
 const publicPages = [
-  { path: "/", heading: "We build software that hits the mark." },
+  {
+    path: "/",
+    heading: "Everything your business needs online, set up for you.",
+  },
   {
     path: "/services",
-    heading: "Websites, apps and AI assistants, built to fit",
+    heading: "Six things we set up, explained in full",
   },
   { path: "/work", heading: "Products we designed, built and launched" },
   {
     path: "/ai-assistants",
     heading: "An assistant that answers when you can't",
   },
-  { path: "/start-project", heading: "What are we building?" },
+  { path: "/start-project", heading: "What would help your business?" },
   { path: "/privacy", heading: "Privacy Policy" },
   { path: "/terms", heading: "Terms of Service" },
   { path: "/blog", heading: "Answers for small business owners" },

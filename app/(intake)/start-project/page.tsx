@@ -6,9 +6,9 @@ import { publicPageMetadata } from "@/lib/seo/page-metadata";
 import { submitProjectRequest } from "./actions";
 
 export const metadata = publicPageMetadata({
-  title: "Start a project",
+  title: "Get a free quote",
   description:
-    "Tell Studio Artemis what you want to build. Three quick steps, and we reply within one business day.",
+    "Tell Studio Artemis what your business needs. Three quick steps, and we reply within one business day.",
   path: routes.startProject,
 });
 

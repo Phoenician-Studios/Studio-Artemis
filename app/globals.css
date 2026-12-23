@@ -10,12 +10,16 @@
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
 
 /*
- * Studio Artemis is dark-first. Brand tokens live in :root and are mapped to
- * shadcn/ui's semantic names, so primitives pick up the brand automatically.
- * Light mode only re-points the semantic names (below), so components use the
- * same utilities (bg-card, text-muted-foreground, border-input) in both themes
- * and need no `dark:` variants. Never use raw hex values in components.
+ * Brand tokens live in :root as the dark theme and are mapped to shadcn/ui's
+ * semantic names, so primitives pick up the brand automatically. Light mode,
+ * the default, only re-points the semantic names (below), so components use
+ * the same utilities (bg-card, text-muted-foreground, border-input) in both
+ * themes and need no `dark:` variants. Never use raw hex values in components.
+ *
+ * [data-theme="dark"] repeats the tokens on an element, so a Night Ink band
+ * stays dark on a light page.
  */
+[data-theme="dark"],
 :root {
   color-scheme: dark;
 
@@ -62,8 +66,7 @@
   --elevation: rgb(0 0 0 / 40%);
   --radius: 1rem;
 
-  /* The sticky site header's height. The pinned hero sits under it and
-     in-page anchors scroll clear of it. */
+  /* The sticky site header's height. In-page anchors scroll clear of it. */
   --site-header-height: 5rem;
   @media (width >= 40rem) {
     --site-header-height: 6rem;
@@ -164,239 +167,9 @@
   --radius-2xl: calc(var(--radius) * 1.5);
 }
 
-/*
- * Motion. One easing (--ease-settle) for everything that settles into place.
- * The hero's durations are mirrored in components/marketing/hero-timeline.ts,
- * which sequences them; change both together. Every animation is applied through
- * `motion-safe:`, so reduced-motion visitors get the resting state at once.
- * Animations only move transform and opacity, and use `both` fill so the
- * element holds its start pose through any delay.
- */
+/* Motion. One easing for everything that settles into place. */
 @theme {
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
-
-  --animate-hero-rise: hero-rise 700ms var(--ease-settle) both;
-  --animate-hero-fade-up: hero-fade-up 600ms var(--ease-settle) both;
-  --animate-hero-draw: hero-draw 1200ms var(--ease-settle) both;
-  --animate-hero-arrow-x: hero-arrow-x 900ms linear both;
-  --animate-hero-arrow-y: hero-arrow-y 900ms var(--ease-settle) both;
-  --animate-hero-ripple: hero-ripple 900ms ease-out both;
-  /* The orbit turns for its first 5s (1/12 of a 60s turn) and then rests,
-     because motion that starts on its own must stop within five seconds
-     (WCAG 2.2.2). */
-  --animate-orbit: orbit 60s linear 0.0833 both;
-  --animate-orbit-reverse: orbit 60s linear 0.0833 reverse both;
-
-  @keyframes hero-rise {
-    from {
-      transform: translateY(110%);
-    }
-  }
-  @keyframes hero-fade-up {
-    from {
-      opacity: 0;
-      transform: translateY(12px);
-    }
-  }
-  /* Paths drawn with this need pathLength="1" and stroke-dasharray: 1. */
-  @keyframes hero-draw {
-    from {
-      stroke-dashoffset: 1;
-    }
-    to {
-      stroke-dashoffset: 0;
-    }
-  }
-  /* The arrow's flight is two axes on nested elements: a steady horizontal
-     glide and an easing vertical climb, which together trace an arc. */
-  @keyframes hero-arrow-x {
-    from {
-      transform: translateX(-55vw);
-    }
-  }
-  @keyframes hero-arrow-y {
-    0% {
-      opacity: 0;
-      transform: translateY(32vh) rotate(-35deg);
-    }
-    15%,
-    85% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0;
-      transform: translateY(0) rotate(0deg);
-    }
-  }
-  @keyframes hero-ripple {
-    0% {
-      opacity: 0.9;
-      transform: scale(0.2);
-    }
-    100% {
-      opacity: 0;
-      transform: scale(3.2);
-    }
-  }
-  @keyframes orbit {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-}
-
-/*
- * Scroll story for the hero. On large screens the hero pins for a stretch of
- * scrolling (hero-stage plus hero-pin-spacer) while the copy lifts away, the
- * orbit glides to the centre and grows, its left-side fade clears and the
- * crescent turns. Then the page scrolls on into "What we build". The
- * animations run on the page's scroll position, so they need no JavaScript.
- *
- * The whole story (pin and animations) shares one condition: a large screen
- * at least 640px tall, so the hero copy and its buttons fit under the header
- * while pinned; scroll timeline support; and no reduced motion. Anywhere else
- * the hero scrolls normally and nothing fades, so its buttons are always
- * reachable. Each animation sits on an element with no load-in animation,
- * because a second `animation` would replace the first.
- */
-/* Distance from the viewport centre to the orbit's resting spot. Registered
-   so it animates; a `translate` declaration in the keyframes is dropped by
-   the CSS build. */
-@property --orbit-shift {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-@property --orbit-fade {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 45%;
-}
-
-@keyframes hero-scroll-content {
-  to {
-    opacity: 0;
-    transform: translateY(-64px);
-    visibility: hidden;
-  }
-}
-@keyframes hero-scroll-orbit {
-  to {
-    --orbit-shift: 0px;
-    --orbit-fade: 0%;
-    opacity: 1;
-    transform: scale(1.15);
-  }
-}
-@keyframes hero-scroll-crescent {
-  to {
-    transform: rotate(120deg);
-  }
-}
-
-/* Centred, then shifted right to rest beside the headline. The scroll story
-   animates the shift back to zero.
-   The chips ride on the outer ring (48% of the orbit's width from its centre)
-   and stick out about 20px above and 80px beside it. The orbit is sized so
-   that, even grown by the scroll story, a chip at any angle stays below the
-   header, and shifted only as far right as keeps a chip inside the window.
-   The padding gives those chips room inside the box, which the fade mask
-   would otherwise cut them off at. */
-@utility hero-orbit-position {
-  --orbit-size: min(
-    620px,
-    calc((100svh - var(--site-header-height) - 64px) / 1.1)
-  );
-  --orbit-shift: calc(50vw - var(--orbit-size) * 0.48 - 96px);
-  top: 50%;
-  left: 50%;
-  width: calc(var(--orbit-size) + 160px);
-  padding: 24px 80px;
-  translate: calc(var(--orbit-shift) - 50%) -50%;
-}
-
-/* A process story rail label: subtle until the story reaches its step, then
-   primary. The story tweens --rail-reached from 0 to 1, so the colors stay
-   theme tokens (components/marketing/process-story-timeline.ts). */
-@utility story-rail-label {
-  --rail-reached: 0;
-  color: color-mix(
-    in srgb,
-    var(--primary) calc(var(--rail-reached) * 100%),
-    var(--subtle-foreground)
-  );
-}
-
-/* Fades the orbit's left side so chips pass behind the headline. */
-@utility hero-orbit-fade {
-  mask-image: linear-gradient(
-    to right,
-    transparent calc(var(--orbit-fade) * 0.22),
-    black var(--orbit-fade)
-  );
-}
-
-/* Relative by default so the orbit positions against it; sticky where the
-   story plays. A separate `relative` class would override the sticky. From
-   lg, where the orbit shows, the stage fills the window under the header so
-   the orbit has room to turn and grow without slipping under the header. */
-@utility hero-stage {
-  position: relative;
-  @media (width >= 64rem) {
-    min-height: calc(100svh - var(--site-header-height));
-  }
-  @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: scroll()) {
-      position: sticky;
-      top: var(--site-header-height);
-    }
-  }
-}
-
-/* How long the hero stays pinned, in scroll distance. The pin releases as
-   the copy finishes lifting away, so the next section scrolls in straight
-   after instead of leaving a screen of empty orbit. Mirrored by HERO_PIN_PX in
-   tests/e2e/hero-scroll.spec.ts. */
-@utility hero-pin-spacer {
-  display: none;
-  @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: scroll()) {
-      display: block;
-      height: 360px;
-    }
-  }
-}
-
-@utility hero-scroll-content {
-  @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: scroll()) {
-      animation: hero-scroll-content linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0px 360px;
-    }
-  }
-}
-
-/* Ends when the pin releases. The header is sticky, so the hero pins at
-   once and the pin lasts as long as the spacer is tall. */
-@utility hero-scroll-orbit {
-  @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: scroll()) {
-      animation: hero-scroll-orbit linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0px 360px;
-    }
-  }
-}
-
-@utility hero-scroll-crescent {
-  @media (width >= 64rem) and (height >= 40rem) and (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: scroll()) {
-      animation: hero-scroll-crescent linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0px 360px;
-    }
-  }
 }
 
 @layer base {

@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import ServicesPage, { metadata } from "@/app/(marketing)/services/page";
+import { services } from "@/lib/content/services";
 
 describe("ServicesPage", () => {
   it("has exactly one h1", () => {
@@ -9,14 +10,23 @@ describe("ServicesPage", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
-  it("renders its sections in order", () => {
+  it("explains the six services in order, then everything else", () => {
     const { container } = render(<ServicesPage />);
 
     expect(
-      Array.from(container.querySelectorAll("section")).map(
-        (section) => section.id,
-      ),
-    ).toEqual(["services", "help", "process", "industries", "contact"]);
+      Array.from(container.querySelectorAll("section")).map(({ id }) => id),
+    ).toEqual([...services.map(({ id }) => id), "also-available", "contact"]);
+  });
+
+  it("jumps to every service from the top of the page", () => {
+    render(<ServicesPage />);
+    const contents = screen.getByRole("navigation", { name: "On this page" });
+
+    for (const { id, title } of services) {
+      expect(
+        within(contents).getByRole("link", { name: title }),
+      ).toHaveAttribute("href", `#${id}`);
+    }
   });
 
   it("is a public, canonical page", () => {

@@ -9,9 +9,9 @@ import {
 } from "@/lib/theme/theme";
 
 describe("theme", () => {
-  it("offers Light then Dark, and starts dark", () => {
+  it("offers Light then Dark, and starts light", () => {
     expect(themes).toEqual(["light", "dark"]);
-    expect(defaultTheme).toBe("dark");
+    expect(defaultTheme).toBe("light");
   });
 
   it.each([

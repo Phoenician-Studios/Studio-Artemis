@@ -11,12 +11,15 @@ describe("StartProjectPage", () => {
     render(<StartProjectPage />);
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "What are we building?" }),
+      screen.getByRole("heading", {
+        level: 1,
+        name: "What would help your business?",
+      }),
     ).toBeInTheDocument();
   });
 
   it("has its own title", () => {
-    expect(metadata.title).toBe("Start a project");
+    expect(metadata.title).toBe("Get a free quote");
     expect(metadata.alternates).toEqual({ canonical: "/start-project" });
   });
 });

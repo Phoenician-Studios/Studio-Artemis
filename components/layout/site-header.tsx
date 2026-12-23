@@ -15,8 +15,8 @@ const accountLink = (
   </Suspense>
 );
 
-// Sticky with a fixed height (--site-header-height in globals.css), so the
-// pinned hero and in-page anchors can sit just below it.
+// Sticky with a fixed height (--site-header-height in globals.css), so
+// in-page anchors can stop just below it.
 export const SiteHeader = () => (
   <header className="sticky top-0 z-40 h-(--site-header-height) border-b border-border bg-background/85 backdrop-blur-md">
     <Container className="flex h-full items-center justify-between gap-4">

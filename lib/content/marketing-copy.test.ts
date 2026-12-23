@@ -1,20 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { helpTopics } from "@/lib/content/help-topics";
 import {
   aiAssistantsPage,
   servicesPage,
   workPage,
 } from "@/lib/content/marketing-pages";
+import { questions } from "@/lib/content/questions";
+import { quoteContents, quoteOptions } from "@/lib/content/quote";
 
 describe("marketing copy", () => {
   it("quotes no prices", () => {
-    const descriptions = [
+    const copy = JSON.stringify([
       servicesPage,
       workPage,
       aiAssistantsPage,
-      ...helpTopics,
-    ].map(({ description }) => description);
+      questions,
+      quoteOptions,
+      quoteContents,
+    ]);
 
-    for (const text of descriptions) expect(text).not.toMatch(/\$/);
+    expect(copy).not.toMatch(/\$/);
   });
 });

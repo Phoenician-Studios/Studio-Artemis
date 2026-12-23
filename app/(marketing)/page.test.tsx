@@ -19,11 +19,11 @@ describe("HomePage", () => {
     ).toEqual([
       "top",
       "services",
-      "process",
-      "help",
-      "work",
-      "industries",
       "ai",
+      "work",
+      "process",
+      "quote",
+      "questions",
       "contact",
     ]);
   });

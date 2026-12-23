@@ -7,8 +7,11 @@ import { legalNavLinks, siteConfig } from "@/lib/site-config";
 const footerLinkClassName = "underline transition-colors hover:text-foreground";
 
 export const SiteFooter = () => (
-  <footer className="border-t border-border py-8">
-    <Container className="flex flex-wrap justify-between gap-4 text-[14px] text-subtle-foreground">
+  <footer
+    data-theme="dark"
+    className="border-t border-input bg-background py-8 text-foreground"
+  >
+    <Container className="flex flex-wrap justify-between gap-4 text-[14px] text-muted-foreground">
       <CurrentCopyrightNotice />
       <nav aria-label="Legal" className="flex flex-wrap gap-5">
         {legalNavLinks.map((link) => (
@@ -31,7 +34,9 @@ export const SiteFooter = () => (
           </a>
         </span>
       </nav>
-      <p className="basis-full text-[13px]">{siteConfig.registration}</p>
+      <p className="basis-full text-[13px]">
+        {siteConfig.registration} {siteConfig.trademarkNotice}
+      </p>
     </Container>
   </footer>
 );

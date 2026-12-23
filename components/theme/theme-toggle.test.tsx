@@ -17,31 +17,31 @@ afterEach(() => {
 });
 
 describe("ThemeToggle", () => {
-  it("is a radiogroup named Theme with Light and Dark, dark checked by default", () => {
+  it("is a radiogroup named Theme with Light and Dark, light checked by default", () => {
     render(<ThemeToggle />);
 
     const group = screen.getByRole("radiogroup", { name: "Theme" });
-    expect(group).toContainElement(option("Light"));
+    expect(group).toContainElement(option("Dark"));
     expect(
       screen.getAllByRole("radio").map((radio) => radio.textContent),
     ).toEqual(["Light", "Dark"]);
-    expect(option("Dark")).toHaveAttribute("aria-checked", "true");
-    expect(option("Light")).toHaveAttribute("aria-checked", "false");
+    expect(option("Light")).toHaveAttribute("aria-checked", "true");
+    expect(option("Dark")).toHaveAttribute("aria-checked", "false");
   });
 
   it("has one tab stop: the checked option", () => {
     render(<ThemeToggle />);
 
-    expect(option("Dark")).toHaveAttribute("tabindex", "0");
-    expect(option("Light")).toHaveAttribute("tabindex", "-1");
+    expect(option("Light")).toHaveAttribute("tabindex", "0");
+    expect(option("Dark")).toHaveAttribute("tabindex", "-1");
   });
 
   it("keeps the option names for screen readers when icon-only", () => {
     render(<ThemeToggle iconOnly />);
 
-    expect(option("Light")).toBeInTheDocument();
-    expect(screen.getByText("Light")).toHaveClass("sr-only");
-    expect(option("Dark").querySelector("svg")).toHaveAttribute(
+    expect(option("Dark")).toBeInTheDocument();
+    expect(screen.getByText("Dark")).toHaveClass("sr-only");
+    expect(option("Light").querySelector("svg")).toHaveAttribute(
       "aria-hidden",
       "true",
     );
@@ -51,28 +51,28 @@ describe("ThemeToggle", () => {
     const user = userEvent.setup();
     render(<ThemeToggle />);
 
-    await user.click(option("Light"));
+    await user.click(option("Dark"));
 
-    expect(html.dataset.theme).toBe("light");
-    expect(html.style.colorScheme).toBe("light");
-    expect(document.cookie).toContain(`${themeStorageKey}=light`);
-    expect(localStorage.getItem(themeStorageKey)).toBe("light");
-    expect(option("Light")).toHaveAttribute("aria-checked", "true");
-    expect(option("Light")).toHaveAttribute("tabindex", "0");
+    expect(html.dataset.theme).toBe("dark");
+    expect(html.style.colorScheme).toBe("dark");
+    expect(document.cookie).toContain(`${themeStorageKey}=dark`);
+    expect(localStorage.getItem(themeStorageKey)).toBe("dark");
+    expect(option("Dark")).toHaveAttribute("aria-checked", "true");
+    expect(option("Dark")).toHaveAttribute("tabindex", "0");
   });
 
   it.each([
-    ["ArrowRight", "Light"],
-    ["ArrowDown", "Light"],
-    ["ArrowLeft", "Light"],
-    ["ArrowUp", "Light"],
+    ["ArrowRight", "Dark"],
+    ["ArrowDown", "Dark"],
+    ["ArrowLeft", "Dark"],
+    ["ArrowUp", "Dark"],
     ["Home", "Light"],
     ["End", "Dark"],
-  ] as const)("%s from Dark selects and focuses %s", (key, expected) => {
+  ] as const)("%s from Light selects and focuses %s", (key, expected) => {
     render(<ThemeToggle />);
-    option("Dark").focus();
+    option("Light").focus();
 
-    fireEvent.keyDown(option("Dark"), { key });
+    fireEvent.keyDown(option("Light"), { key });
 
     expect(option(expected)).toHaveAttribute("aria-checked", "true");
     expect(option(expected)).toHaveFocus();
@@ -82,12 +82,12 @@ describe("ThemeToggle", () => {
   it("wraps arrow keys in both directions and ignores other keys", () => {
     render(<ThemeToggle />);
 
-    fireEvent.keyDown(option("Dark"), { key: "ArrowRight" });
+    fireEvent.keyDown(option("Light"), { key: "ArrowRight" });
+    expect(html.dataset.theme).toBe("dark");
+    fireEvent.keyDown(option("Dark"), { key: "ArrowLeft" });
     expect(html.dataset.theme).toBe("light");
-    fireEvent.keyDown(option("Light"), { key: "ArrowLeft" });
-    expect(html.dataset.theme).toBe("dark");
-    fireEvent.keyDown(option("Dark"), { key: "a" });
-    expect(html.dataset.theme).toBe("dark");
+    fireEvent.keyDown(option("Light"), { key: "a" });
+    expect(html.dataset.theme).toBe("light");
   });
 
   it("keeps every toggle on the page in step", async () => {
@@ -99,19 +99,19 @@ describe("ThemeToggle", () => {
       </>,
     );
 
-    const [first] = screen.getAllByRole("radio", { name: "Light" });
-    if (!first) throw new Error("No Light option");
+    const [first] = screen.getAllByRole("radio", { name: "Dark" });
+    if (!first) throw new Error("No Dark option");
     await user.click(first);
 
-    for (const radio of screen.getAllByRole("radio", { name: "Light" })) {
+    for (const radio of screen.getAllByRole("radio", { name: "Dark" })) {
       expect(radio).toHaveAttribute("aria-checked", "true");
     }
   });
 
-  it("server-renders the dark default so it hydrates without a mismatch", async () => {
-    html.dataset.theme = "light";
+  it("server-renders the light default so it hydrates without a mismatch", async () => {
+    html.dataset.theme = "dark";
     const markup = renderToString(<ThemeToggle />);
-    expect(markup).toMatch(/aria-checked="true"[^>]*>.*Dark/);
+    expect(markup).toMatch(/aria-checked="true"[^>]*>.*Light/);
 
     const { hydrateRoot } = await import("react-dom/client");
     const host = document.createElement("div");
@@ -129,7 +129,7 @@ describe("ThemeToggle", () => {
     expect(onRecoverableError).not.toHaveBeenCalled();
     expect(consoleError).not.toHaveBeenCalled();
     expect(host.querySelector('[aria-checked="true"]')?.textContent).toBe(
-      "Light",
+      "Dark",
     );
     act(() => root.unmount());
     host.remove();

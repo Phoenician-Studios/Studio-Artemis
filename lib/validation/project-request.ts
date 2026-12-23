@@ -23,10 +23,15 @@ export const defaultDeliveryStatus = "in_progress";
 
 // Stored as stable ids; display labels live in lib/content/project-request-options.ts.
 export const serviceIds = [
+  "google-business",
+  "google-ads",
+  "analytics",
   "website",
+  "admin-dashboard",
+  "ai-assistant",
+  "logo",
   "web-app",
   "mobile-app",
-  "ai-assistant",
 ] as const;
 
 // The ranges the wizard offers today, smallest first.
@@ -88,6 +93,13 @@ export const servicesStepSchema = z.object({
     .min(1, { error: "Pick at least one service." })
     .refine(hasNoDuplicates, { error: "Pick each service once." }),
 });
+
+// Picks carried in a link, so anything unknown or repeated is dropped rather
+// than refused.
+export const parseRequestedServices = (value: string | null) => {
+  const requested = new Set(value?.split(","));
+  return serviceIds.filter((id) => requested.has(id));
+};
 
 export const budgetTimelineStepSchema = z.object({
   budget: z.enum(offeredBudgetIds, { error: "Pick a budget range." }),
