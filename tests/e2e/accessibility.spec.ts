@@ -31,6 +31,7 @@ const publicPages = [
     path: "/services",
     heading: "Six things we set up, explained in full",
   },
+  { path: "/pricing", heading: "See your price before you call" },
   { path: "/work", heading: "Products we designed, built and launched" },
   {
     path: "/ai-assistants",

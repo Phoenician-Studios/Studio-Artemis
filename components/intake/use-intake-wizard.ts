@@ -15,6 +15,11 @@ import {
   type IntakeDraft,
 } from "@/components/intake/intake-draft";
 import { submissionFailedMessage } from "@/lib/content/project-request-messages";
+import { requestedPriceParam } from "@/lib/pricing/price-links";
+import {
+  decodePriceSelection,
+  type PriceSelection,
+} from "@/lib/pricing/price-selection";
 import { requestedServicesParam } from "@/lib/routes";
 import type { ActionResult } from "@/lib/types/action-result";
 import type { BudgetId, ServiceId, TimelineId } from "@/lib/types/models";
@@ -39,6 +44,7 @@ export type IntakeValues = {
   website: string;
   problem: string;
   honeypot: string;
+  priceSelection?: PriceSelection;
 };
 
 export type IntakeTextField = keyof Pick<
@@ -104,6 +110,7 @@ const draftOf = (
     company,
     website,
     problem,
+    priceSelection,
   }: IntakeValues,
 ): IntakeDraft => ({
   stepIndex,
@@ -116,6 +123,7 @@ const draftOf = (
     company,
     website,
     problem,
+    priceSelection,
   },
 });
 
@@ -138,17 +146,21 @@ const useIsHydrated = () =>
 
 // Read from the address bar, not `useSearchParams`, so the page stays
 // prerendered with the form in its HTML.
-const readRequestedServices = () =>
-  parseRequestedServices(
-    new URLSearchParams(window.location.search).get(requestedServicesParam),
-  );
+const readRequest = () => {
+  const params = new URLSearchParams(window.location.search);
+  return {
+    services: parseRequestedServices(params.get(requestedServicesParam)),
+    priceSelection: decodePriceSelection(params.get(requestedPriceParam)),
+  };
+};
 
 // Once applied, the picks live in the draft. Left in the URL, they would undo
 // the visitor's changes on every reload.
-const forgetRequestedServices = () => {
+const forgetRequest = () => {
   const url = new URL(window.location.href);
   if (!url.searchParams.has(requestedServicesParam)) return;
   url.searchParams.delete(requestedServicesParam);
+  url.searchParams.delete(requestedPriceParam);
   window.history.replaceState(window.history.state, "", url);
 };
 
@@ -201,11 +213,11 @@ export const useIntakeWizard = ({ submit }: UseIntakeWizardOptions) => {
   // picks beat its services, and opens the step that shows them.
   useEffect(() => {
     if (!hasRestoredDraft) return;
-    const requestedServices = readRequestedServices();
-    forgetRequestedServices();
-    if (requestedServices.length === 0) return;
+    const request = readRequest();
+    forgetRequest();
+    if (request.services.length === 0) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is only right after the commit
-    setValues((current) => ({ ...current, services: requestedServices }));
+    setValues((current) => ({ ...current, ...request }));
     setStepIndex(0);
   }, [hasRestoredDraft]);
 
@@ -228,8 +240,11 @@ export const useIntakeWizard = ({ submit }: UseIntakeWizardOptions) => {
   );
 
   const toggleService = useCallback(
-    (service: ServiceId) =>
-      updateValue("services", (services) => toggled(services, service)),
+    (service: ServiceId) => {
+      updateValue("services", (services) => toggled(services, service));
+      // The calculator's price only holds for the services it was made of.
+      updateValue("priceSelection", () => undefined);
+    },
     [updateValue],
   );
 

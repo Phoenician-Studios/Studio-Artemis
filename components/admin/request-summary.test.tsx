@@ -28,6 +28,20 @@ describe("RequestSummary", () => {
     expect(screen.getByText("We need a new booking site.")).toBeVisible();
   });
 
+  it("shows the calculator's price when the visitor asked for one", () => {
+    const { rerender } = render(
+      <RequestSummary
+        request={buildProjectRequest({ estimate: "Total: $599 one time" })}
+      />,
+    );
+
+    expect(screen.getByText("Total: $599 one time")).toBeVisible();
+
+    rerender(<RequestSummary request={buildProjectRequest()} />);
+
+    expect(screen.queryByText("Price from the calculator")).toBeNull();
+  });
+
   it("notes when the client has an account", () => {
     render(<RequestSummary request={buildProjectRequest({ uid: "uid-1" })} />);
 

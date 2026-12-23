@@ -13,17 +13,10 @@ test("robots.txt keeps crawlers out of private areas", async ({ request }) => {
 test("the sitemap lists the public pages", async ({ request }) => {
   const sitemap = await (await request.get("/sitemap.xml")).text();
 
-  for (const path of ["/start-project", "/privacy", "/terms"]) {
+  for (const path of ["/pricing", "/start-project", "/privacy", "/terms"]) {
     expect(sitemap).toContain(`${path}</loc>`);
   }
   expect(sitemap).not.toContain("/portal");
-  expect(sitemap).not.toContain("/pricing");
-});
-
-test("the retired pricing page redirects to services", async ({ page }) => {
-  await page.goto("/pricing");
-
-  await expect(page).toHaveURL(/\/services$/);
 });
 
 for (const path of ["/opengraph-image", "/icon", "/apple-icon"]) {

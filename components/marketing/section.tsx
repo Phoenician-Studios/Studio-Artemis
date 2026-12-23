@@ -13,6 +13,10 @@ type SectionId =
   | "quote"
   | "questions"
   | "also-available"
+  | "calculator"
+  | "website-details"
+  | "monthly-costs"
+  | "comparison"
   | "contact"
   | "demo";
 

@@ -1,13 +1,21 @@
 import { Section, SectionHeading } from "@/components/marketing/section";
-import { questions } from "@/lib/content/questions";
+import type { Question } from "@/lib/content/questions";
 
-export const QuestionsSection = () => (
+type QuestionsSectionProps = {
+  heading: string;
+  questions: readonly Question[];
+};
+
+export const QuestionsSection = ({
+  heading,
+  questions,
+}: QuestionsSectionProps) => (
   <Section
     id="questions"
     tone="card"
     containerClassName="grid gap-8 lg:grid-cols-[1fr_2.14fr] lg:gap-14"
   >
-    <SectionHeading sectionId="questions">Fair questions</SectionHeading>
+    <SectionHeading sectionId="questions">{heading}</SectionHeading>
     <div>
       {questions.map(({ question, answer }) => (
         <div

@@ -10,6 +10,7 @@ import {
   UsersIcon,
 } from "@heroicons/react/24/outline";
 import type { IconComponent } from "@/lib/content/types";
+import { clientEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
 
 export type NavLink = {
@@ -41,9 +42,12 @@ export const siteConfig = {
     "Google Business Profile, Google Ads and Google Analytics are products of Google. Studio Artemis is an independent company.",
 } as const;
 
+const pricingLink: NavLink = { label: "Pricing", href: routes.pricing };
+
 export const mainNavLinks: readonly NavLink[] = [
   { label: "Services", href: routes.services },
   { label: "Projects", href: routes.work },
+  ...(clientEnv.NEXT_PUBLIC_SHOW_PRICING ? [pricingLink] : []),
   { label: "AI receptionist", href: routes.aiAssistants },
   { label: "Blog", href: routes.blog },
 ];

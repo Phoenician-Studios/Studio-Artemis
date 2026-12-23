@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
-import { routes } from "./lib/routes";
+import { clientEnv } from "./lib/env";
+import { pricingRedirects } from "./lib/pricing/pricing-redirects";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -11,10 +12,7 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "5mb",
     },
   },
-  // Pricing is no longer published; keep old links and search results working.
-  redirects: async () => [
-    { source: "/pricing", destination: routes.services, permanent: true },
-  ],
+  redirects: async () => pricingRedirects(clientEnv.NEXT_PUBLIC_SHOW_PRICING),
   turbopack: {
     rules: {
       "*.css": {

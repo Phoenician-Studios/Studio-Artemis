@@ -8,6 +8,7 @@ import type {
 } from "@/components/intake/use-intake-wizard";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { describeEstimateTotal } from "@/lib/pricing/estimate";
 import { describeProjectPicks } from "@/lib/content/project-request-options";
 
 type ContactInput = {
@@ -83,6 +84,12 @@ export const ContactStep = ({
     <p className="rounded-2xl border bg-card p-5 text-[15px] text-muted-foreground">
       <strong className="text-foreground">Your picks:</strong>{" "}
       {describeProjectPicks(values)}
+      {values.priceSelection && (
+        <span className="block">
+          <strong className="text-foreground">Your price:</strong>{" "}
+          {describeEstimateTotal(values.priceSelection)}
+        </span>
+      )}
     </p>
   </div>
 );

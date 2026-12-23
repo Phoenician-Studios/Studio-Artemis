@@ -54,6 +54,26 @@ describe("project request service", () => {
     });
   });
 
+  it("keeps the calculator's price as text", async () => {
+    const { projectRequests, service } = setup();
+
+    await service.submit({
+      submission: {
+        ...submission,
+        priceSelection: { start: "website", pages: 3, addOns: [] },
+      },
+      uid: null,
+      clientKey: "a",
+    });
+
+    const [stored] = projectRequests.create.mock.lastCall ?? [];
+    expect(stored).toMatchObject({
+      estimate:
+        "Marketing website: $599\nWebsite hosting: $9/mo\nTotal: $599 one time, plus $9 a month for hosting",
+    });
+    expect(stored).not.toHaveProperty("priceSelection");
+  });
+
   it("attaches the uid of a signed-in client", async () => {
     const { projectRequests, service } = setup();
 

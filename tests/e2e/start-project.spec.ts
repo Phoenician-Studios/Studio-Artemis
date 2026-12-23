@@ -31,21 +31,26 @@ test("the wizard walks from services to contact details", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("the homepage's picks carry over to the form", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("checkbox", { name: "Google Ads" }).click();
-  await page.getByRole("checkbox", { name: "Brand logo" }).click();
-  await page.getByRole("link", { name: "Get a quote for 6 services" }).click();
+test("the calculator's price carries over to the form", async ({ page }) => {
+  await page.goto("/pricing");
+  await page.getByRole("button", { name: "Start with a website" }).click();
+  await page.getByRole("button", { name: "One page more" }).click();
+  await page.getByRole("button", { name: "Add Brand logo" }).click();
+  await page.getByRole("link", { name: "Get this price in writing" }).click();
 
   await expect(page).toHaveURL(/\/start-project$/);
   await expect(page.getByRole("button", { pressed: true })).toHaveText([
-    /^Google Business Profile/,
-    /^Analytics/,
     /^Website/,
-    /^Admin dashboard/,
-    /^AI phone or chat assistant/,
     /^Brand logo/,
   ]);
+
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("radio", { name: "Under $1k" }).click();
+  await page.getByRole("radio", { name: "1–3 months" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page.getByText("$847 one time, plus $9 a month for hosting"),
+  ).toBeVisible();
 });
 
 test("a submitted request is stored in Firestore", async ({ page }) => {

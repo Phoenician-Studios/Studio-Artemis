@@ -17,6 +17,15 @@ export const servicesPage = {
     "Google Business Profile, Google Ads, analytics, a website, an admin dashboard and an AI phone receptionist: what each one is, what we do and what you have at the end.",
 } as const satisfies MarketingPageContent;
 
+export const pricingPage = {
+  path: routes.pricing,
+  title: "Pricing",
+  eyebrow: "Pricing",
+  heading: "See your price before you call",
+  description:
+    "Setup is a one-time price. Add or remove anything below and watch the total change, then get it in writing before we start.",
+} as const satisfies MarketingPageContent;
+
 export const workPage = {
   path: routes.work,
   title: "Projects",

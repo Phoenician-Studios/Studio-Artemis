@@ -73,6 +73,8 @@ export default defineConfig({
       // server must have been started with the same variables.
       env: {
         ...inheritedEnv,
+        // Specs cover the site with its prices on; unit tests cover them off.
+        NEXT_PUBLIC_SHOW_PRICING: "true",
         STRIPE_SECRET_KEY: "sk_test_e2e",
         NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_e2e",
         STRIPE_API_URL: fakeStripeUrl,
