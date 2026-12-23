@@ -34,9 +34,6 @@ const clientEnvSchema = z.object({
   NEXT_PUBLIC_SITE_URL: z.url().default("http://localhost:3000"),
   // Discovery call scheduler; the "Book a call" button hides until it is set.
   NEXT_PUBLIC_BOOKING_URL: optionalUrl(),
-  // Publishes the prices: the pricing page, its menu link and the homepage's
-  // pricing section. Read at build time, so a change needs a redeploy.
-  NEXT_PUBLIC_SHOW_PRICING: optionalBoolean(),
   // The defaults let the client SDK boot against the emulators with no setup.
   NEXT_PUBLIC_FIREBASE_API_KEY: stringWithDefault("demo-api-key"),
   NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: stringWithDefault(
@@ -93,6 +90,10 @@ const serverEnvSchema = z.object({
   // Adds sales tax on top of custom monthly plans with Stripe Tax. Turn on
   // only after Stripe Tax is set up (origin address and registrations).
   STRIPE_AUTOMATIC_TAX: optionalBoolean(),
+  // Optional so builds, CI and local development run without LaunchDarkly.
+  LAUNCHDARKLY_SDK_KEY: optionalString(),
+  // Stands in for the show-pricing flag only while the key above is unset.
+  SHOW_PRICING: optionalBoolean(),
   // Optional so builds and CI run without Anthropic; the receptionist demo
   // shows "coming soon" while the key is unset.
   ANTHROPIC_API_KEY: optionalString(),
@@ -122,7 +123,6 @@ export const parseServerEnv = (source: EnvSource): ServerEnv =>
 export const clientEnv = parseClientEnv({
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
   NEXT_PUBLIC_BOOKING_URL: process.env.NEXT_PUBLIC_BOOKING_URL,
-  NEXT_PUBLIC_SHOW_PRICING: process.env.NEXT_PUBLIC_SHOW_PRICING,
   NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:
     process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,

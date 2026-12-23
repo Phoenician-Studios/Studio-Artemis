@@ -1,11 +1,33 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { redirect } from "next/navigation";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import PricingPage from "@/app/(marketing)/pricing/page";
+import { isPricingPublished } from "@/lib/pricing/is-pricing-published";
+
+vi.mock("@/lib/pricing/is-pricing-published", () => ({
+  isPricingPublished: vi.fn(),
+}));
+
+// Next.js stops rendering by throwing.
+vi.mock("next/navigation", () => ({
+  redirect: vi.fn(() => {
+    throw new Error("redirected");
+  }),
+}));
 
 describe("PricingPage", () => {
-  it("covers the offers, the website, monthly costs and questions", () => {
-    render(<PricingPage />);
+  beforeEach(() => vi.mocked(isPricingPublished).mockResolvedValue(true));
+
+  it("sends visitors to Services while the prices are hidden", async () => {
+    vi.mocked(isPricingPublished).mockResolvedValue(false);
+
+    await expect(PricingPage()).rejects.toThrow("redirected");
+    expect(redirect).toHaveBeenCalledWith("/services");
+  });
+
+  it("covers the offers, the website, monthly costs and questions", async () => {
+    render(await PricingPage());
 
     expect(
       screen.getByRole("heading", {
@@ -25,8 +47,8 @@ describe("PricingPage", () => {
     }
   });
 
-  it("compares the three starting points part by part", () => {
-    render(<PricingPage />);
+  it("compares the three starting points part by part", async () => {
+    render(await PricingPage());
 
     const row = screen.getByRole("row", { name: /^Analytics setup/ });
     expect(
@@ -37,7 +59,7 @@ describe("PricingPage", () => {
   });
 
   it("explains domain prices on tap", async () => {
-    render(<PricingPage />);
+    render(await PricingPage());
 
     await userEvent.click(
       screen.getByRole("button", { name: "What domain names usually cost" }),

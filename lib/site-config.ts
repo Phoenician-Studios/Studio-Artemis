@@ -10,7 +10,6 @@ import {
   UsersIcon,
 } from "@heroicons/react/24/outline";
 import type { IconComponent } from "@/lib/content/types";
-import { clientEnv } from "@/lib/env";
 import { routes } from "@/lib/routes";
 
 export type NavLink = {
@@ -44,10 +43,10 @@ export const siteConfig = {
 
 const pricingLink: NavLink = { label: "Pricing", href: routes.pricing };
 
-export const mainNavLinks: readonly NavLink[] = [
+export const mainNavLinks = (showPricing: boolean): readonly NavLink[] => [
   { label: "Services", href: routes.services },
   { label: "Projects", href: routes.work },
-  ...(clientEnv.NEXT_PUBLIC_SHOW_PRICING ? [pricingLink] : []),
+  ...(showPricing ? [pricingLink] : []),
   { label: "Blog", href: routes.blog },
 ];
 

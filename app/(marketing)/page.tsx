@@ -10,7 +10,7 @@ import { ReceptionistSection } from "@/components/marketing/receptionist-section
 import { ServicesSection } from "@/components/marketing/services-section";
 import { HomePricingSection } from "@/components/pricing/home-pricing-section";
 import { questions } from "@/lib/content/questions";
-import { clientEnv } from "@/lib/env";
+import { isPricingPublished } from "@/lib/pricing/is-pricing-published";
 import { routes } from "@/lib/routes";
 
 // Title, description and Open Graph come from the root layout.
@@ -18,7 +18,7 @@ export const metadata = {
   alternates: { canonical: routes.home },
 } satisfies Metadata;
 
-const HomePage = () => (
+const HomePage = async () => (
   <>
     <HeroSection />
     <IndustryStrip />
@@ -26,11 +26,7 @@ const HomePage = () => (
     <ReceptionistSection />
     <ClientsSection />
     <ProcessSection />
-    {clientEnv.NEXT_PUBLIC_SHOW_PRICING ? (
-      <HomePricingSection />
-    ) : (
-      <QuoteSection />
-    )}
+    {(await isPricingPublished()) ? <HomePricingSection /> : <QuoteSection />}
     <QuestionsSection heading="Fair questions" questions={questions} />
     <FinalCtaSection />
   </>
