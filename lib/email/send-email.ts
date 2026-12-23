@@ -1,5 +1,6 @@
 import "server-only";
 import { getServerEnv } from "@/lib/env";
+import { siteConfig } from "@/lib/site-config";
 
 export type Email = {
   to: string;
@@ -7,14 +8,33 @@ export type Email = {
   // Plain text only, so nothing a visitor typed can turn into markup.
   text: string;
   replyTo?: string;
-  // Resend drops a repeat of the same key for a day.
+  // Plunk refuses a repeat of the same key for a day.
   idempotencyKey: string;
 };
 
-const resendEmailsUrl = "https://api.resend.com/emails";
+const plunkSendUrl = "https://next-api.useplunk.com/v1/send";
 const timeoutMs = 10_000;
 
-/** Sends through Resend, or does nothing while no key is set. */
+const htmlEntities: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  "{": "&#123;",
+};
+
+// Plunk takes only HTML, and runs it as a Liquid template. Encoding "{" too
+// keeps "{{ }}" and "{% %}" in a visitor's message from being executed.
+const toHtml = (text: string) =>
+  text
+    .replace(/[&<>{]/g, (character) => htmlEntities[character] ?? character)
+    .replace(/\n/g, "<br>\n");
+
+// Subjects run as templates too, but aren't HTML, so entities would show.
+// A space splits the "{{" or "{%" instead.
+const withoutTemplateTags = (subject: string) =>
+  subject.replace(/\{(?=[{%])/g, "{ ");
+
+/** Sends through Plunk, or does nothing while no key is set. */
 export const sendEmail = async ({
   to,
   subject,
@@ -22,28 +42,28 @@ export const sendEmail = async ({
   replyTo,
   idempotencyKey,
 }: Email): Promise<void> => {
-  const { RESEND_API_KEY, EMAIL_FROM } = getServerEnv();
-  if (!RESEND_API_KEY) return;
+  const { PLUNK_SECRET_KEY } = getServerEnv();
+  if (!PLUNK_SECRET_KEY) return;
 
-  const response = await fetch(resendEmailsUrl, {
+  const response = await fetch(plunkSendUrl, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${RESEND_API_KEY}`,
+      Authorization: `Bearer ${PLUNK_SECRET_KEY}`,
       "Content-Type": "application/json",
       "Idempotency-Key": idempotencyKey,
     },
     body: JSON.stringify({
-      from: EMAIL_FROM,
+      from: { name: siteConfig.name, email: siteConfig.email },
       to,
-      subject,
-      text,
-      ...(replyTo && { reply_to: replyTo }),
+      subject: withoutTemplateTags(subject),
+      body: toHtml(text),
+      ...(replyTo && { reply: replyTo }),
     }),
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) {
     throw new Error(
-      `Resend answered ${response.status}: ${await response.text()}`,
+      `Plunk answered ${response.status}: ${await response.text()}`,
     );
   }
 };

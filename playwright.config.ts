@@ -79,7 +79,7 @@ export default defineConfig({
         SHOW_PRICING: "true",
         SIGN_AGREEMENTS: "true",
         // Blank, so a key in .env.local can't send email from a test.
-        RESEND_API_KEY: "",
+        PLUNK_SECRET_KEY: "",
         STRIPE_SECRET_KEY: "sk_test_e2e",
         NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_e2e",
         STRIPE_API_URL: fakeStripeUrl,

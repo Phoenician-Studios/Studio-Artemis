@@ -36,25 +36,24 @@ Billing pages render without Stripe keys; Checkout buttons show an error until `
 
 Every variable is documented in [`.env.example`](.env.example) and validated by [`lib/env.ts`](lib/env.ts). Only `NEXT_PUBLIC_*` values reach the browser; never put a secret in one.
 
-| Variable                                                               | Needed for                                                                             |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`                                                 | Canonical URLs, sitemap, Stripe return URLs (`https://studioartemis.io` in production) |
-| `NEXT_PUBLIC_BOOKING_URL`                                              | "Book a call" after a project request (hidden while unset)                             |
-| `LAUNCHDARKLY_SDK_KEY`                                                 | Feature flags: `show-pricing` publishes prices, `sign-agreements` opens online signing |
-| `SHOW_PRICING`                                                         | Local and tests only: `true` shows the prices while the LaunchDarkly key is unset      |
-| `SIGN_AGREEMENTS`                                                      | Local and tests only: `true` opens signing while the LaunchDarkly key is unset         |
-| `RESEND_API_KEY`                                                       | New message alerts and signed copies by email (nothing is sent while unset)            |
-| `EMAIL_FROM`                                                           | The sender of those emails, on a domain verified in Resend                             |
-| `NEXT_PUBLIC_FIREBASE_*`                                               | Browser sign-in against the real Firebase project                                      |
-| `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Admin SDK on the server (sessions, Firestore)                                          |
-| `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`               | Local development against the emulators                                                |
-| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`              | Checkout, Customer Portal, payment links                                               |
-| `STRIPE_WEBHOOK_SECRET`                                                | Verifying `/api/stripe/webhook`; payments and plans only update through it             |
-| `STRIPE_AUTOMATIC_TAX`                                                 | `true` adds sales tax with Stripe Tax on every Checkout (off by default)               |
-| `STRIPE_API_URL`                                                       | Test only: Playwright's Stripe stand-in. Leave unset                                   |
-| `ANTHROPIC_API_KEY`, `RECEPTIONIST_MODEL`                              | The AI receptionist demos ("coming soon" while the key is unset)                       |
-| `ANTHROPIC_API_URL`                                                    | Test only: Playwright's Anthropic stand-in. Leave unset                                |
-| `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`                             | The phone demo: verifying Twilio's webhooks and the number shown to callers            |
+| Variable                                                               | Needed for                                                                                |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`                                                 | Canonical URLs, sitemap, Stripe return URLs (`https://studioartemis.io` in production)    |
+| `NEXT_PUBLIC_BOOKING_URL`                                              | "Book a call" after a project request (hidden while unset)                                |
+| `LAUNCHDARKLY_SDK_KEY`                                                 | Feature flags: `show-pricing` publishes prices, `sign-agreements` opens online signing    |
+| `SHOW_PRICING`                                                         | Local and tests only: `true` shows the prices while the LaunchDarkly key is unset         |
+| `SIGN_AGREEMENTS`                                                      | Local and tests only: `true` opens signing while the LaunchDarkly key is unset            |
+| `PLUNK_SECRET_KEY`                                                     | New message alerts and signed copies by email through Plunk (nothing is sent while unset) |
+| `NEXT_PUBLIC_FIREBASE_*`                                               | Browser sign-in against the real Firebase project                                         |
+| `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Admin SDK on the server (sessions, Firestore)                                             |
+| `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`               | Local development against the emulators                                                   |
+| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`              | Checkout, Customer Portal, payment links                                                  |
+| `STRIPE_WEBHOOK_SECRET`                                                | Verifying `/api/stripe/webhook`; payments and plans only update through it                |
+| `STRIPE_AUTOMATIC_TAX`                                                 | `true` adds sales tax with Stripe Tax on every Checkout (off by default)                  |
+| `STRIPE_API_URL`                                                       | Test only: Playwright's Stripe stand-in. Leave unset                                      |
+| `ANTHROPIC_API_KEY`, `RECEPTIONIST_MODEL`                              | The AI receptionist demos ("coming soon" while the key is unset)                          |
+| `ANTHROPIC_API_URL`                                                    | Test only: Playwright's Anthropic stand-in. Leave unset                                   |
+| `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`                             | The phone demo: verifying Twilio's webhooks and the number shown to callers               |
 
 ## Firebase
 

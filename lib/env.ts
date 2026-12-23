@@ -96,11 +96,9 @@ const serverEnvSchema = z.object({
   SHOW_PRICING: optionalBoolean(),
   // The same, for the sign-agreements flag.
   SIGN_AGREEMENTS: optionalBoolean(),
-  // Optional so builds, CI and local development send no email. Set by the
-  // Resend integration on Vercel.
-  RESEND_API_KEY: optionalString(),
-  // Who emails come from; the domain must be verified in Resend.
-  EMAIL_FROM: stringWithDefault("Studio Artemis <hello@studioartemis.io>"),
+  // Optional so builds, CI and local development send no email. The studio
+  // email's domain must be verified in Plunk.
+  PLUNK_SECRET_KEY: optionalString(),
   // Optional so builds and CI run without Anthropic; the receptionist demo
   // shows "coming soon" while the key is unset.
   ANTHROPIC_API_KEY: optionalString(),

@@ -22,42 +22,61 @@ describe("sendEmail", () => {
     vi.unstubAllEnvs();
   });
 
-  it("sends through Resend", async () => {
-    vi.stubEnv("RESEND_API_KEY", "re_test");
+  it("sends through Plunk", async () => {
+    vi.stubEnv("PLUNK_SECRET_KEY", "sk_test");
 
     await sendEmail(email);
 
     const [url, init] = fetchMock.mock.lastCall ?? [];
-    expect(url).toBe("https://api.resend.com/emails");
+    expect(url).toBe("https://next-api.useplunk.com/v1/send");
     expect(init?.headers).toMatchObject({
-      Authorization: "Bearer re_test",
+      Authorization: "Bearer sk_test",
       "Idempotency-Key": "hello-1",
     });
     expect(JSON.parse(String(init?.body))).toEqual({
-      from: "Studio Artemis <hello@studioartemis.io>",
+      from: { name: "Studio Artemis", email: "hello@studioartemis.io" },
       to: "grace@example.com",
       subject: "Hello",
-      text: "Hi Grace",
-      reply_to: "hello@studioartemis.io",
+      body: "Hi Grace",
+      reply: "hello@studioartemis.io",
     });
   });
 
+  // Plunk reads the body as HTML, and both fields as Liquid templates.
+  it("keeps typed markup and template code as plain text", async () => {
+    vi.stubEnv("PLUNK_SECRET_KEY", "sk_test");
+
+    await sendEmail({
+      ...email,
+      subject: "From {{email}} & {% if x %}{{{y}}}",
+      text: "<b>Hi</b> & bye\n{{unsubscribeUrl}}\n\n{% assign x = 1 %}",
+    });
+
+    const { subject, body } = JSON.parse(
+      String(fetchMock.mock.lastCall?.[1]?.body),
+    );
+    expect(subject).toBe("From { {email}} & { % if x %}{ { {y}}}");
+    expect(body).toBe(
+      "&lt;b&gt;Hi&lt;/b&gt; &amp; bye<br>\n&#123;&#123;unsubscribeUrl}}<br>\n<br>\n&#123;% assign x = 1 %}",
+    );
+  });
+
   it("sends nothing until a key is set", async () => {
-    vi.stubEnv("RESEND_API_KEY", "");
+    vi.stubEnv("PLUNK_SECRET_KEY", "");
 
     await sendEmail(email);
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("reports what Resend refused", async () => {
-    vi.stubEnv("RESEND_API_KEY", "re_test");
+  it("reports what Plunk refused", async () => {
+    vi.stubEnv("PLUNK_SECRET_KEY", "sk_test");
     fetchMock.mockResolvedValue(
       new Response("domain not verified", { status: 403 }),
     );
 
     await expect(sendEmail(email)).rejects.toThrow(
-      "Resend answered 403: domain not verified",
+      "Plunk answered 403: domain not verified",
     );
   });
 });
