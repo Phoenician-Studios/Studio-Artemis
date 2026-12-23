@@ -1,6 +1,4 @@
 import type { NextConfig } from "next";
-import { clientEnv } from "./lib/env";
-import { pricingRedirects } from "./lib/pricing/pricing-redirects";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -12,7 +10,6 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "5mb",
     },
   },
-  redirects: async () => pricingRedirects(clientEnv.NEXT_PUBLIC_SHOW_PRICING),
   turbopack: {
     rules: {
       "*.css": {

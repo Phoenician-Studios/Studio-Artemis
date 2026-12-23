@@ -8,6 +8,8 @@ import { freeQuoteLink, mainNavLinks, siteConfig } from "@/lib/site-config";
 const callLabel = "Call us";
 
 type SiteNavProps = {
+  /** Links to the pricing page, which only exists while prices are public. */
+  showPricing: boolean;
   /** Sign in or Portal, depending on the session. */
   accountLink: ReactNode;
   className?: string;
@@ -16,12 +18,13 @@ type SiteNavProps = {
 };
 
 export const SiteNav = ({
+  showPricing,
   accountLink,
   className,
   onNavigate,
 }: SiteNavProps) => (
   <nav aria-label="Main" className={cn("flex text-[15px]", className)}>
-    {mainNavLinks.map((link) => (
+    {mainNavLinks(showPricing).map((link) => (
       <Link
         key={link.href}
         href={link.href}

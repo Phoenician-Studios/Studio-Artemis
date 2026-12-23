@@ -1,9 +1,10 @@
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { isPricingPublished } from "@/lib/pricing/is-pricing-published";
 
-const MarketingLayout = ({ children }: LayoutProps<"/">) => (
+const MarketingLayout = async ({ children }: LayoutProps<"/">) => (
   <>
-    <SiteHeader />
+    <SiteHeader showPricing={await isPricingPublished()} />
     <main className="flex-1">{children}</main>
     <SiteFooter />
   </>

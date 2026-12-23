@@ -14,10 +14,11 @@ import {
 } from "@/components/ui/sheet";
 
 type MobileNavProps = {
+  showPricing: boolean;
   accountLink: ReactNode;
 };
 
-export const MobileNav = ({ accountLink }: MobileNavProps) => {
+export const MobileNav = ({ showPricing, accountLink }: MobileNavProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const closeMenu = () => setIsOpen(false);
 
@@ -42,6 +43,7 @@ export const MobileNav = ({ accountLink }: MobileNavProps) => {
           <SheetTitle>Menu</SheetTitle>
         </SheetHeader>
         <SiteNav
+          showPricing={showPricing}
           accountLink={accountLink}
           onNavigate={closeMenu}
           className="flex-col items-start gap-6 px-6 text-lg"

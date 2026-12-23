@@ -20,7 +20,7 @@ const expectedLinks = [
 
 describe("SiteHeader", () => {
   it("renders the brand link", () => {
-    render(<SiteHeader />);
+    render(<SiteHeader showPricing={false} />);
 
     expect(
       screen.getByRole("link", { name: "Studio Artemis" }),
@@ -28,7 +28,7 @@ describe("SiteHeader", () => {
   });
 
   it("renders the main navigation links", () => {
-    render(<SiteHeader />);
+    render(<SiteHeader showPricing={false} />);
     const nav = screen.getByRole("navigation", { name: "Main" });
 
     for (const [label, href] of expectedLinks) {
@@ -39,8 +39,20 @@ describe("SiteHeader", () => {
     }
   });
 
+  it("links to pricing, after Projects, once prices are public", () => {
+    render(<SiteHeader showPricing />);
+    const nav = screen.getByRole("navigation", { name: "Main" });
+
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .slice(0, 3)
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["/services", "/work", "/pricing"]);
+  });
+
   it("offers the theme toggle in the header bar", () => {
-    render(<SiteHeader />);
+    render(<SiteHeader showPricing={false} />);
 
     const toggle = screen.getByRole("radiogroup", { name: "Theme" });
     expect(within(toggle).getByRole("radio", { name: "Light" })).toBeVisible();
@@ -52,7 +64,7 @@ describe("SiteHeader", () => {
 
   it("also offers the theme toggle in the mobile menu, for the narrowest phones", async () => {
     const user = userEvent.setup();
-    render(<SiteHeader />);
+    render(<SiteHeader showPricing={false} />);
 
     await user.click(screen.getByRole("button", { name: "Open menu" }));
     const menu = screen.getByRole("dialog", { name: "Menu" });
@@ -64,7 +76,7 @@ describe("SiteHeader", () => {
 
   it("opens and closes the mobile menu", async () => {
     const user = userEvent.setup();
-    render(<SiteHeader />);
+    render(<SiteHeader showPricing={false} />);
 
     await user.click(screen.getByRole("button", { name: "Open menu" }));
     const menu = screen.getByRole("dialog", { name: "Menu" });
@@ -81,7 +93,7 @@ describe("SiteHeader", () => {
 
   it("closes the mobile menu when a link is chosen", async () => {
     const user = userEvent.setup();
-    render(<SiteHeader />);
+    render(<SiteHeader showPricing={false} />);
 
     await user.click(screen.getByRole("button", { name: "Open menu" }));
     const menu = screen.getByRole("dialog", { name: "Menu" });

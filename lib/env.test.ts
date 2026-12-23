@@ -68,17 +68,14 @@ describe("NEXT_PUBLIC_BOOKING_URL", () => {
   });
 });
 
-describe("NEXT_PUBLIC_SHOW_PRICING", () => {
+describe("SHOW_PRICING", () => {
   it.each([
     [undefined, false],
     ["", false],
     ["false", false],
     ["true", true],
   ])("reads %j as %j", (value, isShown) => {
-    expect(
-      parseClientEnv({ NEXT_PUBLIC_SHOW_PRICING: value })
-        .NEXT_PUBLIC_SHOW_PRICING,
-    ).toBe(isShown);
+    expect(parseServerEnv({ SHOW_PRICING: value }).SHOW_PRICING).toBe(isShown);
   });
 });
 

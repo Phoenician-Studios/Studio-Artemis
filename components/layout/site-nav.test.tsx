@@ -4,7 +4,7 @@ import { SiteNav } from "@/components/layout/site-nav";
 
 describe("SiteNav", () => {
   it("offers a call button without showing the number", () => {
-    render(<SiteNav accountLink={null} />);
+    render(<SiteNav showPricing={false} accountLink={null} />);
 
     const callButton = screen.getByRole("link", { name: "Call us" });
     expect(callButton).toHaveAttribute("href", "tel:+12565811214");
@@ -14,7 +14,7 @@ describe("SiteNav", () => {
   });
 
   it("leaves the AI receptionist page out of the menu", () => {
-    render(<SiteNav accountLink={null} />);
+    render(<SiteNav showPricing={false} accountLink={null} />);
 
     expect(screen.queryByRole("link", { name: "AI receptionist" })).toBeNull();
   });
