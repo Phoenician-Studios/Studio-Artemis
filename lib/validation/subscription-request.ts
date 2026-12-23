@@ -6,6 +6,7 @@ import type {
 } from "@/lib/types/models";
 import { paymentSources } from "@/lib/validation/payment";
 import { paymentRequestStatuses } from "@/lib/validation/payment-request";
+import { offeredPlanIds } from "@/lib/validation/subscription";
 
 // A monthly plan the studio asks a client to start, paid from the portal like
 // a one-time payment request and sharing its lifecycle: open (waiting for the
@@ -18,6 +19,8 @@ export const subscriptionRequestSchema = z.object({
   uid: z.string().min(1),
   // Set when the admin requested it from a project request.
   projectRequestId: z.string().min(1).optional(),
+  // The monthly service it starts. Missing for a plan of the admin's own.
+  plan: z.enum(offeredPlanIds).optional(),
   // Shown on Checkout, the client's invoices and the Stripe dashboard.
   planName: z.string().min(1).max(120),
   // Smallest currency unit (cents), before tax.

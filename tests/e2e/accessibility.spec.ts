@@ -115,9 +115,9 @@ test("a shown password has no serious accessibility violations", async ({
 test("the client portal has no serious accessibility violations", async ({
   page,
 }, testInfo) => {
-  // Nine pages, each checked in both themes.
+  // Ten pages, each checked in both themes.
   test.slow();
-  const client = await seedClient("Ada");
+  const client = await seedBilledClient("Ada");
   const paymentRequestId = await seedPaymentRequest({ uid: client.uid });
   // Pending plans show as banners on the overview and billing pages.
   await seedSubscriptionRequest({ uid: client.uid });
@@ -130,6 +130,7 @@ test("the client portal has no serious accessibility violations", async ({
     "/portal/requests",
     `/portal/requests/${client.requestId}`,
     "/portal/requests?tab=changes",
+    "/portal/services",
     "/portal/billing",
     "/portal/payments",
     `/portal/payments/${paymentRequestId}`,
@@ -146,6 +147,11 @@ test("the client portal has no serious accessibility violations", async ({
   await expect(
     page.getByRole("dialog", { name: "Report a bug" }),
   ).toBeVisible();
+  await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
+
+  await page.goto("/portal/services");
+  await page.getByRole("button", { name: /^Cancel service/ }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
   await expectNoBlockingA11yViolationsInBothThemes(page, testInfo);
 });
 

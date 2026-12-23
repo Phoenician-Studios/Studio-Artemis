@@ -37,6 +37,23 @@ import type {
   User,
   WorkItem,
 } from "@/lib/types/models";
+import { endingDateOf } from "@/lib/validation/subscription";
+
+// Stripe ends a service before anyone may be at their desk, so its task stays
+// listed for two weeks after the day.
+const endedServiceShownMs = 14 * 24 * 60 * 60 * 1000;
+
+// Once Care Pro has renewed as hosting, Stripe knows only the hosting. The
+// studio's list still shows the Care Pro that ended.
+const asLastEnded = (plan: Subscription): Subscription =>
+  plan.movedToHostingAt && !endingDateOf(plan)
+    ? {
+        ...plan,
+        plan: "care_pro",
+        hostingFrom: plan.movedToHostingAt,
+        hostingAmount: plan.monthlyAmount,
+      }
+    : plan;
 
 export class ClientNotFoundError extends Error {
   constructor(uid: string) {
@@ -47,12 +64,13 @@ export class ClientNotFoundError extends Error {
 
 type AdminClientServiceDependencies = {
   users: Pick<UsersRepository, "listAll" | "listAdmins" | "findById">;
-  subscriptions: Pick<SubscriptionsRepository, "listByUid">;
+  subscriptions: Pick<SubscriptionsRepository, "listByUid" | "listAll">;
   payments: Pick<PaymentsRepository, "listByUid">;
   projectRequests: Pick<ProjectRequestsRepository, "listByUid">;
   paymentRequests: Pick<PaymentRequestsRepository, "listByUid">;
   subscriptionRequests: Pick<SubscriptionRequestsRepository, "listByUid">;
   workItems: Pick<WorkItemsRepository, "listByUid">;
+  now: () => Date;
 };
 
 export type ClientDetail = {
@@ -67,6 +85,13 @@ export type ClientDetail = {
   workItems: WorkItem[];
 };
 
+export type EndingService = {
+  plan: Subscription;
+  endsOn: Date;
+  // Missing for a guest's plan, which has no account.
+  client: User | undefined;
+};
+
 // Callers must have checked the admin claim; nothing here is scoped to a user.
 export const createAdminClientService = ({
   users,
@@ -76,6 +101,7 @@ export const createAdminClientService = ({
   paymentRequests,
   subscriptionRequests,
   workItems,
+  now,
 }: AdminClientServiceDependencies) => {
   const listClients = () => users.listAll();
 
@@ -118,7 +144,26 @@ export const createAdminClientService = ({
     };
   };
 
-  return { listClients, listAdmins, getClientDetail };
+  // Services that stop soon or just did, soonest first. The studio has to act
+  // on that day, like taking a website offline or pausing ads.
+  const listEndingServices = async (): Promise<EndingService[]> => {
+    const [plans, clients] = await Promise.all([
+      subscriptions.listAll(),
+      users.listAll(),
+    ]);
+    const shownSince = now().getTime() - endedServiceShownMs;
+    return plans
+      .map(asLastEnded)
+      .flatMap((plan) => {
+        const endsOn = endingDateOf(plan);
+        if (!endsOn || endsOn.getTime() < shownSince) return [];
+        const client = clients.find(({ id }) => id === plan.uid);
+        return [{ plan, endsOn, client }];
+      })
+      .toSorted((a, b) => a.endsOn.getTime() - b.endsOn.getTime());
+  };
+
+  return { listClients, listAdmins, listEndingServices, getClientDetail };
 };
 
 export type AdminClientService = ReturnType<typeof createAdminClientService>;
@@ -133,5 +178,6 @@ export const getAdminClientService = (): AdminClientService => {
     paymentRequests: createPaymentRequestsRepository(db),
     subscriptionRequests: createSubscriptionRequestsRepository(db),
     workItems: createWorkItemsRepository(db),
+    now: () => new Date(),
   });
 };

@@ -65,7 +65,7 @@ npx firebase deploy --only firestore --project prod
 
 ## Stripe
 
-Prices are found by lookup key, never by id, so the same code works on any account that has been seeded. Every product and inline price carries a fixed Stripe tax code (admin-billed lines are all services); see [docs/billing/alabama-sales-tax.md](docs/billing/alabama-sales-tax.md) for the mapping and [docs/billing/sow-template.md](docs/billing/sow-template.md) for the matching SOW layout. [`scripts/stripe-seed.ts`](scripts/stripe-seed.ts) creates the products and prices from [`lib/stripe/catalog.ts`](lib/stripe/catalog.ts) and is safe to re-run:
+Prices are found by lookup key, never by id, so the same code works on any account that has been seeded. Every product and inline price carries a fixed Stripe tax code (admin-billed lines are all services); see [docs/billing/alabama-sales-tax.md](docs/billing/alabama-sales-tax.md) for the mapping and [docs/billing/sow-template.md](docs/billing/sow-template.md) for the matching SOW layout. [`scripts/stripe-seed.ts`](scripts/stripe-seed.ts) creates the products and prices from [`lib/stripe/catalog.ts`](lib/stripe/catalog.ts) and is safe to re-run. It seeds the services on sale and leaves the prices of retired plans alone, so their clients keep paying what they signed up for. A new price applies to new subscriptions only. Run it before sending a client one of the services from the admin, whose Checkout uses these products:
 
 ```bash
 npm run stripe:seed             # test account (refuses live keys)
@@ -110,7 +110,7 @@ Production currently runs on Stripe test keys and shows a "Test mode" banner on 
 
 **Stripe**
 
-- [ ] Configure the Customer Portal in the Stripe dashboard (Settings > Billing > Customer portal): which plan changes, cancellations and payment method updates clients may make. Keep payment method updates on: the billing page's Update payment method button opens that form directly.
+- [ ] Configure the Customer Portal in the Stripe dashboard (Settings > Billing > Customer portal): which plan changes and payment method updates clients may make. Turn cancellations off there: clients cancel on `/portal/services`, which warns them what stops (their website going offline, ads that keep running) and Stripe's page does not. Keep payment method updates on: the billing page's Update payment method button opens that form directly.
 - [ ] To charge sales tax: work through the checklist in [docs/billing/alabama-sales-tax.md](docs/billing/alabama-sales-tax.md) (ADOR registration, the Alabama registration and a specific preset tax code in Stripe), then set `STRIPE_AUTOMATIC_TAX=true` on Vercel. Admin-set amounts are always before tax; until this is on, no tax is added.
 - [ ] Turn on Stripe's invoice emails (Settings > Billing > Subscriptions and emails, "Send finalized invoices to customers"). Clients who turn auto pay off get each month's invoice by email, due in 15 days; it also lets clients without an account get their monthly invoices. Every one-time payment now issues a paid invoice too, which Stripe bills as Invoicing usage.
 - [ ] Add a webhook endpoint at `https://studioartemis.io/api/stripe/webhook` on API version `2026-10-28.endive`, subscribed to the eight events listed under Stripe above. Set its signing secret as `STRIPE_WEBHOOK_SECRET` on Vercel (Production). Without it, payments and plans never update.

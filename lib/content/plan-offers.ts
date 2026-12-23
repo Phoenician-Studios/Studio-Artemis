@@ -1,12 +1,14 @@
 import { formatUsd } from "@/lib/format/currency";
 import { catalogPlans } from "@/lib/stripe/catalog";
 import type { CatalogPlanId, Subscription } from "@/lib/types/models";
-import { catalogPlanIds } from "@/lib/validation/subscription";
+import { offeredPlanIds } from "@/lib/validation/subscription";
 
 export type PlanOffer = {
   id: CatalogPlanId;
   name: string;
   description: string;
+  // Smallest currency unit (cents).
+  monthlyAmount: number;
   price: string;
 };
 
@@ -17,21 +19,20 @@ export const monthlyPriceOf = (plan: CatalogPlanId) =>
 
 // Display copy comes from the same catalog the seed script and Checkout use,
 // so the prices shown can't drift from the prices charged.
-export const planOffers: readonly PlanOffer[] = catalogPlanIds.map((plan) => {
-  const { product } = catalogPlans[plan];
+export const planOfferFor = (plan: CatalogPlanId): PlanOffer => {
+  const { product, monthlyAmount } = catalogPlans[plan];
   return {
     id: plan,
     name: product.name,
     description: product.description,
-    price: monthlyPriceOf(plan),
+    monthlyAmount,
+    price: formatMonthlyPrice(monthlyAmount),
   };
-});
-
-export const planOfferFor = (plan: CatalogPlanId): PlanOffer => {
-  const offer = planOffers.find(({ id }) => id === plan);
-  if (!offer) throw new Error(`No offer for plan ${plan}.`);
-  return offer;
 };
+
+// What is on sale; a client may still have a retired plan.
+export const planOffers: readonly PlanOffer[] =
+  offeredPlanIds.map(planOfferFor);
 
 // Custom plans carry the name an admin gave them; a record saved without one
 // still needs a label.
@@ -44,10 +45,17 @@ export const subscriptionNameOf = ({ plan, name }: Subscription): string =>
 
 // Existing subscribers keep their price when the catalog changes, so show
 // what Stripe charges them when it is known.
-export const chargedMonthlyPriceOf = ({
+export const chargedMonthlyAmountOf = ({
   plan,
   monthlyAmount,
-}: Subscription): string | undefined => {
-  if (monthlyAmount !== undefined) return formatMonthlyPrice(monthlyAmount);
-  return plan === "custom" ? undefined : planOfferFor(plan).price;
+}: Subscription): number | undefined => {
+  if (monthlyAmount !== undefined) return monthlyAmount;
+  return plan === "custom" ? undefined : catalogPlans[plan].monthlyAmount;
+};
+
+export const chargedMonthlyPriceOf = (
+  plan: Subscription,
+): string | undefined => {
+  const amount = chargedMonthlyAmountOf(plan);
+  return amount === undefined ? undefined : formatMonthlyPrice(amount);
 };

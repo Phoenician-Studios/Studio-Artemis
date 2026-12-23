@@ -14,6 +14,8 @@ import type {
   WorkItem,
 } from "@/lib/types/models";
 
+import { aSubscription } from "@/tests/support/portal-fixtures";
+
 const ada: User = {
   id: "ada-uid",
   email: "ada@example.com",
@@ -44,7 +46,10 @@ const setup = () => {
     listAdmins: vi.fn().mockResolvedValue([]),
     findById: vi.fn(async (uid: string) => (uid === ada.id ? ada : undefined)),
   };
-  const subscriptions = { listByUid: vi.fn().mockResolvedValue([plan]) };
+  const subscriptions = {
+    listByUid: vi.fn().mockResolvedValue([plan]),
+    listAll: vi.fn().mockResolvedValue([]),
+  };
   const payments = { listByUid: vi.fn().mockResolvedValue([payment]) };
   const projectRequests = { listByUid: vi.fn().mockResolvedValue([request]) };
   const paymentRequests = {
@@ -62,6 +67,7 @@ const setup = () => {
     paymentRequests,
     subscriptionRequests,
     workItems,
+    now: () => new Date("2026-12-10T09:00:00.000Z"),
   });
   return {
     service,
@@ -91,6 +97,66 @@ describe("listAdmins", () => {
     context.users.listAdmins.mockResolvedValue([owner]);
 
     expect(await context.service.listAdmins()).toEqual([owner]);
+  });
+});
+
+describe("listEndingServices", () => {
+  it("lists services that stop soon or just did, soonest first", async () => {
+    const early = new Date("2026-12-01T00:00:00.000Z");
+    const longPast = new Date("2026-11-20T00:00:00.000Z");
+    const late = new Date("2026-12-20T00:00:00.000Z");
+    const later = aSubscription({
+      id: "sub_guest",
+      uid: null,
+      currentPeriodEnd: late,
+      hostingFrom: late,
+    });
+    const sooner = aSubscription({
+      id: "sub_ada",
+      uid: ada.id,
+      status: "canceled",
+      currentPeriodEnd: early,
+      cancelAt: early,
+    });
+    context.subscriptions.listAll.mockResolvedValue([
+      later,
+      aSubscription({ id: "sub_renews" }),
+      aSubscription({
+        id: "sub_long_over",
+        status: "canceled",
+        currentPeriodEnd: longPast,
+        cancelAt: longPast,
+      }),
+      sooner,
+    ]);
+
+    expect(await context.service.listEndingServices()).toEqual([
+      { plan: sooner, endsOn: early, client: ada },
+      { plan: later, endsOn: late, client: undefined },
+    ]);
+  });
+});
+
+describe("listEndingServices after Care Pro became hosting", () => {
+  it("still lists the Care Pro that ended, with its task", async () => {
+    const movedAt = new Date("2026-12-05T00:00:00.000Z");
+    context.subscriptions.listAll.mockResolvedValue([
+      aSubscription({
+        uid: ada.id,
+        plan: "website_hosting",
+        monthlyAmount: 900,
+        currentPeriodEnd: new Date("2027-01-05T00:00:00.000Z"),
+        movedToHostingAt: movedAt,
+      }),
+    ]);
+
+    const [service] = await context.service.listEndingServices();
+
+    expect(service).toMatchObject({
+      endsOn: movedAt,
+      client: ada,
+      plan: { plan: "care_pro", hostingFrom: movedAt, hostingAmount: 900 },
+    });
   });
 });
 

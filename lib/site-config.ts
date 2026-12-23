@@ -1,4 +1,5 @@
 import {
+  ArrowPathIcon,
   BanknotesIcon,
   Cog6ToothIcon,
   CreditCardIcon,
@@ -79,6 +80,11 @@ export const portalNavLinks: readonly AppNavLink[] = [
   { label: "Overview", href: routes.portal, icon: Squares2X2Icon, exact: true },
   { label: "Requests", href: routes.portalRequests, icon: InboxStackIcon },
   { label: "Demos", href: routes.portalDemos, icon: PlayCircleIcon },
+  {
+    label: "Monthly services",
+    href: routes.portalServices,
+    icon: ArrowPathIcon,
+  },
   { label: "Payments", href: routes.portalPayments, icon: BanknotesIcon },
   { label: "Billing", href: routes.portalBilling, icon: CreditCardIcon },
 ];

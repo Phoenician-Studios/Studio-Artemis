@@ -74,15 +74,32 @@ const routes = {
   },
 };
 
-// Every subscription has one item on one product, enough to change its price.
+const oneMonthInSeconds = 30 * 24 * 60 * 60;
+
+// Specs that cancel a plan put its period end in the id, since the app checks
+// the date the client was shown.
+const periodEndOf = (id) => {
+  const [, seconds] = /__(\d+)$/.exec(id) ?? [];
+  return seconds
+    ? Number(seconds)
+    : Math.floor(Date.now() / 1000) + oneMonthInSeconds;
+};
+
+// Every subscription runs, with one item on one product: enough to change its
+// price, or to cancel it. Nothing is remembered between calls.
 const fakeSubscription = (id) => ({
   id,
   object: "subscription",
+  status: "active",
+  metadata: {},
+  cancel_at: null,
+  cancel_at_period_end: false,
   items: {
     object: "list",
     data: [
       {
         id: `si_${id}`,
+        current_period_end: periodEndOf(id),
         price: { id: `price_${id}`, product: "prod_e2e_custom" },
       },
     ],

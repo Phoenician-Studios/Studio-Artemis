@@ -19,16 +19,22 @@ export const monthlyPlanFieldsCopy = {
   descriptionHint: "Shown to the client on Checkout and every invoice.",
 } satisfies MonthlyPlanFieldsCopy;
 
+type MonthlyPlanFieldsProps = MonthlyPlanFieldsCopy & {
+  // A service on the price list already has its name.
+  hidesName?: boolean;
+};
+
 /**
  * A monthly plan's amount and name. Lives inside a FormProvider whose values
  * hold `amount` and `description`.
  */
 export const MonthlyPlanFields = ({
+  hidesName = false,
   amountLabel,
   amountHint,
   descriptionLabel,
   descriptionHint,
-}: MonthlyPlanFieldsCopy) => {
+}: MonthlyPlanFieldsProps) => {
   const { control } = useFormContext<MonthlyPlanLinkInput>();
   return (
     <>
@@ -40,12 +46,14 @@ export const MonthlyPlanFields = ({
         inputMode="decimal"
         placeholder="2,375.00"
       />
-      <FormTextField
-        control={control}
-        name="description"
-        label={descriptionLabel}
-        hint={descriptionHint}
-      />
+      {!hidesName && (
+        <FormTextField
+          control={control}
+          name="description"
+          label={descriptionLabel}
+          hint={descriptionHint}
+        />
+      )}
     </>
   );
 };

@@ -60,6 +60,7 @@ describe("PlanRequestDialog", () => {
     );
 
     expect(onCreate).toHaveBeenCalledWith({
+      plan: "custom",
       amount: "80",
       description: "Website care",
       history: {
@@ -75,6 +76,33 @@ describe("PlanRequestDialog", () => {
     expect(
       within(dialog).getByText(/can start the plan from their portal/),
     ).toHaveAttribute("role", "status");
+  });
+
+  it("fills in a service's name and listed price, which can be changed", async () => {
+    const onCreate = succeed();
+    const user = renderDialog(onCreate);
+    const dialog = await open(user);
+
+    await pick(user, dialog, "Service", "Care Pro ($79/mo)");
+
+    const amount = within(dialog).getByLabelText(
+      "Monthly amount (USD, before tax)",
+    );
+    expect(amount).toHaveValue("79");
+    expect(within(dialog).queryByLabelText("Plan name")).toBeNull();
+    await user.clear(amount);
+    await user.type(amount, "59");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Send to portal" }),
+    );
+
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        plan: "care_pro",
+        description: "Care Pro",
+        amount: "59",
+      }),
+    );
   });
 
   it("records a plan that ran outside Stripe and ended", async () => {
@@ -98,6 +126,7 @@ describe("PlanRequestDialog", () => {
     );
 
     expect(onCreate).toHaveBeenCalledWith({
+      plan: "custom",
       amount: "40",
       description: "Hosting",
       history: {

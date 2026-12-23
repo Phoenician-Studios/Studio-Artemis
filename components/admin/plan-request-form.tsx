@@ -7,6 +7,7 @@ import {
   MonthlyPlanFields,
   monthlyPlanFieldsCopy,
 } from "@/components/admin/monthly-plan-fields";
+import { PlanServiceField } from "@/components/admin/plan-service-field";
 import { RequestHistoryFields } from "@/components/admin/request-history-fields";
 import {
   useCreateLink,
@@ -25,6 +26,7 @@ import {
   type PlanRequestHistoryInput,
 } from "@/lib/validation/billing";
 import { localIsoDayOf } from "@/lib/validation/past-day";
+import { customPlanId } from "@/lib/validation/subscription";
 
 export type CreatePlanRequest = CreateCheckoutLink<PlanRequestFormInput>;
 
@@ -61,11 +63,13 @@ export const PlanRequestForm = ({
   const form = useForm<PlanRequestFormInput, unknown, ParsedPlanRequestForm>({
     resolver: zodResolver(planRequestFormSchema),
     defaultValues: {
+      plan: customPlanId,
       amount: "",
       description: "",
       history: { date: today, status: "open", currency: "usd", endedOn: "" },
     },
   });
+  const plan = useWatch({ control: form.control, name: "plan" });
   const history = useWatch({ control: form.control, name: "history" });
   const isRecorded = history !== undefined && history.status !== "open";
   const { isPending, formError, createLink } = useCreateLink(onCreate, (url) =>
@@ -80,7 +84,9 @@ export const PlanRequestForm = ({
     <FormProvider {...form}>
       <form noValidate onSubmit={submit}>
         <FieldGroup>
+          <PlanServiceField />
           <MonthlyPlanFields
+            hidesName={plan !== customPlanId}
             {...monthlyPlanFieldsCopy}
             {...amountCopyFor(history)}
           />

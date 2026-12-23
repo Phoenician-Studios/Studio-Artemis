@@ -44,8 +44,13 @@ test("a new client sees empty states and the plans", async ({ page }) => {
     page.getByRole("heading", { name: "No payments yet" }),
   ).toBeVisible();
 
-  await page.getByRole("link", { name: "View billing" }).click();
-  await expect(page).toHaveURL("/portal/billing");
+  await page.getByRole("link", { name: "Manage services" }).click();
+  await expect(page).toHaveURL("/portal/services");
+  await expect(
+    page.getByRole("heading", { name: "No monthly services" }),
+  ).toBeVisible();
+
+  await page.goto("/portal/billing");
   await expect(
     page.getByRole("heading", { level: 1, name: "Billing" }),
   ).toBeVisible();

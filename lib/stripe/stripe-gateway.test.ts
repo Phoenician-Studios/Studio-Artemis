@@ -2,8 +2,10 @@
 import Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  CancellationNotReversibleError,
   CatalogPriceMissingError,
   CheckoutAlreadyCompletedError,
+  ServiceChangedError,
   WebhookSignatureError,
 } from "@/lib/stripe/errors";
 import { createStripeGateway } from "@/lib/stripe/stripe-gateway";
@@ -42,6 +44,7 @@ const fakeStripe = () => ({
     list: vi.fn().mockResolvedValue({ data: [], has_more: false }),
     retrieve: vi.fn().mockResolvedValue({
       id: "sub_1",
+      metadata: {},
       items: {
         data: [
           {
@@ -548,6 +551,25 @@ describe("createSubscriptionRequestCheckout", () => {
       },
       { idempotencyKey: "subscription-request-checkout-sr_1-1" },
     );
+  });
+
+  it("bills a catalog service on its own product", async () => {
+    await gateway.createSubscriptionRequestCheckout({
+      ...requestCheckout,
+      plan: "care_pro",
+      planName: "Care Pro",
+      monthlyAmount: 7900,
+    });
+
+    const [params] = stripe.checkout.sessions.create.mock.calls[0] ?? [];
+    expect(params?.metadata).toMatchObject({ plan: "care_pro" });
+    expect(params?.line_items?.[0]?.price_data).toEqual({
+      currency: "usd",
+      unit_amount: 7900,
+      recurring: { interval: "month" },
+      tax_behavior: "exclusive",
+      product: "studio_artemis_care_pro",
+    });
   });
 
   it("carries the client's choice to pay each month themselves", async () => {
@@ -1073,15 +1095,315 @@ describe("setAutoPay", () => {
   });
 });
 
+const periodEnd = 1_798_761_600;
+
+const stripeSubscription = (overrides: Record<string, unknown> = {}) => ({
+  id: "sub_1",
+  status: "active",
+  metadata: { uid: "client-uid", plan: "care_pro" },
+  cancel_at: null,
+  cancel_at_period_end: false,
+  items: {
+    data: [
+      {
+        id: "si_1",
+        current_period_end: periodEnd,
+        price: { unit_amount: 7900, product: "studio_artemis_care_pro" },
+      },
+    ],
+  },
+  ...overrides,
+});
+
+const switchedToHosting = (currentPeriodEnd = periodEnd) =>
+  stripeSubscription({
+    metadata: {
+      plan: "care_pro",
+      hostingFrom: String(periodEnd),
+      previousPlan: "care_pro",
+      previousAmount: "9900",
+    },
+    items: {
+      data: [
+        {
+          id: "si_1",
+          current_period_end: currentPeriodEnd,
+          price: {
+            unit_amount: 900,
+            product: "studio_artemis_website_hosting",
+          },
+        },
+      ],
+    },
+  });
+
+const monthlyPriceFor = (product: string, amount: number) => ({
+  items: [
+    {
+      id: "si_1",
+      price_data: {
+        currency: "usd",
+        product,
+        unit_amount: amount,
+        recurring: { interval: "month" },
+        tax_behavior: "exclusive",
+      },
+    },
+  ],
+  proration_behavior: "none",
+});
+
+const clearedMetadata = {
+  clientEndsAt: "",
+  previousEnd: "",
+  adsAfterEnd: "",
+  hostingFrom: "",
+  previousPlan: "",
+  previousAmount: "",
+};
+
+const thisPeriod = {
+  subscriptionId: "sub_1",
+  endsOn: new Date(periodEnd * 1000),
+};
+
+describe("a confirmation left open past a renewal", () => {
+  it.each(["cancelAtPeriodEnd", "switchToHosting"] as const)(
+    "is refused by %s, since the client was shown another date",
+    async (method) => {
+      stripe.subscriptions.retrieve.mockResolvedValue(stripeSubscription());
+
+      await expect(
+        gateway[method]({
+          subscriptionId: "sub_1",
+          endsOn: new Date((periodEnd - 2_678_400) * 1000),
+        }),
+      ).rejects.toThrow(ServiceChangedError);
+      expect(stripe.subscriptions.update).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe("cancelAtPeriodEnd", () => {
   // No proration and no refund: the client has paid for the month they're in.
   it("ends the plan when the period the client has paid for runs out", async () => {
-    await gateway.cancelAtPeriodEnd("sub_1");
+    stripe.subscriptions.retrieve.mockResolvedValue(stripeSubscription());
+
+    await gateway.cancelAtPeriodEnd(thisPeriod);
 
     expect(stripe.subscriptions.update).toHaveBeenCalledWith("sub_1", {
       cancel_at: "min_period_end",
       proration_behavior: "none",
+      metadata: {
+        clientEndsAt: String(periodEnd),
+        previousEnd: "",
+        adsAfterEnd: "",
+      },
     });
+  });
+
+  it("notes what the client wants done with their ads", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue(stripeSubscription());
+
+    await gateway.cancelAtPeriodEnd({
+      ...thisPeriod,
+      adsAfterEnd: "pause",
+    });
+
+    expect(stripe.subscriptions.update).toHaveBeenCalledWith(
+      "sub_1",
+      expect.objectContaining({
+        metadata: expect.objectContaining({ adsAfterEnd: "pause" }),
+      }),
+    );
+  });
+
+  it("brings a later end forward, remembering it", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue(
+      stripeSubscription({ cancel_at: periodEnd + 1_000_000 }),
+    );
+
+    await gateway.cancelAtPeriodEnd(thisPeriod);
+
+    expect(stripe.subscriptions.update).toHaveBeenCalledWith(
+      "sub_1",
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          previousEnd: String(periodEnd + 1_000_000),
+        }),
+      }),
+    );
+  });
+
+  const pausingAds = stripeSubscription({
+    cancel_at: periodEnd,
+    metadata: { clientEndsAt: String(periodEnd), adsAfterEnd: "pause" },
+  });
+
+  it("leaves a plan already ending the same way as it is", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue(pausingAds);
+
+    await gateway.cancelAtPeriodEnd({
+      ...thisPeriod,
+      adsAfterEnd: "pause",
+    });
+
+    expect(stripe.subscriptions.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["moving to hosting", switchedToHosting(), undefined],
+    ["ending with another ads choice", pausingAds, "run"],
+  ] as const)(
+    "refuses a plan already %s instead of dropping the new choice",
+    async (_case, subscription, adsAfterEnd) => {
+      stripe.subscriptions.retrieve.mockResolvedValue(subscription);
+
+      await expect(
+        gateway.cancelAtPeriodEnd({
+          ...thisPeriod,
+          ...(adsAfterEnd && { adsAfterEnd }),
+        }),
+      ).rejects.toThrow(ServiceChangedError);
+      expect(stripe.subscriptions.update).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("switchToHosting", () => {
+  it("renews Care Pro as website hosting, charging nothing now", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue(stripeSubscription());
+
+    await gateway.switchToHosting(thisPeriod);
+
+    expect(stripe.subscriptions.update).toHaveBeenCalledWith("sub_1", {
+      ...monthlyPriceFor("studio_artemis_website_hosting", 900),
+      metadata: {
+        hostingFrom: String(periodEnd),
+        previousPlan: "care_pro",
+        previousAmount: "7900",
+      },
+    });
+  });
+
+  it("does nothing when it is already moving", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue(switchedToHosting());
+
+    await gateway.switchToHosting(thisPeriod);
+
+    expect(stripe.subscriptions.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a plan already ending for good", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue(
+      stripeSubscription({ cancel_at: periodEnd }),
+    );
+
+    await expect(gateway.switchToHosting(thisPeriod)).rejects.toThrow(
+      ServiceChangedError,
+    );
+    expect(stripe.subscriptions.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a plan that isn't Care Pro", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue(
+      switchedToHosting(periodEnd + 1_000_000),
+    );
+
+    await expect(
+      gateway.switchToHosting({
+        subscriptionId: "sub_1",
+        endsOn: new Date((periodEnd + 1_000_000) * 1000),
+      }),
+    ).rejects.toThrow("Care Pro");
+    expect(stripe.subscriptions.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("undoCancellation", () => {
+  it("lifts the end the client set", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue(
+      stripeSubscription({
+        cancel_at: periodEnd,
+        metadata: { clientEndsAt: String(periodEnd) },
+      }),
+    );
+
+    await gateway.undoCancellation("sub_1");
+
+    expect(stripe.subscriptions.update).toHaveBeenCalledWith("sub_1", {
+      cancel_at: "",
+      metadata: clearedMetadata,
+    });
+  });
+
+  it("clears the period-end flag when Stripe holds the end that way", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue(
+      stripeSubscription({
+        cancel_at: periodEnd,
+        cancel_at_period_end: true,
+        metadata: { clientEndsAt: String(periodEnd) },
+      }),
+    );
+
+    await gateway.undoCancellation("sub_1");
+
+    expect(stripe.subscriptions.update).toHaveBeenCalledWith("sub_1", {
+      cancel_at_period_end: false,
+      metadata: clearedMetadata,
+    });
+  });
+
+  it("puts back a later end the studio had scheduled", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue(
+      stripeSubscription({
+        cancel_at: periodEnd,
+        metadata: {
+          clientEndsAt: String(periodEnd),
+          previousEnd: String(periodEnd + 1_000_000),
+        },
+      }),
+    );
+
+    await gateway.undoCancellation("sub_1");
+
+    expect(stripe.subscriptions.update).toHaveBeenCalledWith("sub_1", {
+      cancel_at: periodEnd + 1_000_000,
+      proration_behavior: "none",
+      metadata: clearedMetadata,
+    });
+  });
+
+  it("goes back to Care Pro at the price the client paid", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue(switchedToHosting());
+
+    await gateway.undoCancellation("sub_1");
+
+    expect(stripe.subscriptions.update).toHaveBeenCalledWith("sub_1", {
+      ...monthlyPriceFor("studio_artemis_care_pro", 9900),
+      metadata: clearedMetadata,
+    });
+  });
+
+  it("does nothing when the plan isn't ending", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue(stripeSubscription());
+
+    await gateway.undoCancellation("sub_1");
+
+    expect(stripe.subscriptions.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the studio scheduled", stripeSubscription({ cancel_at: periodEnd })],
+    ["already happened", stripeSubscription({ status: "canceled" })],
+    ["became hosting", switchedToHosting(periodEnd + 1_000_000)],
+  ])("refuses an end that %s", async (_case, subscription) => {
+    stripe.subscriptions.retrieve.mockResolvedValue(subscription);
+
+    await expect(gateway.undoCancellation("sub_1")).rejects.toThrow(
+      CancellationNotReversibleError,
+    );
+    expect(stripe.subscriptions.update).not.toHaveBeenCalled();
   });
 });
 
@@ -1131,6 +1453,18 @@ describe("syncAutoPayChoice", () => {
 });
 
 describe("changeMonthlyPlanAmount", () => {
+  it("won't overwrite the hosting price a plan is moving to", async () => {
+    stripe.subscriptions.retrieve.mockResolvedValue(switchedToHosting());
+
+    await expect(
+      gateway.changeMonthlyPlanAmount({
+        subscriptionId: "sub_1",
+        monthlyAmount: 5000,
+      }),
+    ).rejects.toThrow(ServiceChangedError);
+    expect(stripe.subscriptions.update).not.toHaveBeenCalled();
+  });
+
   it("bills the new amount from the next renewal on the same product", async () => {
     await gateway.changeMonthlyPlanAmount({
       subscriptionId: "sub_1",
@@ -1162,6 +1496,7 @@ describe("changeMonthlyPlanAmount", () => {
   it("does nothing when the plan already has the amount, so a retry adds no price", async () => {
     // A retry after Stripe applied the change but the response was lost.
     stripe.subscriptions.retrieve.mockResolvedValue({
+      metadata: {},
       id: "sub_1",
       items: {
         data: [

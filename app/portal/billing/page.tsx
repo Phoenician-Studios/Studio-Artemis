@@ -1,5 +1,4 @@
 import { autoPayFor } from "@/app/portal/billing/auto-pay-for";
-import { cancelPlanFor } from "@/app/portal/billing/cancel-plan-for";
 import {
   isPlanAwaitingWebhook,
   isReturnedPlanMissing,
@@ -37,9 +36,14 @@ import { openCustomerPortal, openPaymentMethodUpdate } from "./actions";
 
 export const metadata = privatePageMetadata("Billing");
 
-// The catalog plans (Care Essential, Care Pro and so on) are hidden from
+// The catalog plans (Website hosting, Care Pro and so on) are hidden from
 // clients for now; the studio sets up each client's plan from the admin.
 // PlanOptions and the startPlanCheckout action are kept for when they return.
+
+const manageServicesLink = {
+  label: "Change or cancel",
+  href: routes.portalServices,
+};
 
 // Invoices are read live from Stripe; when it can't be reached the rest of
 // the page, which comes from Firestore, still loads.
@@ -140,12 +144,11 @@ const PortalBillingPage = async ({
         >
           <PaymentHistory payments={payments} />
         </PortalSection>
-        <PortalSection title="Your plans">
+        <PortalSection title="Your plans" link={manageServicesLink}>
           <ActivePlansCard
             plans={activePlans}
             recordedPlans={recordedPlans}
             autoPayFor={autoPayFor}
-            cancelFor={cancelPlanFor}
             action={<BillingActions hasPaymentMethod={hasPaymentMethod} />}
           />
         </PortalSection>

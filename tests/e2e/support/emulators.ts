@@ -173,6 +173,12 @@ export const e2eCustomPlan = { name: "Website care", monthlyAmount: 8000 };
 export const seedBilledClient = async (name: string): Promise<SeededClient> => {
   const client = await seedClient(name);
   const createdAt = new Date();
+  // Whole seconds, as Stripe keeps time. The id carries the date, so the fake
+  // Stripe server answers with the same one.
+  const periodEndSeconds = Math.floor(
+    (createdAt.getTime() + oneMonthMs) / 1000,
+  );
+  const subscriptionId = `sub_${client.uid}__${periodEndSeconds}`;
   await db()
     .collection("users")
     .doc(client.uid)
@@ -185,14 +191,14 @@ export const seedBilledClient = async (name: string): Promise<SeededClient> => {
     });
   await db()
     .collection("subscriptions")
-    .doc(`sub_${client.uid}`)
+    .doc(subscriptionId)
     .set({
       uid: client.uid,
-      stripeSubscriptionId: `sub_${client.uid}`,
+      stripeSubscriptionId: subscriptionId,
       plan: "custom",
       name: e2eCustomPlan.name,
       status: "active",
-      currentPeriodEnd: new Date(createdAt.getTime() + oneMonthMs),
+      currentPeriodEnd: new Date(periodEndSeconds * 1000),
       monthlyAmount: e2eCustomPlan.monthlyAmount,
       lastEventAt: createdAt,
     });

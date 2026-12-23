@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  cancelPlan,
   openCustomerPortal,
   openPaymentMethodUpdate,
   setPlanAutoPay,
@@ -18,7 +17,6 @@ const billing = vi.hoisted(() => ({
   startPlanCheckout: vi.fn(),
   startSubscriptionRequestCheckout: vi.fn(),
   setPlanAutoPay: vi.fn(),
-  cancelPlan: vi.fn(),
   createPortalSession: vi.fn(),
   createPaymentMethodSession: vi.fn(),
 }));
@@ -138,39 +136,6 @@ describe("setPlanAutoPay", () => {
     billing.setPlanAutoPay.mockRejectedValue(error);
 
     expect(await setPlanAutoPay("sub_1", true)).toEqual({
-      status: "error",
-      message: expect.stringMatching(message),
-    });
-  });
-});
-
-describe("cancelPlan", () => {
-  it("cancels the client's own plan", async () => {
-    billing.cancelPlan.mockResolvedValue(undefined);
-
-    expect(await cancelPlan("sub_1")).toEqual({ status: "success" });
-    expect(billing.cancelPlan).toHaveBeenCalledWith({
-      uid: "client-uid",
-      subscriptionId: "sub_1",
-    });
-  });
-
-  it("rejects a malformed plan id", async () => {
-    expect(await cancelPlan("a/b")).toEqual({
-      status: "error",
-      message: expect.any(String),
-    });
-    expect(billing.cancelPlan).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [new PlanNotFoundError("sub_1"), /no longer exists/],
-    [new PlanEndedError("sub_1"), /already ended/],
-    [new Error("Stripe is down"), /couldn't reach/],
-  ])("explains %s to the client", async (error, message) => {
-    billing.cancelPlan.mockRejectedValue(error);
-
-    expect(await cancelPlan("sub_1")).toEqual({
       status: "error",
       message: expect.stringMatching(message),
     });

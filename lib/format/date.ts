@@ -8,6 +8,15 @@ const shortDate = new Intl.DateTimeFormat("en-US", {
 
 export const formatDate = (date: Date): string => shortDate.format(date);
 
+const longDate = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+export const formatLongDate = (date: Date): string => longDate.format(date);
+
 const shortDateTime = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",

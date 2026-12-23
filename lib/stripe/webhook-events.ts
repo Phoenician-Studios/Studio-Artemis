@@ -4,10 +4,18 @@ import {
   planForLookupKey,
   planForProductId,
 } from "@/lib/stripe/catalog";
-import type { Payment, PaymentStatus, Subscription } from "@/lib/types/models";
+import type {
+  AdsAfterEnd,
+  CatalogPlanId,
+  Payment,
+  PaymentStatus,
+  Subscription,
+} from "@/lib/types/models";
 import {
+  adsAfterEndChoices,
   customPlanId,
   subscriptionStatuses,
+  toCatalogPlanId,
   toSubscriptionPlan,
 } from "@/lib/validation/subscription";
 
@@ -184,6 +192,88 @@ export const billingEventFromInvoice = (
   };
 };
 
+type ClientCancellation = {
+  // Unix seconds: when the client's cancellation ends the subscription.
+  endsAt: number;
+  // Unix seconds: an end already scheduled for later, put back by an undo.
+  previousEnd?: number | null;
+  adsAfterEnd?: AdsAfterEnd;
+};
+
+// How a cancellation made in the portal is written on the subscription, so
+// webhooks can tell it from an end the studio scheduled. Values are strings,
+// as Stripe stores them; an empty one removes the key.
+export const clientCancellationMetadata = ({
+  endsAt,
+  previousEnd,
+  adsAfterEnd,
+}: ClientCancellation): Stripe.MetadataParam => ({
+  clientEndsAt: String(endsAt),
+  previousEnd: previousEnd ? String(previousEnd) : "",
+  adsAfterEnd: adsAfterEnd ?? "",
+});
+
+type HostingSwitch = {
+  // Unix seconds: the end of the month already paid for at the old price.
+  from: number;
+  previousPlan: CatalogPlanId;
+  // Smallest currency unit (cents), for undoing the switch.
+  previousAmount: number;
+};
+
+export const hostingSwitchMetadata = ({
+  from,
+  previousPlan,
+  previousAmount,
+}: HostingSwitch): Stripe.MetadataParam => ({
+  hostingFrom: String(from),
+  previousPlan,
+  previousAmount: String(previousAmount),
+});
+
+export const clearedCancellationMetadata: Stripe.MetadataParam = {
+  clientEndsAt: "",
+  previousEnd: "",
+  adsAfterEnd: "",
+  hostingFrom: "",
+  previousPlan: "",
+  previousAmount: "",
+};
+
+const hostingSwitchOf = ({
+  metadata,
+}: Pick<SubscriptionFields, "metadata">): HostingSwitch | undefined => {
+  const previousPlan = toCatalogPlanId(metadata.previousPlan);
+  if (!previousPlan || !metadata.hostingFrom) return undefined;
+  return {
+    from: Number(metadata.hostingFrom),
+    previousPlan,
+    previousAmount: Number(metadata.previousAmount),
+  };
+};
+
+// The hosting price is on the subscription from the moment the client cancels
+// Care Pro, but the month they paid for is still Care Pro. The switch is over
+// once Stripe starts a period past that month.
+export const pendingHostingSwitchOf = (
+  subscription: Pick<SubscriptionFields, "metadata" | "items">,
+): HostingSwitch | undefined => {
+  const [item] = subscription.items.data;
+  const hostingSwitch = hostingSwitchOf(subscription);
+  if (!item || !hostingSwitch) return undefined;
+  return item.current_period_end > hostingSwitch.from
+    ? undefined
+    : hostingSwitch;
+};
+
+// Compared with the end itself: metadata left from an earlier cancellation
+// must not make an end the studio scheduled later look like the client's.
+export const isCanceledByClient = ({
+  metadata,
+  cancel_at: cancelAt,
+}: Pick<SubscriptionFields, "metadata" | "cancel_at">): boolean =>
+  cancelAt !== null && metadata.clientEndsAt === String(cancelAt);
+
 type SubscriptionItem = SubscriptionFields["items"]["data"][number];
 
 const catalogPlanOf = ({ price }: SubscriptionItem) =>
@@ -240,12 +330,16 @@ export const billingEventFromSubscription = (
   const customPlanName = isCustomPlan
     ? subscription.metadata.planName
     : undefined;
-  const projectRequestId = isCustomPlan
-    ? subscription.metadata.projectRequestId
-    : undefined;
-  const subscriptionRequestId = isCustomPlan
-    ? subscription.metadata.subscriptionRequestId
-    : undefined;
+  const { projectRequestId, subscriptionRequestId } = subscription.metadata;
+  const hostingSwitch = pendingHostingSwitchOf(subscription);
+  const completedSwitch =
+    !hostingSwitch && planItem.plan === "website_hosting"
+      ? hostingSwitchOf(subscription)
+      : undefined;
+  const monthlyAmount = hostingSwitch?.previousAmount ?? unit_amount;
+  const adsAfterEnd = adsAfterEndChoices.find(
+    (choice) => choice === subscription.metadata.adsAfterEnd,
+  );
   const autoPayChoice = autoPayChoiceOf(subscription);
   const cancelAt =
     subscription.cancel_at === null
@@ -260,14 +354,25 @@ export const billingEventFromSubscription = (
     subscription: {
       id: subscription.id,
       stripeSubscriptionId: subscription.id,
-      plan: planItem.plan,
+      plan: hostingSwitch?.previousPlan ?? planItem.plan,
       ...(customPlanName && { name: customPlanName }),
       ...(projectRequestId && { projectRequestId }),
       status: subscription.status,
       currentPeriodEnd: fromUnixSeconds(planItem.item.current_period_end),
-      ...(unit_amount !== null && { monthlyAmount: unit_amount }),
+      ...(monthlyAmount !== null && { monthlyAmount }),
       autoPay: subscription.collection_method === "charge_automatically",
       ...(cancelAt && { cancelAt }),
+      ...(isCanceledByClient(subscription) && {
+        canceledByClient: true,
+        ...(adsAfterEnd && { adsAfterEnd }),
+      }),
+      ...(hostingSwitch && {
+        hostingFrom: fromUnixSeconds(hostingSwitch.from),
+        ...(unit_amount !== null && { hostingAmount: unit_amount }),
+      }),
+      ...(completedSwitch && {
+        movedToHostingAt: fromUnixSeconds(completedSwitch.from),
+      }),
     },
     billingCycle: {
       anchor: fromUnixSeconds(subscription.billing_cycle_anchor),

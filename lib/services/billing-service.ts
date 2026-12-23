@@ -54,6 +54,7 @@ import {
   type StripeGateway,
 } from "@/lib/stripe/stripe-gateway";
 import type {
+  AdsAfterEnd,
   CatalogPlanId,
   InvoiceHistory,
   Payment,
@@ -64,12 +65,18 @@ import type {
   SubscriptionRequest,
   User,
 } from "@/lib/types/models";
+import {
+  CancellationNotReversibleError,
+  ServiceChangedError,
+} from "@/lib/stripe/errors";
 import { hasReceipt } from "@/lib/validation/payment";
 import { isPaymentRequestDue, totalOf } from "@/lib/validation/payment-request";
 import { isSubscriptionRequestDue } from "@/lib/validation/subscription-request";
 import {
-  canCancelPlan,
+  hasFixedTerm,
   isSubscriptionEnded,
+  otherHostingPlanOf,
+  type CancellationChoice,
 } from "@/lib/validation/subscription";
 
 // What a page learns about the Checkout the client just returned from.
@@ -89,20 +96,6 @@ export class AlreadySubscribedError extends Error {
   }
 }
 
-export class CustomPlanNotFoundError extends Error {
-  constructor(subscriptionId: string) {
-    super(`No custom monthly plan ${subscriptionId}.`);
-    this.name = "CustomPlanNotFoundError";
-  }
-}
-
-export class CustomPlanEndedError extends Error {
-  constructor(subscriptionId: string) {
-    super(`Monthly plan ${subscriptionId} has ended.`);
-    this.name = "CustomPlanEndedError";
-  }
-}
-
 // Also thrown for another client's plan, so ids reveal nothing.
 export class PlanNotFoundError extends Error {
   constructor(subscriptionId: string) {
@@ -115,6 +108,14 @@ export class PlanEndedError extends Error {
   constructor(subscriptionId: string) {
     super(`Plan ${subscriptionId} has ended.`);
     this.name = "PlanEndedError";
+  }
+}
+
+// The choice belongs to another service, so it says nothing about this one.
+export class CancellationChoiceError extends Error {
+  constructor(subscriptionId: string, choice: CancellationChoice) {
+    super(`Plan ${subscriptionId} can't be canceled with "${choice}".`);
+    this.name = "CancellationChoiceError";
   }
 }
 
@@ -139,6 +140,19 @@ export class NoBillingAccountError extends Error {
     this.name = "NoBillingAccountError";
   }
 }
+
+const choicesFor = (plan: SubscriptionPlan): readonly CancellationChoice[] => {
+  if (plan === "care_pro") return ["end", "keep_hosting"];
+  if (plan === "ads_management") return ["pause_ads", "leave_ads_running"];
+  return ["end"];
+};
+
+const adsAfterEndFor = (
+  choice: CancellationChoice,
+): AdsAfterEnd | undefined => {
+  if (choice === "pause_ads") return "pause";
+  return choice === "leave_ads_running" ? "run" : undefined;
+};
 
 type BillingUrls = {
   checkoutSuccess: string;
@@ -166,6 +180,8 @@ type BillingServiceDependencies = {
     | "changeMonthlyPlanAmount"
     | "setAutoPay"
     | "cancelAtPeriodEnd"
+    | "switchToHosting"
+    | "undoCancellation"
     | "listInvoices"
     | "findReceiptUrl"
     | "findCompletedCheckout"
@@ -205,6 +221,12 @@ type ReturnedCheckout = { uid: string; sessionId: string };
 type OwnedPlan = { uid: string; subscriptionId: string };
 
 type PlanAutoPayChange = OwnedPlan & { autoPay: boolean };
+
+type OwnedPlanCancellation = OwnedPlan & {
+  choice: CancellationChoice;
+  // The date the client was shown. Past a renewal it's no longer true.
+  endsOn: Date;
+};
 
 type RequestPaymentLink = {
   projectRequestId: string;
@@ -365,6 +387,7 @@ export const createBillingService = ({
         projectRequestId: request.projectRequestId,
       }),
       failedSubscriptionIds: request.failedSubscriptionIds ?? [],
+      ...(request.plan && { plan: request.plan }),
       planName: request.planName,
       monthlyAmount: request.monthlyAmount,
       autoPay: checkout.autoPay,
@@ -473,18 +496,16 @@ export const createBillingService = ({
     });
   };
 
-  // Catalog prices are the same for everyone, so only custom plans change.
-  // The stored amount updates when the webhook reports the new price.
-  const changeCustomPlanAmount = async ({
+  // Only this client's price changes, never the price list. The stored amount
+  // updates when the webhook reports the new price.
+  const changePlanAmount = async ({
     subscriptionId,
     monthlyAmount,
   }: MonthlyPlanAmountChange): Promise<void> => {
     const plan = await subscriptions.findById(subscriptionId);
-    if (plan?.plan !== "custom") {
-      throw new CustomPlanNotFoundError(subscriptionId);
-    }
+    if (!plan) throw new PlanNotFoundError(subscriptionId);
     if (isSubscriptionEnded(plan.status)) {
-      throw new CustomPlanEndedError(subscriptionId);
+      throw new PlanEndedError(subscriptionId);
     }
     await stripe.changeMonthlyPlanAmount({
       subscriptionId: plan.stripeSubscriptionId,
@@ -519,12 +540,47 @@ export const createBillingService = ({
     });
   };
 
-  // The plan card shows the stored end date once the webhook confirms it.
-  const cancelPlan = async (owned: OwnedPlan): Promise<void> => {
+  // The client is offered this only when nothing else hosts their website, so
+  // finding another plan that does means one of the two is out of date. Going
+  // ahead could charge for hosting twice, or take the website offline.
+  const keepWebsiteOnline = async (
+    plan: Subscription,
+    { uid, endsOn }: Pick<OwnedPlanCancellation, "uid" | "endsOn">,
+  ): Promise<void> => {
+    if (otherHostingPlanOf(plan, await subscriptions.listByUid(uid))) {
+      throw new ServiceChangedError(plan.id);
+    }
+    await stripe.switchToHosting({
+      subscriptionId: plan.stripeSubscriptionId,
+      endsOn,
+    });
+  };
+
+  // The stored plan shows its end once the webhook confirms it.
+  const cancelPlan = async ({
+    choice,
+    endsOn,
+    ...owned
+  }: OwnedPlanCancellation): Promise<void> => {
     const plan = await findOpenPlan(owned);
-    // Already ends with this period: a repeat click succeeds without Stripe.
-    if (!canCancelPlan(plan)) return;
-    await stripe.cancelAtPeriodEnd(plan.stripeSubscriptionId);
+    if (!choicesFor(plan.plan).includes(choice)) {
+      throw new CancellationChoiceError(plan.id, choice);
+    }
+    if (choice === "keep_hosting") {
+      return keepWebsiteOnline(plan, { uid: owned.uid, endsOn });
+    }
+    const adsAfterEnd = adsAfterEndFor(choice);
+    await stripe.cancelAtPeriodEnd({
+      subscriptionId: plan.stripeSubscriptionId,
+      endsOn,
+      ...(adsAfterEnd && { adsAfterEnd }),
+    });
+  };
+
+  const undoCancellation = async (owned: OwnedPlan): Promise<void> => {
+    const plan = await findOpenPlan(owned);
+    if (hasFixedTerm(plan)) throw new CancellationNotReversibleError(plan.id);
+    await stripe.undoCancellation(plan.stripeSubscriptionId);
   };
 
   // A paid request's page asks by the request id, so its payment is found
@@ -615,9 +671,10 @@ export const createBillingService = ({
     startSubscriptionRequestCheckout,
     createRequestPaymentLink,
     createRequestMonthlyPlanLink,
-    changeCustomPlanAmount,
+    changePlanAmount,
     setPlanAutoPay,
     cancelPlan,
+    undoCancellation,
     listInvoices,
     findReceiptUrl,
     findReturnedCheckout,

@@ -15,10 +15,13 @@ import {
   chargedMonthlyPriceOf,
   subscriptionNameOf,
 } from "@/lib/content/plan-offers";
-import { scheduledEndText } from "@/lib/content/plan-cancellation";
+import {
+  scheduledEndText,
+  studioTaskOnEnd,
+} from "@/lib/content/plan-cancellation";
 import { formatDate } from "@/lib/format/date";
 import type { Subscription } from "@/lib/types/models";
-import { isSubscriptionEnded } from "@/lib/validation/subscription";
+import { canChangePlanAmount } from "@/lib/validation/subscription";
 
 type PlansTableProps = {
   plans: readonly Subscription[];
@@ -26,11 +29,6 @@ type PlansTableProps = {
   changeAmountFor: (planId: string) => ChangePlanAmount;
   emptyMessage: string;
 };
-
-// Catalog prices are the same for every client, so only a running custom
-// plan's amount can change.
-const canChangeAmount = ({ plan, status }: Subscription) =>
-  plan === "custom" && !isSubscriptionEnded(status);
 
 // Amounts and statuses come from the Stripe webhook; this only shows them.
 export const PlansTable = ({
@@ -57,6 +55,7 @@ export const PlansTable = ({
       <TableBody>
         {plans.map((plan) => {
           const planName = subscriptionNameOf(plan);
+          const studioTask = studioTaskOnEnd(plan);
           const renewalDate = formatDate(plan.currentPeriodEnd);
           return (
             <TableRow key={plan.id}>
@@ -71,9 +70,12 @@ export const PlansTable = ({
               </TableCell>
               <TableCell className="hidden text-muted-foreground sm:table-cell">
                 {scheduledEndText(plan) ?? renewalDate}
+                {studioTask && (
+                  <p className="whitespace-normal">{studioTask}</p>
+                )}
               </TableCell>
               <TableCell className="text-right">
-                {canChangeAmount(plan) && (
+                {canChangePlanAmount(plan) && (
                   <PlanAmountDialog
                     planName={planName}
                     nextRenewal={renewalDate}

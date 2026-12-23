@@ -52,7 +52,7 @@ const PortalOverviewPage = async () => {
             recordedPlans={recordedPlans}
             action={
               <Button asChild variant="outline">
-                <Link href={routes.portalBilling}>View billing</Link>
+                <Link href={routes.portalServices}>Manage services</Link>
               </Button>
             }
           />

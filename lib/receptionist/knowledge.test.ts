@@ -38,7 +38,11 @@ describe("buildReceptionistSystemPrompt", () => {
       expect(prompt).toContain(`${offer.name}: ${offer.price}`);
     }
     const prices = prompt.match(/\$[\d,]+/g) ?? [];
-    const offeredPrices = planOffers.map(({ price }) => price.split("/")[0]);
+    // A description may price what runs over, like extra call minutes.
+    const offeredPrices = planOffers.flatMap(
+      ({ price, description }) =>
+        `${price} ${description}`.match(/\$[\d,]+/g) ?? [],
+    );
     expect(prices.every((price) => offeredPrices.includes(price))).toBe(true);
   });
 
