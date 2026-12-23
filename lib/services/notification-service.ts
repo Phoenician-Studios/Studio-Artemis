@@ -38,7 +38,8 @@ export const createNotificationService = ({
     try {
       await send(email);
     } catch (error) {
-      console.error(`Could not send email ${email.idempotencyKey}`, error);
+      // Apart from the message, which console.error reads as a format string.
+      console.error("Could not send an email", email.idempotencyKey, error);
     }
   };
 

@@ -64,7 +64,11 @@ describe("notifications", () => {
     await expect(
       service.requestReceived(buildProjectRequest()),
     ).resolves.toBeUndefined();
-    expect(logged).toHaveBeenCalled();
+    expect(logged).toHaveBeenCalledWith(
+      "Could not send an email",
+      "request-received-request-1",
+      expect.any(Error),
+    );
     logged.mockRestore();
   });
 });
