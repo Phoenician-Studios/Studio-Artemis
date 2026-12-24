@@ -53,6 +53,17 @@ describe("sendContactRequest on the emulator", () => {
     });
   });
 
+  it("stores where the visitor came from", async () => {
+    clientIp = "203.0.113.4";
+    const lead = { referralSource: "outreach", campaign: { source: "visit" } };
+
+    await sendContactRequest({ ...input, ...lead });
+
+    expect(await projectRequests.listAll()).toEqual([
+      expect.objectContaining(lead),
+    ]);
+  });
+
   it("stores nothing when the honeypot is filled", async () => {
     clientIp = "203.0.113.2";
 

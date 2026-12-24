@@ -67,6 +67,7 @@ export type AdminProjectFormInput = z.input<typeof adminProjectInputSchema>;
 export type ContactRequest = z.output<typeof contactRequestSchema>;
 // What the contact form holds before parsing.
 export type ContactRequestFormInput = z.input<typeof contactRequestSchema>;
+export type ReferralSource = NonNullable<ProjectRequestData["referralSource"]>;
 export type ServiceId = ProjectRequestData["services"][number];
 export type BudgetId = NonNullable<ProjectRequestData["budget"]>;
 export type TimelineId = NonNullable<ProjectRequestData["timeline"]>;

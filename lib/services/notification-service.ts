@@ -1,6 +1,10 @@
 import "server-only";
 import { absoluteUrl } from "@/lib/absolute-url";
 import { signedAgreementText } from "@/lib/agreements/agreement-text";
+import {
+  describeCampaign,
+  referralSourceLabel,
+} from "@/lib/content/lead-sources";
 import { sendEmail, type Email } from "@/lib/email/send-email";
 import { adminRequestHref, portalRequestHref } from "@/lib/routes";
 import { siteConfig } from "@/lib/site-config";
@@ -19,6 +23,10 @@ const newMessageText = (request: ProjectRequest) =>
       `Name: ${request.name}`,
       `Email: ${request.email}`,
       request.phone && `Phone: ${request.phone}`,
+      request.referralSource &&
+        `Heard about us: ${referralSourceLabel(request.referralSource)}`,
+      request.campaign &&
+        `Campaign link: ${describeCampaign(request.campaign)}`,
     ]
       .filter(Boolean)
       .join("\n"),

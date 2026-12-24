@@ -43,6 +43,21 @@ describe("NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION", () => {
   });
 });
 
+describe("NEXT_PUBLIC_GA_MEASUREMENT_ID", () => {
+  const read = (value?: string) =>
+    parseClientEnv({ NEXT_PUBLIC_GA_MEASUREMENT_ID: value })
+      .NEXT_PUBLIC_GA_MEASUREMENT_ID;
+
+  it("reads a GA4 measurement ID", () => {
+    expect(read(" G-ABC123DEF4 ")).toBe("G-ABC123DEF4");
+  });
+
+  it.each([undefined, "", "UA-1234-1", "G-ABC';alert(1)"])(
+    "leaves analytics off for %s instead of breaking the site",
+    (value) => expect(read(value)).toBeUndefined(),
+  );
+});
+
 describe("NEXT_PUBLIC_BOOKING_URL", () => {
   it("is optional, and blank counts as unset", () => {
     expect(parseClientEnv({}).NEXT_PUBLIC_BOOKING_URL).toBeUndefined();

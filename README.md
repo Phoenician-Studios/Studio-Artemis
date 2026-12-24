@@ -40,6 +40,7 @@ Every variable is documented in [`.env.example`](.env.example) and validated by 
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_SITE_URL`                                                 | Canonical URLs, sitemap, Stripe return URLs (`https://studioartemis.io` in production)    |
 | `NEXT_PUBLIC_BOOKING_URL`                                              | "Book a call" after a project request (hidden while unset)                                |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID`                                        | Google Analytics 4 on the public pages (nothing loads from Google while unset)            |
 | `LAUNCHDARKLY_SDK_KEY`                                                 | Feature flags: `show-pricing` publishes prices, `sign-agreements` opens online signing    |
 | `SHOW_PRICING`                                                         | Local and tests only: `true` shows the prices while the LaunchDarkly key is unset         |
 | `SIGN_AGREEMENTS`                                                      | Local and tests only: `true` opens signing while the LaunchDarkly key is unset            |
@@ -79,6 +80,12 @@ npm run stripe:sync-plans       # store custom monthly plans Stripe holds (one-o
 ```
 
 The webhook handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `invoice.paid`, `invoice.payment_failed` and `customer.subscription.created|updated|deleted`, idempotently by event id. The app uses Stripe API version `2026-10-28.endive`.
+
+## Where leads come from
+
+Tag the links you hand out, one `utm_source` per channel, for example `https://studioartemis.io/website-design?utm_source=door-hanger&utm_medium=print&utm_campaign=calhoun`. The tags stay with the visitor while the tab is open. If they send the contact form, the tags and their answer to "How did you hear about us?" show on the request in `/admin` and in the studio's email. Never put a person's name, email or phone number in a tag.
+
+With `NEXT_PUBLIC_GA_MEASUREMENT_ID` set, Google Analytics counts page views and three events: `generate_lead` (a contact message was sent), `phone_click` and `booking_click`. Only the pages in [`lib/analytics/measured-paths.ts`](lib/analytics/measured-paths.ts) are counted, so add new public pages there. Sign-in, portal, admin and private `/demo/[token]` pages are never counted.
 
 ## Scripts and tests
 
@@ -133,4 +140,5 @@ Production takes real payments on live Stripe keys, confirmed by the owner in De
 
 - [ ] Set `NEXT_PUBLIC_SITE_URL=https://studioartemis.io` for Production (already set; check it if the domain changes).
 - [ ] Set `NEXT_PUBLIC_BOOKING_URL` to your scheduler link (Cal.com, Calendly) to show "Book a call" after a project request.
+- [ ] Create a Google Analytics 4 property with a web data stream for `https://studioartemis.io`. In the stream's Enhanced measurement settings, under Page views > Show advanced settings, turn off "Page changes based on browser history events": the site reports those itself, so leaving it on counts them twice. Set the stream's measurement ID (`G-...`) as `NEXT_PUBLIC_GA_MEASUREMENT_ID` on Vercel for Production only and redeploy. Once events arrive, mark `generate_lead` as a key event.
 - [ ] After deploying, check `https://studioartemis.io/robots.txt`, `/sitemap.xml` and a link preview of the homepage, and submit the sitemap in Google Search Console.

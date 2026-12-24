@@ -71,6 +71,30 @@ describe("contactRequestSchema", () => {
   });
 });
 
+describe("where a visitor came from", () => {
+  const contact = {
+    name: "Ada",
+    email: "ada@example.com",
+    message: "Hello.",
+  };
+
+  it("is optional, and blank counts as skipped", () => {
+    const parsed = contactRequestSchema.parse({
+      ...contact,
+      referralSource: "",
+    });
+
+    expect(parsed.referralSource).toBeUndefined();
+    expect(parsed.campaign).toBeUndefined();
+  });
+
+  it("never loses a message over a broken campaign", () => {
+    expect(
+      contactRequestSchema.parse({ ...contact, campaign: { source: 5 } }),
+    ).toMatchObject({ message: "Hello.", campaign: undefined });
+  });
+});
+
 describe("projectRequestSchema", () => {
   const stored = {
     name: "Grace Hopper",

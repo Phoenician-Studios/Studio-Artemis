@@ -24,6 +24,8 @@ type FormSelectFieldProps<
   name: FieldPath<Values>;
   label: string;
   options: readonly ProjectOption<string>[];
+  /** Shown until something is picked. */
+  placeholder?: string;
   disabled?: boolean;
 };
 
@@ -38,6 +40,7 @@ export const FormSelectField = <
   name,
   label,
   options,
+  placeholder,
   disabled,
 }: FormSelectFieldProps<Values, Parsed>) => (
   <Controller
@@ -62,7 +65,7 @@ export const FormSelectField = <
               aria-invalid={fieldState.invalid}
               aria-describedby={fieldState.error ? errorId : undefined}
             >
-              <SelectValue />
+              <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent>
               {options.map(({ id, label: optionLabel }) => (

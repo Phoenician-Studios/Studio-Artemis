@@ -72,7 +72,7 @@ test("a visitor sends their price, signs up, signs and gets their bill", async (
 
 test("the corner button sends a message from any page", async ({ page }) => {
   const email = `ada-${uniqueSuffix()}@example.com`;
-  await page.goto("/work");
+  await page.goto("/work?utm_source=door-hanger&utm_medium=print");
   await page.getByRole("button", { name: "Contact us" }).click();
 
   const panel = page.getByRole("dialog", { name: "Get in touch" });
@@ -87,6 +87,8 @@ test("the corner button sends a message from any page", async ({ page }) => {
   await panel.getByLabel("Name", { exact: true }).fill("Ada Lovelace");
   await panel.getByLabel("Email", { exact: true }).fill(email);
   await panel.getByLabel("How can we help?").fill("Do you serve Anniston?");
+  await panel.getByLabel("How did you hear about us? (optional)").click();
+  await page.getByRole("option", { name: "A flyer or business card" }).click();
   await panel.getByRole("button", { name: "Send message" }).click();
 
   await expect(
@@ -94,7 +96,13 @@ test("the corner button sends a message from any page", async ({ page }) => {
   ).toBeVisible();
   await expect
     .poll(() => findProjectRequestsByEmail(email))
-    .toEqual([expect.objectContaining({ problem: "Do you serve Anniston?" })]);
+    .toEqual([
+      expect.objectContaining({
+        problem: "Do you serve Anniston?",
+        referralSource: "print",
+        campaign: { source: "door-hanger", medium: "print" },
+      }),
+    ]);
 });
 
 test("old project form links land on the contact page", async ({ page }) => {

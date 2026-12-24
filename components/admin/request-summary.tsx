@@ -4,6 +4,10 @@ import {
   describeServices,
   timelineLabel,
 } from "@/lib/content/project-request-options";
+import {
+  describeCampaign,
+  referralSourceLabel,
+} from "@/lib/content/lead-sources";
 import { formatDate } from "@/lib/format/date";
 import type { ProjectRequest } from "@/lib/types/models";
 
@@ -51,6 +55,16 @@ export const RequestSummary = ({ request }: { request: ProjectRequest }) => (
       )}
       {request.timeline && (
         <Detail term="Timeline">{timelineLabel(request.timeline)}</Detail>
+      )}
+      <Detail term="Heard about us">
+        {request.referralSource
+          ? referralSourceLabel(request.referralSource)
+          : notGiven}
+      </Detail>
+      {request.campaign && (
+        <Detail term="Campaign link">
+          {describeCampaign(request.campaign)}
+        </Detail>
       )}
       <Detail term="Received">{formatDate(request.createdAt)}</Detail>
     </dl>

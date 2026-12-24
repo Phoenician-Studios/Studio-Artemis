@@ -1,13 +1,13 @@
 import type { LegalDocument } from "@/lib/content/legal/types";
 import { routes } from "@/lib/routes";
 
-// Copy is verbatim from docs/design/Privacy.dc.html.
+// Copy started from docs/design/Privacy.dc.html.
 export const privacyPolicy: LegalDocument = {
   title: "Privacy Policy",
   description:
     "How Studio Artemis collects, uses and shares information when you visit our site, contact us, or use an AI assistant we operate.",
   path: routes.privacy,
-  effectiveDate: "2026-12-23",
+  effectiveDate: "2026-12-24",
   intro: [
     {
       kind: "paragraph",
@@ -23,7 +23,7 @@ export const privacyPolicy: LegalDocument = {
           items: [
             {
               lead: "Information you give us:",
-              text: "name, email, phone number, message, project details and any price calculator picks you submit through our contact form or by email.",
+              text: "name, email, phone number, message, how you heard about us, project details and any price calculator picks you submit through our contact form or by email.",
             },
             {
               lead: "Agreements you sign:",
@@ -35,7 +35,7 @@ export const privacyPolicy: LegalDocument = {
             },
             {
               lead: "Automatically collected data:",
-              text: "IP address, browser and device type, pages viewed and referring site, collected through cookies and similar tools.",
+              text: "IP address, browser and device type, pages viewed, referring site, clicks on our phone and booking links, and the campaign tags in the link you followed, collected through cookies and similar tools.",
             },
           ],
         },
@@ -90,7 +90,7 @@ export const privacyPolicy: LegalDocument = {
       blocks: [
         {
           kind: "paragraph",
-          text: "We use essential cookies to run the site and analytics cookies to understand how it is used. You can block or delete cookies in your browser settings; some features may not work without them.",
+          text: "We use essential cookies to run the site and analytics cookies from Google Analytics to understand how it is used. Google Analytics runs only on our public pages, and we never send it your name, email, phone number or message. You can block or delete cookies in your browser settings; some features may not work without them.",
         },
       ],
     },

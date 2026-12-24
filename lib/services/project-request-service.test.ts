@@ -74,6 +74,24 @@ describe("project request service", () => {
     });
   });
 
+  it("keeps where the visitor came from", async () => {
+    const { projectRequests, service } = setup();
+    const lead = {
+      referralSource: "outreach",
+      campaign: { source: "visit", medium: "in-person" },
+    } as const;
+
+    await service.submit({
+      contact: { ...contact, ...lead },
+      uid: null,
+      clientKey: "a",
+    });
+
+    expect(projectRequests.create).toHaveBeenCalledWith(
+      expect.objectContaining(lead),
+    );
+  });
+
   it("attaches the uid of a signed-in client", async () => {
     const { projectRequests, service } = setup();
 
