@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { AuthFormField } from "@/components/auth/auth-form-field";
 import { AuthOptions } from "@/components/auth/auth-options";
@@ -14,6 +14,7 @@ import {
   signInWithGoogle,
   signUpWithPassword,
 } from "@/lib/auth/browser-session";
+import { takeSignUpPrefill } from "@/lib/auth/sign-up-prefill";
 import { verifyEmailHref } from "@/lib/routes";
 import {
   newPasswordMinLength,
@@ -30,6 +31,13 @@ export const SignUpForm = () => {
     resolver: zodResolver(signUpSchema),
     defaultValues: { name: "", email: "", password: "" },
   });
+
+  // After hydration: the page is prerendered, and storage is the browser's.
+  const { reset } = form;
+  useEffect(() => {
+    const prefill = takeSignUpPrefill();
+    if (prefill) reset({ ...prefill, password: "" });
+  }, [reset]);
 
   // A filled honeypot is a bot: create nothing and tell it nothing.
   const submit = form.handleSubmit((values) => {

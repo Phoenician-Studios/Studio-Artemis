@@ -12,6 +12,10 @@ import {
   updateSubscriptionRequest,
 } from "@/app/admin/actions";
 import {
+  confirmAgreementPrices,
+  linkRequestToAccount,
+} from "@/app/admin/agreement-actions";
+import {
   deleteManualPayment,
   recordManualPayment,
   updateManualPayment,
@@ -23,7 +27,9 @@ import {
 } from "@/app/admin/project-actions";
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminSection } from "@/components/admin/admin-section";
+import { AgreementPanel } from "@/components/admin/agreement-panel";
 import { DeliveryStatusSelect } from "@/components/admin/delivery-status-select";
+import { LinkAccountDialog } from "@/components/admin/link-account-dialog";
 import { ManualPaymentDialog } from "@/components/admin/manual-payment-dialog";
 import { MonthlyPlanDialog } from "@/components/admin/monthly-plan-dialog";
 import { PaidTotal } from "@/components/billing/paid-total";
@@ -37,12 +43,14 @@ import { ProjectControls } from "@/components/admin/project-controls";
 import { RequestStatusSelect } from "@/components/admin/request-status-select";
 import { RequestSummary } from "@/components/admin/request-summary";
 import { SubscriptionRequestsTable } from "@/components/admin/subscription-requests-table";
+import { isSigningOpen } from "@/lib/agreements/is-signing-open";
 import { requireAdmin } from "@/lib/auth/current-user";
 import { projectTitle } from "@/lib/content/project-request-options";
 import { deliveryStatusOf } from "@/lib/project-requests/delivery";
 import { adminRequestHref, routes } from "@/lib/routes";
 import { isProjectDeletable } from "@/lib/project-requests/deletion";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
+import { getAgreementService } from "@/lib/services/agreement-service";
 import {
   getAdminRequestService,
   type RequestDetail,
@@ -106,16 +114,33 @@ const AdminRequestPage = async ({
       <AdminSection
         title="Request"
         actions={
-          <ProjectControls
-            project={request}
-            isDeletable={isProjectDeletable(detail)}
-            onSave={updateProject.bind(null, request.id)}
-            onDelete={deleteProject.bind(null, request.id)}
-          />
+          <div className="flex flex-wrap items-start gap-3">
+            {!hasAccount && (
+              <LinkAccountDialog
+                clientName={request.name}
+                onLink={linkRequestToAccount.bind(null, request.id)}
+              />
+            )}
+            <ProjectControls
+              project={request}
+              isDeletable={isProjectDeletable(detail)}
+              onSave={updateProject.bind(null, request.id)}
+              onDelete={deleteProject.bind(null, request.id)}
+            />
+          </div>
         }
       >
         <RequestSummary request={request} />
       </AdminSection>
+      {request.agreement && (
+        <AgreementPanel
+          request={request}
+          agreement={request.agreement}
+          view={getAgreementService().viewAgreement(request, request.agreement)}
+          isSigningOpen={await isSigningOpen()}
+          onConfirmPrices={confirmAgreementPrices.bind(null, request.id)}
+        />
+      )}
       {hasAccount && (
         <AdminSection
           title="Payment requests"

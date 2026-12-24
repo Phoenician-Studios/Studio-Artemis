@@ -1,5 +1,6 @@
 import "server-only";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { draftAgreement } from "@/lib/agreements/draft-agreement";
 import { describeEstimate, servicesInPrice } from "@/lib/pricing/estimate";
 import {
   createProjectRequestsRepository,
@@ -9,7 +10,7 @@ import {
   createInMemoryRateLimiter,
   type RateLimiter,
 } from "@/lib/services/rate-limiter";
-import type { ContactRequest } from "@/lib/types/models";
+import type { ContactRequest, ProjectRequest } from "@/lib/types/models";
 import { projectRequestSchema } from "@/lib/validation/project-request";
 
 export class RateLimitExceededError extends Error {
@@ -37,24 +38,31 @@ export const createProjectRequestService = ({
   rateLimiter,
   now,
 }: ProjectRequestServiceDependencies) => {
-  const submit = async ({ contact, uid, clientKey }: SubmitProjectRequest) => {
+  // Resolves to nothing when the sender was a bot.
+  const submit = async ({
+    contact,
+    uid,
+    clientKey,
+  }: SubmitProjectRequest): Promise<ProjectRequest | undefined> => {
     if (!(await rateLimiter.tryConsume(clientKey))) {
       throw new RateLimitExceededError();
     }
 
     const { honeypot, priceSelection, message, ...sender } = contact;
     // Bots get the same success response as people, so they learn nothing.
-    if (honeypot !== "") return;
+    if (honeypot !== "") return undefined;
 
-    await projectRequests.create(
+    const createdAt = now();
+    return projectRequests.create(
       projectRequestSchema.parse({
         ...sender,
         problem: message,
         services: priceSelection ? servicesInPrice(priceSelection) : [],
         estimate: priceSelection && describeEstimate(priceSelection),
+        agreement: priceSelection && draftAgreement(priceSelection, createdAt),
         uid,
         status: "new",
-        createdAt: now(),
+        createdAt,
       }),
     );
   };

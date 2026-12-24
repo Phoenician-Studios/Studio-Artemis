@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SignUpForm } from "@/components/auth/sign-up-form";
+import { saveSignUpPrefill } from "@/lib/auth/sign-up-prefill";
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
 const browserSession = vi.hoisted(() => ({
@@ -36,6 +37,14 @@ describe("SignUpForm", () => {
       password: "correct horse",
     });
     expect(router.replace).toHaveBeenCalledWith("/verify-email?next=%2Fportal");
+  });
+
+  it("starts with who just sent a message", () => {
+    saveSignUpPrefill({ name: "Grace Hopper", email: "grace@example.com" });
+    render(<SignUpForm />);
+
+    expect(screen.getByLabelText("Name")).toHaveValue("Grace Hopper");
+    expect(screen.getByLabelText("Email")).toHaveValue("grace@example.com");
   });
 
   it("keeps the page to return to while the email is verified", async () => {

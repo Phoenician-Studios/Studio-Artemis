@@ -1,9 +1,9 @@
+import { loadClient } from "@/app/portal/load-client";
 import { RequestsTabs } from "@/components/navigation/requests-tabs";
 import { ChangeList } from "@/components/portal/change-list";
 import { PortalPage } from "@/components/portal/portal-page";
 import { ProjectList } from "@/components/portal/project-list";
 import { RequestActions } from "@/components/portal/request-actions";
-import { requireUser } from "@/lib/auth/current-user";
 import { portalRequestsHref, type RequestsTab } from "@/lib/routes";
 import { privatePageMetadata } from "@/lib/seo/page-metadata";
 import { getClientPortalService } from "@/lib/services/client-portal-service";
@@ -39,7 +39,7 @@ const PortalRequestsPage = async ({
   searchParams,
 }: PageProps<"/portal/requests">) => {
   const tab = parseRequestsTab((await searchParams).tab);
-  const user = await requireUser(portalRequestsHref(tab));
+  const user = await loadClient(portalRequestsHref(tab));
   const tabContent = await renderTab(tab, user.uid);
 
   return (

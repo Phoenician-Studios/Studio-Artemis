@@ -12,6 +12,16 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined, has: () => false }),
 }));
 
+// Run by Next.js after the response, which there is none of here.
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: vi.fn(),
+}));
+
+vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));
+
+const guestResult = { status: "success", isSignedIn: false, canSign: false };
+
 const projectRequests = createProjectRequestsRepository(getAdminFirestore());
 
 const input = {
@@ -28,7 +38,7 @@ describe("sendContactRequest on the emulator", () => {
   it("creates a new projectRequests document", async () => {
     clientIp = "203.0.113.1";
 
-    expect(await sendContactRequest(input)).toEqual({ status: "success" });
+    expect(await sendContactRequest(input)).toEqual(guestResult);
 
     const [stored] = await projectRequests.listAll();
     expect(stored).toEqual({
@@ -48,7 +58,7 @@ describe("sendContactRequest on the emulator", () => {
 
     const result = await sendContactRequest({ ...input, honeypot: "x" });
 
-    expect(result).toEqual({ status: "success" });
+    expect(result).toEqual(guestResult);
     expect(await projectRequests.listAll()).toEqual([]);
   });
 

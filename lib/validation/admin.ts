@@ -36,7 +36,7 @@ export const paymentIdSchema = documentIdSchema;
 
 // Firebase Auth keeps emails lowercase, so the lookup matches however the
 // admin typed it.
-export const adminGrantSchema = z.object({
+export const accountEmailSchema = z.object({
   email: z
     .string()
     .trim()
@@ -44,6 +44,6 @@ export const adminGrantSchema = z.object({
     .pipe(z.email("Enter a valid email address.")),
 });
 
-export type AdminGrantInput = z.input<typeof adminGrantSchema>;
+export type AccountEmailInput = z.input<typeof accountEmailSchema>;
 
-export type AdminGrant = z.output<typeof adminGrantSchema>;
+export type AccountEmail = z.output<typeof accountEmailSchema>;

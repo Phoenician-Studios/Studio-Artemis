@@ -1,14 +1,17 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
+import type { SendContactRequest } from "@/components/contact/contact-form";
+import { isSigningOpen } from "@/lib/agreements/is-signing-open";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { submissionFailedMessage } from "@/lib/content/project-request-messages";
 import { getClientIp } from "@/lib/http/client-ip";
+import { getNotificationService } from "@/lib/services/notification-service";
 import {
   getProjectRequestService,
   RateLimitExceededError,
 } from "@/lib/services/project-request-service";
-import type { ActionResult } from "@/lib/types/action-result";
 import { contactRequestSchema } from "@/lib/validation/project-request";
 
 const invalidInputMessage =
@@ -16,26 +19,30 @@ const invalidInputMessage =
 const rateLimitedMessage =
   "You've sent several messages in a short time. Please wait a few minutes and try again.";
 
-const failure = (message: string): ActionResult => ({
-  status: "error",
-  message,
-});
+const failure = (message: string) => ({ status: "error", message }) as const;
 
 export const sendContactRequest = async (
   input: unknown,
-): Promise<ActionResult> => {
+): ReturnType<SendContactRequest> => {
   const parsed = contactRequestSchema.safeParse(input);
   if (!parsed.success) return failure(invalidInputMessage);
 
   try {
     const user = await getCurrentUser();
-    await getProjectRequestService().submit({
+    const request = await getProjectRequestService().submit({
       contact: parsed.data,
       // Guests submit without an account.
       uid: user?.uid ?? null,
       clientKey: getClientIp(await headers()),
     });
-    return { status: "success" };
+    if (request) after(() => getNotificationService().requestReceived(request));
+    return {
+      status: "success",
+      isSignedIn: user !== undefined,
+      canSign:
+        request?.agreement?.needsFinalPrice === false &&
+        (await isSigningOpen()),
+    };
   } catch (error) {
     if (error instanceof RateLimitExceededError) {
       return failure(rateLimitedMessage);

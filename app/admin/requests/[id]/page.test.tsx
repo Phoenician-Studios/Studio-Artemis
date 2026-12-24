@@ -172,7 +172,7 @@ describe("AdminRequestPage", () => {
     const deleteButton = screen.getByRole("button", { name: "Delete project" });
     expect(deleteButton).toBeDisabled();
     expect(deleteButton).toHaveAccessibleDescription(
-      "Payments, a plan or open requests are tied to this project, so it can't be deleted. Payments you recorded yourself can be deleted first.",
+      "A signed agreement, payments, a plan or open requests are tied to this project, so it can't be deleted. Payments you recorded yourself can be deleted first.",
     );
   });
 

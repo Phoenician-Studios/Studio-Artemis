@@ -9,7 +9,7 @@ import {
   getAuthService,
 } from "@/lib/services/auth-service";
 import type { ActionResult } from "@/lib/types/action-result";
-import { adminGrantSchema } from "@/lib/validation/admin";
+import { accountEmailSchema } from "@/lib/validation/admin";
 
 const invalidMessage = "Enter a valid email address.";
 const failedMessage = "We couldn't save that. Please try again.";
@@ -30,7 +30,7 @@ export const grantAdminAccess = async (
   form: unknown,
 ): Promise<ActionResult<{ email: string }>> => {
   await requireAdmin(routes.adminSettings);
-  const parsed = adminGrantSchema.safeParse(form);
+  const parsed = accountEmailSchema.safeParse(form);
   if (!parsed.success) {
     return {
       status: "error",

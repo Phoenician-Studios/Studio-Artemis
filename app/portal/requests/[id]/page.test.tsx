@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PortalRequestPage from "@/app/portal/requests/[id]/page";
+import type { Agreement } from "@/lib/types/models";
+import { aSignature, anAgreement } from "@/tests/support/agreement-fixtures";
 import {
   aPayment,
   aPaymentRequest,
@@ -8,6 +10,8 @@ import {
 } from "@/tests/support/portal-fixtures";
 
 const portal = vi.hoisted(() => ({ findProject: vi.fn() }));
+const signing = vi.hoisted(() => ({ isOpen: true }));
+const linking = vi.hoisted(() => ({ linkOwnRequests: vi.fn() }));
 const requireUser = vi.hoisted(() => vi.fn());
 const notFound = vi.hoisted(() =>
   vi.fn(() => {
@@ -17,6 +21,24 @@ const notFound = vi.hoisted(() =>
 
 vi.mock("next/navigation", () => ({ notFound }));
 vi.mock("@/lib/auth/current-user", () => ({ requireUser }));
+vi.mock("@/lib/agreements/is-signing-open", () => ({
+  isSigningOpen: async () => signing.isOpen,
+}));
+vi.mock("@/app/portal/requests/[id]/actions", () => ({
+  signAgreement: vi.fn(),
+}));
+vi.mock("@/lib/services/account-linking-service", () => ({
+  getAccountLinkingService: () => linking,
+}));
+vi.mock("@/lib/services/agreement-service", () => ({
+  getAgreementService: () => ({
+    viewAgreement: (_request: unknown, agreement: Agreement) => ({
+      state: agreement.signature ? "signed" : "ready",
+      document: aSignature().document,
+      version: "v1",
+    }),
+  }),
+}));
 vi.mock("@/lib/services/client-portal-service", () => ({
   getClientPortalService: () => portal,
 }));
@@ -33,6 +55,7 @@ const paymentsSection = () => screen.getByRole("region", { name: "Payments" });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  signing.isOpen = true;
   requireUser.mockResolvedValue({ uid: "ada" });
   portal.findProject.mockResolvedValue({
     request: aProjectRequest({
@@ -84,4 +107,61 @@ describe("PortalRequestPage", () => {
 
     await expect(renderPage("req_theirs")).rejects.toThrow("404");
   });
+});
+
+describe("the project's agreement", () => {
+  const showProject = async (agreement?: Agreement) => {
+    portal.findProject.mockResolvedValue({
+      request: aProjectRequest({ id: "req_1", agreement }),
+      payments: [],
+      paymentEntries: [
+        {
+          kind: "request",
+          request: aPaymentRequest({ id: "agreement-req_1", amount: 59_900 }),
+        },
+      ],
+    });
+    await renderPage();
+    return screen.queryByRole("region", { name: "Your agreement" });
+  };
+
+  it("can be signed while signing is open", async () => {
+    await showProject(anAgreement());
+
+    expect(
+      screen.getByRole("button", { name: "Sign agreement" }),
+    ).toBeVisible();
+  });
+
+  it("leads to its first payment once signed", async () => {
+    await showProject(anAgreement({ signature: aSignature() }));
+
+    expect(
+      screen.getByRole("link", { name: "Pay $599 to start" }),
+    ).toHaveAttribute("href", "/portal/payments/agreement-req_1");
+  });
+
+  it("stays hidden until signing opens, unless it is signed", async () => {
+    signing.isOpen = false;
+
+    expect(await showProject(anAgreement())).toBeNull();
+    expect(
+      await showProject(anAgreement({ signature: aSignature() })),
+    ).toBeVisible();
+  });
+
+  it("is left out of a project without one", async () => {
+    expect(await showProject()).toBeNull();
+  });
+});
+
+it("still opens when linking the client's guest requests fails", async () => {
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  linking.linkOwnRequests.mockRejectedValueOnce(new Error("down"));
+
+  await renderPage();
+
+  expect(paymentsSection()).toBeVisible();
+  expect(logged).toHaveBeenCalled();
+  logged.mockRestore();
 });

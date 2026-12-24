@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { priceSelectionSchema } from "@/lib/pricing/price-selection";
+import { agreementSchema } from "@/lib/validation/agreement";
 import { pastOrTodaySchema } from "@/lib/validation/past-day";
 
 export const projectRequestStatuses = [
@@ -156,9 +157,12 @@ const phoneSchema = z.preprocess(
 // fill in.
 export const contactRequestSchema = z.object({
   name: requiredText(maxProjectRequestNameLength, "Enter your name."),
+  // Lowercase like Firebase Auth keeps it, so a request can be matched to the
+  // account its sender creates later.
   email: z
     .string()
     .trim()
+    .toLowerCase()
     .pipe(z.email({ error: "Enter a valid email address." }).max(254)),
   phone: phoneSchema,
   message: requiredText(5000, "Tell us how we can help."),
@@ -187,6 +191,8 @@ export const projectRequestSchema = z.object({
   // The calculator price the visitor asked for, as text, so it stays as they
   // saw it when prices change.
   estimate: z.string().max(2000).optional(),
+  // Set when the visitor sent a price: what they sign before paying.
+  agreement: agreementSchema.optional(),
   // Both set by an admin; older requests have neither.
   title: z.string().trim().min(1).max(maxProjectTitleLength).optional(),
   deliveryStatus: z.enum(projectDeliveryStatuses).optional(),

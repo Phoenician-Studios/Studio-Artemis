@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/current-user";
 import { routes } from "@/lib/routes";
+import { agreementUnsignedMessage } from "@/lib/content/agreement-messages";
+import { AgreementUnsignedError } from "@/lib/services/agreement-errors";
 import {
   AlreadySubscribedError,
   getBillingService,
@@ -69,6 +71,9 @@ const failureFor = (error: unknown): ActionFailure => {
   }
   if (error instanceof SubscriptionRequestNotFoundError) {
     return failure(missingPlanRequestMessage);
+  }
+  if (error instanceof AgreementUnsignedError) {
+    return failure(agreementUnsignedMessage);
   }
   if (error instanceof SubscriptionRequestClosedError) {
     return failure(closedPlanRequestMessages[error.status]);

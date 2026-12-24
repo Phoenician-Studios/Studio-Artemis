@@ -1,4 +1,5 @@
 import "server-only";
+import { agreementStateOf } from "@/lib/agreements/agreement-state";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
   createPaymentsRepository,
@@ -49,10 +50,13 @@ type ClientPortalServiceDependencies = {
     SubscriptionRequestsRepository,
     "listByUid" | "countDueByUid"
   >;
+  now: () => Date;
 };
 
 export type PortalOverview = {
   recentRequests: ProjectRequest[];
+  // Every project whose agreement the client can sign now.
+  requestsToSign: ProjectRequest[];
   recentPayments: Payment[];
   activePlans: Subscription[];
   recordedPlans: SubscriptionRequest[];
@@ -104,6 +108,7 @@ export const createClientPortalService = ({
   subscriptions,
   paymentRequests,
   subscriptionRequests,
+  now,
 }: ClientPortalServiceDependencies) => {
   const listRequests = (uid: string) => projectRequests.listByUid(uid);
 
@@ -220,6 +225,10 @@ export const createClientPortalService = ({
     ]);
     return {
       recentRequests: requests.slice(0, overviewRequestCount),
+      requestsToSign: requests.filter(
+        ({ agreement }) =>
+          agreement && agreementStateOf(agreement, now()) === "ready",
+      ),
       recentPayments: clientPayments.slice(0, overviewPaymentCount),
       activePlans,
       recordedPlans,
@@ -255,5 +264,6 @@ export const getClientPortalService = (): ClientPortalService => {
     subscriptions: createSubscriptionsRepository(db),
     paymentRequests: createPaymentRequestsRepository(db),
     subscriptionRequests: createSubscriptionRequestsRepository(db),
+    now: () => new Date(),
   });
 };

@@ -11,6 +11,9 @@ const workItems = vi.hoisted(() => ({
 const requireUser = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/auth/current-user", () => ({ requireUser }));
+vi.mock("@/lib/services/account-linking-service", () => ({
+  getAccountLinkingService: () => ({ linkOwnRequests: vi.fn() }),
+}));
 vi.mock("@/lib/services/client-portal-service", () => ({
   getClientPortalService: () => portal,
 }));

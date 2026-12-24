@@ -26,6 +26,10 @@ export const privacyPolicy: LegalDocument = {
               text: "name, email, phone number, message, project details and any price calculator picks you submit through our contact form or by email.",
             },
             {
+              lead: "Agreements you sign:",
+              text: "the name you type, your account email, the date and time, and the exact wording you signed.",
+            },
+            {
               lead: "AI assistant conversations:",
               text: "messages, call audio, transcripts and contact details shared with a chat or phone assistant on our site.",
             },

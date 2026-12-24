@@ -21,6 +21,10 @@ import {
   type SubscriptionRequestsRepository,
 } from "@/lib/repositories/subscription-requests-repository";
 import {
+  createProjectRequestsRepository,
+  type ProjectRequestsRepository,
+} from "@/lib/repositories/project-requests-repository";
+import {
   createUsersRepository,
   type UsersRepository,
 } from "@/lib/repositories/users-repository";
@@ -65,6 +69,10 @@ type StripeWebhookServiceDependencies = {
   paymentRequests: Pick<PaymentRequestsRepository, "update">;
   subscriptionRequests: Pick<SubscriptionRequestsRepository, "update">;
   users: Pick<UsersRepository, "findByStripeCustomerId">;
+  projectRequests: Pick<
+    ProjectRequestsRepository,
+    "findById" | "claimGuestRecords"
+  >;
   stripeEvents: Pick<StripeEventsRepository, "hasProcessed" | "markProcessed">;
   now: () => Date;
 };
@@ -128,18 +136,36 @@ export const createStripeWebhookService = ({
   paymentRequests,
   subscriptionRequests,
   users,
+  projectRequests,
   stripeEvents,
   now,
 }: StripeWebhookServiceDependencies) => {
   // Metadata is set on everything this app creates; the customer lookup
-  // covers charges made from the Stripe dashboard or Customer Portal.
-  const resolveUid = async ({
-    uid,
-    customerId,
-  }: BillingOwner): Promise<string | undefined> => {
+  // covers charges made from the Stripe dashboard or Customer Portal. A
+  // guest's request may have been linked to an account since Checkout, which
+  // Stripe's metadata doesn't know, so the project's owner is the last word.
+  const resolveUid = async (
+    { uid, customerId }: BillingOwner,
+    projectRequestId: string | undefined,
+  ): Promise<string | null> => {
     if (uid) return uid;
-    if (!customerId) return undefined;
-    return (await users.findByStripeCustomerId(customerId))?.id;
+    const customer = customerId
+      ? await users.findByStripeCustomerId(customerId)
+      : undefined;
+    if (customer) return customer.id;
+    if (!projectRequestId) return null;
+    return (await projectRequests.findById(projectRequestId))?.uid ?? null;
+  };
+
+  // The request may be linked to an account between reading its owner and
+  // storing the record. Runs after every guest delivery, even one that wrote
+  // nothing, so a retry repairs what an interrupted attempt left behind.
+  const settleOwner = async (
+    { uid }: BillingOwner,
+    projectRequestId: string | undefined,
+  ) => {
+    if (uid || !projectRequestId) return;
+    await projectRequests.claimGuestRecords(projectRequestId);
   };
 
   // Runs on every delivery, even when the payment itself was already stored,
@@ -169,7 +195,7 @@ export const createStripeWebhookService = ({
     { payment, owner }: PaymentEvent,
     eventAt: Date,
   ): Promise<WebhookOutcome> => {
-    const uid = (await resolveUid(owner)) ?? null;
+    const uid = await resolveUid(owner, payment.projectRequestId);
     // Decided in the transaction that reads the request, which may run more
     // than once, so only its last run counts.
     let decision: PaymentDecision | undefined;
@@ -186,6 +212,7 @@ export const createStripeWebhookService = ({
       return ignored(`No user owns payment ${payment.id}.`);
     }
 
+    await settleOwner(owner, payment.projectRequestId);
     await settlePaymentRequest(payment, eventAt);
     if (decision.kind === "write") return processed;
     return ignored(
@@ -263,7 +290,7 @@ export const createStripeWebhookService = ({
     const { subscription, owner } = event;
     // Like payments, a custom plan is kept for its project request even when
     // the client has no account, so the admin can still manage it.
-    const uid = (await resolveUid(owner)) ?? null;
+    const uid = await resolveUid(owner, subscription.projectRequestId);
     if (!uid && !subscription.projectRequestId) {
       return ignored(`No user owns subscription ${subscription.id}.`);
     }
@@ -272,6 +299,7 @@ export const createStripeWebhookService = ({
       { ...subscription, uid, lastEventAt: eventAt },
       (stored) => !isStale(stored, subscription, eventAt),
     );
+    await settleOwner(owner, subscription.projectRequestId);
     await settleSubscriptionRequest(event, eventAt);
     if (!written) {
       return ignored(`Subscription ${subscription.id} has a newer state.`);
@@ -347,6 +375,7 @@ export const getStripeWebhookService = (): StripeWebhookService => {
     paymentRequests: createPaymentRequestsRepository(db),
     subscriptionRequests: createSubscriptionRequestsRepository(db),
     users: createUsersRepository(db),
+    projectRequests: createProjectRequestsRepository(db),
     stripeEvents: createStripeEventsRepository(db),
     now: () => new Date(),
   });

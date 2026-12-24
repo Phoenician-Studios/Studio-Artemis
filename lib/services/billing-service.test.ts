@@ -12,6 +12,7 @@ import {
   ReceiptNotFoundError,
   ReceiptUnavailableError,
 } from "@/lib/services/billing-service";
+import { AgreementUnsignedError } from "@/lib/services/agreement-errors";
 import {
   PaymentRequestClosedError,
   PaymentRequestNotFoundError,
@@ -34,6 +35,7 @@ import type {
   SubscriptionRequest,
   User,
 } from "@/lib/types/models";
+import { aSignature, anAgreement } from "@/tests/support/agreement-fixtures";
 
 const profile: User = {
   id: "client-uid",
@@ -128,6 +130,7 @@ const setup = ({
   payments = [],
   paymentRequests = [paymentRequest],
   subscriptionRequests = [subscriptionRequest],
+  isSigningOpen = false,
 }: {
   user?: User | null;
   subscriptions?: Subscription[];
@@ -135,6 +138,7 @@ const setup = ({
   payments?: Payment[];
   paymentRequests?: PaymentRequest[];
   subscriptionRequests?: SubscriptionRequest[];
+  isSigningOpen?: boolean;
 } = {}) => {
   const stripe = {
     createCustomer: vi.fn().mockResolvedValue("cus_new"),
@@ -199,6 +203,7 @@ const setup = ({
     ),
   };
   const service = createBillingService({
+    isSigningOpen: async () => isSigningOpen,
     stripe,
     users,
     subscriptions: subscriptionsRepository,
@@ -1191,5 +1196,76 @@ describe("isBillingTestMode", () => {
 
     vi.stubEnv("STRIPE_SECRET_KEY", "");
     expect(isBillingTestMode()).toBe(false);
+  });
+});
+
+describe("a project with an agreement", () => {
+  const payFor = async (options: Parameters<typeof setup>[0]) => {
+    const { service, stripe } = setup({
+      paymentRequests: [{ ...paymentRequest, projectRequestId: "request-1" }],
+      subscriptionRequests: [
+        { ...subscriptionRequest, projectRequestId: "request-1" },
+      ],
+      ...options,
+    });
+    const outcomes = await Promise.allSettled([
+      service.startPaymentRequestCheckout({
+        uid: "client-uid",
+        paymentRequestId: "pr_1",
+      }),
+      service.startSubscriptionRequestCheckout({
+        uid: "client-uid",
+        subscriptionRequestId: "sr_1",
+        autoPay: true,
+      }),
+    ]);
+    return { outcomes, stripe };
+  };
+
+  it("takes no payment or plan before it is signed", async () => {
+    const { outcomes, stripe } = await payFor({
+      isSigningOpen: true,
+      projectRequest: { ...guestRequest, agreement: anAgreement() },
+    });
+
+    for (const outcome of outcomes) {
+      expect(outcome).toMatchObject({
+        status: "rejected",
+        reason: expect.any(AgreementUnsignedError),
+      });
+    }
+    expect(stripe.createPaymentRequestCheckout).not.toHaveBeenCalled();
+    expect(stripe.createSubscriptionRequestCheckout).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "it is signed",
+      {
+        isSigningOpen: true,
+        projectRequest: {
+          ...guestRequest,
+          agreement: anAgreement({ signature: aSignature() }),
+        },
+      },
+    ],
+    [
+      "clients can't sign online yet",
+      {
+        isSigningOpen: false,
+        projectRequest: { ...guestRequest, agreement: anAgreement() },
+      },
+    ],
+    [
+      "the project never had one",
+      { isSigningOpen: true, projectRequest: guestRequest },
+    ],
+  ])("is paid for as usual when %s", async (_case, options) => {
+    const { outcomes } = await payFor(options);
+
+    expect(outcomes.map(({ status }) => status)).toEqual([
+      "fulfilled",
+      "fulfilled",
+    ]);
   });
 });

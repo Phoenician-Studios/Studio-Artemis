@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { createClientPortalService } from "@/lib/services/client-portal-service";
+import { aSignature, anAgreement } from "@/tests/support/agreement-fixtures";
 import {
   aPayment,
   aPaymentRequest,
@@ -44,6 +45,7 @@ const setup = ({
     }),
   };
   return createClientPortalService({
+    now: () => new Date("2026-12-02T15:00:00.000Z"),
     projectRequests,
     payments: {
       listByUid: vi.fn(async (uid: string) =>
@@ -206,6 +208,27 @@ describe("getOverview", () => {
     ]);
     expect(overview.recentPayments).toHaveLength(5);
     expect(overview.activePlans.map(({ id }) => id)).toEqual(["sub_live"]);
+  });
+
+  it("lists every project whose agreement can be signed now", async () => {
+    const service = setup({
+      requests: [
+        aProjectRequest({ id: "none" }),
+        aProjectRequest({
+          id: "needs_price",
+          agreement: anAgreement({ needsFinalPrice: true }),
+        }),
+        aProjectRequest({
+          id: "signed",
+          agreement: anAgreement({ signature: aSignature() }),
+        }),
+        aProjectRequest({ id: "ready", agreement: anAgreement() }),
+      ],
+    });
+
+    const { requestsToSign } = await service.getOverview("ada");
+
+    expect(requestsToSign.map(({ id }) => id)).toEqual(["ready"]);
   });
 
   it("lists the payment requests still waiting on the client", async () => {

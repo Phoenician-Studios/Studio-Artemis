@@ -1,8 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { uniqueSuffix } from "./support/accounts";
+import { expectNoBlockingA11yViolations } from "./support/accessibility";
+import {
+  completeEmailVerification,
+  testPassword,
+  uniqueSuffix,
+} from "./support/accounts";
 import { findProjectRequestsByEmail } from "./support/emulators";
 
-test("a visitor sends their calculator price with a message", async ({
+test("a visitor sends their price, signs up, signs and gets their bill", async ({
   page,
 }) => {
   const email = `grace-${uniqueSuffix()}@example.com`;
@@ -37,6 +42,32 @@ test("a visitor sends their calculator price with a message", async ({
         status: "new",
       }),
     ]);
+
+  await page.getByRole("link", { name: "Create your account" }).click();
+  await expect(page).toHaveURL("/sign-up");
+  await expect(page.getByLabel("Email")).toHaveValue(email);
+  await page.getByLabel("Password", { exact: true }).fill(testPassword);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await completeEmailVerification(page, { email });
+
+  await page.getByRole("link", { name: "Review and sign" }).click();
+  const agreement = page.getByRole("region", {
+    name: "Your agreement",
+    exact: true,
+  });
+  await expect(agreement).toContainText("$748");
+  await expectNoBlockingA11yViolations(page, test.info(), "agreement");
+  await agreement
+    .getByLabel("Type your full name to sign")
+    .fill("Grace Hopper");
+  await agreement.getByRole("checkbox").check();
+  await agreement.getByRole("button", { name: "Sign agreement" }).click();
+
+  await expect(agreement.getByRole("status")).toContainText(
+    "Signed electronically by Grace Hopper",
+  );
+  await agreement.getByRole("link", { name: "Pay $748 to start" }).click();
+  await expect(page).toHaveURL(/\/portal\/payments\/agreement-/);
 });
 
 test("the corner button sends a message from any page", async ({ page }) => {

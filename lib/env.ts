@@ -94,6 +94,11 @@ const serverEnvSchema = z.object({
   LAUNCHDARKLY_SDK_KEY: optionalString(),
   // Stands in for the show-pricing flag only while the key above is unset.
   SHOW_PRICING: optionalBoolean(),
+  // The same, for the sign-agreements flag.
+  SIGN_AGREEMENTS: optionalBoolean(),
+  // Optional so builds, CI and local development send no email. The studio
+  // email's domain must be verified in Plunk.
+  PLUNK_SECRET_KEY: optionalString(),
   // Optional so builds and CI run without Anthropic; the receptionist demo
   // shows "coming soon" while the key is unset.
   ANTHROPIC_API_KEY: optionalString(),
