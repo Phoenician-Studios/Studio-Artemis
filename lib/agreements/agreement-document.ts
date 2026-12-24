@@ -2,6 +2,10 @@ import { paymentScheduleOf } from "@/lib/agreements/first-payment";
 import { formatEffectiveDate } from "@/lib/content/legal/format-effective-date";
 import { termsOfService } from "@/lib/content/legal/terms-of-service";
 import { formatUsd } from "@/lib/format/currency";
+import {
+  installmentCount,
+  splitIntoInstallments,
+} from "@/lib/pricing/installments";
 import { siteConfig } from "@/lib/site-config";
 import type {
   Agreement,
@@ -51,9 +55,15 @@ const paymentParagraph = (agreement: Agreement) => {
     : `A non-refundable deposit of ${formatUsd(firstCents)} is due before we begin work. The remaining ${formatUsd(balanceCents)} is due when the work is finished and before it goes live.`;
 };
 
+const installmentsParagraph = ({ oneTimeLines }: Agreement) => {
+  const [first, second, last] = splitIntoInstallments(totalOf(oneTimeLines));
+  return `If you prefer, tell us in writing before you make the first payment, and you can pay the one-time price in ${installmentCount} monthly payments, with no interest or added fees: ${formatUsd(first)} before we begin work, ${formatUsd(second)} one month later and ${formatUsd(last)} two months later. This replaces the payment schedule above. The payments are due on those dates even if the work is finished sooner, and the late fee in the Terms of Service applies to one you miss.`;
+};
+
 const oneTimeBlocks = (agreement: Agreement): Block[] => [
   priceList(agreement.oneTimeLines, "", "One-time total"),
   paragraph(paymentParagraph(agreement)),
+  paragraph(installmentsParagraph(agreement)),
   paragraph("Prices do not include sales tax, which is added where required."),
 ];
 

@@ -154,6 +154,16 @@ describe("buildAgreementDocument", () => {
     expect(wording).toContain("domain name is not included");
   });
 
+  it("offers installments that add up to the one-time price", () => {
+    expect(wordingFor()).toContain(
+      "3 monthly payments, with no interest or added fees: $433 before we begin work, $433 one month later and $433 two months later",
+    );
+    expect(wordingFor()).toContain("late fee in the Terms of Service applies");
+    expect(wordingFor({ start: "google-business" })).toContain(
+      "$199.67 before we begin work, $199.67 one month later and $199.66 two months later",
+    );
+  });
+
   it("names the business when we know it", () => {
     const document = buildAgreementDocument(
       { ...sender, company: "Hopper Logistics" },

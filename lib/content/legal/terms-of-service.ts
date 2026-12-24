@@ -7,7 +7,7 @@ export const termsOfService: LegalDocument = {
   description:
     "The terms that govern your use of studioartemis.io and the design, development and AI assistant services provided by Studio Artemis LLC.",
   path: routes.terms,
-  effectiveDate: "2026-12-23",
+  effectiveDate: "2026-12-24",
   intro: [
     {
       kind: "paragraph",
@@ -41,6 +41,9 @@ export const termsOfService: LegalDocument = {
           items: [
             {
               text: "Projects quoted at $1,000 or less, such as a landing page, are paid in full before work begins. Larger projects require a non-refundable deposit of 50% before work begins, with the balance due at the milestones in the SOW.",
+            },
+            {
+              text: "Instead of the schedule above, you can ask us in writing, before your first payment, to split a one-time project price into 3 monthly payments. The first is due before work begins and the others one and two months later, even if the work is finished sooner. We charge no interest or added fees for this, but the late fee below applies to a payment you miss. Monthly plans are billed separately.",
             },
             {
               text: "Invoices are due within 15 days. Late balances may pause work and accrue a late fee of 1.5% per month or the maximum allowed by law, whichever is lower.",
