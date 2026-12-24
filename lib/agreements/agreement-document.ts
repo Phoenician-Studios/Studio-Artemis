@@ -57,7 +57,7 @@ const paymentParagraph = (agreement: Agreement) => {
 
 const installmentsParagraph = ({ oneTimeLines }: Agreement) => {
   const [first, second, last] = splitIntoInstallments(totalOf(oneTimeLines));
-  return `If you prefer, tell us in writing before you make the first payment, and you can pay the one-time price in ${installmentCount} monthly payments, with no interest or added fees: ${formatUsd(first)} before we begin work, ${formatUsd(second)} one month later and ${formatUsd(last)} two months later. This replaces the payment schedule above. The payments are due on those dates even if the work is finished sooner, and the late fee in the Terms of Service applies to one you miss.`;
+  return `If you prefer, tell us in writing before you make the first payment, and you can pay the one-time price in ${installmentCount} monthly payments, with no interest or added fees: ${formatUsd(first)} before we begin work, ${formatUsd(second)} one month later and ${formatUsd(last)} two months later. The first payment is non-refundable. This replaces the payment schedule above. The payments are due on those dates even if the work is finished sooner, and the late fee in the Terms of Service applies to one you miss.`;
 };
 
 const oneTimeBlocks = (agreement: Agreement): Block[] => [

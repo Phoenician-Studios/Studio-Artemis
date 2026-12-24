@@ -55,7 +55,7 @@ Per the [Terms](https://studioartemis.io/terms): projects of $1,000 or less are 
 | {Milestone, e.g. design sign-off} | {phases} | {amount} |
 | Launch | Remaining balance; section 4 transfer, if any | {amount} |
 
-If the client asked for installments, replace the table with 3 equal monthly payments: the first before work begins, the others one and two months later, with no interest or added fees.
+If the client asked for installments, replace the table with 3 equal monthly payments: the first (non-refundable) before work begins, the others one and two months later, with no interest or added fees.
 
 Prices exclude sales tax. Invoices are due within 15 days.
 

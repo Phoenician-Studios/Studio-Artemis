@@ -158,6 +158,7 @@ describe("buildAgreementDocument", () => {
     expect(wordingFor()).toContain(
       "3 monthly payments, with no interest or added fees: $433 before we begin work, $433 one month later and $433 two months later",
     );
+    expect(wordingFor()).toContain("The first payment is non-refundable.");
     expect(wordingFor()).toContain("late fee in the Terms of Service applies");
     expect(wordingFor({ start: "google-business" })).toContain(
       "$199.67 before we begin work, $199.67 one month later and $199.66 two months later",

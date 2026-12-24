@@ -282,7 +282,7 @@ export const priceQuestions: readonly Question[] = [
   },
   {
     question: "Can I pay in installments?",
-    answer: `Yes. Split any setup price into ${installmentCount} monthly payments, with no interest and no added fees when you pay on time. The first payment is due before we start. Hosting and other monthly services are billed separately.`,
+    answer: `Yes. Split any setup price into ${installmentCount} monthly payments, with no interest and no added fees when you pay on time. The first payment is due before we start and is non-refundable. Hosting and other monthly services are billed separately.`,
   },
   {
     question: "Can I add or remove things later?",

@@ -53,7 +53,9 @@ describe("Terms page", () => {
     render(<TermsPage />);
 
     expect(
-      screen.getByText(/3 monthly payments.*no interest or added fees/),
+      screen.getByText(
+        /3 monthly payments.*first is non-refundable.*no interest or added fees/,
+      ),
     ).toBeInTheDocument();
   });
 
