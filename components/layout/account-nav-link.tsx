@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NavLink } from "@/components/layout/nav-link";
 import { routes } from "@/lib/routes";
 
 type AccountNavLinkProps = {
@@ -6,10 +6,7 @@ type AccountNavLinkProps = {
 };
 
 export const AccountNavLink = ({ isSignedIn }: AccountNavLinkProps) => (
-  <Link
-    href={isSignedIn ? routes.portal : routes.signIn}
-    className="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground"
-  >
+  <NavLink href={isSignedIn ? routes.portal : routes.signIn}>
     {isSignedIn ? "Portal" : "Sign in"}
-  </Link>
+  </NavLink>
 );

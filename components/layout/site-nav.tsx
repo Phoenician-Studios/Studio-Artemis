@@ -1,6 +1,7 @@
 import { PhoneIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { NavLink } from "@/components/layout/nav-link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { contactLink, mainNavLinks, siteConfig } from "@/lib/site-config";
@@ -25,14 +26,9 @@ export const SiteNav = ({
 }: SiteNavProps) => (
   <nav aria-label="Main" className={cn("flex text-[15px]", className)}>
     {mainNavLinks(showPricing).map((link) => (
-      <Link
-        key={link.href}
-        href={link.href}
-        onClick={onNavigate}
-        className="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground"
-      >
+      <NavLink key={link.href} href={link.href} onClick={onNavigate}>
         {link.label}
-      </Link>
+      </NavLink>
     ))}
     <Button asChild variant="outline" size="icon">
       <a
