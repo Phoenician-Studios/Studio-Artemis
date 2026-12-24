@@ -12,6 +12,7 @@ import {
   searchRankingQuestion,
 } from "@/lib/content/questions";
 import { formatUsd } from "@/lib/format/currency";
+import { installmentCount } from "@/lib/pricing/installments";
 import { siteConfig } from "@/lib/site-config";
 
 const priceQuestions: readonly Question[] = [
@@ -25,7 +26,7 @@ const priceQuestions: readonly Question[] = [
   },
   {
     question: "When do I pay?",
-    answer: `A project of ${formatUsd(paidInFullUpToCents)} or less is paid in full before we begin. A larger one starts with a 50% deposit.`,
+    answer: `A project of ${formatUsd(paidInFullUpToCents)} or less is paid in full before we begin. A larger one starts with a 50% deposit. You can also split either into ${installmentCount} monthly payments with no interest.`,
   },
 ];
 

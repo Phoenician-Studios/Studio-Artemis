@@ -9,6 +9,7 @@ import {
   estimatePrice,
   startingPointNames,
 } from "@/lib/pricing/estimate";
+import { installmentCount, installmentPrice } from "@/lib/pricing/installments";
 import {
   defaultPriceSelection,
   type StartingPointId,
@@ -81,6 +82,12 @@ const StartingPointCard = ({
         </p>
         <p className="font-semibold text-primary">
           {describeMonthlyTotal(monthlyCents)}
+        </p>
+        <p className="text-base text-muted-foreground">
+          or {installmentCount} payments of{" "}
+          <strong className="text-foreground">
+            {installmentPrice(oneTimeCents)}
+          </strong>
         </p>
       </div>
       <p className="text-base text-muted-foreground">{summary}</p>

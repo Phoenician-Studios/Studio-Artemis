@@ -9,6 +9,7 @@ import {
 } from "@/lib/content/price-list";
 import type { Question } from "@/lib/content/questions";
 import { formatUsd } from "@/lib/format/currency";
+import { installmentCount } from "@/lib/pricing/installments";
 import type { StartingPointId } from "@/lib/pricing/price-selection";
 
 const usd = {
@@ -278,6 +279,10 @@ export const priceQuestions: readonly Question[] = [
   {
     question: "Why does the website price say “from”?",
     answer: `${usd.website} covers a landing page with About us, a services page, a booking page and the pop-up booking form. Extra pages are ${usd.extraPage} each. A dashboard, logo or online payments add to that, and the calculator shows the total.`,
+  },
+  {
+    question: "Can I pay in installments?",
+    answer: `Yes. Split any setup price into ${installmentCount} monthly payments, with no interest and no added fees when you pay on time. The first payment is due before we start and is non-refundable. Hosting and other monthly services are billed separately.`,
   },
   {
     question: "Can I add or remove things later?",

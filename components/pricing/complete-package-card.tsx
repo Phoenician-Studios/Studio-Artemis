@@ -1,10 +1,11 @@
-import { CheckIcon } from "@heroicons/react/24/outline";
+import { CalendarIcon, CheckIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { packageParts } from "@/lib/content/pricing";
 import { formatUsd } from "@/lib/format/currency";
 import { describeMonthlyTotal, estimatePrice } from "@/lib/pricing/estimate";
+import { installmentCount, installmentPrice } from "@/lib/pricing/installments";
 import { pricedRequestHref } from "@/lib/pricing/price-links";
 import { defaultPriceSelection } from "@/lib/pricing/price-selection";
 
@@ -36,6 +37,15 @@ export const CompletePackageCard = ({
         </strong>
         <p className="text-muted-foreground">
           one time, {describeMonthlyTotal(monthlyCents)}
+        </p>
+        <p className="mt-2 flex gap-2.5 text-lg leading-normal font-semibold text-primary">
+          <CalendarIcon
+            aria-hidden="true"
+            className="mt-0.5 size-5.5 shrink-0"
+          />
+          <span>
+            {`or ${installmentCount} monthly payments of ${installmentPrice(oneTimeCents)}, no interest`}
+          </span>
         </p>
       </div>
       <p className="text-lg text-muted-foreground">

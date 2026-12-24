@@ -47,6 +47,25 @@ describe("PricingPage", () => {
     }
   });
 
+  it("offers installments beside each price and explains them", async () => {
+    render(await PricingPage());
+
+    expect(
+      screen.getByText("or 3 monthly payments of $433, no interest"),
+    ).toBeVisible();
+    for (const [name, line] of [
+      ["Google Business", "or 3 payments of $199.67"],
+      ["Complete package", "or 3 payments of $433"],
+      ["Marketing website", "or 3 payments of $266.33"],
+    ]) {
+      const card = screen
+        .getByRole("heading", { level: 3, name })
+        .closest("article");
+      expect(card).toHaveTextContent(line!);
+    }
+    expect(screen.getByText("Can I pay in installments?")).toBeVisible();
+  });
+
   it("compares the three starting points part by part", async () => {
     render(await PricingPage());
 

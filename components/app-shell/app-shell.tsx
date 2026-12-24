@@ -6,6 +6,7 @@ import {
   SidebarCloseContext,
   useMobileSidebar,
 } from "@/components/app-shell/use-app-sidebar";
+import { BackToTopButton } from "@/components/layout/back-to-top-button";
 import { Container } from "@/components/layout/container";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -83,6 +84,7 @@ export const AppShell = ({ brand, nav, account, children }: AppShellProps) => {
 
         <main inert={isOpen} className="min-w-0 flex-1 py-8 lg:py-12">
           <Container>{children}</Container>
+          <BackToTopButton />
         </main>
       </div>
     </SidebarCloseContext>
