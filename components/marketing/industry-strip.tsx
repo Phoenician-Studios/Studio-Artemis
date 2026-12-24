@@ -1,14 +1,22 @@
 import { Container } from "@/components/layout/container";
-import { industries } from "@/lib/content/industries";
+import { industries, type Industry } from "@/lib/content/industries";
 
-export const IndustryStrip = () => (
+type IndustryStripProps = {
+  label?: string;
+  items?: readonly Industry[];
+};
+
+export const IndustryStrip = ({
+  label = "Who we work with",
+  items = industries,
+}: IndustryStripProps) => (
   <div className="border-t border-border bg-card py-7">
     <Container>
       <ul
-        aria-label="Who we work with"
+        aria-label={label}
         className="grid grid-cols-1 gap-x-7 gap-y-4 min-[26rem]:grid-cols-2 lg:flex lg:justify-between"
       >
-        {industries.map(({ name, icon: Icon }) => (
+        {items.map(({ name, icon: Icon }) => (
           <li
             key={name}
             className="flex items-center gap-2.5 text-base font-medium"

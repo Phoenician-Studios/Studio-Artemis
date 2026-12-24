@@ -5,6 +5,7 @@ import type { ProjectRequestStatus, WorkItemFilters } from "@/lib/types/models";
 export const routes = {
   home: "/",
   services: "/services",
+  websiteDesign: "/website-design",
   pricing: "/pricing",
   work: "/work",
   aiAssistants: "/ai-assistants",

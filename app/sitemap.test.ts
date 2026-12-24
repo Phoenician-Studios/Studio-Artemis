@@ -16,6 +16,7 @@ describe("sitemap", () => {
     expect((await sitemap()).map(({ url }) => url)).toEqual([
       "http://localhost:3000/",
       "http://localhost:3000/services",
+      "http://localhost:3000/website-design",
       "http://localhost:3000/work",
       "http://localhost:3000/ai-assistants",
       "http://localhost:3000/contact",

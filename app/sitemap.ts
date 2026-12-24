@@ -8,6 +8,7 @@ import { isPricingPublished } from "@/lib/pricing/is-pricing-published";
 const publicPaths = (showPricing: boolean) => [
   routes.home,
   routes.services,
+  routes.websiteDesign,
   ...(showPricing ? [routes.pricing] : []),
   routes.work,
   routes.aiAssistants,

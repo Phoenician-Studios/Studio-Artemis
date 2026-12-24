@@ -13,7 +13,13 @@ test("robots.txt keeps crawlers out of private areas", async ({ request }) => {
 test("the sitemap lists the public pages", async ({ request }) => {
   const sitemap = await (await request.get("/sitemap.xml")).text();
 
-  for (const path of ["/pricing", "/contact", "/privacy", "/terms"]) {
+  for (const path of [
+    "/pricing",
+    "/website-design",
+    "/contact",
+    "/privacy",
+    "/terms",
+  ]) {
     expect(sitemap).toContain(`${path}</loc>`);
   }
   expect(sitemap).not.toContain("/portal");

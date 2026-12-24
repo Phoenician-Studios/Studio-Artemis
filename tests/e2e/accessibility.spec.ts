@@ -31,6 +31,10 @@ const publicPages = [
     path: "/services",
     heading: "Six things we set up, explained in full",
   },
+  {
+    path: "/website-design",
+    heading: "Websites for small businesses near Jacksonville, Alabama",
+  },
   { path: "/pricing", heading: "See your price before you call" },
   { path: "/work", heading: "Products we designed, built and launched" },
   {

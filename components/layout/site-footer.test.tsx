@@ -42,6 +42,16 @@ describe("SiteFooter", () => {
     ).toHaveAttribute("href", "tel:+12565811214");
   });
 
+  it("links to the website design page", () => {
+    render(<SiteFooter />);
+
+    expect(
+      screen.getByRole("link", {
+        name: "Website design in Jacksonville, Alabama",
+      }),
+    ).toHaveAttribute("href", "/website-design");
+  });
+
   it("says the studio is independent of Google", () => {
     render(<SiteFooter />);
 
