@@ -17,7 +17,7 @@ test("a visitor sends their price, signs up, signs and gets their bill", async (
   await page.getByRole("link", { name: "Get this price in writing" }).click();
 
   await expect(page.getByRole("region", { name: "Your price" })).toContainText(
-    "$748 one time",
+    "$948 one time",
   );
   await page.getByLabel("Name", { exact: true }).fill("Grace Hopper");
   await page.getByLabel("Email", { exact: true }).fill(email);
@@ -55,7 +55,7 @@ test("a visitor sends their price, signs up, signs and gets their bill", async (
     name: "Your agreement",
     exact: true,
   });
-  await expect(agreement).toContainText("$748");
+  await expect(agreement).toContainText("$948");
   await expectNoBlockingA11yViolations(page, test.info(), "agreement");
   await agreement
     .getByLabel("Type your full name to sign")
@@ -66,7 +66,7 @@ test("a visitor sends their price, signs up, signs and gets their bill", async (
   await expect(agreement.getByRole("status")).toContainText(
     "Signed electronically by Grace Hopper",
   );
-  await agreement.getByRole("link", { name: "Pay $748 to start" }).click();
+  await agreement.getByRole("link", { name: "Pay $948 to start" }).click();
   await expect(page).toHaveURL(/\/portal\/payments\/agreement-/);
 });
 

@@ -65,7 +65,7 @@ export const oneTimeItems: Record<OneTimeItemId, PriceItem> = {
     name: "Marketing website",
     description:
       "Landing page with About us, services page, booking page and pop-up booking form.",
-    priceCents: 59_900,
+    priceCents: 79_900,
     service: "website",
   },
   analytics: {

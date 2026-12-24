@@ -63,11 +63,11 @@ describe("project request service", () => {
     expect(stored).toMatchObject({
       services: ["website"],
       estimate:
-        "Marketing website: $599\nWebsite hosting: $9/mo\nTotal: $599 one time, plus $9 a month for hosting",
+        "Marketing website: $799\nWebsite hosting: $9/mo\nTotal: $799 one time, plus $9 a month for hosting",
     });
     expect(stored).not.toHaveProperty("priceSelection");
     expect(stored.agreement).toMatchObject({
-      oneTimeLines: [{ name: "Marketing website", amount: 59_900 }],
+      oneTimeLines: [{ name: "Marketing website", amount: 79_900 }],
       monthlyLines: [{ name: "Website hosting", amount: 900 }],
       needsFinalPrice: false,
       pricedAt: submittedAt,

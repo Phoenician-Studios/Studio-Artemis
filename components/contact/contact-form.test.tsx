@@ -77,7 +77,7 @@ describe("ContactForm", () => {
 
     const price = screen.getByRole("region", { name: "Your price" });
     expect(price).toHaveTextContent("Brand logo");
-    expect(price).toHaveTextContent("$748 one time");
+    expect(price).toHaveTextContent("$948 one time");
     await fillIn();
     await send();
 

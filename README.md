@@ -101,7 +101,7 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs lint, typecheck
 
 ## Go live checklist
 
-Production currently runs on Stripe test keys and shows a "Test mode" banner on billing. Work through these in order.
+Production takes real payments on live Stripe keys, confirmed by the owner in December 2026. An unticked item has not been confirmed done, so check it before relying on it.
 
 **Firebase**
 
@@ -117,7 +117,8 @@ Production currently runs on Stripe test keys and shows a "Test mode" banner on 
 - [ ] Turn on Stripe's invoice emails (Settings > Billing > Subscriptions and emails, "Send finalized invoices to customers"). Clients who turn auto pay off get each month's invoice by email, due in 15 days; it also lets clients without an account get their monthly invoices. Every one-time payment now issues a paid invoice too, which Stripe bills as Invoicing usage.
 - [ ] Add a webhook endpoint at `https://studioartemis.io/api/stripe/webhook` on API version `2026-10-28.endive`, subscribed to the eight events listed under Stripe above. Set its signing secret as `STRIPE_WEBHOOK_SECRET` on Vercel (Production). Without it, payments and plans never update.
 - [ ] Test the full loop on test keys first: subscribe to a plan from `/portal/billing` with card `4242 4242 4242 4242`, then check the plan appears in the portal and the payment in `/admin`.
-- [ ] Switch to live: put the live secret key in `.env.local` and run `npm run stripe:seed -- --live`. Then set the live `STRIPE_SECRET_KEY` and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` on Vercel, create a second webhook endpoint in live mode (same URL and events) and replace `STRIPE_WEBHOOK_SECRET` with its secret. Repeat the Customer Portal setup in live mode. Redeploy; the Test mode banner disappears.
+- [x] Switch to live: put the live secret key in `.env.local` and run `npm run stripe:seed -- --live`. Then set the live `STRIPE_SECRET_KEY` and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` on Vercel and redeploy; the Test mode banner disappears.
+- [ ] Confirm the rest of the live setup: a webhook endpoint in live mode (same URL and events) whose secret is the `STRIPE_WEBHOOK_SECRET` on Vercel, and the Customer Portal setup repeated in live mode.
 
 **AI receptionist demo**
 

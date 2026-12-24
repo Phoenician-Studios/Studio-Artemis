@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { oneTimeItems } from "@/lib/content/price-list";
 import {
   AgreementAlreadySignedError,
   AgreementChangedError,
@@ -68,6 +69,18 @@ const setup = ({
 };
 
 describe("signing an agreement", () => {
+  // The fixture was priced at $599, before the website went up.
+  it("keeps the price it was made with when the price list changes", async () => {
+    const { service, saved, signer } = setup();
+    const [line] = anAgreement().oneTimeLines;
+    expect(line?.amount).not.toBe(oneTimeItems.website.priceCents);
+
+    const { document } = await service.sign("request-1", signer);
+
+    expect(JSON.stringify(document)).toContain("The full $599 is due");
+    expect(saved.paymentRequest?.amount).toBe(59_900);
+  });
+
   it("stores the name, time and exact words, and asks for the payment", async () => {
     const { service, saved, signer } = setup();
 

@@ -38,7 +38,7 @@ describe("PricingPage", () => {
     for (const name of [
       "Complete package",
       "Pick a starting point",
-      "What a $599 website gets you",
+      "What a $799 website gets you",
       "What costs monthly",
       "Side by side",
       "About the prices",

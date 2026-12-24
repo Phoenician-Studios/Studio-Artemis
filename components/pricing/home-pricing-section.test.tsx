@@ -9,7 +9,7 @@ describe("HomePricingSection", () => {
     for (const name of [
       "Clear prices, in writing",
       "Build your own price",
-      "What a $599 website gets you",
+      "What a $799 website gets you",
     ]) {
       expect(screen.getByRole("heading", { name })).toBeVisible();
     }
