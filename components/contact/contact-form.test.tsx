@@ -117,6 +117,8 @@ describe("ContactForm", () => {
     await screen.findByRole("alert");
     expect(trackEvent).not.toHaveBeenCalled();
 
+    // It reads "Sending…" until the first try has settled.
+    await screen.findByRole("button", { name: "Send message" });
     await send();
     await screen.findByRole("heading", { name: "Message sent." });
     expect(vi.mocked(trackEvent).mock.calls).toEqual([["generate_lead"]]);

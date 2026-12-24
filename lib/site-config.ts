@@ -67,7 +67,7 @@ export const legalNavLinks: readonly NavLink[] = [
   { label: "Terms of Service", href: routes.terms },
 ];
 
-// The page for local outreach, linked beside the main menu's own pages.
+// The page for local outreach, linked from the footer and Services.
 export const websiteDesignLink: NavLink = {
   label: `Website design in ${siteConfig.location}`,
   href: routes.websiteDesign,

@@ -1,4 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  startGoogleAnalytics,
+  trackEvent,
+  trackPageView,
+} from "@/lib/analytics/google-analytics";
 import { isMeasuredPath } from "@/lib/analytics/measured-paths";
 
 const measurementId = "G-TEST123";
@@ -14,14 +19,7 @@ const lastOf = (name: string, detail?: string) =>
       command === name && (detail === undefined || first === detail),
   );
 
-const isDisabled = () =>
-  Reflect.get(window, `ga-disable-${measurementId}`) as unknown;
-
-// Fresh each time: the module remembers the page it last counted.
-const load = async () => {
-  vi.resetModules();
-  return import("@/lib/analytics/google-analytics");
-};
+const isDisabled = () => Reflect.get(window, `ga-disable-${measurementId}`);
 
 const setReferrer = (referrer: string) =>
   vi.spyOn(document, "referrer", "get").mockReturnValue(referrer);
@@ -52,9 +50,7 @@ describe("Google Analytics", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("starts without ads features or an automatic page view", async () => {
-    const { startGoogleAnalytics } = await load();
-
+  it("starts without ads features or an automatic page view", () => {
     startGoogleAnalytics(measurementId);
 
     expect(lastOf("consent")).toEqual([
@@ -78,9 +74,7 @@ describe("Google Analytics", () => {
     ]);
   });
 
-  it("queues arguments objects, the only form gtag.js reads", async () => {
-    const { startGoogleAnalytics } = await load();
-
+  it("queues arguments objects, the only form gtag.js reads", () => {
     startGoogleAnalytics(measurementId);
 
     expect(Object.prototype.toString.call(window.dataLayer?.[0])).toBe(
@@ -88,9 +82,7 @@ describe("Google Analytics", () => {
     );
   });
 
-  it("starts once, however often the site layout mounts", async () => {
-    const { startGoogleAnalytics } = await load();
-
+  it("starts once, however often the site layout mounts", () => {
     startGoogleAnalytics(measurementId);
     startGoogleAnalytics(measurementId);
 
@@ -99,8 +91,7 @@ describe("Google Analytics", () => {
     );
   });
 
-  it("sends the page and campaign, and nothing else in the address", async () => {
-    const { startGoogleAnalytics, trackPageView } = await load();
+  it("sends the page and campaign, and nothing else in the address", () => {
     setReferrer("https://www.google.com/search?q=private");
     visit(
       "/website-design?utm_source=visit&utm_term=a@example.com&email=a@example.com&token=1#x",
@@ -119,8 +110,7 @@ describe("Google Analytics", () => {
     expect(lastOf("event")).toEqual(["event", "page_view"]);
   });
 
-  it("never passes on a private address as the referrer", async () => {
-    const { startGoogleAnalytics, trackPageView } = await load();
+  it("never passes on a private address as the referrer", () => {
     setReferrer(`${location.origin}/demo/secret-token`);
 
     startGoogleAnalytics(measurementId);
@@ -129,8 +119,7 @@ describe("Google Analytics", () => {
     expect(JSON.stringify(commands())).not.toContain("secret-token");
   });
 
-  it("is switched off on private pages, whatever Google's script does", async () => {
-    const { startGoogleAnalytics, trackEvent, trackPageView } = await load();
+  it("is switched off on private pages, whatever Google's script does", () => {
     startGoogleAnalytics(measurementId);
     expect(isDisabled()).toBe(false);
 
@@ -144,9 +133,7 @@ describe("Google Analytics", () => {
     expect(isDisabled()).toBe(false);
   });
 
-  it("does nothing until it is started", async () => {
-    const { trackEvent, trackPageView } = await load();
-
+  it("does nothing until it is started", () => {
     trackPageView();
     trackEvent("generate_lead");
 
