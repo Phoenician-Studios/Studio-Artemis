@@ -40,6 +40,7 @@ Every variable is documented in [`.env.example`](.env.example) and validated by 
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_SITE_URL`                                                 | Canonical URLs, sitemap, Stripe return URLs (`https://studioartemis.io` in production)    |
 | `NEXT_PUBLIC_BOOKING_URL`                                              | "Book a call" after a project request (hidden while unset)                                |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID`                                        | Google Analytics 4 on the public pages (nothing loads from Google while unset)            |
 | `LAUNCHDARKLY_SDK_KEY`                                                 | Feature flags: `show-pricing` publishes prices, `sign-agreements` opens online signing    |
 | `SHOW_PRICING`                                                         | Local and tests only: `true` shows the prices while the LaunchDarkly key is unset         |
 | `SIGN_AGREEMENTS`                                                      | Local and tests only: `true` opens signing while the LaunchDarkly key is unset            |
@@ -80,6 +81,12 @@ npm run stripe:sync-plans       # store custom monthly plans Stripe holds (one-o
 
 The webhook handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `invoice.paid`, `invoice.payment_failed` and `customer.subscription.created|updated|deleted`, idempotently by event id. The app uses Stripe API version `2026-10-28.endive`.
 
+## Where leads come from
+
+Tag the links you hand out, one `utm_source` per channel, for example `https://studioartemis.io/website-design?utm_source=door-hanger&utm_medium=print&utm_campaign=calhoun`. The tags stay with the visitor while the tab is open. If they send the contact form, the tags and their answer to "How did you hear about us?" show on the request in `/admin` and in the studio's email. Never put a person's name, email or phone number in a tag.
+
+With `NEXT_PUBLIC_GA_MEASUREMENT_ID` set, Google Analytics counts page views and three events: `generate_lead` (a contact message was sent), `phone_click` and `booking_click`. Only the pages in [`lib/analytics/measured-paths.ts`](lib/analytics/measured-paths.ts) are counted, so add new public pages there. Sign-in, portal, admin and private `/demo/[token]` pages are never counted.
+
 ## Scripts and tests
 
 | Script                         | What it does                                                           |
@@ -101,7 +108,7 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs lint, typecheck
 
 ## Go live checklist
 
-Production currently runs on Stripe test keys and shows a "Test mode" banner on billing. Work through these in order.
+Production takes real payments on live Stripe keys, confirmed by the owner in December 2026. An unticked item has not been confirmed done, so check it before relying on it.
 
 **Firebase**
 
@@ -117,7 +124,8 @@ Production currently runs on Stripe test keys and shows a "Test mode" banner on 
 - [ ] Turn on Stripe's invoice emails (Settings > Billing > Subscriptions and emails, "Send finalized invoices to customers"). Clients who turn auto pay off get each month's invoice by email, due in 15 days; it also lets clients without an account get their monthly invoices. Every one-time payment now issues a paid invoice too, which Stripe bills as Invoicing usage.
 - [ ] Add a webhook endpoint at `https://studioartemis.io/api/stripe/webhook` on API version `2026-10-28.endive`, subscribed to the eight events listed under Stripe above. Set its signing secret as `STRIPE_WEBHOOK_SECRET` on Vercel (Production). Without it, payments and plans never update.
 - [ ] Test the full loop on test keys first: subscribe to a plan from `/portal/billing` with card `4242 4242 4242 4242`, then check the plan appears in the portal and the payment in `/admin`.
-- [ ] Switch to live: put the live secret key in `.env.local` and run `npm run stripe:seed -- --live`. Then set the live `STRIPE_SECRET_KEY` and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` on Vercel, create a second webhook endpoint in live mode (same URL and events) and replace `STRIPE_WEBHOOK_SECRET` with its secret. Repeat the Customer Portal setup in live mode. Redeploy; the Test mode banner disappears.
+- [x] Switch to live: put the live secret key in `.env.local` and run `npm run stripe:seed -- --live`. Then set the live `STRIPE_SECRET_KEY` and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` on Vercel and redeploy; the Test mode banner disappears.
+- [ ] Confirm the rest of the live setup: a webhook endpoint in live mode (same URL and events) whose secret is the `STRIPE_WEBHOOK_SECRET` on Vercel, and the Customer Portal setup repeated in live mode.
 
 **AI receptionist demo**
 
@@ -132,4 +140,5 @@ Production currently runs on Stripe test keys and shows a "Test mode" banner on 
 
 - [ ] Set `NEXT_PUBLIC_SITE_URL=https://studioartemis.io` for Production (already set; check it if the domain changes).
 - [ ] Set `NEXT_PUBLIC_BOOKING_URL` to your scheduler link (Cal.com, Calendly) to show "Book a call" after a project request.
+- [ ] Create a Google Analytics 4 property with a web data stream for `https://studioartemis.io`. In the stream's Enhanced measurement settings, under Page views > Show advanced settings, turn off "Page changes based on browser history events": the site reports those itself, so leaving it on counts them twice. Set the stream's measurement ID (`G-...`) as `NEXT_PUBLIC_GA_MEASUREMENT_ID` on Vercel for Production only and redeploy. Once events arrive, mark `generate_lead` as a key event.
 - [ ] After deploying, check `https://studioartemis.io/robots.txt`, `/sitemap.xml` and a link preview of the homepage, and submit the sitemap in Google Search Console.

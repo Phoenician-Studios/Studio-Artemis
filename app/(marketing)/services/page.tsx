@@ -8,11 +8,13 @@ import { SearchAdExample } from "@/components/marketing/examples/search-ad-examp
 import { FinalCtaSection } from "@/components/marketing/final-cta-section";
 import { ServiceDetailSection } from "@/components/marketing/service-detail-section";
 import { ServicesIntro } from "@/components/marketing/services-intro";
+import { TextLink } from "@/components/marketing/text-link";
 import { TryReceptionistButton } from "@/components/marketing/try-receptionist-button";
 import { servicesPage } from "@/lib/content/marketing-pages";
 import { servicesById } from "@/lib/content/services";
 import { balmaMotors } from "@/lib/content/work";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
+import { websiteDesignLink } from "@/lib/site-config";
 
 export const metadata = publicPageMetadata(servicesPage);
 
@@ -28,7 +30,11 @@ const ServicesPage = () => (
           caption="Balma Motors, a real client. Shoppers filter cars by budget and book a test drive."
         />
       }
-    />
+    >
+      <TextLink href={websiteDesignLink.href}>
+        {websiteDesignLink.label}
+      </TextLink>
+    </ServiceDetailSection>
     <ServiceDetailSection
       service={servicesById["google-business"]}
       tone="paper"

@@ -10,11 +10,15 @@ import {
 import { Controller, useForm } from "react-hook-form";
 import { ContactSent } from "@/components/contact/contact-sent";
 import { PickedPrice } from "@/components/contact/picked-price";
+import { FormSelectField } from "@/components/shared/form-select-field";
 import { FormTextField } from "@/components/shared/form-text-field";
 import { HoneypotField } from "@/components/shared/honeypot-field";
 import { PendingLabel } from "@/components/shared/pending-label";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
+import { trackEvent } from "@/lib/analytics/google-analytics";
+import { readCampaign } from "@/lib/attribution/campaign";
+import { referralSourceOptions } from "@/lib/content/lead-sources";
 import { submissionFailedMessage } from "@/lib/content/project-request-messages";
 import type { PriceSelection } from "@/lib/pricing/price-selection";
 import type { ActionResult } from "@/lib/types/action-result";
@@ -50,6 +54,7 @@ const emptyValues: ContactRequestFormInput = {
   phone: "",
   message: "",
   honeypot: "",
+  referralSource: "",
 };
 
 // A dropped connection must not throw away what the visitor typed.
@@ -83,11 +88,16 @@ export const ContactForm = ({
     setFormError(undefined);
     startTransition(async () => {
       const values = form.getValues();
-      const result = await sendSafely(onSubmit, { ...values, priceSelection });
+      const result = await sendSafely(onSubmit, {
+        ...values,
+        campaign: readCampaign(),
+        priceSelection,
+      });
       if (result.status === "error") {
         setFormError(result.message);
         return;
       }
+      trackEvent("generate_lead");
       setSent({
         sender: { name: values.name.trim(), email: values.email.trim() },
         isSignedIn: result.isSignedIn,
@@ -128,6 +138,13 @@ export const ContactForm = ({
           name="message"
           label="How can we help?"
           multiline
+        />
+        <FormSelectField
+          control={form.control}
+          name="referralSource"
+          label="How did you hear about us? (optional)"
+          options={referralSourceOptions}
+          placeholder="Pick one"
         />
         <Controller
           control={form.control}

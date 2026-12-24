@@ -66,6 +66,15 @@ export type StartingPoint = {
   pickLabel: string;
 };
 
+export const websiteContents: readonly string[] = [
+  "Landing page with an About us section",
+  "Services page",
+  "Booking page",
+  "Booking form that pops up from any page",
+  "Every word written for you",
+  "Local search basics",
+];
+
 export const startingPoints: readonly StartingPoint[] = [
   {
     id: "google-business",
@@ -96,14 +105,7 @@ export const startingPoints: readonly StartingPoint[] = [
     id: "website",
     isFrom: true,
     summary: `A finished ${includedPages}-page site that takes bookings.`,
-    contents: [
-      "Landing page with an About us section",
-      "Services page",
-      "Booking page",
-      "Booking form that pops up from any page",
-      "Every word written for you",
-      "Local search basics",
-    ],
+    contents: websiteContents,
     pickLabel: "Start with a website",
   },
 ];
@@ -144,8 +146,14 @@ export const websitePages: readonly {
   },
 ];
 
-export const websiteDetailsHeading = `What a ${usd.website} website gets you`;
-export const websiteExtrasHeading = `Also in the ${usd.website}`;
+/** Headings with the price in them, and without it while prices are hidden. */
+export const websiteDetailsHeadings = (showPrices: boolean) =>
+  showPrices
+    ? {
+        details: `What a ${usd.website} website gets you`,
+        extras: `Also in the ${usd.website}`,
+      }
+    : { details: "What your website includes", extras: "Also included" };
 
 export const websiteExtras: readonly string[] = [
   "Every word written for you, after one conversation",

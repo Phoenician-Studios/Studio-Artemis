@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { priceSelectionSchema } from "@/lib/pricing/price-selection";
 import { agreementSchema } from "@/lib/validation/agreement";
+import { campaignSchema } from "@/lib/validation/campaign";
 import { pastOrTodaySchema } from "@/lib/validation/past-day";
 
 export const projectRequestStatuses = [
@@ -57,6 +58,17 @@ export const timelineIds = [
   "1-3-months",
   "3-6-months",
   "flexible",
+] as const;
+
+// How a visitor says they heard about the studio, in the order the form lists
+// them. Labels live in lib/content/lead-sources.ts.
+export const referralSources = [
+  "google",
+  "word-of-mouth",
+  "outreach",
+  "print",
+  "social",
+  "other",
 ] as const;
 
 const requiredText = (maxLength: number, error: string) =>
@@ -167,6 +179,13 @@ export const contactRequestSchema = z.object({
   phone: phoneSchema,
   message: requiredText(5000, "Tell us how we can help."),
   honeypot: z.string().max(1000).default(""),
+  referralSource: z.preprocess(
+    blankToUndefined,
+    z.enum(referralSources).optional(),
+  ),
+  // From the link they arrived by, not typed, so a broken one is dropped
+  // instead of refusing the message.
+  campaign: campaignSchema.optional().catch(undefined),
   // From the price calculator. The server works the price out again.
   priceSelection: priceSelectionSchema.optional(),
 });
@@ -191,6 +210,10 @@ export const projectRequestSchema = z.object({
   // The calculator price the visitor asked for, as text, so it stays as they
   // saw it when prices change.
   estimate: z.string().max(2000).optional(),
+  // Where the visitor came from; requests from before December 2026 and
+  // visitors who skipped the question have neither.
+  referralSource: z.enum(referralSources).optional(),
+  campaign: campaignSchema.optional(),
   // Set when the visitor sent a price: what they sign before paying.
   agreement: agreementSchema.optional(),
   // Both set by an admin; older requests have neither.

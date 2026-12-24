@@ -28,9 +28,9 @@ const totals = (selection: PriceSelection) => {
 };
 
 describe("the package", () => {
-  it("saves $347 on its four parts", () => {
-    expect(packagePartsCents).toBe(164_600);
-    expect(packageSavingsCents).toBe(34_700);
+  it("saves $547 on its four parts", () => {
+    expect(packagePartsCents).toBe(184_600);
+    expect(packageSavingsCents).toBe(54_700);
   });
 });
 
@@ -38,11 +38,11 @@ describe("estimatePrice", () => {
   it.each([
     ["the package", select(), [1299, 9]],
     ["Google Business", select({ start: "google-business" }), [599, 0]],
-    ["a website", select({ start: "website" }), [599, 9]],
+    ["a website", select({ start: "website" }), [799, 9]],
     [
       "Google Business and a website",
       select({ start: "google-business", addOns: ["website"] }),
-      [1198, 9],
+      [1398, 9],
     ],
     [
       "extra pages and one-time add-ons",

@@ -63,6 +63,26 @@ describe("RequestSummary", () => {
     expect(screen.queryByText("Timeline")).toBeNull();
   });
 
+  it("shows where the visitor came from", () => {
+    const { rerender } = render(
+      <RequestSummary
+        request={buildProjectRequest({
+          referralSource: "print",
+          campaign: { source: "door-hanger" },
+        })}
+      />,
+    );
+    expect(term("Heard about us")).toHaveTextContent(
+      "A flyer or business card",
+    );
+    expect(term("Campaign link")).toHaveTextContent("source door-hanger");
+
+    // Requests from before the question was asked.
+    rerender(<RequestSummary request={buildProjectRequest()} />);
+    expect(term("Heard about us")).toHaveTextContent("Not given");
+    expect(screen.queryByText("Campaign link")).toBeNull();
+  });
+
   it("notes when the client has an account", () => {
     render(<RequestSummary request={buildProjectRequest({ uid: "uid-1" })} />);
 

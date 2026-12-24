@@ -29,6 +29,24 @@ describe("notifications", () => {
     expect(email?.text).toContain("/admin/requests/request-1");
   });
 
+  it("says where the visitor came from, when it is known", async () => {
+    const { send, service } = setup();
+
+    await service.requestReceived(
+      buildProjectRequest({
+        referralSource: "outreach",
+        campaign: { source: "visit", campaign: "calhoun" },
+      }),
+    );
+    await service.requestReceived(buildProjectRequest());
+
+    const [known, unknown] = send.mock.calls.map(([{ text }]) => text);
+    expect(known).toContain("Heard about us: You called or visited me");
+    expect(known).toContain("Campaign link: source visit, campaign calhoun");
+    expect(unknown).not.toContain("Heard about us");
+    expect(unknown).not.toContain("Campaign link");
+  });
+
   it("keeps a name with a line break on one subject line", async () => {
     const { send, service } = setup();
 

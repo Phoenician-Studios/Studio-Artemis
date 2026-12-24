@@ -1,4 +1,5 @@
 import { routes } from "@/lib/routes";
+import { siteConfig } from "@/lib/site-config";
 
 export type MarketingPageContent = {
   path: string;
@@ -15,6 +16,14 @@ export const servicesPage = {
   heading: "Six things we set up, explained in full",
   description:
     "A website, Google Business Profile, Google Ads, analytics, an admin dashboard and an AI phone receptionist: what each one is, what we do and what you have at the end.",
+} as const satisfies MarketingPageContent;
+
+export const websiteDesignPage = {
+  path: routes.websiteDesign,
+  title: `Website design in ${siteConfig.location}`,
+  eyebrow: "Website design",
+  heading: `Websites for small businesses near ${siteConfig.location}`,
+  description: `We design, write and build websites for contractors, home services and other small businesses in ${siteConfig.location} and across Calhoun County, so customers can see what you do and call or book from their phone.`,
 } as const satisfies MarketingPageContent;
 
 export const pricingPage = {

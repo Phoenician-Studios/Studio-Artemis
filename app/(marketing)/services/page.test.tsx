@@ -29,6 +29,16 @@ describe("ServicesPage", () => {
     }
   });
 
+  it("points local businesses to the website design page", () => {
+    render(<ServicesPage />);
+
+    expect(
+      screen.getByRole("link", {
+        name: "Website design in Jacksonville, Alabama",
+      }),
+    ).toHaveAttribute("href", "/website-design");
+  });
+
   it("is a public, canonical page", () => {
     expect(metadata.alternates).toEqual({ canonical: "/services" });
   });

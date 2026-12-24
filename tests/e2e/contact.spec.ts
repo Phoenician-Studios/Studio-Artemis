@@ -17,7 +17,7 @@ test("a visitor sends their price, signs up, signs and gets their bill", async (
   await page.getByRole("link", { name: "Get this price in writing" }).click();
 
   await expect(page.getByRole("region", { name: "Your price" })).toContainText(
-    "$748 one time",
+    "$948 one time",
   );
   await page.getByLabel("Name", { exact: true }).fill("Grace Hopper");
   await page.getByLabel("Email", { exact: true }).fill(email);
@@ -55,7 +55,7 @@ test("a visitor sends their price, signs up, signs and gets their bill", async (
     name: "Your agreement",
     exact: true,
   });
-  await expect(agreement).toContainText("$748");
+  await expect(agreement).toContainText("$948");
   await expectNoBlockingA11yViolations(page, test.info(), "agreement");
   await agreement
     .getByLabel("Type your full name to sign")
@@ -66,13 +66,13 @@ test("a visitor sends their price, signs up, signs and gets their bill", async (
   await expect(agreement.getByRole("status")).toContainText(
     "Signed electronically by Grace Hopper",
   );
-  await agreement.getByRole("link", { name: "Pay $748 to start" }).click();
+  await agreement.getByRole("link", { name: "Pay $948 to start" }).click();
   await expect(page).toHaveURL(/\/portal\/payments\/agreement-/);
 });
 
 test("the corner button sends a message from any page", async ({ page }) => {
   const email = `ada-${uniqueSuffix()}@example.com`;
-  await page.goto("/work");
+  await page.goto("/work?utm_source=door-hanger&utm_medium=print");
   await page.getByRole("button", { name: "Contact us" }).click();
 
   const panel = page.getByRole("dialog", { name: "Get in touch" });
@@ -87,6 +87,8 @@ test("the corner button sends a message from any page", async ({ page }) => {
   await panel.getByLabel("Name", { exact: true }).fill("Ada Lovelace");
   await panel.getByLabel("Email", { exact: true }).fill(email);
   await panel.getByLabel("How can we help?").fill("Do you serve Anniston?");
+  await panel.getByLabel("How did you hear about us? (optional)").click();
+  await page.getByRole("option", { name: "A flyer or business card" }).click();
   await panel.getByRole("button", { name: "Send message" }).click();
 
   await expect(
@@ -94,7 +96,13 @@ test("the corner button sends a message from any page", async ({ page }) => {
   ).toBeVisible();
   await expect
     .poll(() => findProjectRequestsByEmail(email))
-    .toEqual([expect.objectContaining({ problem: "Do you serve Anniston?" })]);
+    .toEqual([
+      expect.objectContaining({
+        problem: "Do you serve Anniston?",
+        referralSource: "print",
+        campaign: { source: "door-hanger", medium: "print" },
+      }),
+    ]);
 });
 
 test("old project form links land on the contact page", async ({ page }) => {

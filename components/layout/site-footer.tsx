@@ -2,7 +2,11 @@ import Link from "next/link";
 import { Container } from "@/components/layout/container";
 import { CurrentCopyrightNotice } from "@/components/layout/current-copyright-notice";
 import { PhoneLink } from "@/components/layout/phone-link";
-import { legalNavLinks, siteConfig } from "@/lib/site-config";
+import {
+  legalNavLinks,
+  siteConfig,
+  websiteDesignLink,
+} from "@/lib/site-config";
 
 const footerLinkClassName = "underline transition-colors hover:text-foreground";
 
@@ -13,6 +17,9 @@ export const SiteFooter = () => (
   >
     <Container className="flex flex-wrap justify-between gap-4 text-[14px] text-muted-foreground">
       <CurrentCopyrightNotice />
+      <Link href={websiteDesignLink.href} className={footerLinkClassName}>
+        {websiteDesignLink.label}
+      </Link>
       <nav aria-label="Legal" className="flex flex-wrap gap-5">
         {legalNavLinks.map((link) => (
           <Link

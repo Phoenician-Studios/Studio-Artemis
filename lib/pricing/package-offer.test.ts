@@ -14,7 +14,7 @@ describe("packageOffer", () => {
   it("shows the saving on the package itself", () => {
     expect(packageOffer(select())).toEqual({
       message:
-        "You save $347. Bought one by one, these four parts cost $1,646.",
+        "You save $547. Bought one by one, these four parts cost $1,846.",
       isWorthSwitching: false,
     });
   });
@@ -27,24 +27,22 @@ describe("packageOffer", () => {
 
   it("says what a little more would add", () => {
     expect(
-      packageOffer(select({ start: "website", addOns: ["google-business"] })),
+      packageOffer(
+        select({ start: "website", addOns: ["google-ads", "analytics"] }),
+      ),
     ).toEqual({
       message:
-        "For $101 more, the Complete package adds analytics and Google Ads setup.",
+        "For $52 more, the Complete package adds a Google Business Profile.",
       isWorthSwitching: true,
     });
   });
 
   it("points out when the package costs less", () => {
     expect(
-      packageOffer(
-        select({
-          start: "website",
-          addOns: ["google-business", "google-ads"],
-        }),
-      ).message,
+      packageOffer(select({ start: "website", addOns: ["google-business"] }))
+        .message,
     ).toBe(
-      "The Complete package covers these parts for $198 less, and adds analytics.",
+      "The Complete package covers these parts for $99 less, and adds analytics and Google Ads setup.",
     );
     expect(
       packageOffer(
@@ -53,6 +51,6 @@ describe("packageOffer", () => {
           addOns: ["google-business", "google-ads", "analytics"],
         }),
       ).message,
-    ).toBe("The Complete package covers these parts for $347 less.");
+    ).toBe("The Complete package covers these parts for $547 less.");
   });
 });

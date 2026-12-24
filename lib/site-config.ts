@@ -67,6 +67,12 @@ export const legalNavLinks: readonly NavLink[] = [
   { label: "Terms of Service", href: routes.terms },
 ];
 
+// The page for local outreach, linked from the footer and Services.
+export const websiteDesignLink: NavLink = {
+  label: `Website design in ${siteConfig.location}`,
+  href: routes.websiteDesign,
+};
+
 // Sidebar links in the portal and admin. A link stays current on the pages
 // nested under it unless it is `exact`, like an overview that parents them all.
 // `currentUnder` keeps an exact link current on pages under another path.

@@ -24,8 +24,8 @@ describe("Privacy page", () => {
       screen.getByRole("heading", { level: 1, name: "Privacy Policy" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("December 23, 2026").parentElement,
-    ).toHaveTextContent("Effective date: December 23, 2026");
+      screen.getByText("December 24, 2026").parentElement,
+    ).toHaveTextContent("Effective date: December 24, 2026");
   });
 
   it("shows every section heading from the design", () => {
@@ -44,6 +44,14 @@ describe("Privacy page", () => {
     expect(
       screen.getByText("We do not sell your personal information."),
     ).toBeInTheDocument();
+  });
+
+  it("names Google Analytics and what it leaves out", () => {
+    render(<PrivacyPage />);
+
+    expect(
+      screen.getByText(/analytics cookies from Google Analytics/),
+    ).toHaveTextContent(/never send it your name, email, phone number/);
   });
 
   it("sets the page title and description", () => {

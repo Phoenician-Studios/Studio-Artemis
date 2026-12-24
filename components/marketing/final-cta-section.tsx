@@ -1,10 +1,8 @@
-import { PhoneIcon } from "@heroicons/react/24/outline";
-import Link from "next/link";
+import { ContactActions } from "@/components/marketing/contact-actions";
 import { CrescentArt } from "@/components/marketing/crescent-art";
 import { Section, SectionHeading } from "@/components/marketing/section";
 import { TextLink } from "@/components/marketing/text-link";
-import { Button } from "@/components/ui/button";
-import { contactLink, siteConfig } from "@/lib/site-config";
+import { siteConfig } from "@/lib/site-config";
 
 type FinalCtaSectionProps = {
   heading?: string;
@@ -25,22 +23,7 @@ export const FinalCtaSection = ({
       <p className="max-w-[620px] text-lg text-muted-foreground sm:text-[19px]">
         {description}
       </p>
-      <div className="flex flex-col gap-3.5 sm:flex-row">
-        <Button asChild size="lg">
-          <Link href={contactLink.href}>{contactLink.label}</Link>
-        </Button>
-        <Button
-          asChild
-          size="lg"
-          variant="outline"
-          className="border-subtle-foreground"
-        >
-          <a href={siteConfig.phone.href}>
-            <PhoneIcon aria-hidden="true" />
-            Call {siteConfig.phone.display}
-          </a>
-        </Button>
-      </div>
+      <ContactActions />
       <p className="text-base text-muted-foreground">
         Or email{" "}
         <TextLink href={`mailto:${siteConfig.email}`} className="font-normal">

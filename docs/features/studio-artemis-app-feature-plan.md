@@ -6,9 +6,9 @@ Marketing site, project intake, client accounts, and Stripe billing for Studio A
 
 | Field | Value |
 |-------|-------|
-| Status | shipped (v1 complete, awaiting go-live) |
+| Status | shipped (live, taking real payments) |
 | Owner session | Overnight orchestrator session, one session per GitHub issue |
-| Last updated | 2026-11-30 |
+| Last updated | 2026-12-24 |
 | Related PR / branch | #11 to #19, plus the SEO, accessibility and e2e PR for #10 |
 
 ## Goals (v1)
@@ -53,7 +53,7 @@ Each todo is one GitHub issue and one PR. Waves run in order; issues inside a wa
 
 ## Current state
 
-All ten issues are built. The marketing site, intake wizard, auth and portal, Stripe billing and admin view run on Vercel at studioartemis.io against the `studio-artemis-app` Firebase project and the Stripe sandbox (a Test mode banner shows on billing). Every public page has metadata, a canonical URL and a branded share image; `sitemap.xml` and `robots.txt` are generated. CI runs lint, typecheck, unit, emulator and Playwright e2e (with axe) on every PR. What's left is the owner's go-live checklist in the [README](../../README.md#go-live-checklist).
+All ten issues are built. The marketing site, intake wizard, auth and portal, Stripe billing and admin view run on Vercel at studioartemis.io against the `studio-artemis-app` Firebase project and take real payments on live Stripe keys. Every public page has metadata, a canonical URL and a branded share image; `sitemap.xml` and `robots.txt` are generated. CI runs lint, typecheck, unit, emulator and Playwright e2e (with axe) on every PR. Items nobody has confirmed yet stay unticked in the go-live checklist in the [README](../../README.md#go-live-checklist).
 
 Designs live in [`docs/design/`](../design/) (`*.dc.html` artboards; open in a browser to read the markup, styles are inline). Brand tokens in [`docs/design/Brand.dc.html`](../design/Brand.dc.html).
 
@@ -143,20 +143,20 @@ Created per issue; see each issue's "Files" section.
 ### Done so far
 
 - Waves A to E shipped as PRs #11 to #19 and the #10 PR: scaffold, homepage, Privacy and Terms, Firebase foundation, auth and portal shell, intake wizard, Stripe billing, client portal, admin view, then SEO, accessibility and the e2e smoke suite.
-- `npm run stripe:seed` has seeded the Stripe sandbox; Firestore rules are deployed to `studio-artemis-app`.
+- `npm run stripe:seed` has seeded the Stripe sandbox and the live account, and production runs on live keys; Firestore rules are deployed to `studio-artemis-app`.
 - Axe reports zero serious or critical WCAG A/AA violations on public, auth, portal and admin pages.
 
 ### Remaining work
 
 - Wave F, the AI receptionist demo: see [`ai-receptionist-demo-plan.md`](ai-receptionist-demo-plan.md).
 
-- The owner's [go-live checklist](../../README.md#go-live-checklist): Firestore rules and indexes deploy, Auth providers and domains, admin claim, Customer Portal config, webhook endpoint and `STRIPE_WEBHOOK_SECRET`, live Stripe keys and `stripe:seed -- --live`, booking URL.
+- The owner's [go-live checklist](../../README.md#go-live-checklist): Firestore rules and indexes deploy, Auth providers and domains, admin claim, Customer Portal config, webhook endpoint and `STRIPE_WEBHOOK_SECRET`, booking URL. The switch to live Stripe keys is done.
 - Nice to have: query limits on the portal overview (it loads all records, then slices). Payment requests replace admin payment links for clients with an account; links stay for guests.
 - Deploy the updated `firestore.rules` and `firestore.indexes.json` (payment and plan requests, and the `workItems` rules and composite indexes for client work items) before using them in production. The `Deploy Firestore` workflow does this on every push to `main` that changes them; see the [work items handoff](client-work-items-plan.md#deploy).
 
 ### Blockers / risks
 
-- Payments and plans only update once the Stripe webhook endpoint and `STRIPE_WEBHOOK_SECRET` are configured on Vercel.
+- Payments and plans only update through the Stripe webhook, so a wrong or missing `STRIPE_WEBHOOK_SECRET` on Vercel would take money without recording it here.
 - Admin payment links (guests only now) are Checkout Sessions, which expire after 24 hours. Payment requests don't expire.
 - Canceling a payment request doesn't expire a Checkout the client already has open; if they finish it, the payment is still recorded and the request shows paid.
 

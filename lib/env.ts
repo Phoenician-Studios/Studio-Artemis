@@ -30,6 +30,15 @@ const stringWithDefault = (fallback: string) =>
     z.string().min(1).default(fallback),
   );
 
+// A mistyped ID turns analytics off instead of breaking every page.
+const optionalMeasurementId = () =>
+  z
+    .string()
+    .trim()
+    .regex(/^G-[A-Z0-9]+$/)
+    .optional()
+    .catch(undefined);
+
 const clientEnvSchema = z.object({
   NEXT_PUBLIC_SITE_URL: z.url().default("http://localhost:3000"),
   // Discovery call scheduler; the "Book a call" button hides until it is set.
@@ -51,6 +60,8 @@ const clientEnvSchema = z.object({
   // Search Console's HTML tag token, for when the domain isn't verified by
   // DNS. Public by nature: it is printed in every page's <head>.
   NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: optionalString(),
+  // Google Analytics 4. Nothing loads from Google while it is unset.
+  NEXT_PUBLIC_GA_MEASUREMENT_ID: optionalMeasurementId(),
 });
 
 // Dashboards often show numbers spaced out, so spacing and punctuation are
@@ -142,6 +153,7 @@ export const clientEnv = parseClientEnv({
     process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
   NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION:
     process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+  NEXT_PUBLIC_GA_MEASUREMENT_ID: process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID,
 });
 
 export const getServerEnv = (): ServerEnv => {

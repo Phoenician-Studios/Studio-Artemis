@@ -5,8 +5,15 @@ import {
   ContactForm,
   type SendContactRequest,
 } from "@/components/contact/contact-form";
+import { trackEvent } from "@/lib/analytics/google-analytics";
+import { rememberCampaign } from "@/lib/attribution/campaign";
 import { takeSignUpPrefill } from "@/lib/auth/sign-up-prefill";
 import type { PriceSelection } from "@/lib/pricing/price-selection";
+
+// jsdom has no layout, and Radix Select scrolls to its options.
+Element.prototype.scrollIntoView = vi.fn();
+
+vi.mock("@/lib/analytics/google-analytics", () => ({ trackEvent: vi.fn() }));
 
 const setup = ({
   onSubmit = vi.fn<SendContactRequest>(async () => ({
@@ -49,6 +56,8 @@ describe("ContactForm", () => {
       phone: "",
       message: "A booking site.",
       honeypot: "",
+      referralSource: "",
+      campaign: undefined,
       priceSelection: undefined,
     });
     expect(
@@ -67,6 +76,54 @@ describe("ContactForm", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it("sends how they heard about us and the campaign that brought them", async () => {
+    window.history.replaceState(null, "", "/?utm_source=door-hanger");
+    rememberCampaign();
+    window.history.replaceState(null, "", "/");
+    const { onSubmit } = setup();
+
+    await fillIn();
+    screen
+      .getByRole("combobox", { name: "How did you hear about us? (optional)" })
+      .focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(
+      screen.getByRole("option", { name: "A flyer or business card" }),
+    );
+    await send();
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        referralSource: "print",
+        campaign: { source: "door-hanger" },
+      }),
+    );
+  });
+
+  it("counts a lead only once the message is sent, with no details", async () => {
+    const onSubmit = vi
+      .fn<SendContactRequest>()
+      .mockResolvedValueOnce({ status: "error", message: "Too many." })
+      .mockResolvedValue({
+        status: "success",
+        isSignedIn: false,
+        canSign: false,
+      });
+    vi.mocked(trackEvent).mockClear();
+    setup({ onSubmit });
+
+    await fillIn();
+    await send();
+    await screen.findByRole("alert");
+    expect(trackEvent).not.toHaveBeenCalled();
+
+    // It reads "Sending…" until the first try has settled.
+    await screen.findByRole("button", { name: "Send message" });
+    await send();
+    await screen.findByRole("heading", { name: "Message sent." });
+    expect(vi.mocked(trackEvent).mock.calls).toEqual([["generate_lead"]]);
+  });
+
   it("shows the calculator's price and sends it along", async () => {
     const priceSelection: PriceSelection = {
       start: "website",
@@ -77,7 +134,7 @@ describe("ContactForm", () => {
 
     const price = screen.getByRole("region", { name: "Your price" });
     expect(price).toHaveTextContent("Brand logo");
-    expect(price).toHaveTextContent("$748 one time");
+    expect(price).toHaveTextContent("$948 one time");
     await fillIn();
     await send();
 

@@ -8,7 +8,7 @@ import { totalOf } from "@/lib/validation/payment-request";
 
 // From the terms: up to $1,000 is paid in full before work begins, and
 // anything larger takes a 50% deposit.
-const paidInFullUpToCents = 100_000;
+export const paidInFullUpToCents = 100_000;
 
 type OneTimePrice = Pick<Agreement, "oneTimeLines">;
 
