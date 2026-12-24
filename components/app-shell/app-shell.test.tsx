@@ -37,6 +37,13 @@ const sidebar = () =>
   document.getElementById(menuButton().getAttribute("aria-controls") ?? "");
 
 describe("AppShell", () => {
+  it("offers a way back up a long page", () => {
+    vi.stubGlobal("scrollY", window.innerHeight + 1);
+    renderShell();
+
+    expect(screen.getByRole("button", { name: "Back to top" })).toBeVisible();
+  });
+
   it("starts with the mobile sidebar closed", () => {
     renderShell();
 
