@@ -63,6 +63,8 @@
     var(--border-strong)
   );
   --ring: var(--arrow-mint);
+  /* The dark side of the moon in the wordmark. */
+  --moon-shadow: #1a393a;
   --elevation: rgb(0 0 0 / 40%);
   --radius: 1rem;
 
@@ -121,6 +123,7 @@
     var(--paper-border-strong)
   );
   --ring: var(--deep-mint);
+  --moon-shadow: #bfd5cb;
   --elevation: rgb(11 15 26 / 14%);
 }
 

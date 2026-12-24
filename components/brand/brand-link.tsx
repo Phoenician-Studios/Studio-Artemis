@@ -1,19 +1,13 @@
 import Link from "next/link";
-import { LogoMark } from "@/components/brand/logo-mark";
+import { Wordmark } from "@/components/brand/wordmark";
 import { cn } from "@/lib/utils";
 import { routes } from "@/lib/routes";
-import { siteConfig } from "@/lib/site-config";
 
-export const brandLinkClassName = "flex items-center gap-3 text-foreground";
+export const brandLinkClassName = "flex shrink-0 items-center text-foreground";
 
-// The logo and wordmark, for headers that wrap them in their own link.
+// The logo, for headers that wrap it in their own link.
 export const BrandLockup = () => (
-  <>
-    <LogoMark className="size-9 text-primary" />
-    <span className="font-heading text-xl font-bold tracking-[0.02em] whitespace-nowrap">
-      {siteConfig.name}
-    </span>
-  </>
+  <Wordmark detail="compact" className="h-12 w-auto sm:h-14" />
 );
 
 type BrandLinkProps = {
