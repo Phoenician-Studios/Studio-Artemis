@@ -120,3 +120,18 @@ describe("form control hover borders", () => {
     expect(select).not.toMatch(/hover:border-[\w-]+\/\d+/);
   });
 });
+
+// The logo's mint must stand out from the page, and the moon's lit side from
+// its dark side, or the o in the wordmark stops reading as a moon.
+describe("logo colors", () => {
+  it.each([
+    ["dark", "background"],
+    ["light", "background"],
+    ["dark", "moon-shadow"],
+    ["light", "moon-shadow"],
+  ] as const)("--primary reaches 3:1 in %s against --%s", (theme, name) => {
+    expect(
+      contrastRatio(colorToken("primary", theme), colorToken(name, theme)),
+    ).toBeGreaterThanOrEqual(3);
+  });
+});

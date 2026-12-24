@@ -5,4 +5,5 @@ export const brandColors = {
   moonSilver: "#e8e6e1",
   mutedSilver: "#b7bcc8",
   arrowMint: "#7ce0c3",
+  moonShadow: "#1a393a",
 } as const;
