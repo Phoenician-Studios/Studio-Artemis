@@ -6,6 +6,9 @@ import { clearFirestore } from "@/tests/support/emulator";
 
 let clientIp = "203.0.113.1";
 
+const isBotRequest = vi.hoisted(() => vi.fn(async () => false));
+vi.mock("@/lib/security/is-bot-request", () => ({ isBotRequest }));
+
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-forwarded-for": clientIp }),
   // A guest: no session cookie.
@@ -70,6 +73,17 @@ describe("sendContactRequest on the emulator", () => {
     const result = await sendContactRequest({ ...input, honeypot: "x" });
 
     expect(result).toEqual(guestResult);
+    expect(await projectRequests.listAll()).toEqual([]);
+  });
+
+  it("stores nothing when BotID takes the sender for a bot", async () => {
+    clientIp = "203.0.113.5";
+    isBotRequest.mockResolvedValueOnce(true);
+
+    expect(await sendContactRequest(input)).toEqual({
+      status: "error",
+      message: expect.stringMatching(/or email/),
+    });
     expect(await projectRequests.listAll()).toEqual([]);
   });
 

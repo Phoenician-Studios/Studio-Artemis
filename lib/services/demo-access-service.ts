@@ -11,6 +11,7 @@ import {
   createDemoGrantsRepository,
   type DemoGrantsRepository,
 } from "@/lib/repositories/demo-grants-repository";
+import { createRateLimitsRepository } from "@/lib/repositories/rate-limits-repository";
 import {
   createUsersRepository,
   type UsersRepository,
@@ -24,7 +25,7 @@ import {
   DemoRequestRateLimitError,
 } from "@/lib/services/demo-access-errors";
 import {
-  createInMemoryRateLimiter,
+  createRateLimiter,
   type RateLimiter,
 } from "@/lib/services/rate-limiter";
 import type {
@@ -311,7 +312,11 @@ export const getDemoAccessService = (): DemoAccessService => {
     requests: createDemoAccessRequestsRepository(db),
     grants: createDemoGrantsRepository(db),
     users: createUsersRepository(db),
-    rateLimiter: createInMemoryRateLimiter(requestsPerClient),
+    rateLimiter: createRateLimiter({
+      rateLimits: createRateLimitsRepository(db),
+      name: "demo-request",
+      ...requestsPerClient,
+    }),
     now: () => new Date(),
     generateToken,
     generatePhoneCode,

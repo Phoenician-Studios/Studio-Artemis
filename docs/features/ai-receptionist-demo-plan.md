@@ -90,7 +90,8 @@ The `CallSid` is the only key; nothing the caller sends besides digits and speec
 ### Limits
 
 - Per call: 20 turns and 5 minutes. After that the turn route answers 409 and the client ends the call.
-- Per IP (in-memory, per server instance): 5 new calls per 10 minutes, 40 turns and 10 summaries per 5 minutes.
+- Turns are counted in Firestore before the model runs, so turns sent at the same time share the 20.
+- Per IP (`rateLimits` in Firestore, shared by every server instance): 5 new calls per 10 minutes, 40 turns and 10 summaries per 5 minutes.
 - Replies are capped at a few sentences by the prompt; the model runs at `effort: "low"` for voice latency.
 
 ### Model settings
@@ -108,6 +109,7 @@ All three collections deny client writes; only admins can read them.
 | `demoGrants/{id}` | requestId, channels[], mode (`account` + uid, or `link` + tokenHash), phoneCode? (6 digits), expiresAt, minutesBudget, minutesUsed, revokedAt?, createdAt | server (step 2) |
 | `demoChatUsage/{callId}` | grantId, minutes (charged so far), for chat and phone calls | server (step 3); no client access, even admins |
 | `phoneCodes/{code}` | grantId (the grant the code was last handed to) | server (step 4); no client access |
+| `rateLimits/{limiter-hash}` | hits[], expiresAt; deleted soon after the window passes | server; no client access |
 | `demoPhoneCalls/{CallSid}` | grantId?, callId?, codeAttempts, silences, createdAt, hungUpAt?, finalizedAt? | server (step 4); no client access |
 
 Link tokens are 32 random bytes; only their SHA-256 hash is stored. A signed-in user can also read their own account grants (`uid` match); link grants and requests stay admin-only.
@@ -124,7 +126,7 @@ Server-only and optional, so CI and builds run without them: `ANTHROPIC_API_KEY`
 - **Buffered tool input.** `eager_input_streaming` stays off: the tool inputs are a few short fields, and server-side JSON validation means a malformed input can never force a re-issue after text has already been spoken.
 - **Availability is decided on the server** and passed to the panel as a boolean, so no key or env detail reaches the browser.
 - **Phone keeps the 5-minute per-call cap.** Same limits as every channel, enforced by `runTurn`; the demo is a taste, and a raise would need per-channel limits in the core. The budget is enforced mid-call by charging before every turn, so at most one reply's worth of time can go over, as with chat.
-- **Caller numbers are never stored or logged.** Twilio's `From` is used only as an in-memory rate limit key. `/admin/calls` shows the channel and grant; follow-up details come from what the caller tells the receptionist (`capture_lead` can record a phone number they say).
+- **Caller numbers are never stored or logged.** Twilio's `From` is used only as a rate limit key, stored as a keyed hash (`lib/twilio/caller-key.ts`). `/admin/calls` shows the channel and grant; follow-up details come from what the caller tells the receptionist (`capture_lead` can record a phone number they say).
 - **Phone codes are unique among active grants.** A grant with the phone demo reserves `phoneCodes/{code}` in the same transaction that saves it, drawing again while an active grant holds the code; a code from an expired or revoked grant can be handed out again. Lookups query `demoGrants` by `phoneCode` and trust a code only when exactly one active grant holds it, which also covers grants made before this rule.
 - **Signature validation without the `twilio` package.** HMAC-SHA1 per Twilio's documented scheme in `lib/twilio/signature.ts`, tested against vectors from the official library (including the docs example).
 
@@ -180,7 +182,6 @@ Built on `claude/receptionist-phone-demo`: lint, typecheck, unit, rules, build a
 - **Go-live (owner):** buy the Twilio number and set the env and webhooks, following the README's "AI receptionist demo" checklist. Nothing was tested against a live Twilio account; the first real call is the end-to-end check.
 - Mention call and chat transcripts in the Privacy Policy before go-live.
 - Browser calls a visitor abandons (closed tab) stay `active` with no summary; a scheduled sweep could close them. Phone calls are always closed by the status callback.
-- Rate limits are in memory per server instance (as for the other channels); a shared store would make them global.
 - Optional: per-channel call limits if the owner wants phone calls longer than 5 minutes.
 
 ### Pointers for the next agent

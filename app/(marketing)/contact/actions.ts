@@ -5,9 +5,13 @@ import { after } from "next/server";
 import type { SendContactRequest } from "@/components/contact/contact-form";
 import { isSigningOpen } from "@/lib/agreements/is-signing-open";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { submissionFailedMessage } from "@/lib/content/project-request-messages";
+import {
+  submissionFailedMessage,
+  suspectedBotMessage,
+} from "@/lib/content/project-request-messages";
 import { getClientIp } from "@/lib/http/client-ip";
 import { getNotificationService } from "@/lib/services/notification-service";
+import { isBotRequest } from "@/lib/security/is-bot-request";
 import {
   getProjectRequestService,
   RateLimitExceededError,
@@ -26,6 +30,7 @@ export const sendContactRequest = async (
 ): ReturnType<SendContactRequest> => {
   const parsed = contactRequestSchema.safeParse(input);
   if (!parsed.success) return failure(invalidInputMessage);
+  if (await isBotRequest()) return failure(suspectedBotMessage);
 
   try {
     const user = await getCurrentUser();

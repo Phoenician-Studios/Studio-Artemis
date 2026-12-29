@@ -1,58 +1,37 @@
-// Async so a shared store (Redis, Firestore) can replace the in-memory adapter
-// without touching callers.
+import "server-only";
+import { createHash } from "node:crypto";
+import type { RateLimitsRepository } from "@/lib/repositories/rate-limits-repository";
+
 export type RateLimiter = {
   tryConsume: (key: string) => Promise<boolean>;
 };
 
-type InMemoryRateLimiter = RateLimiter & {
-  trackedClientCount: () => number;
-};
-
-type InMemoryRateLimiterOptions = {
+type RateLimiterOptions = {
+  rateLimits: RateLimitsRepository;
+  // Keeps limiters apart, since they share one collection.
+  name: string;
   limit: number;
   windowMs: number;
-  now?: () => number;
+  now?: () => Date;
 };
 
-// Sliding window per key. State lives in one server instance's memory, so
-// each instance enforces its own limit: enough to blunt a single noisy client.
-export const createInMemoryRateLimiter = ({
+// Keys are often IP addresses or phone numbers, so they aren't stored as is.
+const documentId = (name: string, key: string) =>
+  `${name}-${createHash("sha256").update(key).digest("hex")}`;
+
+// Sliding window per key, shared by every server instance.
+export const createRateLimiter = ({
+  rateLimits,
+  name,
   limit,
   windowMs,
-  now = Date.now,
-}: InMemoryRateLimiterOptions): InMemoryRateLimiter => {
-  const hitsByKey = new Map<string, number[]>();
-  let lastSweepTime = now();
-
-  const recentHits = (key: string, currentTime: number) =>
-    (hitsByKey.get(key) ?? []).filter(
-      (hitTime) => currentTime - hitTime < windowMs,
-    );
-
-  // Without this, every client ever seen would stay in memory for the life of
-  // the instance. Sweeping at most once per window keeps each call cheap.
-  const evictIdleClients = (currentTime: number) => {
-    if (currentTime - lastSweepTime < windowMs) return;
-    lastSweepTime = currentTime;
-
-    for (const [key, hits] of hitsByKey) {
-      const newestHit = hits[hits.length - 1] ?? 0;
-      if (currentTime - newestHit >= windowMs) hitsByKey.delete(key);
-    }
-  };
-
-  const tryConsume = async (key: string) => {
-    const currentTime = now();
-    evictIdleClients(currentTime);
-    const hits = recentHits(key, currentTime);
-    const allowed = hits.length < limit;
-    if (allowed) hits.push(currentTime);
-    hitsByKey.set(key, hits);
-
-    return allowed;
-  };
-
-  const trackedClientCount = () => hitsByKey.size;
-
-  return { tryConsume, trackedClientCount };
-};
+  now = () => new Date(),
+}: RateLimiterOptions): RateLimiter => ({
+  tryConsume: (key) =>
+    rateLimits.recordHit({
+      id: documentId(name, key),
+      limit,
+      windowMs,
+      at: now(),
+    }),
+});

@@ -9,6 +9,7 @@ import {
   getDemoPhoneService,
   type PhoneVoiceStep,
 } from "@/lib/services/demo-phone-service";
+import { callerKeyFor } from "@/lib/twilio/caller-key";
 import { sayAndHangUp } from "@/lib/twilio/twiml";
 import {
   phoneVoiceStepSchema,
@@ -21,7 +22,7 @@ const runStep = (step: PhoneVoiceStep, params: VoiceParams) => {
   const service = getDemoPhoneService();
   const callSid = params.CallSid;
   // A withheld number shares one rate limit bucket with other withheld ones.
-  const callerKey = params.From ?? "unknown";
+  const callerKey = callerKeyFor(params.From ?? "unknown");
   switch (step) {
     case "answer":
       return service.answer({ callSid });

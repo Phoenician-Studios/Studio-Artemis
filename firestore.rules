@@ -67,7 +67,7 @@ service cloud.firestore {
       allow read: if isAdmin() || ownsDocument();
     }
 
-    // demoChatUsage, phoneCodes and demoPhoneCalls have no rules: only the
-    // server reads or writes them.
+    // demoChatUsage, phoneCodes, demoPhoneCalls and rateLimits have no rules:
+    // only the server reads or writes them.
   }
 }

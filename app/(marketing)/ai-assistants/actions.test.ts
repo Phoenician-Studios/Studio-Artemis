@@ -8,6 +8,9 @@ const getCurrentUser = vi.hoisted(() =>
   vi.fn<() => Promise<SessionUser | undefined>>(),
 );
 
+const isBotRequest = vi.hoisted(() => vi.fn<() => Promise<boolean>>());
+
+vi.mock("@/lib/security/is-bot-request", () => ({ isBotRequest }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7" }),
 }));
@@ -29,6 +32,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   getCurrentUser.mockResolvedValue(undefined);
   requestAccess.mockResolvedValue(undefined);
+  isBotRequest.mockResolvedValue(false);
 });
 
 describe("submitDemoAccessRequest", () => {
@@ -72,6 +76,16 @@ describe("submitDemoAccessRequest", () => {
     ).toMatchObject({ status: "error" });
     expect(await submitDemoAccessRequest("nope")).toMatchObject({
       status: "error",
+    });
+    expect(requestAccess).not.toHaveBeenCalled();
+  });
+
+  it("refuses a bot before saving anything, with another way to write", async () => {
+    isBotRequest.mockResolvedValue(true);
+
+    expect(await submitDemoAccessRequest(input)).toEqual({
+      status: "error",
+      message: expect.stringMatching(/or email/),
     });
     expect(requestAccess).not.toHaveBeenCalled();
   });

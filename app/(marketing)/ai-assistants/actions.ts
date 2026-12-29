@@ -3,7 +3,9 @@
 import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { demoRequestMessages } from "@/lib/content/demo-access";
+import { suspectedBotMessage } from "@/lib/content/project-request-messages";
 import { getClientIp } from "@/lib/http/client-ip";
+import { isBotRequest } from "@/lib/security/is-bot-request";
 import { DemoRequestRateLimitError } from "@/lib/services/demo-access-errors";
 import { getDemoAccessService } from "@/lib/services/demo-access-service";
 import type { ActionResult } from "@/lib/types/action-result";
@@ -19,6 +21,7 @@ export const submitDemoAccessRequest = async (
 ): Promise<ActionResult> => {
   const parsed = demoAccessRequestSubmissionSchema.safeParse(input);
   if (!parsed.success) return failure(demoRequestMessages.invalid);
+  if (await isBotRequest()) return failure(suspectedBotMessage);
 
   try {
     const user = await getCurrentUser();

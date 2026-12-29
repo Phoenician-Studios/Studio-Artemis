@@ -6,6 +6,9 @@ import { CallRateLimitError } from "@/lib/services/receptionist-errors";
 const receptionist = vi.hoisted(() => ({ startCall: vi.fn() }));
 const getReceptionistService = vi.hoisted(() => vi.fn(() => receptionist));
 
+const isBotRequest = vi.hoisted(() => vi.fn<() => Promise<boolean>>());
+vi.mock("@/lib/security/is-bot-request", () => ({ isBotRequest }));
+
 vi.mock("@/lib/services/receptionist-service", () => ({
   getReceptionistService,
 }));
@@ -22,6 +25,7 @@ const startRequest = (origin = siteOrigin) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  isBotRequest.mockResolvedValue(false);
   getReceptionistService.mockImplementation(() => receptionist);
 });
 
@@ -49,6 +53,13 @@ describe("POST /api/receptionist/calls", () => {
     const response = await POST(startRequest("https://evil.example"));
 
     expect(response.status).toBe(403);
+    expect(receptionist.startCall).not.toHaveBeenCalled();
+  });
+
+  it("refuses a bot", async () => {
+    isBotRequest.mockResolvedValue(true);
+
+    expect((await POST(startRequest())).status).toBe(403);
     expect(receptionist.startCall).not.toHaveBeenCalled();
   });
 
