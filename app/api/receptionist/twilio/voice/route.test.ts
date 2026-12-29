@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AnthropicNotConfiguredError } from "@/lib/anthropic/errors";
 import { phoneDemoScript } from "@/lib/content/demo-phone";
+import { callerKeyFor } from "@/lib/twilio/caller-key";
 import {
   testTwilioAuthToken,
   twilioRequest,
@@ -73,7 +74,7 @@ describe("POST /api/receptionist/twilio/voice", () => {
     expect(phone.enterCode).toHaveBeenCalledWith({
       callSid,
       digits: "123456",
-      callerKey: from,
+      callerKey: callerKeyFor(from),
     });
   });
 
@@ -87,7 +88,7 @@ describe("POST /api/receptionist/twilio/voice", () => {
     expect(phone.converse).toHaveBeenCalledWith({
       callSid,
       speech: "What do you build?",
-      callerKey: "unknown",
+      callerKey: callerKeyFor("unknown"),
     });
   });
 

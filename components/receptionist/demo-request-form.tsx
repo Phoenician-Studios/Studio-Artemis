@@ -8,7 +8,11 @@ import { HoneypotField } from "@/components/shared/honeypot-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { demoChannelOptions, demoRequestForm } from "@/lib/content/demo-access";
+import {
+  demoChannelOptions,
+  demoRequestForm,
+  demoRequestMessages,
+} from "@/lib/content/demo-access";
 import type { ActionResult } from "@/lib/types/action-result";
 import type { DemoChannel } from "@/lib/types/models";
 import { demoAccessRequestSubmissionSchema } from "@/lib/validation/demo-access";
@@ -71,6 +75,18 @@ const toggleChannel = (channels: DemoChannel[], channel: DemoChannel) =>
       id === channel ? !channels.includes(channel) : channels.includes(id),
     );
 
+// A dropped connection must not throw away what the visitor typed.
+const submitSafely = async (
+  onSubmit: DemoRequestFormProps["onSubmit"],
+  values: Values,
+): Promise<ActionResult> => {
+  try {
+    return await onSubmit(values);
+  } catch {
+    return { status: "error", message: demoRequestMessages.failed };
+  }
+};
+
 const SentMessage = () => (
   <p
     role="status"
@@ -100,7 +116,7 @@ export const DemoRequestForm = ({ onSubmit }: DemoRequestFormProps) => {
     if (fieldErrors) return;
 
     startTransition(async () => {
-      const result = await onSubmit(values);
+      const result = await submitSafely(onSubmit, values);
       if (result.status === "error") {
         setFormError(result.message);
         return;

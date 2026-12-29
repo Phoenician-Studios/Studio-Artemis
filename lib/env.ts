@@ -55,6 +55,8 @@ const clientEnvSchema = z.object({
   // reCAPTCHA Enterprise key that App Check attests the browser with, so only
   // this site can create accounts. App Check stays off while it is unset.
   NEXT_PUBLIC_RECAPTCHA_SITE_KEY: optionalString(),
+  // Set by next.config.ts, never by hand: on for Vercel builds only.
+  NEXT_PUBLIC_BOT_PROTECTION: optionalBoolean(),
   // Mounts embedded plan Checkout on the billing page.
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: optionalString(),
   // Search Console's HTML tag token, for when the domain isn't verified by
@@ -149,6 +151,7 @@ export const clientEnv = parseClientEnv({
     process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
   NEXT_PUBLIC_RECAPTCHA_SITE_KEY: process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY,
+  NEXT_PUBLIC_BOT_PROTECTION: process.env.NEXT_PUBLIC_BOT_PROTECTION,
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:
     process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
   NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION:

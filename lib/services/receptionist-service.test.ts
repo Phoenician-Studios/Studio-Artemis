@@ -115,6 +115,7 @@ const setup = ({
   duringReply,
   now = () => startedAt,
   rateLimiter = allowAll,
+  callTurns = allowAll,
   demoRequests = fakeDemoRequests(),
 }: {
   turns?: ModelTurn[];
@@ -122,6 +123,7 @@ const setup = ({
   duringReply?: DuringReply;
   now?: () => Date;
   rateLimiter?: RateLimiter;
+  callTurns?: RateLimiter;
   demoRequests?: ReturnType<typeof fakeDemoRequests>;
 } = {}) => {
   const calls = inMemoryCalls();
@@ -130,7 +132,12 @@ const setup = ({
     calls,
     model,
     systemPrompt: "You are the Studio Artemis receptionist.",
-    rateLimits: { start: rateLimiter, turn: rateLimiter, end: rateLimiter },
+    rateLimits: {
+      start: rateLimiter,
+      turn: rateLimiter,
+      end: rateLimiter,
+      callTurns,
+    },
     now,
     generateCallId: () => callId,
     demoRequests,
@@ -659,6 +666,32 @@ describe("runTurn", () => {
       CallLimitReachedError,
     );
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it("counts turns sent at the same time before asking the model", async () => {
+    let turnsLeft = 1;
+    const tryConsume = vi.fn(async () => {
+      turnsLeft -= 1;
+      return turnsLeft >= 0;
+    });
+    const { run, service } = setup({
+      turns: [textTurn("Hi.")],
+      callTurns: { tryConsume },
+    });
+    await startCall(service);
+
+    const results = await Promise.allSettled([
+      say(service, "One"),
+      say(service, "Two"),
+      say(service, "Three"),
+    ]);
+
+    expect(tryConsume).toHaveBeenCalledWith(callId);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(results.filter(({ status }) => status === "rejected")).toEqual([
+      { status: "rejected", reason: expect.any(CallLimitReachedError) },
+      { status: "rejected", reason: expect.any(CallLimitReachedError) },
+    ]);
   });
 
   it("stops a call after 5 minutes", async () => {

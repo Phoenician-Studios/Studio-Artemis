@@ -342,8 +342,8 @@ describe("demoChatUsage", () => {
   });
 });
 
-// Phone demo state: which grant holds each code, and each Twilio call's
-// progress. Only the server reads or writes them.
+// Phone demo state (which grant holds each code, and each Twilio call's
+// progress) and rate limits. Only the server reads or writes them.
 describe.each([
   ["phoneCodes", "phoneCodes/123456", { grantId: "account" }],
   [
@@ -351,6 +351,7 @@ describe.each([
     `demoPhoneCalls/CA${"0".repeat(32)}`,
     { grantId: "account", callId: "call-1", codeAttempts: 1, silences: 0 },
   ],
+  ["rateLimits", "rateLimits/contact-hash", { hits: [] }],
 ])("%s", (collection, path, data) => {
   beforeEach(async () => {
     await seed(path, data);

@@ -26,13 +26,14 @@ import {
   receptionistTools,
   type ReceptionistToolCall,
 } from "@/lib/receptionist/tools";
+import { createRateLimitsRepository } from "@/lib/repositories/rate-limits-repository";
 import {
   createReceptionistCallsRepository,
   type ReceptionistCallsRepository,
 } from "@/lib/repositories/receptionist-calls-repository";
 import { getDemoAccessService } from "@/lib/services/demo-access-service";
 import {
-  createInMemoryRateLimiter,
+  createRateLimiter,
   type RateLimiter,
 } from "@/lib/services/rate-limiter";
 import {
@@ -98,7 +99,13 @@ type ReceptionistServiceDependencies = {
   >;
   model: ConversationModel;
   systemPrompt: string;
-  rateLimits: { start: RateLimiter; turn: RateLimiter; end: RateLimiter };
+  rateLimits: {
+    start: RateLimiter;
+    turn: RateLimiter;
+    end: RateLimiter;
+    // Keyed by call id: the replies one call may ask the model for.
+    callTurns: RateLimiter;
+  };
   now: () => Date;
   generateCallId: () => string;
   demoRequests: DemoRequests;
@@ -462,6 +469,11 @@ export const createReceptionistService = ({
     await consume(rateLimits.turn, clientKey);
     const call = await findAccessibleCall(callId, { grantId });
     assertCanTakeTurn(call);
+    // turnCount only grows once a reply is saved, so turns sent at the same
+    // time all pass the check above. This counts each one before the model runs.
+    if (!(await rateLimits.callTurns.tryConsume(callId))) {
+      throw new CallLimitReachedError();
+    }
 
     const heardAt = now();
     const { replyText, lead, callEnded } = await converse(
@@ -577,16 +589,41 @@ let receptionistService: ReceptionistService | undefined;
 
 // Throws AnthropicNotConfiguredError while ANTHROPIC_API_KEY is unset.
 export const getReceptionistService = (): ReceptionistService => {
-  receptionistService ??= createReceptionistService({
-    calls: createReceptionistCallsRepository(getAdminFirestore()),
+  if (receptionistService) return receptionistService;
+  const db = getAdminFirestore();
+  const rateLimits = createRateLimitsRepository(db);
+  receptionistService = createReceptionistService({
+    calls: createReceptionistCallsRepository(db),
     model: getConversationModel(),
     systemPrompt: buildReceptionistSystemPrompt({
       bookingUrl: clientEnv.NEXT_PUBLIC_BOOKING_URL,
     }),
     rateLimits: {
-      start: createInMemoryRateLimiter({ limit: 5, windowMs: tenMinutes }),
-      turn: createInMemoryRateLimiter({ limit: 40, windowMs: fiveMinutes }),
-      end: createInMemoryRateLimiter({ limit: 10, windowMs: fiveMinutes }),
+      start: createRateLimiter({
+        rateLimits,
+        name: "call-start",
+        limit: 5,
+        windowMs: tenMinutes,
+      }),
+      turn: createRateLimiter({
+        rateLimits,
+        name: "call-turn",
+        limit: 40,
+        windowMs: fiveMinutes,
+      }),
+      end: createRateLimiter({
+        rateLimits,
+        name: "call-end",
+        limit: 10,
+        windowMs: fiveMinutes,
+      }),
+      // Twice the longest call, so no turn is forgotten while one is running.
+      callTurns: createRateLimiter({
+        rateLimits,
+        name: "call-turns",
+        limit: callLimits.maxTurns,
+        windowMs: 2 * callLimits.maxDurationMs,
+      }),
     },
     now: () => new Date(),
     generateCallId,

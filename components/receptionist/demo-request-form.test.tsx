@@ -71,6 +71,18 @@ describe("DemoRequestForm", () => {
     );
   });
 
+  it("keeps what was typed when the request can't be sent", async () => {
+    onSubmit.mockRejectedValue(new TypeError("Failed to fetch"));
+    const user = userEvent.setup();
+    render(<DemoRequestForm onSubmit={onSubmit} />);
+
+    await fillRequiredFields(user);
+    await user.click(screen.getByRole("button", { name: "Request access" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/try again/);
+    expect(screen.getByLabelText("Name")).toHaveValue("Grace Hopper");
+  });
+
   it("shows the server's message when sending fails", async () => {
     onSubmit.mockResolvedValue({ status: "error", message: "Slow down." });
     const user = userEvent.setup();

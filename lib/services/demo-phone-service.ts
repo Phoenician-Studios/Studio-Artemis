@@ -12,6 +12,7 @@ import {
   createDemoPhoneCallsRepository,
   type DemoPhoneCallsRepository,
 } from "@/lib/repositories/demo-phone-calls-repository";
+import { createRateLimitsRepository } from "@/lib/repositories/rate-limits-repository";
 import { twilioVoiceHref } from "@/lib/routes";
 import {
   getDemoAccessService,
@@ -20,7 +21,7 @@ import {
 } from "@/lib/services/demo-access-service";
 import { billableMinutes } from "@/lib/services/demo-usage";
 import {
-  createInMemoryRateLimiter,
+  createRateLimiter,
   type RateLimiter,
 } from "@/lib/services/rate-limiter";
 import {
@@ -378,7 +379,12 @@ export const getDemoPhoneService = (): DemoPhoneService => {
     phoneCalls: createDemoPhoneCallsRepository(db),
     receptionist: getReceptionistService(),
     usage: createDemoChatUsageRepository(db),
-    codeLimiter: createInMemoryRateLimiter({ limit: 15, windowMs: hour }),
+    codeLimiter: createRateLimiter({
+      rateLimits: createRateLimitsRepository(db),
+      name: "phone-code",
+      limit: 15,
+      windowMs: hour,
+    }),
     voiceUrl: (step) => absoluteUrl(twilioVoiceHref(step)),
     now: () => new Date(),
   });

@@ -6,8 +6,9 @@ import {
   createProjectRequestsRepository,
   type ProjectRequestsRepository,
 } from "@/lib/repositories/project-requests-repository";
+import { createRateLimitsRepository } from "@/lib/repositories/rate-limits-repository";
 import {
-  createInMemoryRateLimiter,
+  createRateLimiter,
   type RateLimiter,
 } from "@/lib/services/rate-limiter";
 import type { ContactRequest, ProjectRequest } from "@/lib/types/models";
@@ -79,9 +80,15 @@ const submissionsPerClient = { limit: 5, windowMs: 10 * 60 * 1000 };
 let projectRequestService: ProjectRequestService | undefined;
 
 export const getProjectRequestService = () => {
-  projectRequestService ??= createProjectRequestService({
-    projectRequests: createProjectRequestsRepository(getAdminFirestore()),
-    rateLimiter: createInMemoryRateLimiter(submissionsPerClient),
+  if (projectRequestService) return projectRequestService;
+  const db = getAdminFirestore();
+  projectRequestService = createProjectRequestService({
+    projectRequests: createProjectRequestsRepository(db),
+    rateLimiter: createRateLimiter({
+      rateLimits: createRateLimitsRepository(db),
+      name: "contact",
+      ...submissionsPerClient,
+    }),
     now: () => new Date(),
   });
   return projectRequestService;
