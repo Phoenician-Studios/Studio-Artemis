@@ -73,6 +73,8 @@
   @media (width >= 40rem) {
     --site-header-height: 6rem;
   }
+  /* How far the buttons in the bottom corner rise. See use-corner-lift.ts. */
+  --corner-lift: 0px;
 }
 
 /*
