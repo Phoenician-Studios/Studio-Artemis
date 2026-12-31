@@ -16,23 +16,29 @@ export const useCornerLift = (targetRef: RefObject<HTMLElement | null>) => {
     if (!target) return;
 
     const { style } = document.documentElement;
-    const observer = new IntersectionObserver((entries) => {
-      const latest = entries.at(-1);
-      if (!latest) return;
+    let isAtBottom = false;
 
-      if (latest.isIntersecting) {
-        style.setProperty(
-          cornerLiftProperty,
-          `${latest.boundingClientRect.height}px`,
-        );
-      } else {
+    const updateLift = () => {
+      if (!isAtBottom) {
         style.removeProperty(cornerLiftProperty);
+        return;
       }
+      const { height } = target.getBoundingClientRect();
+      style.setProperty(cornerLiftProperty, `${height}px`);
+    };
+
+    const positionObserver = new IntersectionObserver((entries) => {
+      isAtBottom = entries.at(-1)?.isIntersecting ?? false;
+      updateLift();
     }, bottomEdge);
-    observer.observe(target);
+    // The target's text can wrap while it stays at the bottom.
+    const sizeObserver = new ResizeObserver(updateLift);
+    positionObserver.observe(target);
+    sizeObserver.observe(target);
 
     return () => {
-      observer.disconnect();
+      positionObserver.disconnect();
+      sizeObserver.disconnect();
       style.removeProperty(cornerLiftProperty);
     };
   }, [targetRef]);

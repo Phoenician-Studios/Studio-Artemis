@@ -9,28 +9,42 @@ const Bar = () => {
   return <div ref={ref} />;
 };
 
-type Report = (
-  entries: {
-    isIntersecting: boolean;
-    boundingClientRect: { height: number };
-  }[],
-) => void;
-
 const cornerLift = () =>
   document.documentElement.style.getPropertyValue("--corner-lift");
 
 describe("useCornerLift", () => {
-  let report: Report;
+  let barHeight: number;
+  let reportPosition: (entries: { isIntersecting: boolean }[]) => void;
+  let reportResize: () => void;
 
   const moveBar = (isIntersecting: boolean) =>
-    report([{ isIntersecting, boundingClientRect: { height: 89 } }]);
+    reportPosition([{ isIntersecting }]);
+
+  const resizeBar = (height: number) => {
+    barHeight = height;
+    reportResize();
+  };
 
   beforeEach(() => {
+    barHeight = 89;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      () => new DOMRect(0, 0, 300, barHeight),
+    );
     vi.stubGlobal(
       "IntersectionObserver",
       class {
-        constructor(onChange: Report) {
-          report = onChange;
+        constructor(onChange: typeof reportPosition) {
+          reportPosition = onChange;
+        }
+        observe = () => undefined;
+        disconnect = () => undefined;
+      },
+    );
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(onChange: typeof reportResize) {
+          reportResize = onChange;
         }
         observe = () => undefined;
         disconnect = () => undefined;
@@ -39,6 +53,7 @@ describe("useCornerLift", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -50,6 +65,21 @@ describe("useCornerLift", () => {
     expect(cornerLift()).toBe("89px");
 
     moveBar(false);
+    expect(cornerLift()).toBe("");
+  });
+
+  it("follows the bar's height when its text wraps", () => {
+    render(<Bar />);
+    moveBar(true);
+
+    resizeBar(109);
+    expect(cornerLift()).toBe("109px");
+  });
+
+  it("ignores size changes while the bar is elsewhere", () => {
+    render(<Bar />);
+
+    resizeBar(109);
     expect(cornerLift()).toBe("");
   });
 
