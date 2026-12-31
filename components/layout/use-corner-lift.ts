@@ -2,13 +2,20 @@ import { type RefObject, useEffect } from "react";
 
 const cornerLiftProperty = "--corner-lift";
 
-// Only the last 1% of the screen counts, so the target is "at the bottom"
-// while it touches the bottom edge.
-const bottomEdge = { rootMargin: "-99% 0px 0px 0px" };
+// Reports when the target starts to show and when all of it shows.
+const anyOrAll = { threshold: [0, 1] };
+
+const isCutOffAtBottom = ({
+  isIntersecting,
+  boundingClientRect,
+  intersectionRect,
+}: IntersectionObserverEntry) =>
+  isIntersecting && boundingClientRect.bottom > intersectionRect.bottom;
 
 /**
  * Lifts the buttons in the bottom corner by the target's height while the
- * target touches the bottom of the screen, so they never cover it.
+ * bottom of the screen cuts the target off, so they don't cover it. A bar held
+ * just above the edge needs a target that reaches past the edge.
  */
 export const useCornerLift = (targetRef: RefObject<HTMLElement | null>) => {
   useEffect(() => {
@@ -28,9 +35,12 @@ export const useCornerLift = (targetRef: RefObject<HTMLElement | null>) => {
     };
 
     const positionObserver = new IntersectionObserver((entries) => {
-      isAtBottom = entries.at(-1)?.isIntersecting ?? false;
+      const latest = entries.at(-1);
+      if (!latest) return;
+
+      isAtBottom = isCutOffAtBottom(latest);
       updateLift();
-    }, bottomEdge);
+    }, anyOrAll);
     // The target's text can wrap while it stays at the bottom.
     const sizeObserver = new ResizeObserver(updateLift);
     positionObserver.observe(target);

@@ -196,10 +196,10 @@ const PriceBar = ({
       data-theme="dark"
       className="sticky bottom-3 flex items-center justify-between gap-4 rounded-md border border-border bg-background px-4.5 py-3 text-foreground shadow-lg lg:hidden"
     >
-      {/* Reaches the screen's edge while the bar is held above it. */}
+      {/* Reaches past the screen's edge while the bar is held above it. */}
       <span
         ref={barWithGapRef}
-        className="pointer-events-none absolute inset-x-0 top-0 -bottom-3"
+        className="pointer-events-none absolute inset-x-0 top-0 -bottom-4"
       />
       <span className="whitespace-nowrap text-muted-foreground">
         Your price
