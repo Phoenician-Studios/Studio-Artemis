@@ -2,6 +2,7 @@
 
 import { ArrowUpIcon } from "@heroicons/react/24/outline";
 import { useSyncExternalStore } from "react";
+import { cornerButtonClassName } from "@/components/layout/corner-button-class-name";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -54,10 +55,7 @@ export const BackToTopButton = ({ className }: BackToTopButtonProps) => {
       aria-label="Back to top"
       title="Back to top"
       onClick={goToTop}
-      className={cn(
-        "fixed right-4 bottom-4 z-20 size-12 bg-card shadow-lg sm:right-6 sm:bottom-6 print:hidden",
-        className,
-      )}
+      className={cn(cornerButtonClassName, "z-20 size-12 bg-card", className)}
     >
       <ArrowUpIcon aria-hidden="true" />
     </Button>

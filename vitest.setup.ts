@@ -13,6 +13,17 @@ vi.stubGlobal(
   },
 );
 
+// jsdom has no IntersectionObserver either. Nothing in a test scrolls into
+// view, so it never needs to report. Assigned rather than stubbed: next/link
+// checks for it once, so vi.unstubAllGlobals() must not take it away.
+Object.assign(globalThis, {
+  IntersectionObserver: class {
+    observe = () => undefined;
+    unobserve = () => undefined;
+    disconnect = () => undefined;
+  },
+});
+
 afterEach(() => {
   cleanup();
   // jsdom keeps one sessionStorage per file; a saved draft must not leak

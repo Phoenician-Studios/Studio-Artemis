@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { useId } from "react";
 import type { SendContactRequest } from "@/components/contact/contact-form";
 import { ContactOptions } from "@/components/contact/contact-options";
+import { cornerButtonClassName } from "@/components/layout/corner-button-class-name";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -17,6 +18,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { routes } from "@/lib/routes";
+import { cn } from "@/lib/utils";
 
 // Loaded when the panel opens, so pages don't carry the form up front.
 const ContactForm = dynamic(() =>
@@ -45,7 +47,7 @@ export const ContactButton = ({ onSubmit, bookingUrl }: ContactButtonProps) => {
           size="icon"
           aria-label="Contact us"
           title="Contact us"
-          className="fixed right-4 bottom-4 z-40 size-14 shadow-lg sm:right-6 sm:bottom-6 print:hidden"
+          className={cn(cornerButtonClassName, "z-40 size-14")}
         >
           <ChatBubbleLeftRightIcon aria-hidden="true" className="size-6" />
         </Button>

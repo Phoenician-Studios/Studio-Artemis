@@ -1,4 +1,6 @@
 import { MinusIcon, PlusIcon } from "@heroicons/react/24/outline";
+import { useRef } from "react";
+import { useCornerLift } from "@/components/layout/use-corner-lift";
 import { PriceItemRow } from "@/components/pricing/price-item-row";
 import { pickButtonClassName } from "@/components/pricing/pick-button-class-name";
 import type { PricePlannerState } from "@/components/pricing/use-price-planner";
@@ -184,6 +186,8 @@ const PriceBar = ({
 }: {
   planner: PricePlannerState;
 }) => {
+  const barWithGapRef = useRef<HTMLSpanElement>(null);
+  useCornerLift(barWithGapRef);
   const { oneTimeCents, monthlyCents } = estimatePrice(selection);
 
   return (
@@ -192,6 +196,11 @@ const PriceBar = ({
       data-theme="dark"
       className="sticky bottom-3 flex items-center justify-between gap-4 rounded-md border border-border bg-background px-4.5 py-3 text-foreground shadow-lg lg:hidden"
     >
+      {/* Reaches the screen's edge while the bar is held above it. */}
+      <span
+        ref={barWithGapRef}
+        className="pointer-events-none absolute inset-x-0 top-0 -bottom-3"
+      />
       <span className="whitespace-nowrap text-muted-foreground">
         Your price
       </span>
